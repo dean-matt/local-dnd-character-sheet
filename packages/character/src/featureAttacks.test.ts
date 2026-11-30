@@ -33,6 +33,11 @@ const levelsOf = (
     })),
   });
 
+const running = (definition: CharacterDefinition, ...names: string[]) => ({
+  ...definition,
+  started: new Set(names),
+});
+
 const withFeat = (name: string, source = "PHB") =>
   character({ feats: [{ ref: { name, source } }] });
 
@@ -133,7 +138,10 @@ describe("featureStrike, outside the SRD", () => {
       .map(({ source, attack, dice, afterRoll }) => ({ source, attack, dice, afterRoll }));
 
   it("offers Hexblade's Curse's critical range as a trade, never lowering every attack's", () => {
-    const hexblade = levelsOf("Warlock", "PHB", 1, "The Hexblade", "XGE");
+    const hexblade = running(
+      levelsOf("Warlock", "PHB", 1, "The Hexblade", "XGE"),
+      "Hexblade's Curse",
+    );
     expect(featureStrike(hexblade, LONGBOW, () => 0).critical).toBeUndefined();
     expect(offered(hexblade, LONGBOW)).toEqual([
       { source: "Hexblade's Curse", attack: 0, damage: 0, critical: 19 },
@@ -193,9 +201,12 @@ describe("featureStrike, outside the SRD", () => {
     expect(adds(levelsOf("Barbarian", "PHB", 6, "Path of Wild Magic", "TCE"), GREATSWORD)).toEqual([
       { source: "Bolstering Magic", attack: 0, dice: "1d3", afterRoll: false },
     ]);
-    expect(adds(levelsOf("Cleric", "PHB", 1, "Peace Domain", "TCE"), LONGBOW)).toEqual([
-      { source: "Emboldening Bond", attack: 0, dice: "1d4", afterRoll: false },
-    ]);
+    expect(
+      adds(
+        running(levelsOf("Cleric", "PHB", 1, "Peace Domain", "TCE"), "Emboldening Bond"),
+        LONGBOW,
+      ),
+    ).toEqual([{ source: "Emboldening Bond", attack: 0, dice: "1d4", afterRoll: false }]);
     const spent = (definition: CharacterDefinition, strike: Strike) =>
       featureStrike(definition, strike, () => 0).options.map(
         ({ oncePerTurn }) => oncePerTurn ?? false,
@@ -203,7 +214,12 @@ describe("featureStrike, outside the SRD", () => {
     expect(spent(levelsOf("Barbarian", "PHB", 6, "Path of Wild Magic", "TCE"), GREATSWORD)).toEqual(
       [false],
     );
-    expect(spent(levelsOf("Cleric", "PHB", 1, "Peace Domain", "TCE"), LONGBOW)).toEqual([true]);
+    expect(
+      spent(
+        running(levelsOf("Cleric", "PHB", 1, "Peace Domain", "TCE"), "Emboldening Bond"),
+        LONGBOW,
+      ),
+    ).toEqual([true]);
   });
 
   it("offers a die after the roll for Favored by the Gods, Homing Strikes and Precision Attack, scaled by the class's levels", () => {
@@ -224,7 +240,10 @@ describe("featureStrike, outside the SRD", () => {
   });
 
   it("offers Invincible Conqueror's critical range on melee weapons and the unarmed strike", () => {
-    const conqueror = levelsOf("Paladin", "PHB", 20, "Oath of Conquest", "XGE");
+    const conqueror = running(
+      levelsOf("Paladin", "PHB", 20, "Oath of Conquest", "XGE"),
+      "Invincible Conqueror",
+    );
     expect(featureStrike(conqueror, RAPIER, () => 0).critical).toBeUndefined();
     const range = [{ source: "Invincible Conqueror", attack: 0, damage: 0, critical: 19 }];
     expect(offered(conqueror, RAPIER)).toEqual(range);
@@ -363,9 +382,12 @@ describe("featureDamage", () => {
     expect(sources(levelsOf("Warlock", "PHB", 5, "The Genie", "TCE"), UNARMED)).toEqual([
       { source: "Genie's Wrath", dice: null, bonus: 3 },
     ]);
-    expect(sources(levelsOf("Warlock", "PHB", 1, "The Hexblade", "XGE"), RAPIER)).toEqual([
-      { source: "Hexblade's Curse", dice: null, bonus: 3 },
-    ]);
+    expect(
+      sources(
+        running(levelsOf("Warlock", "PHB", 1, "The Hexblade", "XGE"), "Hexblade's Curse"),
+        RAPIER,
+      ),
+    ).toEqual([{ source: "Hexblade's Curse", dice: null, bonus: 3 }]);
   });
 
   it("adds Hand of Harm's Martial Arts die and Wisdom to the unarmed strike alone", () => {
@@ -378,7 +400,7 @@ describe("featureDamage", () => {
   });
 
   it("offers Kensei's Shot on ranged weapons alone", () => {
-    const kensei = levelsOf("Monk", "PHB", 3, "Way of the Kensei", "XGE");
+    const kensei = running(levelsOf("Monk", "PHB", 3, "Way of the Kensei", "XGE"), "Kensei's Shot");
     expect(sources(kensei, LONGBOW)).toEqual([{ source: "Kensei's Shot", dice: "1d4", bonus: 0 }]);
     expect(sources(kensei, RAPIER)).toEqual([]);
   });
@@ -400,10 +422,11 @@ describe("featureDamage", () => {
   it("offers Favored Foe only where the table uses optional class features", () => {
     const ranger = levelsOf("Ranger", "PHB", 6);
     expect(sources(ranger, LONGBOW)).toEqual([]);
-    const optional = { ...ranger, houseRules: { optionalClassFeatures: true } };
-    expect(sources(optional as CharacterDefinition, LONGBOW)).toEqual([
-      { source: "Favored Foe", dice: "1d6", bonus: 0 },
-    ]);
+    const optional = running(
+      { ...ranger, houseRules: { optionalClassFeatures: true } } as CharacterDefinition,
+      "Favored Foe",
+    );
+    expect(sources(optional, LONGBOW)).toEqual([{ source: "Favored Foe", dice: "1d6", bonus: 0 }]);
   });
 });
 

@@ -116,7 +116,11 @@ describe("featureTurn", () => {
 
     it("names Astral Barrage's three attacks and its condition, not counting them", () => {
       const astral = { name: "Way of the Astral Self", source: "TCE" };
-      const monk = (count: number) => featureTurn(subclassed("Monk", astral, count), false);
+      const monk = (count: number) =>
+        featureTurn(
+          subclassed("Monk", astral, count, { started: new Set(["Awakened Astral Self"]) }),
+          false,
+        );
       expect(monk(17)).toMatchObject({
         attacks: 2,
         conditionalAttacks: [
