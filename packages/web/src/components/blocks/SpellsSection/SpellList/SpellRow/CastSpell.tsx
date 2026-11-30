@@ -30,7 +30,8 @@ import { TOGGLE_PILL } from "../../../../../lib/chipStyles.ts";
 import { editInventoryEntry, type InventoryEntry } from "../../../../../lib/editInventoryEntry.ts";
 import { consumedComponent } from "../../../../../lib/spellFacts.ts";
 import { Announcer } from "../../../../Announcer.tsx";
-import { CastDialog, signed } from "./CastDialog.tsx";
+import { signed } from "../../../signed.ts";
+import { CastDialog } from "./CastDialog.tsx";
 
 type Choice = Omit<Parameters<typeof spellCast>[2], "spell"> & {
   roll: boolean;

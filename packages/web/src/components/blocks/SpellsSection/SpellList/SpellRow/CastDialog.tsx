@@ -3,6 +3,7 @@ import { useId, useState } from "react";
 import { levelLabel } from "../../../../../lib/spellLevel.ts";
 import { Modal } from "../../../../Modal.tsx";
 import { ModalEntry } from "../../../../ModalEntry.tsx";
+import { signed } from "../../../signed.ts";
 
 const PRIMARY =
   "min-h-11 rounded-control bg-accent px-3.5 font-semibold text-row text-white hover:bg-accent-hover aria-disabled:cursor-not-allowed aria-disabled:bg-subtle aria-disabled:text-muted";
@@ -22,8 +23,6 @@ type CastChoice = {
 };
 
 const NO_ENTRY = "none";
-
-export const signed = (bonus: number) => (bonus < 0 ? `${bonus}` : `+${bonus}`);
 
 const optionKey = (option: SpellCastOption) =>
   `${option.via}:${option.level}${option.use && option.via !== "use" ? ":use" : ""}`;
