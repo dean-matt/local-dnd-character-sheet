@@ -4326,7 +4326,7 @@ const TASHAS_CAULDRON: FeatureMechanics[] = [
   tceOptional("Fighting Initiate"),
   tceOptional("Gunner", grants({ weapons: ["firearms"] })),
   tceOptional("Metamagic Adept"),
-  tceOptional("Poisoner", grants({ tools: ["poisoner's kit"] })),
+  tceOptional("Poisoner", [...grants({ tools: ["poisoner's kit"] }), { kind: "dc", fixed: 14 }]),
   tceOptional("Skill Expert", [skillsOf(1), ...expertiseIn(1)]),
   tceOptional("Slasher"),
   // Optional features: maneuvers, infusions and metamagic

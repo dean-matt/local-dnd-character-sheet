@@ -106,4 +106,20 @@ describe("featureDcs", () => {
     expect(dcsOf(of("wis"), "Telekinetic")).toMatchObject([{ saveDc: dc(15) }]);
     expect(dcsOf(of("cha"), "Telekinetic")).toMatchObject([{ saveDc: dc(13) }]);
   });
+
+  it("sets the DC a feat prints, whatever the abilities", () => {
+    const poisoner: CharacterDefinition = {
+      ...definition,
+      feats: [{ ref: { name: "Poisoner", source: "TCE" } }],
+      optionalFeatures: [],
+      levels: [{ class: { name: "Fighter", source: "PHB" } }],
+    };
+    expect(dcsOf(poisoner, "Poisoner")).toEqual([
+      {
+        feature: { name: "Poisoner", source: "TCE" },
+        label: "Poisoner",
+        saveDc: { computed: 14, manual: null, terms: [{ label: "Printed DC", value: 14 }] },
+      },
+    ]);
+  });
 });
