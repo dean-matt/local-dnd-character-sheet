@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CharacterDefinition } from "./definition.ts";
+import { FEATURE_MECHANICS } from "./featureMechanicRecords.ts";
 import { classFeatureGrantor, featureSpellPicks } from "./featureSpellPicks.ts";
 import { tableCountedPicks } from "./heldFeatures.ts";
 import { definition } from "./test/vex.ts";
@@ -52,6 +53,15 @@ describe("featureSpellPicks", () => {
     expect(
       featureSpellPicks(holding({ levels: levels(BARD, 6) })).map(({ feature }) => feature.name),
     ).not.toContain("Additional Magical Secrets");
+  });
+});
+
+describe("Arcane Archer Lore", () => {
+  it("records the spells its cantrip blocks grant", () => {
+    const lore = FEATURE_MECHANICS.find(
+      ({ ref }) => ref.name === "Arcane Archer Lore" && ref.source === "XGE",
+    );
+    expect(lore?.mechanics).toContainEqual({ kind: "spells" });
   });
 });
 
