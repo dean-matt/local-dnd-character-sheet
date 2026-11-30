@@ -221,6 +221,21 @@ export const featureSpellPickOffers = (
 };
 
 /**
+ * How many spells `cls`'s table counts among its spells known by class level `level` that its
+ * features have the player pick, such as a Bard's Magical Secrets, which the ordinary picks
+ * leave out.
+ */
+export const tableCountedPicks = (cls: ContentRef, level: number): number =>
+  FEATURE_MECHANICS.reduce((total, entry) => {
+    const { ref } = entry;
+    if (!("className" in ref) || ref.subclass || ref.level > level) return total;
+    if (ref.className !== cls.name || ref.classSource !== cls.source) return total;
+    return (
+      total + spellPicks(entry).reduce((sum, pick) => sum + (pick.counted ? pick.count : 0), 0)
+    );
+  }, 0);
+
+/**
  * What a feat or optional feature records of the spells it grants: how their cast is limited,
  * and the one count of uses it keeps itself where that count is fixed, which a cast of its one
  * spell then spends.

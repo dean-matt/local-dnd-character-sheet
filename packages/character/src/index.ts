@@ -156,6 +156,7 @@ export {
   learnedSpells,
   raceSpellCasts,
   spellGrantRecord,
+  tableCountedPicks,
 } from "./heldFeatures.ts";
 export {
   atHitPointMaximum,

@@ -38,6 +38,11 @@ describe("casterFacts", () => {
     expect(casterFacts([fighter, knight])).toMatchObject({ cantrips: 2, spells: 3, maxLevel: 1 });
   });
 
+  it("takes the spells a feature picks that the table counts off a knower's spells", () => {
+    const bard = table({ cantrips_known: "4", spells_known: "14" }, [4, 3, 3, 3, 2]);
+    expect(casterFacts([bard], undefined, 2)).toMatchObject({ spells: 12, prepares: false });
+  });
+
   it("finds no caster where the level grants neither a cantrip nor a slot", () => {
     expect(casterFacts([table({})], { rule: "half-level", modifier: 3, level: 1 })).toBeUndefined();
   });

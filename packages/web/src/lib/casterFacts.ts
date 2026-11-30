@@ -35,11 +35,13 @@ function resource(tables: readonly Table[], key: string): number | undefined {
  * What the class's and subclass's tables say the class casts, or `undefined` for a class
  * with neither a cantrip nor a slot at its level, as a 2014 paladin at 1st. A printed
  * Prepared Spells column, every 2024 caster's, makes it a preparer; else a 2014 class's
- * `preparation` formula does; else it knows its spells.
+ * `preparation` formula does; else it knows its spells, less the `counted` the table holds
+ * that a feature picks, as a Bard's Magical Secrets.
  */
 export function casterFacts(
   tables: readonly Table[],
   preparation?: { rule: PreparationRule; modifier: number; level: number },
+  counted = 0,
 ): CasterFacts | undefined {
   const slotLevels = tables.flatMap((table) =>
     table.spellSlots.filter((slot) => slot.slots > 0).map((slot) => slot.slotLevel),
@@ -54,7 +56,9 @@ export function casterFacts(
     const spells = preparedSpellCount(modifier, level, rule);
     return { cantrips, spells, prepares: true, maxLevel };
   }
-  return { cantrips, spells: resource(tables, "spells_known") ?? 0, prepares: false, maxLevel };
+  const known = resource(tables, "spells_known");
+  const spells = known === undefined ? 0 : Math.max(0, known - counted);
+  return { cantrips, spells, prepares: false, maxLevel };
 }
 
 /** The class level a pact caster's Mystic Arcanum first reaches past its slots. */

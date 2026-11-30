@@ -53,7 +53,7 @@ describe("a homebrew effect on a feature that picks spells", () => {
       .map(({ pick }) => pick);
 
   it("owes the picks the effect rules in place of the recorded ones", () => {
-    expect(secrets(bard.definition)).toEqual([{ count: 2, from: "any" }]);
+    expect(secrets(bard.definition)).toEqual([{ count: 2, from: "any", counted: true }]);
     expect(secrets(ruled)).toEqual([{ count: 3, from: "Bard" }]);
   });
 

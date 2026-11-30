@@ -8,6 +8,7 @@ import {
   abilityScore,
   type CharacterDefinition,
   type ContentRef,
+  tableCountedPicks,
 } from "@dnd/character";
 import { useWatch } from "react-hook-form";
 import { useClassGrants } from "../../hooks/useClassGrants.ts";
@@ -74,7 +75,15 @@ function useCatalogCaster(
       spells: states("spells_known", "prepared_spells"),
     },
     facts: ready
-      ? withSpellbook(casterFacts(tables, rule && { rule, modifier, level }), gains, level)
+      ? withSpellbook(
+          casterFacts(
+            tables,
+            rule && { rule, modifier, level },
+            cls && tableCountedPicks(cls, level),
+          ),
+          gains,
+          level,
+        )
       : undefined,
   };
 }

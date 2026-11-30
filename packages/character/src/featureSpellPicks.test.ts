@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { CharacterDefinition } from "./definition.ts";
 import { classFeatureGrantor, featureSpellPicks } from "./featureSpellPicks.ts";
+import { tableCountedPicks } from "./heldFeatures.ts";
 import { definition } from "./test/vex.ts";
 
 const BARD = { name: "Bard", source: "PHB" };
@@ -33,7 +34,7 @@ describe("featureSpellPicks", () => {
     );
 
     expect(rows.map(({ feature }) => feature.level)).toEqual([10, 14]);
-    expect(rows[0]?.picks).toEqual([{ count: 2, from: "any" }]);
+    expect(rows[0]?.picks).toEqual([{ count: 2, from: "any", counted: true }]);
   });
 
   it("offers a subclass feature only to the subclass", () => {
@@ -72,5 +73,17 @@ describe("classFeatureGrantor", () => {
       level: 6,
       subclass: { shortName: "Lore", source: "PHB" },
     });
+  });
+});
+
+describe("tableCountedPicks", () => {
+  it("counts the Magical Secrets a Bard's table holds among its spells known, level by level", () => {
+    const counted = (level: number) => tableCountedPicks(BARD, level);
+    expect([9, 10, 13, 14, 17, 18].map(counted)).toEqual([0, 2, 2, 4, 4, 6]);
+  });
+
+  it("leaves out a pick the table does not hold, and another class's", () => {
+    expect(tableCountedPicks(WARLOCK, 20)).toBe(0);
+    expect(tableCountedPicks({ name: "Bard", source: "XPHB" }, 20)).toBe(0);
   });
 });
