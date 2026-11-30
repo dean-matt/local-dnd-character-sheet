@@ -125,6 +125,29 @@ describe("a feature's save DC", () => {
     await waitFor(() => expect(row("Second Wind")).toHaveTextContent("Maneuver DC17"));
     expect(row("Fighting Style")).not.toHaveTextContent("DC");
   });
+
+  it("leaves out a label that is the feature's own name, and keeps the full accessible name", async () => {
+    const derived = derivedRecord();
+    renderFeatures(
+      {},
+      {
+        ...derived,
+        featureDcs: [
+          {
+            feature: { name: "Second Wind", source: "PHB" },
+            label: "Second Wind",
+            saveDc: { computed: 15, manual: null, terms: [{ label: "Base", value: 15 }] },
+          },
+        ],
+      },
+    );
+
+    await waitFor(() => expect(row("Second Wind")).toHaveTextContent("DC15"));
+    expect(row("Second Wind")).not.toHaveTextContent("Second Wind DC");
+    expect(
+      within(row("Second Wind")).getByRole("button", { name: /^Second Wind DC 15/ }),
+    ).toBeInTheDocument();
+  });
 });
 
 describe("FeatureUses", () => {

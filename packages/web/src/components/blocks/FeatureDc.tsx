@@ -3,7 +3,8 @@ import { DerivedValue } from "./DerivedValue.tsx";
 
 /**
  * The save DC a held feature sets, beside the feature's name, behind the terms it adds up
- * from. Nothing shows for a feature that sets none, or before the derived block loads.
+ * from. The label shows only when it differs from the feature's name, which sits beside it;
+ * the accessible name always carries it. Nothing shows for a feature that sets none, or before the derived block loads.
  */
 export function FeatureDc({
   character,
@@ -22,7 +23,7 @@ export function FeatureDc({
   if (!dc) return null;
   return (
     <span className="flex items-center gap-1 text-muted text-row">
-      {dc.label} DC
+      {dc.label === name ? "DC" : `${dc.label} DC`}
       <DerivedValue
         named
         name={`${dc.label} DC`}

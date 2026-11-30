@@ -208,6 +208,46 @@ describe("Actions", () => {
     expect(within(row as HTMLElement).getByText("14")).toBeInTheDocument();
   });
 
+  it("shows only DC when the save DC's label is the feature's own name", async () => {
+    stubFetchByUrl({
+      "/api/characters/1/features": {
+        groups: [
+          {
+            origin: "class",
+            name: "Monk",
+            features: [
+              {
+                resolved: true,
+                name: "Stunning Strike",
+                source: "PHB",
+                level: 5,
+                entries: ["Stun the target."],
+              },
+            ],
+          },
+        ],
+      },
+    });
+    const derived = derivedRecord();
+    const card = renderActions("classic", {
+      ...derived,
+      featureDcs: [
+        {
+          feature: { name: "Stunning Strike", source: "PHB" },
+          label: "Stunning Strike",
+          saveDc: { computed: 14, manual: null, terms: [{ label: "Base", value: 14 }] },
+        },
+      ],
+    });
+
+    const row = (await within(card).findByRole("button", { name: "Stunning Strike" })).closest(
+      "li",
+    ) as HTMLElement;
+    expect(row).toHaveTextContent(/^Stunning Strike\s*DC\s*14/);
+    expect(row).not.toHaveTextContent("Stunning Strike DC");
+    expect(within(row).getByRole("button", { name: /^Stunning Strike DC 14/ })).toBeInTheDocument();
+  });
+
   describe("Use", () => {
     const SECOND_WIND = {
       resolved: true,
