@@ -1,6 +1,7 @@
 import { tmpdir } from "node:os";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { insertCharacter } from "../db/queries/characters.ts";
+import { insertHomebrewRace } from "../db/queries/homebrew.ts";
 import { openTestDatabases } from "../db/testDatabases.ts";
 import { charactersRoutes } from "./characters.ts";
 import { homebrewRacesRoutes } from "./homebrew-races.ts";
@@ -74,6 +75,28 @@ describe("homebrewRacesRoutes", () => {
       expect((await put(twice)).status).toBe(400);
       const read = await (await routes.request(`/homebrew/races/${created.id}`)).json();
       expect(read.json.entries[1].mechanics).toEqual(mechanics);
+    });
+
+    it("reads a stored race whose trait holds an unreadable mechanics list, refuses its save, and takes it once the list is removed", async () => {
+      const node = { type: "entries", name: "Fleet", entries: ["Run."] };
+      insertHomebrewRace(
+        opened.homebrewDb,
+        "stored",
+        duskling({ entries: [{ ...node, mechanics: [{ kind: "levitate" }] }] }) as never,
+      );
+      const put = (body: unknown) =>
+        routes.request("/homebrew/races/stored", { ...json(body), method: "PUT" });
+
+      const read = await routes.request("/homebrew/races/stored");
+      expect(read.status).toBe(200);
+      expect((await read.json()).json.entries[0].mechanics).toEqual([{ kind: "levitate" }]);
+
+      const refused = await put(
+        duskling({ entries: [{ ...node, mechanics: [{ kind: "levitate" }] }] }),
+      );
+      expect(refused.status).toBe(400);
+      expect(await refused.text()).toContain("mechanics");
+      expect((await put(duskling({ entries: [node] }))).status).toBe(200);
     });
 
     it("reads a race it just created", async () => {
