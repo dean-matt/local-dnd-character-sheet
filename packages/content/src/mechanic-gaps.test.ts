@@ -38,6 +38,7 @@ const zero: Counts = {
   roll: 0,
   attack: 0,
   extraDamage: 0,
+  damageDice: 0,
   spellDamage: 0,
   martialArts: 0,
   pool: 0,

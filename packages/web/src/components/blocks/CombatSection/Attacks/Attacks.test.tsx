@@ -787,6 +787,109 @@ describe("Attacks", () => {
       expect(posts[0]).toMatchObject({ dice: [{ value: 8 }, { value: 1 }] });
     });
 
+    it("rerolls a low damage die once and logs both dice where a feature rerolls", async () => {
+      vi.spyOn(Math, "random").mockReturnValueOnce(0).mockReturnValue(0.9);
+      const withStyle = attack(0, 5);
+      const { posts } = renderRolling({
+        ...derivedRecord(),
+        attacks: [
+          {
+            ...withStyle,
+            damage: {
+              ...(withStyle.damage as NonNullable<typeof withStyle.damage>),
+              lowDice: { source: "Great Weapon Fighting", atMost: 2 },
+            },
+          },
+        ],
+      });
+      fireEvent.click(await screen.findByRole("button", { name: /Roll Longsword damage/ }));
+
+      await waitFor(() => expect(posts).toHaveLength(1));
+      expect(posts[0]).toMatchObject({
+        dice: [
+          { value: 1, kept: false },
+          { value: 8, kept: true },
+        ],
+        total: 7,
+      });
+      expect(posts[0]).not.toHaveProperty("lowDice");
+    });
+
+    it("counts a low damage die as the raised number and logs the die as rolled", async () => {
+      vi.spyOn(Math, "random").mockReturnValue(0);
+      const withStyle = attack(0, 5);
+      const { posts } = renderRolling({
+        ...derivedRecord(),
+        attacks: [
+          {
+            ...withStyle,
+            damage: {
+              ...(withStyle.damage as NonNullable<typeof withStyle.damage>),
+              lowDice: { source: "Great Weapon Fighting", atMost: 2, as: 3 },
+            },
+          },
+        ],
+      });
+      fireEvent.click(await screen.findByRole("button", { name: /Roll Longsword damage/ }));
+
+      await waitFor(() => expect(posts).toHaveLength(1));
+      expect(posts[0]).toMatchObject({ dice: [{ value: 1, kept: true, counts: 3 }], total: 2 });
+    });
+
+    const styled = (lowDice: { source: string; atMost: number; as?: number }) => {
+      const base = attack(0, 5);
+      return {
+        ...base,
+        damage: { ...(base.damage as NonNullable<typeof base.damage>), lowDice },
+        featureDamage: [sneakAttack],
+      };
+    };
+
+    it("rerolls the weapon's low die and not an extra damage die rolled with it", async () => {
+      vi.spyOn(Math, "random").mockReturnValueOnce(0).mockReturnValueOnce(0.9).mockReturnValue(0);
+      const { posts } = renderRolling({
+        ...derivedRecord(),
+        attacks: [styled({ source: "Great Weapon Fighting", atMost: 2 })],
+      });
+      fireEvent.click(
+        await longsword().findByRole("checkbox", { name: "Sneak Attack +3d6, with advantage" }),
+      );
+      fireEvent.click(screen.getByRole("button", { name: /Roll Longsword damage/ }));
+
+      await waitFor(() => expect(posts).toHaveLength(1));
+      const dice = (posts[0]?.dice ?? []) as { faces: number; value: number; kept: boolean }[];
+      expect(dice.filter(({ faces }) => faces === 8)).toMatchObject([
+        { value: 1, kept: false },
+        { value: 8, kept: true },
+      ]);
+      expect(dice.filter(({ faces }) => faces === 6)).toMatchObject([
+        { value: 1, kept: true },
+        { value: 1, kept: true },
+        { value: 1, kept: true },
+      ]);
+    });
+
+    it("raises the weapon's low dice on a critical hit and not an extra damage die", async () => {
+      vi.spyOn(Math, "random").mockReturnValue(0);
+      const { posts } = renderRolling({
+        ...derivedRecord(),
+        attacks: [styled({ source: "Great Weapon Fighting", atMost: 2, as: 3 })],
+      });
+      fireEvent.click(
+        await longsword().findByRole("checkbox", { name: "Sneak Attack +3d6, with advantage" }),
+      );
+      fireEvent.click(longsword().getByRole("checkbox", { name: "Critical hit" }));
+      fireEvent.click(screen.getByRole("button", { name: /Roll Longsword damage/ }));
+
+      await waitFor(() => expect(posts).toHaveLength(1));
+      const dice = (posts[0]?.dice ?? []) as { faces: number; counts?: number }[];
+      expect(dice.filter(({ faces }) => faces === 8).map(({ counts }) => counts)).toEqual([3, 3]);
+      expect(
+        dice.filter(({ faces }) => faces === 6).every(({ counts }) => counts === undefined),
+      ).toBe(true);
+      expect(posts[0]).toMatchObject({ total: 3 + 3 + 6 - 1 });
+    });
+
     describe("flanking", () => {
       it("offers none as printed", async () => {
         renderRolling({ ...derivedRecord(), attacks: [attack(0, 5)] });

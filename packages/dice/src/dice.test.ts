@@ -329,6 +329,60 @@ describe("rollDice", () => {
   });
 });
 
+describe("rollDice lowDice", () => {
+  it("rerolls each die showing the threshold or less once, keeping the new die even when it is low", () => {
+    const roll = rollDice("2d6+3", { lowDice: { atMost: 2 }, random: loaded(6, 1, 5, 2) });
+    expect(values(roll)).toEqual([1, 2, 5]);
+    expect(roll.dice.map((die) => die.kept)).toEqual([false, true, true]);
+    expect(roll.total).toBe(2 + 5 + 3);
+  });
+
+  it("rerolls the dice of a critical's second copy too, and a high die not at all", () => {
+    const roll = rollDice("1d8", {
+      critical: true,
+      lowDice: { atMost: 2 },
+      random: loaded(8, 6, 2, 7),
+    });
+    expect(values(roll)).toEqual([6, 2, 7]);
+    expect(roll.total).toBe(13);
+  });
+
+  it("leaves the dice of a later term as rolled, rerolled or raised", () => {
+    const rerolled = rollDice("1d8+1d6+2", {
+      lowDice: { atMost: 2 },
+      random: loadedMixed([8, 1], [8, 7], [6, 1]),
+    });
+    expect(values(rerolled)).toEqual([1, 7, 1]);
+    expect(rerolled.dice.map((die) => die.kept)).toEqual([false, true, true]);
+    expect(rerolled.total).toBe(7 + 1 + 2);
+
+    const raised = rollDice("1d8+1d6", {
+      lowDice: { atMost: 2, as: 3 },
+      random: loadedMixed([8, 1], [6, 1]),
+    });
+    expect(raised.dice.map((die) => die.counts)).toEqual([3, undefined]);
+    expect(raised.total).toBe(3 + 1);
+  });
+
+  it("treats both copies of the first term on a critical and not a later one", () => {
+    const roll = rollDice("1d8+1d6", {
+      critical: true,
+      lowDice: { atMost: 2, as: 3 },
+      random: loadedMixed([8, 1], [8, 1], [6, 1], [6, 1]),
+    });
+    expect(roll.dice.map((die) => die.counts)).toEqual([3, 3, undefined, undefined]);
+    expect(roll.total).toBe(3 + 1 + 3 + 1);
+  });
+
+  it("counts a low die as the raised number and keeps the value rolled", () => {
+    const roll = rollDice("2d6+1", { lowDice: { atMost: 2, as: 3 }, random: loaded(6, 1, 4) });
+    expect(values(roll)).toEqual([1, 4]);
+    expect(roll.dice[0]?.counts).toBe(3);
+    expect(roll.dice[1]?.counts).toBeUndefined();
+    expect(roll.total).toBe(3 + 4 + 1);
+  });
+});
+
 describe("rollDice d20 options", () => {
   it("rolls a third die on Elven Accuracy and keeps only the highest", () => {
     const roll = rollDice("1d20+5", {

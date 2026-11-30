@@ -17,7 +17,7 @@ function naturalOutcome(rolled: Roll, type: RollRecord["type"], on: boolean) {
 
 /**
  * Rolls `notation`, records it under `named` in the character's roll log and hands the
- * recorded entry to the layout. A `mode` in `named` rolls in it and is recorded with the dice, the discarded one included. A `critical` one doubles the dice and not the modifier, as a critical hit does, or counts one set at its maximum where the character's house rule says so. `settled` hears the roll, whether it was recorded and the automatic outcome a natural 20 or 1 gave a check or save under the house rule, which the log's label names too; a
+ * recorded entry to the layout. A `mode` in `named` rolls in it and is recorded with the dice, the discarded one included. A `lowDice` one rerolls or raises its low dice, as Great Weapon Fighting does. A `critical` one doubles the dice and not the modifier, as a critical hit does, or counts one set at its maximum where the character's house rule says so. `settled` hears the roll, whether it was recorded and the automatic outcome a natural 20 or 1 gave a check or save under the house rule, which the log's label names too; a
  * notation that does not parse rolls nothing and returns the parser's error.
  */
 export function useRollAndRecord(characterId: string) {
@@ -27,8 +27,12 @@ export function useRollAndRecord(characterId: string) {
 
   function roll(
     notation: string,
-    named: Pick<RollRecord, "label" | "type" | "origin" | "mode" | "terms"> & {
+    {
+      lowDice,
+      ...named
+    }: Pick<RollRecord, "label" | "type" | "origin" | "mode" | "terms"> & {
       critical?: boolean;
+      lowDice?: { atMost: number; as?: number };
     },
     settled?: (rolled: Roll, logged: boolean, outcome?: string) => void,
   ): Error | undefined {
@@ -39,6 +43,7 @@ export function useRollAndRecord(characterId: string) {
       rolled = rollDice(notation, {
         mode: named.mode,
         critical: named.critical,
+        lowDice,
         maximumCritical:
           definition !== undefined && houseRule(definition, "criticalHit") === "maximum",
       });

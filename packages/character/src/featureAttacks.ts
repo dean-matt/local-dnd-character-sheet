@@ -22,6 +22,8 @@ export type Strike = {
   proficient: boolean;
   /** A melee weapon held in one hand with no other weapon equipped. */
   alone: boolean;
+  /** A melee weapon wielded in two hands: the two-handed property, or a versatile grip. */
+  twoHanded?: boolean;
 };
 
 export type FeatureStrike = {
@@ -30,7 +32,11 @@ export type FeatureStrike = {
   /** The lowest threshold a feature gives, absent where none lowers it. */
   critical?: { label: string; value: number };
   options: CharacterDerived["attacks"][number]["options"];
+  /** How a held feature cheats the weapon's low damage dice, absent where none does. */
+  lowDice?: LowDice;
 };
+
+type LowDice = { source: string; atMost: number; as?: number };
 
 function fits(
   { weapons, unarmed, proficient }: AttackMechanic,
@@ -135,6 +141,10 @@ export function featureStrike(
   for (const { held, mechanic } of attackMechanics(definition))
     if (!mechanic.advantage && fits(mechanic, strike))
       addMechanic(result, held, mechanic, modifier);
+  if (strike.twoHanded)
+    for (const held of heldFeatures(definition))
+      for (const { atMost, as } of mechanicsOfKind(held.entry, "damageDice"))
+        result.lowDice = { source: held.ref.name, atMost, ...(as && { as }) };
   return result;
 }
 

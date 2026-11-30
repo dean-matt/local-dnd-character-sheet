@@ -321,6 +321,21 @@ const attackMechanicSchema = z
     error: "the unarmed strike is added back to a narrowed set of weapons",
   });
 
+/**
+ * A feature that cheats the low end of the damage dice of a melee weapon wielded in two
+ * hands, the two-handed property or a versatile grip, on the weapon's own dice only: each die showing `atMost` or less is
+ * rerolled once, or, with `as`, counts as that number.
+ */
+const damageDiceMechanicSchema = z
+  .strictObject({
+    kind: z.literal("damageDice"),
+    atMost: z.int().min(1),
+    as: z.int().optional(),
+  })
+  .refine(({ atMost, as }) => as === undefined || as > atMost, {
+    error: "a die counts as a number above the ones it replaces",
+  });
+
 const flatSchema = z.union([abilitySchema, z.enum(["proficiency", "halfLevel"])]);
 
 /**
@@ -774,6 +789,7 @@ const mechanicSchema = z.union([
   spellDamageMechanicSchema,
   martialArtsMechanicSchema,
   attackMechanicSchema,
+  damageDiceMechanicSchema,
   rollMechanicSchema,
   speedMechanicSchema,
   defenseMechanicSchema,

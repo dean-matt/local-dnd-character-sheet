@@ -55,6 +55,7 @@ const GREATSWORD: Strike = {
   weapon: { kind: "melee", properties: ["H", "2H"] },
   proficient: true,
   alone: false,
+  twoHanded: true,
 };
 const UNARMED: Strike = { proficient: true, alone: false };
 const DAGGER: Strike = {
@@ -124,6 +125,30 @@ describe("featureStrike", () => {
     );
     expect(featureStrike(withFeat("Great Weapon Master"), RAPIER, () => 0).options).toEqual([]);
     expect(featureStrike(withFeat("Great Weapon Master"), LONGBOW, () => 0).options).toEqual([]);
+  });
+});
+
+describe("featureStrike, Great Weapon Fighting", () => {
+  const fighter = (source: string) =>
+    character({
+      optionalFeatures: [{ featureType: "FS:F", ref: { name: "Great Weapon Fighting", source } }],
+    } as Partial<CharacterDefinition>);
+
+  it("rerolls a 1 or 2 in the 2014 style and counts it as a 3 in the 2024 style, on a weapon in two hands", () => {
+    expect(featureStrike(fighter("PHB"), GREATSWORD, () => 0).lowDice).toEqual({
+      source: "Great Weapon Fighting",
+      atMost: 2,
+    });
+    expect(featureStrike(fighter("XPHB"), GREATSWORD, () => 0).lowDice).toEqual({
+      source: "Great Weapon Fighting",
+      atMost: 2,
+      as: 3,
+    });
+  });
+
+  it("leaves a one-handed, ranged or unarmed strike alone", () => {
+    for (const strike of [RAPIER, LONGBOW, UNARMED])
+      expect(featureStrike(fighter("PHB"), strike, () => 0).lowDice).toBeUndefined();
   });
 });
 

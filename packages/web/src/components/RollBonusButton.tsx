@@ -41,6 +41,7 @@ export function RollBonusButton({
   beforeRoll,
   critAt,
   critical,
+  lowDice,
   onRolled,
 }: Pick<RollRecord, "label" | "type" | "origin" | "mode" | "terms"> & {
   bonus: number;
@@ -51,6 +52,8 @@ export function RollBonusButton({
   inspiration?: number;
   critAt?: number;
   critical?: boolean;
+  /** Rerolls each die showing `atMost` or less once, or counts it as `as`. */
+  lowDice?: { atMost: number; as?: number };
   onRolled?: (hit: boolean, logged: boolean, rolled: ReturnType<typeof rollDice>) => void;
   beforeRoll?: () => Promise<boolean>;
 }) {
@@ -76,7 +79,7 @@ export function RollBonusButton({
           if (beforeRoll && !(await beforeRoll())) return;
           roll(
             notation,
-            { label, type, origin, mode, terms, critical },
+            { label, type, origin, mode, terms, critical, lowDice },
             (rolled, logged, outcome) => {
               const kept = rolled.dice.find((die) => die.kept)?.value ?? 0;
               const hit = critAt !== undefined && kept >= critAt;

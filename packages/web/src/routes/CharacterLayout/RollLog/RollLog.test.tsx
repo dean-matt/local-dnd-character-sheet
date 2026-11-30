@@ -65,6 +65,26 @@ describe("RollLog's row", () => {
     expect(row?.querySelector('[title="d20, discarded"]')).toHaveClass("line-through");
   });
 
+  it("shows what a raised die counts as, and a rerolled die struck through, for a damage roll", async () => {
+    const [row] = await listed([
+      {
+        ...roll(1, "1", "Vex"),
+        type: "damage",
+        notation: "2d6+3",
+        total: 10,
+        modifier: 3,
+        dice: [
+          { faces: 6, value: 1, kept: true, sign: 1, counts: 3 },
+          { faces: 6, value: 2, kept: false, sign: 1 },
+          { faces: 6, value: 4, kept: true, sign: 1 },
+        ],
+      },
+    ]);
+    expect(row).toHaveTextContent("1→3 counts as 32 discarded4");
+    expect(row?.querySelector('[title="d6, counts as 3"]')).not.toHaveClass("line-through");
+    expect(row?.querySelector('[title="d6, discarded"]')).toHaveClass("line-through");
+  });
+
   it("lists a modifier's terms, so a total with a flanking bonus can be checked", async () => {
     const [row] = await listed([
       {

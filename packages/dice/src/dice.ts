@@ -18,6 +18,8 @@ type RolledDie = {
    * a log add the dice up and reach the same `total`.
    */
   sign: 1 | -1;
+  /** What the die counts as where `lowDice` raised it; absent where it counts as `value`. */
+  counts?: number;
 };
 
 type Roll = {
@@ -72,6 +74,13 @@ type RollOptions = {
    * is rolled, as a table that maxes the dice and adds a roll plays a critical hit.
    */
   maximumCritical?: boolean;
+  /**
+   * A feature that cheats the low end of a damage die, applied to the notation's first term
+   * alone, a critical's second copy of it included, so the dice a later term adds are left as
+   * rolled. Each kept die showing `atMost` or less is rerolled once with the new die kept, or, given `as`, counts as that number while its
+   * `value` stays as rolled.
+   */
+  lowDice?: { atMost: number; as?: number };
   /** Returns a float in [0, 1), like `Math.random`. Injected so tests are deterministic. */
   random?: () => number;
 };
@@ -321,6 +330,19 @@ function rollPool(
   return rolled;
 }
 
+function cheatLow(
+  pool: RolledDie[],
+  { atMost, as }: NonNullable<RollOptions["lowDice"]>,
+  random: () => number,
+): RolledDie[] {
+  return pool.flatMap((die) => {
+    if (!die.kept || die.value > atMost) return [die];
+    if (as !== undefined) return [{ ...die, counts: as }];
+    const again = { ...die, value: Math.floor(random() * die.faces) + 1 };
+    return [{ ...die, kept: false }, again];
+  });
+}
+
 function rollCopy(
   term: DiceTerm,
   maximum: boolean,
@@ -355,6 +377,7 @@ export function rollDice(notation: string, options: RollOptions = {}): Roll {
     mode = "normal",
     critical = false,
     maximumCritical = false,
+    lowDice,
     d20,
     random = Math.random,
   } = options;
@@ -378,19 +401,21 @@ export function rollDice(notation: string, options: RollOptions = {}): Roll {
   checkPooled(pooled * repeats, notation);
 
   const dice = terms.flatMap((term, position) =>
-    Array.from({ length: repeats }, (_, repeat) =>
-      rollCopy(
+    Array.from({ length: repeats }, (_, repeat) => {
+      const pool = rollCopy(
         term,
         repeat === 0 && critical && maximumCritical,
         position === 0 ? mode : "normal",
         d20,
         random,
-      ),
-    ).flat(),
+      );
+      return lowDice && position === 0 ? cheatLow(pool, lowDice, random) : pool;
+    }).flat(),
   );
 
   const total =
-    dice.reduce((sum, die) => sum + (die.kept ? die.sign * die.value : 0), 0) + modifier;
+    dice.reduce((sum, die) => sum + (die.kept ? die.sign * (die.counts ?? die.value) : 0), 0) +
+    modifier;
   return {
     total,
     dice,

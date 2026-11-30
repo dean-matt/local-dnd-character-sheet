@@ -299,6 +299,14 @@ const attackSchema = z.strictObject({
       dice: z.string().min(1),
       type: z.string().min(1).nullable(),
       modifier: derivedSchema(z.int()),
+      /** How a held feature cheats the damage dice that roll low, absent where none does. */
+      lowDice: z
+        .strictObject({
+          source: z.string().min(1),
+          atMost: z.int().min(1),
+          as: z.int().optional(),
+        })
+        .optional(),
     })
     .nullable(),
   /** The trades held features offer on this attack, in the order the features are held. */

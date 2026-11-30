@@ -5736,9 +5736,14 @@ const RECORDS: FeatureMechanics[] = [
   subclassFeature(fighter24, ["Champion", "XPHB"], ["Improved Critical", "XPHB"], 3, critical(19)),
   subclassFeature(fighter24, ["Champion", "XPHB"], ["Superior Critical", "XPHB"], 15, critical(18)),
   ...ATTACK_CHANGES,
-  // A die rerolled or raised after it lands is not a number the damage roll's notation holds.
-  narrative({ name: "Great Weapon Fighting", source: "PHB" }),
-  narrative({ name: "Great Weapon Fighting", source: "XPHB" }),
+  {
+    ref: { name: "Great Weapon Fighting", source: "PHB" },
+    mechanics: [{ kind: "damageDice", atMost: 2 }],
+  },
+  {
+    ref: { name: "Great Weapon Fighting", source: "XPHB" },
+    mechanics: [{ kind: "damageDice", atMost: 2, as: 3 }],
+  },
   // A reroll changes no modifier on the roll it repeats; only the 2024 Indomitable adds one.
   classFeature(fighter, ["Indomitable", "PHB"], 9, [INDOMITABLE_USES]),
   // The level 9 row counts the uses each repeat of the feature adds.

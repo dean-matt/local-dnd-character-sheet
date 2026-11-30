@@ -9,6 +9,8 @@ const rolledDieSchema = z.strictObject({
   value: z.int(),
   kept: z.boolean(),
   sign: z.union([z.literal(1), z.literal(-1)]),
+  /** What a die raised past its roll counts as; absent where it counts as `value`. */
+  counts: z.int().optional(),
 });
 
 /**

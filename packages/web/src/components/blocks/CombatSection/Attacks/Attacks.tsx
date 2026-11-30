@@ -64,6 +64,10 @@ const NONE = (
 
 type Attack = CharacterDerived["attacks"][number];
 
+/** The features a damage roll names, the one that cheats its low dice among them. */
+const withLowDice = <T extends { source: string }>(sources: T[], lowDice?: { source: string }) =>
+  lowDice ? [...sources, lowDice] : sources;
+
 /** Beside the damage only where an item lowers the number a critical hit needs, so the usual 20 adds nothing. */
 function critRange({ critThreshold }: Pick<Attack, "critThreshold">) {
   const lowest = derivedValue(critThreshold);
@@ -515,12 +519,18 @@ export function Attacks({
         rollDamage={
           damage && (
             <RollBonusButton
-              label={`${name} damage${struck.map(({ dice, type }) => ` and ${dice} ${type}`).join("")}${[...taken, ...added.taken].map(({ source }) => ` with ${source}`).join("")}`}
+              label={`${name} damage${struck.map(({ dice, type }) => ` and ${dice} ${type}`).join("")}${withLowDice(
+                [...taken, ...added.taken],
+                damage.lowDice,
+              )
+                .map(({ source }) => ` with ${source}`)
+                .join("")}`}
               type="damage"
               origin={name}
               dice={`${damage.dice}${struck.map(({ dice }) => `+${dice}`).join("")}${added.dice}`}
               bonus={addUp(taken, "damage", derivedValue(damage.modifier)) + added.bonus}
               critical={crit[rowKey] ?? false}
+              lowDice={damage.lowDice}
               beforeRoll={spend}
               onRolled={(_hit, logged) => {
                 setCritical(rowKey, false);
