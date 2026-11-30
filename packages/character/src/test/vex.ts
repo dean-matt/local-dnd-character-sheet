@@ -47,6 +47,7 @@ export const derivedInput = (traits: object = {}) => ({
   savingThrows: noSavingThrows,
   concentrationSave: null,
   spellDamageBonus: null,
+  spellModifiers: [],
   skills: [],
   armorClass: { computed: 10 },
   initiative: { computed: 0 },

@@ -27,6 +27,8 @@ type Kind = Mechanic["kind"] | "poolCost" | "triggered";
  * `uses` counts only a feature whose count the build read none of and no class pool holds.
  * `active` looks for a duration on the character's own benefit, so an effect the feature lays
  * on another creature is not one.
+ * `spellDamage` looks for a bonus added to a spell's damage or healing roll, in a 2014
+ * (`classic`) feature, since the 2024 ones wait on their own records.
  * `convert`, `slotRecovery` and `regain` count only a 2014 (`classic`) feature, since the 2024 ones wait on their own records.
  * `triggered` looks for an effect that waits on rolling initiative or on reducing or killing a creature, in a 2014 (`classic`) feature, since the 2024 ones wait on their own records.
  * `dc` looks for a save DC the text states from the character, so a fixed one is not one, in a
@@ -56,6 +58,8 @@ const KIND_PATTERNS: Record<Kind, RegExp> = {
     /\bbonus to (?:\w+ ){0,2}(?:attack|damage) rolls\b|critical hit(?:\|XPHB\})? on a roll of|\badvantage(?:\|XPHB\})? on (?:melee weapon )?attack rolls\b|penalty to the attack roll/i,
   extraDamage:
     /\bextra (?:\{@damage [^}]+\} )?(?:[\w,]+ ){0,5}damage\b|\badditional weapon damage di(?:e|ce)\b/i,
+  spellDamage:
+    /\b(?:add|adds|bonus) [^."]{0,60}\b(?:to|equal to)[^."]{0,40}\b(?:damage|healing)\b[^."]{0,40}\b(?:spell|cantrip)|\b(?:spell|cantrip)s?\b[^."]{0,80}\bto (?:one|the) (?:damage|healing) rolls?\b|\bto the damage you deal with any \w+ cantrip\b|\b(?:restores?|regains?) additional hit points\b/i,
   martialArts: /\bin place of the normal damage\b/i,
   pool: /\byou have (?:\w+ ){1,3}dice, which are\b/i,
   convert:
@@ -287,6 +291,7 @@ export function mechanicGaps(db: Database.Database): Gaps {
       kind !== "slotRecovery" &&
       kind !== "regain" &&
       kind !== "dc" &&
+      kind !== "spellDamage" &&
       kind !== "triggered") ||
       row.edition === "classic") &&
     (kind !== "poolCost" || (row.edition === "classic" && !featureCostRecorded(row)));

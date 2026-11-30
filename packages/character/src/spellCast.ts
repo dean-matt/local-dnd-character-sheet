@@ -190,15 +190,28 @@ function poolSpent(sheet: CharacterState, { pool }: SpellCastOption) {
   return withClassResource(sheet, { ...held, expended: held.expended + pool.amount });
 }
 
-/** What a spell prints of its damage: its dice, a cantrip's tiers by character level, and the dice each slot level above its own adds. */
+/** What a spell prints of its damage and healing: its dice, a cantrip's tiers by character level, and the dice each slot level above its own adds. */
 type SpellDamageFacts = {
   level: number;
   damageDice?: string;
   damageTiers?: readonly { level: number; dice: string }[];
   damageUpcast?: string;
+  healingDice?: string;
+  healingUpcast?: string;
 };
 
 const POOL = /^(\d+)d(\d+)$/;
+
+/** `dice` plus `step` once for each of `extra` slot levels, merged where both are one size of die. */
+function upcast(dice: string | undefined, step: string | undefined, extra: number) {
+  if (!dice || !step || extra <= 0) return dice;
+  const base = POOL.exec(dice);
+  const add = POOL.exec(step);
+  if (base && add && base[2] === add[2]) {
+    return `${Number(base[1]) + Number(add[1]) * extra}d${base[2]}`;
+  }
+  return dice + `+${step}`.repeat(extra);
+}
 
 /**
  * The notation a cast rolls for damage: a cantrip's tier at `characterLevel`, or the spell's
@@ -210,19 +223,85 @@ export function spellDamageDice(
   castLevel: number,
   characterLevel: number,
 ): string | undefined {
-  const { damageDice: dice, damageUpcast: step } = spell;
   if (spell.level === 0) {
     const tier = spell.damageTiers?.findLast((each) => each.level <= characterLevel);
-    return tier?.dice ?? dice;
+    return tier?.dice ?? spell.damageDice;
   }
-  const extra = castLevel - spell.level;
-  if (!dice || !step || extra <= 0) return dice;
-  const base = POOL.exec(dice);
-  const add = POOL.exec(step);
-  if (base && add && base[2] === add[2]) {
-    return `${Number(base[1]) + Number(add[1]) * extra}d${base[2]}`;
-  }
-  return dice + `+${step}`.repeat(extra);
+  return upcast(spell.damageDice, spell.damageUpcast, castLevel - spell.level);
+}
+
+/** The notation a cast rolls for the hit points it restores, as `spellDamageDice` does for damage. */
+export function spellHealingDice(spell: SpellDamageFacts, castLevel: number): string | undefined {
+  return upcast(spell.healingDice, spell.healingUpcast, castLevel - spell.level);
+}
+
+type SpellModifier = CharacterDerived["spellModifiers"][number];
+
+/** What a held feature adds to one spell's roll: a flat `bonus`, `dice`, and the condition where the player takes it. */
+export type SpellBonus = {
+  source: string;
+  bonus: number;
+  dice: string | null;
+  offer: string | null;
+};
+
+type SpellFacts = SpellDamageFacts & {
+  name: string;
+  school: string;
+  origin?: { name: string; source: string };
+  damageTypes?: readonly string[];
+};
+
+function reaches(filter: SpellModifier["spells"], spell: SpellFacts, castLevel: number) {
+  return (
+    (!filter.cantrip || spell.level === 0) &&
+    (filter.minLevel === undefined || castLevel >= filter.minLevel) &&
+    (filter.school === undefined || spell.school === filter.school) &&
+    (filter.class === undefined || spell.origin?.name === filter.class) &&
+    (filter.spell === undefined || spell.name === filter.spell) &&
+    (!filter.types || filter.types.some((type) => spell.damageTypes?.includes(type)))
+  );
+}
+
+/**
+ * The bonuses held features add to the `on` roll of `spell` cast at `castLevel`, those that
+ * always land and those the player may take. A spell without dice to roll takes none.
+ */
+export function spellBonuses(
+  modifiers: readonly SpellModifier[],
+  spell: SpellFacts,
+  on: SpellModifier["on"],
+  castLevel: number,
+): SpellBonus[] {
+  if ((on === "damage" ? spell.damageDice : spell.healingDice) === undefined) return [];
+  return modifiers
+    .filter(({ spells, on: kind }) => kind === on && reaches(spells, spell, castLevel))
+    .map(({ source, bonus, plusSlotLevel, dice, offer }) => ({
+      source,
+      bonus: bonus + (plusSlotLevel ? castLevel : 0),
+      dice,
+      offer,
+    }));
+}
+
+/**
+ * `base` with the bonuses taken added, and the flat amount each adds as a term naming its
+ * source, the notation a roll takes and the terms its record carries for its modifier.
+ */
+export function spellRoll(
+  base: string,
+  taken: readonly SpellBonus[],
+  extra: readonly { source: string; value: number }[] = [],
+): { notation: string; terms: { source: string; value: number }[] } {
+  const terms = [...extra, ...taken.map(({ source, bonus }) => ({ source, value: bonus }))].filter(
+    ({ value }) => value !== 0,
+  );
+  const flat = terms.reduce((sum, { value }) => sum + value, 0);
+  const dice = taken.flatMap((each) => (each.dice ? [`+${each.dice}`] : []));
+  return {
+    notation: `${base}${dice.join("")}${flat === 0 ? "" : flat > 0 ? `+${flat}` : flat}`,
+    terms,
+  };
 }
 
 /** How many beams a cantrip makes at `characterLevel`, or undefined where it makes one. */

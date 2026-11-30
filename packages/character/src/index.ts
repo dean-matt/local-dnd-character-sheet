@@ -265,12 +265,16 @@ export {
   type SlotRecoveryPick,
 } from "./slotRecovery.ts";
 export {
+  type SpellBonus,
   type SpellCastOption,
   slotSpent,
   spellBeams,
+  spellBonuses,
   spellCast,
   spellCastOptions,
   spellDamageDice,
+  spellHealingDice,
+  spellRoll,
   spellUses,
 } from "./spellCast.ts";
 export {

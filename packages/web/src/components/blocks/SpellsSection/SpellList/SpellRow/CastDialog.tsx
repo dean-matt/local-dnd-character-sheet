@@ -3,6 +3,7 @@ import { useId, useState } from "react";
 import { levelLabel } from "../../../../../lib/spellLevel.ts";
 import { Modal } from "../../../../Modal.tsx";
 import { ModalEntry } from "../../../../ModalEntry.tsx";
+import { signed } from "../../../signed.ts";
 
 const PRIMARY =
   "min-h-11 rounded-control bg-accent px-3.5 font-semibold text-row text-white hover:bg-accent-hover aria-disabled:cursor-not-allowed aria-disabled:bg-subtle aria-disabled:text-muted";
@@ -17,6 +18,8 @@ type CastChoice = {
   roll: boolean;
   /** The index of the inventory entry to spend, or undefined to spend none. */
   spendEntry: number | undefined;
+  /** The keys of the offered bonuses taken. */
+  taken: string[];
 };
 
 const NO_ENTRY = "none";
@@ -69,6 +72,8 @@ export function CastDialog({
   level,
   concentration,
   rolls,
+  rollsLabel,
+  offers,
   options,
   held,
   consumed,
@@ -83,6 +88,16 @@ export function CastDialog({
   concentration: boolean;
   /** Whether the spell has an attack or damage to roll. */
   rolls: boolean;
+  /** What the roll checkbox says. */
+  rollsLabel: string;
+  /** The bonuses a feature offers for the roll, each taken where the player says its condition holds. */
+  offers: readonly {
+    key: string;
+    source: string;
+    bonus: number;
+    dice: string | null;
+    offer: string | null;
+  }[];
   options: readonly SpellCastOption[];
   /** The spell concentration is held on, or undefined where none is. */
   held: string | undefined;
@@ -99,6 +114,7 @@ export function CastDialog({
   const [spend, setSpend] = useState(true);
   const [concentrate, setConcentrate] = useState(concentration);
   const [roll, setRoll] = useState(true);
+  const [taken, setTaken] = useState<string[]>([]);
   const [paidBy, setPaidBy] = useState("");
   const usable = (option: SpellCastOption) =>
     !(spend && spendsResource(option) && !affordable(option));
@@ -117,6 +133,7 @@ export function CastDialog({
       spend: spend && spendsResource(option),
       concentrate,
       roll: rolls && roll,
+      taken,
       spendEntry: consumed && paidBy !== NO_ENTRY ? Number(paidBy) : undefined,
     });
   }
@@ -186,9 +203,28 @@ export function CastDialog({
         {rolls && (
           <label className="flex items-center gap-2 text-row">
             <input type="checkbox" checked={roll} onChange={() => setRoll(!roll)} />
-            Roll attack and damage
+            {rollsLabel}
           </label>
         )}
+        {rolls &&
+          roll &&
+          offers.map(({ key, source, bonus, dice, offer }) => (
+            <label key={key} className="flex items-start gap-2 text-row">
+              <input
+                type="checkbox"
+                className="mt-1"
+                checked={taken.includes(key)}
+                aria-label={`${source} ${[dice, bonus === 0 ? undefined : signed(bonus)].filter(Boolean).join("")}, ${offer}`}
+                onChange={(event) =>
+                  setTaken(event.target.checked ? [...taken, key] : taken.filter((k) => k !== key))
+                }
+              />
+              <span>
+                {source} {dice ?? signed(bonus)}
+                <span className="block text-muted text-label">{offer}</span>
+              </span>
+            </label>
+          ))}
         {concentration && concentrate && held && (
           <p className="text-muted text-row">Ends concentration on {held}.</p>
         )}

@@ -37,6 +37,7 @@ const ELEMENT_KEY: {
   pendingAbilityPicks: (pick) => String(pick.entry),
   castingBlockedBy: (name) => name,
   featureDcs: (dc) => refKey(dc.feature),
+  spellModifiers: (modifier) => `${modifier.source}|${modifier.on}`,
   featureRestores: (restore) => `${refKey(restore.feature)}|${restore.kind}`,
   limitedUses: (uses) => uses.key,
   startableFeatures: refKey,

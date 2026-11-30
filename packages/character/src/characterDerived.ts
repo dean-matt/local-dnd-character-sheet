@@ -12,6 +12,7 @@ import { derivedSchema } from "./derivedField.ts";
 import {
   dieSizeSchema,
   effectEndSchema,
+  spellFilterSchema,
   USES_PARTS,
   USES_RESTORED_BY,
 } from "./featureMechanics.ts";
@@ -183,6 +184,21 @@ const featureDamageSchema = z.strictObject({
 });
 
 /**
+ * What a held feature adds to the damage or healing roll of a spell it reaches: `bonus` and,
+ * where `plusSlotLevel` is set, the level the spell is cast at, or `dice`. With no `offer` it
+ * always lands; an offer lands where the player takes it, as the condition says.
+ */
+const spellModifierSchema = z.strictObject({
+  source: z.string().min(1),
+  on: z.enum(["damage", "healing"]),
+  bonus: z.int(),
+  plusSlotLevel: z.boolean(),
+  dice: z.string().min(1).nullable(),
+  spells: spellFilterSchema,
+  offer: z.string().min(1).nullable(),
+});
+
+/**
  * What one use of a held feature restores: hit points for `heal`, temporary hit points for
  * `tempHp`, of `dice` rolled plus `bonus`, at least 1. `others` falls on another creature, so
  * the sheet shows the amount and restores nothing to the character. Under `per`, the dice and
@@ -347,6 +363,8 @@ export const characterDerivedSchema = z.strictObject({
   concentrationSave: derivedSchema(z.int()).nullable(),
   /** What equipped items add to a spell's damage, one term per item; null while none adds any. */
   spellDamageBonus: derivedSchema(z.int()).nullable(),
+  /** What held features add to a spell's damage or healing roll, in the order the features are held. */
+  spellModifiers: z.array(spellModifierSchema),
   /**
    * One entry per catalog skill row the caller hands in — every skill of the
    * character's edition, proficient or not, so the sheet has a full list to render

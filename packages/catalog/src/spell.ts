@@ -216,6 +216,12 @@ const sheetSpellSchema = z.discriminatedUnion("resolved", [
       .optional(),
     /** What each slot level above the spell's adds to `damageDice`. */
     damageUpcast: z.string().min(1).optional(),
+    /** The first `{@dice}` roll of a spell tagged as restoring hit points. */
+    healingDice: z.string().min(1).optional(),
+    /** What each slot level above the spell's adds to `healingDice`. */
+    healingUpcast: z.string().min(1).optional(),
+    /** Set where the spell adds the caster's spellcasting ability modifier to the healing. */
+    healingModifier: z.literal(true).optional(),
     entries: entriesSchema,
   }),
   z.strictObject({ resolved: z.literal(false), ...sheetSpellFields }),

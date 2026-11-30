@@ -369,6 +369,49 @@ const extraDamageMechanicSchema = z
   });
 
 /**
+ * Which spells a `spellDamage` mechanic reaches: every spell where absent, else only those
+ * matching each term it names. `class` is the class the character learned the spell through,
+ * `school` the code upstream gives, `spell` a spell's name, and `types` any of the damage
+ * types the spell deals.
+ */
+export const spellFilterSchema = z.strictObject({
+  cantrip: z.literal(true).optional(),
+  minLevel: z.int().min(1).max(9).optional(),
+  school: z.string().length(1).optional(),
+  class: z.string().min(1).optional(),
+  spell: z.string().min(1).optional(),
+  types: z.array(z.string().min(1)).min(1).optional(),
+});
+
+/**
+ * What a feature adds to the damage roll of the spells `spells` names, or to the roll that
+ * restores hit points where `on` is `healing`: an ability's modifier (at least 1 where
+ * `atLeastOne` says so), a flat amount, the level the spell is cast at where `plusSlotLevel`
+ * is set, or `dice`. `option` says when it holds, and the cast offers it rather than adding it.
+ */
+const spellDamageMechanicSchema = z
+  .strictObject({
+    kind: z.literal("spellDamage"),
+    on: z.enum(["damage", "healing"]),
+    bonus: z.union([abilitySchema, z.int().min(1)]).optional(),
+    atLeastOne: z.literal(true).optional(),
+    plusSlotLevel: z.literal(true).optional(),
+    dice: diceSchema.optional(),
+    spells: spellFilterSchema.optional(),
+    option: z.string().min(1).optional(),
+  })
+  .refine(
+    ({ bonus, plusSlotLevel, dice }) =>
+      dice === undefined
+        ? bonus !== undefined || plusSlotLevel
+        : bonus === undefined && !plusSlotLevel,
+    { error: "a spell mechanic adds dice, or a bonus and the spell's level, never both" },
+  )
+  .refine(({ atLeastOne, bonus }) => !atLeastOne || typeof bonus === "string", {
+    error: "only an ability's modifier is at least 1",
+  });
+
+/**
  * A Monk's Martial Arts, on the unarmed strike and on the `classic` or `one` edition's monk
  * weapons, while no armor or shield is worn and every equipped weapon is a monk weapon: `die`
  * names the class table column whose die replaces a smaller one, and `dexterity` lets the
@@ -726,6 +769,7 @@ const mechanicSchema = z.union([
   healMechanicSchema,
   tempHpMechanicSchema,
   extraDamageMechanicSchema,
+  spellDamageMechanicSchema,
   martialArtsMechanicSchema,
   attackMechanicSchema,
   rollMechanicSchema,

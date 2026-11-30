@@ -32,6 +32,20 @@ describe("featureMechanicsSchema", () => {
     expect(parse([bonus("initiative", "proficiency"), bonus("walk", 10)]).success).toBe(true);
   });
 
+  it("refuses a spell mechanic that adds nothing, dice with a bonus, or a minimum on dice", () => {
+    const ref = { name: "Agonizing Blast", source: "PHB" };
+    const parse = (extra: object) =>
+      featureMechanicsSchema.safeParse({
+        ref,
+        mechanics: [{ kind: "spellDamage", on: "damage", ...extra }],
+      }).success;
+    expect(parse({ bonus: "cha" })).toBe(true);
+    expect(parse({ dice: "1d8" })).toBe(true);
+    expect(parse({})).toBe(false);
+    expect(parse({ dice: "1d8", bonus: 2 })).toBe(false);
+    expect(parse({ bonus: 2, atLeastOne: true })).toBe(false);
+  });
+
   it("refuses a proficiency mechanic that grants nothing, and one naming an unknown ability", () => {
     const ref = { name: "Bonus Proficiency", source: "PHB" };
     const parse = (mechanic: object) =>
