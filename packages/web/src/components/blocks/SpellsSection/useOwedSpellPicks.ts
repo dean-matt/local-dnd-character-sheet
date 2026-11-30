@@ -1,8 +1,8 @@
 import type { CharacterRecord, ClassFeatureGrantor, EntryRef } from "@dnd/character";
-import { entryKey } from "@dnd/character";
+import { catalogRef, classLevels, entryKey } from "@dnd/character";
 import { characterSpellsKey } from "../../../hooks/characterKeys.ts";
 import { useCharacterSpells } from "../../../hooks/useCharacterSpells.ts";
-import { useGrantedSpells } from "../../../hooks/useGrantedSpells.ts";
+import { type SpellGrantorRef, useGrantedSpells } from "../../../hooks/useGrantedSpells.ts";
 import { useHeldSave } from "../../../hooks/useHeldSave.ts";
 import { useHomebrewEffects } from "../../../hooks/useHomebrewEffects.ts";
 import { useRowWrites } from "../../../hooks/useRowWrites.ts";
@@ -11,6 +11,7 @@ import {
   type BlockGrantor,
   heldSpellGrantors,
   type PickGrantor,
+  withChosenBlock,
   withSpellBlock,
 } from "../../../lib/spellGrantors.ts";
 import {
@@ -25,6 +26,16 @@ import {
 const sameGrantor = (a: PickGrantor | undefined, b: PickGrantor) =>
   !!a && pickKey(a) === pickKey(b);
 
+/** Each catalog subclass the character holds, at its class's level, with the block chosen for it. */
+const subclassGrantors = (definition: CharacterRecord["definition"]): SpellGrantorRef[] =>
+  classLevels(definition).flatMap(({ class: cls, subclass, level }) => {
+    const parent = catalogRef(cls);
+    const ref = catalogRef(subclass);
+    return parent && ref
+      ? [withChosenBlock({ grantor: "subclass", ref, parent, level }, definition.spellBlocks)]
+      : [];
+  });
+
 /**
  * The spells the feats, optional features and class features the character holds leave to a
  * pick, and which of them it has not made: each row owing a pick, and each row whose
@@ -37,7 +48,10 @@ export function useOwedSpellPicks(character: CharacterRecord) {
   const { definition } = character;
   const spells = useCharacterSpells(character.id);
   const homebrewEffects = useHomebrewEffects();
-  const grantors = heldSpellGrantors(definition, Math.max(1, definition.levels.length));
+  const grantors = [
+    ...heldSpellGrantors(definition, Math.max(1, definition.levels.length)),
+    ...subclassGrantors(definition),
+  ];
   const { lists, failed } = useGrantedSpells(grantors);
   const write = useHeldSave(character.id, "Spells");
   const { hold } = useRowWrites(characterSpellsKey(character.id));
@@ -70,7 +84,9 @@ export function useOwedSpellPicks(character: CharacterRecord) {
   const choosing = offers.filter(
     ({ row, blocks }) =>
       blocks.length > 0 &&
-      (row.block === undefined || owing.has(`${row.grantor}|${entryKey(row.ref)}`)),
+      (row.grantor === "subclass" ||
+        row.block === undefined ||
+        owing.has(`${row.grantor}|${entryKey(row.ref)}`)),
   );
   const held = new Set(definition.spells.map(({ ref }) => entryKey(ref)));
   // What a pick from the spellbook may name: a spell the character knows that no row claims.

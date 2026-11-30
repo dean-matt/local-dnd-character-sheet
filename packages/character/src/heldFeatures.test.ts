@@ -49,7 +49,7 @@ describe("a homebrew effect", () => {
   it("replaces the spell picks a class feature records", () => {
     const secrets = { ...bard, name: "Magical Secrets", source: "PHB", level: 10 };
     const picks = [{ count: 3, from: "Bard" }];
-    expect(featureSpellPickOffers(secrets)).toEqual([{ count: 2, from: "any" }]);
+    expect(featureSpellPickOffers(secrets)).toEqual([{ count: 2, from: "any", counted: true }]);
     expect(featureSpellPickOffers(secrets, ruling(secrets, [{ kind: "spells", picks }]))).toEqual(
       picks,
     );

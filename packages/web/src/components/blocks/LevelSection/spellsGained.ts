@@ -14,15 +14,17 @@ const present = (tables: readonly (Table | undefined)[]) =>
  * subclass's tables before and after, and the highest spell level a slot casts after it. A
  * class that prepares its spells gains no spell to pick, though a cantrip still counts. A
  * `spellbook` class, the Wizard, copies `SPELLBOOK_GAIN` spells into it at every level whose
- * slots cast, though no table column counts them.
+ * slots cast, though no table column counts them. `counted` is how many of a table's spells
+ * known a feature picks, before and after, which the level's ordinary picks leave out.
  */
 export function spellsGained(
   before: readonly (Table | undefined)[],
   after: readonly (Table | undefined)[],
   spellbook = false,
+  counted = { before: 0, after: 0 },
 ) {
-  const was = casterFacts(present(before));
-  const now = casterFacts(present(after));
+  const was = casterFacts(present(before), undefined, counted.before);
+  const now = casterFacts(present(after), undefined, counted.after);
   const gain = (key: "cantrips" | "spells") => Math.max(0, (now?.[key] ?? 0) - (was?.[key] ?? 0));
   const maxLevel = now?.maxLevel ?? 0;
   const cantrips = gain("cantrips");

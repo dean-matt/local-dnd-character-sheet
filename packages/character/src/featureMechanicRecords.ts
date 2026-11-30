@@ -1085,14 +1085,19 @@ const SPELLS_BY_INVOCATION: FeatureMechanics[] = [
 /** The one arcanum spell a PHB feature gives, cast once without a slot between long rests. */
 const ARCANUM_USES: Mechanic = { kind: "uses", count: 1, reset: "long" };
 
-const spellPicks = (...picks: { count: number; level?: number; from: string }[]): Mechanic[] => [
-  { kind: "spells", picks },
-];
+const spellPicks = (
+  ...picks: { count: number; level?: number; from: string; counted?: true }[]
+): Mechanic[] => [{ kind: "spells", picks }];
 
 /** The class and subclass features that have the player pick spells no `additionalSpells` lists. */
 const SPELLS_PICKED: FeatureMechanics[] = [
   ...[10, 14, 18].map((level) =>
-    classFeature(bard, ["Magical Secrets", "PHB"], level, spellPicks({ count: 2, from: "any" })),
+    classFeature(
+      bard,
+      ["Magical Secrets", "PHB"],
+      level,
+      spellPicks({ count: 2, from: "any", counted: true }),
+    ),
   ),
   subclassFeature(
     bard,
@@ -5496,6 +5501,7 @@ const RECORDS: FeatureMechanics[] = [
   ]),
   subclassFeature(fighter, ["Arcane Archer", "XGE"], ["Arcane Archer Lore", "XGE"], 3, [
     skillsOf(1, ["arcana", "nature"]),
+    SPELLS,
   ]),
   classFeature(barbarian, ["Rage", "PHB"], 1, raging),
   classFeature(barbarian24, ["Rage", "XPHB"], 1, raging),

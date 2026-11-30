@@ -23,6 +23,19 @@ describe("spellsGained", () => {
     });
   });
 
+  it("leaves out the spells the table counts that a feature picks, as a Bard's Magical Secrets", () => {
+    const at9 = table({ cantrips_known: "4", spells_known: "12" }, [4, 3, 3, 3, 1]);
+    const at10 = table({ cantrips_known: "4", spells_known: "14" }, [4, 3, 3, 3, 2]);
+    const at11 = table({ cantrips_known: "4", spells_known: "15" }, [4, 3, 3, 3, 2, 1]);
+    expect(spellsGained([at9], [at10])).toMatchObject({ spells: 2 });
+    expect(spellsGained([at9], [at10], false, { before: 0, after: 2 })).toMatchObject({
+      spells: 0,
+    });
+    expect(spellsGained([at10], [at11], false, { before: 2, after: 2 })).toMatchObject({
+      spells: 1,
+    });
+  });
+
   it("gives a class that prepares its spells no spell to pick, though a cantrip still counts", () => {
     const before = table({ cantrips_known: "3", prepared_spells: "6" }, [4, 3]);
     const after = table({ cantrips_known: "4", prepared_spells: "7" }, [4, 3]);

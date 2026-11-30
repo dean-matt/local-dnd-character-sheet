@@ -5,6 +5,7 @@ import {
   displayName,
   type EntryRef,
   entryKey,
+  tableCountedPicks,
 } from "@dnd/character";
 import { useFormContext } from "react-hook-form";
 import { useSpellLookup } from "../../../hooks/useSpellLookup.ts";
@@ -40,6 +41,10 @@ export function useLevelUpSpells(
     [target.before, target.subclassBefore],
     [target.after, target.subclassAfter],
     spellbook,
+    {
+      before: catalog ? tableCountedPicks(catalog, target.level) : 0,
+      after: catalog ? tableCountedPicks(catalog, target.next) : 0,
+    },
   );
   const { subclassRow } = target;
   // A homebrew subclass offers no spells, so it reads here as none.

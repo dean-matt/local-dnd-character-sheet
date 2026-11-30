@@ -165,6 +165,27 @@ describe("OwedSpellPicks", () => {
     expect(screen.queryByText("Cantrips from Magic Initiate")).toBeNull();
   });
 
+  it("asks a Divine Soul sorcerer for the affinity whose spell it learns, and keeps the choice open", async () => {
+    const sorcerer = { name: "Sorcerer", source: "PHB" };
+    const soul = { name: "Divine Soul", source: "XGE" };
+    const record = holding({ levels: [{ class: sorcerer, subclass: soul }] });
+    const affinities = ["Good", "Evil", "Law", "Chaos", "Neutrality"];
+    const base = "/api/spells/granted?grantor=subclass&name=Divine+Soul&source=XGE&level=1";
+    const granted = {
+      [`${base}&parentName=Sorcerer&parentSource=PHB`]: offer({}, affinities),
+      [`${base}&parentName=Sorcerer&parentSource=PHB&block=1`]: offer({}, affinities),
+    };
+    const fetchMock = renderOwed(record, granted, { spells: [] });
+
+    fireEvent.click(await screen.findByRole("button", { name: "Evil" }));
+
+    await waitFor(() => expect(written(fetchMock)).toBeDefined());
+    expect(written(fetchMock)?.spellBlocks).toEqual([
+      { grantor: { kind: "subclass", ref: soul, class: sorcerer }, block: 1 },
+    ]);
+    expect(await screen.findByRole("button", { name: "Law" })).toBeDefined();
+  });
+
   it("draws nothing while the character's spells load, so picks made are not shown as owed", async () => {
     const record = tomePick();
     const fetchMock = renderOwed(record, TOME_GRANTS, { spells: [] }, true);
