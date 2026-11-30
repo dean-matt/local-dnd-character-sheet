@@ -296,6 +296,11 @@ function equippedArmor(
   return { worn, shield };
 }
 
+/** A weapon with the two-handed property, or a versatile one gripped in two hands. */
+function wieldedInBothHands(weapon: WeaponTrait, grip: "one-handed" | "two-handed" | undefined) {
+  return isTwoHanded(weapon) || (weapon.versatileDamage !== undefined && grip === "two-handed");
+}
+
 /**
  * Melee weapons in hand: an equipped stack counts every weapon in it, so two equipped
  * daggers are two weapons, and a two-handed weapon, or a versatile one gripped in two
@@ -306,9 +311,7 @@ function heldMeleeWeapons(definition: CharacterDefinition, catalog: CharacterCat
   for (const entry of definition.inventory) {
     const weapon = catalog.weapons.get(itemKey(entry));
     if (!entry.carried || !entry.equipped || weapon?.kind !== "melee") continue;
-    const bothHands =
-      isTwoHanded(weapon) || (weapon.versatileDamage !== undefined && entry.grip === "two-handed");
-    if (!bothHands) held += entry.quantity;
+    if (!wieldedInBothHands(weapon, entry.grip)) held += entry.quantity;
   }
   return held;
 }
@@ -602,8 +605,9 @@ function weaponStrike(
       proficient: proficiency === "proficient",
       twoHanded:
         !offHand &&
+        !twoHandedBlocked &&
         weapon.kind === "melee" &&
-        (isTwoHanded(weapon) || (weapon.versatileDamage !== undefined && held === "two-handed")),
+        wieldedInBothHands(weapon, held),
       alone:
         !offHand &&
         held === "one-handed" &&

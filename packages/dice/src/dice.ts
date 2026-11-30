@@ -336,7 +336,7 @@ function cheatLow(
 ): RolledDie[] {
   return pool.flatMap((die) => {
     if (!die.kept || die.value > atMost) return [die];
-    if (as !== undefined) return [{ ...die, counts: Math.max(as, die.value) }];
+    if (as !== undefined) return [{ ...die, counts: as }];
     const again = { ...die, value: Math.floor(random() * die.faces) + 1 };
     return [{ ...die, kept: false }, again];
   });

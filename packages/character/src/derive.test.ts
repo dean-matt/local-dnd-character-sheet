@@ -2051,6 +2051,27 @@ describe("deriveCharacter", () => {
       });
       expect(lowDice({})).toBeUndefined();
       expect(lowDice({ equipped: true, grip: "two-handed" }, equipped)).toBeUndefined();
+
+      const greatsword = {
+        ...catalog,
+        weapons: new Map([
+          ...catalog.weapons,
+          [
+            entryKey(LONGSWORD),
+            { ...LONGSWORD_TRAIT, versatileDamage: undefined, properties: ["2H|XPHB"] },
+          ],
+        ]),
+      };
+      const twoHandedProperty = (
+        entry: Partial<CharacterDefinition["inventory"][number]>,
+        base = definition,
+      ) =>
+        attackOf(
+          deriveCharacter({ ...withSword(entry, base), ...fighting }, greatsword),
+          base.inventory.length,
+        )?.damage?.lowDice;
+      expect(twoHandedProperty({})?.source).toBe("Great Weapon Fighting");
+      expect(twoHandedProperty({ equipped: true }, equipped)).toBeUndefined();
     });
 
     it("adds a magic weapon's bonus to each roll, referencing the row that granted it", () => {

@@ -60,7 +60,7 @@ const KIND_PATTERNS: Record<Kind, RegExp> = {
     /\bextra (?:\{@damage [^}]+\} )?(?:[\w,]+ ){0,5}damage\b|\badditional weapon damage di(?:e|ce)\b/i,
   spellDamage:
     /\b(?:add|adds|bonus) [^."]{0,60}\b(?:to|equal to)[^."]{0,40}\b(?:damage|healing)\b[^."]{0,40}\b(?:spell|cantrip)|\b(?:spell|cantrip)s?\b[^."]{0,80}\bto (?:one|the) (?:damage|healing) rolls?\b|\bto the damage you deal with any \w+ cantrip\b|\b(?:restores?|regains?) additional hit points\b/i,
-  damageDice: /\bon a damage die\b[^."]{0,80}\breroll\b|\btreat any 1 or 2 on a damage die\b/i,
+  damageDice: /\bon a damage die\b[^."]{0,160}\breroll\b|\btreat any 1 or 2 on a damage die\b/i,
   martialArts: /\bin place of the normal damage\b/i,
   pool: /\byou have (?:\w+ ){1,3}dice, which are\b/i,
   convert:
