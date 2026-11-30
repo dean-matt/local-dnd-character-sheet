@@ -43,7 +43,9 @@ const featurePicksSchema = z.strictObject({
   offers: z
     .array(
       z.strictObject({
-        fields: z.array(z.enum(["skills", "expertise", "tools", "languages"])).min(1),
+        fields: z
+          .array(z.enum(["skills", "expertise", "tools", "languages", "enemy", "terrain"]))
+          .min(1),
         count: z.int().min(1),
         from: z.array(z.string()).nullable(),
         types: z.array(z.enum(["artisan", "instrument", "gaming", "other"])).optional(),

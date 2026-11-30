@@ -3,12 +3,15 @@
  * recorded `roll` mechanics: advantage as roll effects, a bonus that always holds as a term on
  * the roll, and a bonus that holds only `against` something as an option the roll offers.
  */
-import type { Term } from "@dnd/rules";
+import { proficiencyBonusBreakdown, type Term } from "@dnd/rules";
 import type { RollEffectEntry, RollOption } from "./characterDerived.ts";
 import type { TermReference } from "./derivedField.ts";
-import { type Mechanic, mechanicsOfKind } from "./featureMechanics.ts";
+import { allocatePicks } from "./featGrants.ts";
+import { featureOffers, type Mechanic, mechanicsOfKind } from "./featureMechanics.ts";
 import { type Held, type HoldsFeatures, heldFeatures } from "./heldFeatures.ts";
+import { featureKey } from "./keys.ts";
 import type { Ability } from "./refs.ts";
+import { totalLevel } from "./summaries.ts";
 
 type RollMechanic = Extract<Mechanic, { kind: "roll" }>;
 
@@ -32,12 +35,27 @@ type FeatureRolls = {
   options: RollOption[];
 };
 
+/** The names the player picked into `field` across the features held, in the order the features are held. */
+function pickedNames(definition: HoldsFeatures, field: "enemy" | "terrain"): string[] {
+  return heldFeatures(definition).flatMap(({ entry }) => {
+    if (!("className" in entry.ref)) return [];
+    const key = featureKey(entry.ref);
+    const stored = definition.featureChoices?.find((choice) => featureKey(choice.feature) === key);
+    return allocatePicks(featureOffers(entry), stored?.picks)
+      .flat()
+      .filter((pick) => pick.field === field)
+      .map((pick) => pick.name);
+  });
+}
+
 const bonusValue = (
   bonus: NonNullable<RollMechanic["bonus"]>,
   levels: number,
+  proficiency: number,
   modifier: (ability: Ability) => number,
 ) => {
   if (bonus === "level") return levels;
+  if (bonus === "proficiency") return proficiency;
   return typeof bonus === "number" ? bonus : Math.max(1, modifier(bonus));
 };
 
@@ -55,6 +73,7 @@ function addMechanic(
   { ref, levels }: Held,
   mechanic: RollMechanic,
   modifier: (ability: Ability) => number,
+  proficiency: number,
 ) {
   const condition = mechanic.against && { condition: mechanic.against };
   const { bonus } = mechanic;
@@ -64,7 +83,7 @@ function addMechanic(
     if (bonus === undefined) {
       into.effects.push({ source: ref.name, mode: "advantage", ...on, ...condition });
     } else if (roll === "save" || roll === "skill") {
-      const value = bonusValue(bonus, levels, modifier);
+      const value = bonusValue(bonus, levels, proficiency, modifier);
       const at = { roll, ...(target && { target }) };
       if (condition) into.options.push({ source: ref.name, value, ...at, ...condition });
       else into.bonuses.push({ ...at, term: { label: ref.name, value, reference: ref } });
@@ -78,9 +97,19 @@ export function featureRolls(
   raging: boolean,
 ): FeatureRolls {
   const rolls: FeatureRolls = { effects: [], bonuses: [], options: [] };
+  const proficiency = proficiencyBonusBreakdown(totalLevel(definition)).total;
+  const picked = {
+    enemy: pickedNames(definition, "enemy"),
+    terrain: pickedNames(definition, "terrain"),
+  };
   for (const held of heldFeatures(definition))
-    for (const mechanic of mechanicsOfKind(held.entry, "roll"))
-      if (mechanic.while !== "raging" || raging) addMechanic(rolls, held, mechanic, modifier);
+    for (const { of, ...mechanic } of mechanicsOfKind(held.entry, "roll")) {
+      if (mechanic.while === "raging" && !raging) continue;
+      const names = of ? picked[of] : [];
+      const against =
+        names.length > 0 ? `${mechanic.against}: ${names.join(", ")}` : mechanic.against;
+      addMechanic(rolls, held, { ...mechanic, ...(against && { against }) }, modifier, proficiency);
+    }
   return rolls;
 }
 
