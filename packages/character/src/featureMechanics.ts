@@ -102,12 +102,16 @@ const proficiencyMechanicSchema = z
  * A pick the player makes: `count` names, each landing in one of `fields`, from `from` where it
  * names them and from the field's own pool where it does not. A tool pick restricted to
  * `types` takes only those kinds. `expertise` doubles the proficiency of each skill picked, as
- * the Knowledge domain does. The picks live on the character's `featureChoices`.
+ * the Knowledge domain does. An `enemy` or `terrain` pick has no pool, so it names `from`; a
+ * `roll` mechanic with `of` names what it picked. The picks live on the character's
+ * `featureChoices`.
  */
 const pickMechanicSchema = z
   .strictObject({
     kind: z.literal("pick"),
-    fields: z.array(z.enum(["skills", "expertise", "tools", "languages"])).min(1),
+    fields: z
+      .array(z.enum(["skills", "expertise", "tools", "languages", "enemy", "terrain"]))
+      .min(1),
     count: z.int().min(1),
     from: names,
     types: z
@@ -120,6 +124,12 @@ const pickMechanicSchema = z
   .refine((pick) => !pick.expertise || (pick.fields.length === 1 && pick.fields[0] === "skills"), {
     error: "only a pick of skills can carry expertise",
   })
+  .refine(
+    (pick) => pick.from || !pick.fields.some((field) => field === "enemy" || field === "terrain"),
+    {
+      error: "a pick of an enemy or a terrain names what it picks from",
+    },
+  )
   .refine((pick) => !pick.types || pick.fields.includes("tools"), {
     error: "only a pick of tools names tool types",
   });
@@ -198,11 +208,11 @@ const speedMechanicSchema = z
 /**
  * Advantage, or a bonus, on saving throws, ability checks, initiative or death saves: of the
  * `abilities` named, or of every one, and for a check of the `skills` named alone. A bonus is
- * a number, an ability's modifier of at least +1, or the levels in the feature's class, and
- * falls on saves or named skills. `dice` is a die the player adds to a check of the named
+ * a number, an ability's modifier of at least +1, the levels in the feature's class, or the
+ * character's proficiency bonus, and falls on saves or named skills. `dice` is a die the player adds to a check of the named
  * skills. `against` says when it holds, and the roll offers it rather than applying it; a
  * `dice` mechanic always names it. `races` keeps it to those of a shared trait's races that
- * name it.
+ * name it. `of` adds the names the player picked into that field to the condition.
  */
 const rollMechanicSchema = z
   .strictObject({
@@ -211,14 +221,20 @@ const rollMechanicSchema = z
     abilities: z.array(abilitySchema).min(1).optional(),
     skills: names,
     advantage: z.literal(true).optional(),
-    bonus: z.union([z.int().min(1), abilitySchema, z.literal("level")]).optional(),
+    bonus: z
+      .union([z.int().min(1), abilitySchema, z.literal("level"), z.literal("proficiency")])
+      .optional(),
     dice: z
       .string()
       .regex(/^\d+d\d+$/)
       .optional(),
     against: z.string().min(1).optional(),
+    of: z.enum(["enemy", "terrain"]).optional(),
     while: whileSchema,
     races: sharedRaces,
+  })
+  .refine(({ of, against }) => of === undefined || against !== undefined, {
+    error: "a roll that names a pick says when it applies",
   })
   .refine(
     ({ advantage, bonus, dice }) =>

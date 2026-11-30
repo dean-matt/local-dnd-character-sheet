@@ -4180,6 +4180,54 @@ const TASHAS_CAULDRON: FeatureMechanics[] = [
 
 const phbFeature = bookFeature("PHB");
 const phbClassFeature = bookClassFeature("PHB");
+
+/** The types of enemy a PHB ranger picks, which the alternative of two humanoid races is offered as one. */
+const FAVORED_ENEMIES = [
+  "aberrations",
+  "beasts",
+  "celestials",
+  "constructs",
+  "dragons",
+  "elementals",
+  "fey",
+  "fiends",
+  "giants",
+  "humanoids",
+  "monstrosities",
+  "oozes",
+  "plants",
+  "undead",
+];
+const FAVORED_TERRAINS = [
+  "arctic",
+  "coast",
+  "desert",
+  "forest",
+  "grassland",
+  "mountain",
+  "swamp",
+  "the underdark",
+];
+/** Natural Explorer doubles proficiency on checks of its terrain, which adds the bonus once more. */
+const NATURAL_EXPLORER_PROFICIENCY: Mechanic = {
+  kind: "roll",
+  roll: "check",
+  skills: [
+    "arcana",
+    "history",
+    "investigation",
+    "nature",
+    "religion",
+    "animal handling",
+    "insight",
+    "medicine",
+    "perception",
+    "survival",
+  ],
+  bonus: "proficiency",
+  against: "related to your favored terrain, if proficient in the skill",
+  of: "terrain",
+};
 const phbTrait = bookTrait("PHB");
 
 /**
@@ -4391,16 +4439,24 @@ const PLAYERS_HANDBOOK_NATURE: FeatureMechanics[] = [
   phbFeature(druid, ["Moon", "PHB"], "Elemental Wild Shape", 10),
   // Ranger
   ...[4, 8, 12, 16, 19].map((level) => phbClassFeature(ranger, "Ability Score Improvement", level)),
-  phbClassFeature(ranger, "Natural Explorer", 1),
+  phbClassFeature(ranger, "Natural Explorer", 1, [
+    NATURAL_EXPLORER_PROFICIENCY,
+    { kind: "pick", fields: ["terrain"], count: 1, from: FAVORED_TERRAINS },
+  ]),
   phbClassFeature(ranger, "Fighting Style", 2),
   phbClassFeature(ranger, "Spellcasting", 2),
   phbClassFeature(ranger, "Ranger Archetype", 3),
   ...[7, 11, 15].map((level) => phbClassFeature(ranger, "Ranger Archetype feature", level)),
   phbClassFeature(ranger, "Favored Enemy and Natural Explorer improvements", 6, [
+    { kind: "pick", fields: ["enemy"], count: 1, from: FAVORED_ENEMIES },
     { kind: "pick", fields: ["languages"], count: 1 },
+    { kind: "pick", fields: ["terrain"], count: 1, from: FAVORED_TERRAINS },
   ]),
-  phbClassFeature(ranger, "Natural Explorer improvement", 10),
+  phbClassFeature(ranger, "Natural Explorer improvement", 10, [
+    { kind: "pick", fields: ["terrain"], count: 1, from: FAVORED_TERRAINS },
+  ]),
   phbClassFeature(ranger, "Favored Enemy improvement", 14, [
+    { kind: "pick", fields: ["enemy"], count: 1, from: FAVORED_ENEMIES },
     { kind: "pick", fields: ["languages"], count: 1 },
   ]),
   phbClassFeature(ranger, "Feral Senses", 18),
@@ -5287,6 +5343,7 @@ const RECORDS: FeatureMechanics[] = [
       skills: ["survival"],
       advantage: true,
       against: "to track a favored enemy",
+      of: "enemy",
     },
     {
       kind: "roll",
@@ -5294,7 +5351,9 @@ const RECORDS: FeatureMechanics[] = [
       abilities: ["int"],
       advantage: true,
       against: "to recall information about a favored enemy",
+      of: "enemy",
     },
+    { kind: "pick", fields: ["enemy"], count: 1, from: FAVORED_ENEMIES },
     { kind: "pick", fields: ["languages"], count: 1 },
   ]),
   classFeature(ranger, ["Land's Stride", "PHB"], 8, [

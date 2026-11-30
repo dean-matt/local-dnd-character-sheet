@@ -6,7 +6,6 @@ import { parseExtraDie } from "../lib/extraDie.ts";
 import { optionKey, withTerms } from "../lib/rollOption.ts";
 import { DiceOptions } from "./DiceOptions.tsx";
 import { ExtraDieInput } from "./ExtraDieInput.tsx";
-import { OptionBox } from "./OptionBox.tsx";
 import { RollBonusButton } from "./RollBonusButton.tsx";
 import { RollingFor } from "./rollerContext.ts";
 
@@ -127,16 +126,11 @@ export function ModeRoll({
           Bardic Inspiration d{held}
         </label>
       )}
-      {conditional
-        .filter((entry) => !isDie(entry))
-        .map((entry) => (
-          <OptionBox key={optionKey(entry)} entry={entry} ticked={ticked} toggle={toggle} />
-        ))}
       <DiceOptions
-        riders={riders}
+        riders={conditional}
         ticked={ticked}
         toggle={toggle}
-        label={`${modeLabel ?? roll.label} dice options`}
+        label={`${modeLabel ?? roll.label} ${riders.length === conditional.length ? "dice " : ""}options`}
       />
       <RollBonusButton
         {...roll}

@@ -1166,7 +1166,8 @@ describe("AbilitiesSection", () => {
           .closest("li") as HTMLElement,
       );
       const mode = row.getByRole("combobox", { name: "Wisdom saving throw mode" });
-      const brave = row.getByRole("checkbox", { name: "Brave: Adv against being frightened" });
+      fireEvent.click(row.getByRole("button", { name: "Wisdom saving throw options" }));
+      const brave = screen.getByRole("checkbox", { name: "Brave: Adv against being frightened" });
       expect(mode).toHaveValue("normal");
       fireEvent.click(screen.getByRole("button", { name: "Roll Wisdom saving throw" }));
       await waitFor(() => expect(posts[0]?.mode).toBe("normal"));
@@ -1198,6 +1199,7 @@ describe("AbilitiesSection", () => {
           terms: [],
         },
       });
+      fireEvent.click(screen.getByRole("button", { name: "Stealth check options" }));
       expect(screen.getAllByRole("checkbox", { name: /^Hide in Plain Sight/ })).toHaveLength(1);
       fireEvent.click(
         screen.getByRole("checkbox", {

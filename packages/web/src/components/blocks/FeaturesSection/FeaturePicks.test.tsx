@@ -65,12 +65,12 @@ function stubApi(record: CharacterRecord) {
   return writes;
 }
 
-function Seeded() {
+function Seeded({ name, picks }: { name: string; picks: typeof PICKS }) {
   const { data } = useQuery<CharacterRecord>({ queryKey: characterKey("1"), queryFn: skipToken });
-  return data ? <FeaturePicks character={data} name="Expertise" picks={PICKS} /> : null;
+  return data ? <FeaturePicks character={data} name={name} picks={picks} /> : null;
 }
 
-function renderSeeded(record: CharacterRecord) {
+function renderSeeded(record: CharacterRecord, name = "Expertise", picks = PICKS) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
@@ -78,7 +78,7 @@ function renderSeeded(record: CharacterRecord) {
   client.setQueryData([...characterKey("1"), "derived"], derivedFor(record));
   render(
     <QueryClientProvider client={client}>
-      <Seeded />
+      <Seeded name={name} picks={picks} />
     </QueryClientProvider>,
   );
 }
@@ -119,5 +119,22 @@ describe("FeaturePicks", () => {
         .getAllByRole("option")
         .map((option) => option.textContent),
     ).toEqual(["History"]);
+  });
+
+  it("saves a favored enemy picked from the offered names", async () => {
+    const record = base();
+    const writes = stubApi(record);
+    const favoredEnemy = { ...EXPERTISE, name: "Favored Enemy", className: "Ranger" };
+    renderSeeded(record, "Favored Enemy", {
+      feature: favoredEnemy,
+      offers: [{ fields: ["enemy"], count: 1, from: ["fey", "undead"] }],
+    });
+
+    await pick("Favored Enemy favored enemy", "Undead");
+    await waitFor(() =>
+      expect(writes.at(-1)?.featureChoices).toEqual([
+        { feature: favoredEnemy, options: [], picks: { enemy: ["undead"] } },
+      ]),
+    );
   });
 });

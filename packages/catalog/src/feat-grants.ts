@@ -7,7 +7,15 @@ import { senseGrantsSchema } from "./sense.ts";
 import { skillProficienciesChoiceSchema } from "./skill-choice.ts";
 import { backgroundToolChoicesSchema } from "./tool-choice.ts";
 
-type FeatPickField = "savingThrows" | "skills" | "expertise" | "tools" | "languages" | "resist";
+type FeatPickField =
+  | "savingThrows"
+  | "skills"
+  | "expertise"
+  | "tools"
+  | "languages"
+  | "resist"
+  | "enemy"
+  | "terrain";
 
 /**
  * One pick a feat offers: `count` names, each landing in one of `fields` — two for `Skilled`

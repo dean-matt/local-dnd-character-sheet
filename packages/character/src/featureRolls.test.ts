@@ -136,6 +136,56 @@ describe("featureRolls", () => {
     expect(steelWill(hunter("Escape the Horde"))).toEqual([]);
   });
 
+  it("names the favored enemies and terrains a Ranger picked on the rolls they change", () => {
+    const feature = (name: string, level: number) => ({
+      name,
+      source: "PHB",
+      className: "Ranger",
+      classSource: "PHB",
+      level,
+    });
+    const ranger = levelsOf("Ranger", "PHB", 6, {
+      featureChoices: [
+        { feature: feature("Favored Enemy", 1), options: [], picks: { enemy: ["undead"] } },
+        { feature: feature("Natural Explorer", 1), options: [], picks: { terrain: ["forest"] } },
+        {
+          feature: feature("Favored Enemy and Natural Explorer improvements", 6),
+          options: [],
+          picks: { enemy: ["dragons"], terrain: ["arctic"] },
+        },
+      ],
+    });
+    const { effects, options } = rolls(ranger);
+    expect(effectsOnRoll(effects, { roll: "skill", skill: "Survival", ability: "wis" })).toEqual([
+      {
+        source: "Favored Enemy",
+        mode: "advantage",
+        roll: "skill",
+        target: "survival",
+        condition: "to track a favored enemy: undead, dragons",
+      },
+    ]);
+    expect(effectsOnRoll(options, { roll: "skill", skill: "Nature", ability: "int" })).toEqual([
+      {
+        source: "Natural Explorer",
+        value: 3,
+        roll: "skill",
+        target: "nature",
+        condition: "related to your favored terrain, if proficient in the skill: forest, arctic",
+      },
+    ]);
+  });
+
+  it("offers a Ranger's favored enemy and terrain rolls before anything is picked", () => {
+    const { effects, options } = rolls(levelsOf("Ranger", "PHB", 1));
+    expect(effectsOnRoll(effects, { roll: "skill", skill: "Survival", ability: "wis" })).toEqual([
+      expect.objectContaining({ condition: "to track a favored enemy" }),
+    ]);
+    expect(options).toContainEqual(
+      expect.objectContaining({ target: "nature", condition: expect.not.stringContaining(":") }),
+    );
+  });
+
   it("marks initiative and death saves for a 2024 Champion", () => {
     const champion = levelsOf("Fighter", "XPHB", 18);
     const subclassed = {

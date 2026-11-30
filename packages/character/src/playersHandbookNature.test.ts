@@ -36,12 +36,13 @@ describe("the PHB Ranger and Druid records", () => {
   });
 
   it.each([
-    ["Favored Enemy and Natural Explorer improvements", 6],
-    ["Favored Enemy improvement", 14],
-  ])("has %s pick a language", (name, level) => {
-    expect(mechanicsOfKind(record(name, "Ranger", level), "pick")).toEqual([
-      { kind: "pick", fields: ["languages"], count: 1 },
-    ]);
+    ["Favored Enemy and Natural Explorer improvements", 6, ["enemy", "languages", "terrain"]],
+    ["Natural Explorer improvement", 10, ["terrain"]],
+    ["Favored Enemy improvement", 14, ["enemy", "languages"]],
+  ])("has %s pick %s", (name, level, fields) => {
+    expect(
+      mechanicsOfKind(record(name, "Ranger", level), "pick").map((pick) => pick.fields[0]),
+    ).toEqual(fields);
   });
 
   it("offers the Wisdom modifier of Foe Slayer once a turn", () => {

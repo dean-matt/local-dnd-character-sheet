@@ -31,6 +31,8 @@ const FIELDS: readonly FeatPickField[] = [
   "tools",
   "languages",
   "resist",
+  "enemy",
+  "terrain",
 ];
 
 export type FeatPick = { field: FeatPickField; name: string };
@@ -105,7 +107,13 @@ function pickedBy(definition: CharacterDefinition, entry: FeatureMechanics): Hel
   const picked = Object.fromEntries(FIELDS.map((field) => [field, []])) as unknown as Picked;
   offers.forEach((offer, at) => {
     for (const { field, name } of taken[at] ?? []) {
-      if (field === "savingThrows" || field === "resist") continue;
+      if (
+        field === "savingThrows" ||
+        field === "resist" ||
+        field === "enemy" ||
+        field === "terrain"
+      )
+        continue;
       picked[field].push(name);
       if (offer.expertise) picked.expertise.push(name);
     }

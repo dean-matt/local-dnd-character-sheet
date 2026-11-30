@@ -3695,7 +3695,9 @@ describe("deriveCharacter", () => {
     it("lists Hide in Plain Sight as a roll option, leaving the Stealth total alone", () => {
       const at9 = levelled("Ranger", 9);
       const at10 = levelled("Ranger", 10);
-      expect(at10.rollOptions.computed).toEqual([
+      expect(
+        at10.rollOptions.computed.filter(({ source }) => source === "Hide in Plain Sight"),
+      ).toEqual([
         expect.objectContaining({ source: "Hide in Plain Sight", value: 10, target: "stealth" }),
       ]);
       expect(at10.skills.map(({ modifier }) => modifier.terms)).toEqual(
