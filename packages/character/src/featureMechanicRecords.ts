@@ -439,7 +439,8 @@ const ONGOING_EFFECTS: FeatureMechanics[] = [
     },
   ]),
   // Persistent Rage restores uses on initiative; Elemental Affinity's resistance follows the
-  // ancestry the sheet does not hold, so only its damage bonus is recorded, offered; the others lay an area or spend a spell slot.
+  // ancestry the sheet does not hold, so only its damage bonus is recorded, offered.
+  // The others lay an area or spend a spell slot.
   narrative({
     name: "Persistent Rage",
     source: "XPHB",

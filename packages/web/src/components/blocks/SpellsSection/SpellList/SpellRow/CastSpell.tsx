@@ -30,7 +30,7 @@ import { TOGGLE_PILL } from "../../../../../lib/chipStyles.ts";
 import { editInventoryEntry, type InventoryEntry } from "../../../../../lib/editInventoryEntry.ts";
 import { consumedComponent } from "../../../../../lib/spellFacts.ts";
 import { Announcer } from "../../../../Announcer.tsx";
-import { CastDialog } from "./CastDialog.tsx";
+import { CastDialog, signed } from "./CastDialog.tsx";
 
 type Choice = Omit<Parameters<typeof spellCast>[2], "spell"> & {
   roll: boolean;
@@ -75,13 +75,18 @@ function casterOf(derived: CharacterDerived, spell: SheetSpell) {
   );
 }
 
+/** The spell with the class it is cast from as its origin, so a class-filtered bonus reaches a spell that names none. */
+function bonusFacts<T extends SheetSpell>(derived: CharacterDerived, spell: T) {
+  const held = casterOf(derived, spell)?.class;
+  const origin = spell.origin ?? (held && "source" in held ? held : undefined);
+  return { ...spell, origin };
+}
+
 /** The class's attack bonus where the spell names its class, else the first casting class's; undefined for a character with none. */
 function attackBonus(derived: CharacterDerived, spell: SheetSpell) {
   const caster = casterOf(derived, spell);
   return caster && derivedValue(caster.attackBonus);
 }
-
-const signed = (bonus: number) => (bonus < 0 ? `${bonus}` : `+${bonus}`);
 
 /**
  * The Cast button of a spell on the sheet and the dialog it opens. The cast's spend and
@@ -126,7 +131,7 @@ export function CastSpell({
   const heals = spellHealingDice(spell, spell.level) !== undefined;
   const rolls = bonus !== undefined || damages || heals;
   const offers = (["damage", "healing"] as const).flatMap((on) =>
-    spellBonuses(derived.spellModifiers, spell, on, spell.level)
+    spellBonuses(derived.spellModifiers, bonusFacts(derived, spell), on, spell.level)
       .filter(({ offer }) => offer !== null)
       .map((each) => ({ key: offerKey(on, each), ...each })),
   );
@@ -171,7 +176,7 @@ export function CastSpell({
     const level = choice.option.level;
     const base = spellDamageDice(spell, level, characterLevel);
     const applied = (on: "damage" | "healing") =>
-      spellBonuses(derived.spellModifiers, spell, on, level).filter(
+      spellBonuses(derived.spellModifiers, bonusFacts(derived, spell), on, level).filter(
         (each) => each.offer === null || choice.taken.includes(offerKey(on, each)),
       );
     const named = (label: string, taken: SpellBonus[]) =>

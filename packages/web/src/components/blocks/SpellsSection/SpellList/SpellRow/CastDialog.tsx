@@ -23,7 +23,7 @@ type CastChoice = {
 
 const NO_ENTRY = "none";
 
-const signed = (bonus: number) => (bonus < 0 ? `${bonus}` : `+${bonus}`);
+export const signed = (bonus: number) => (bonus < 0 ? `${bonus}` : `+${bonus}`);
 
 const optionKey = (option: SpellCastOption) =>
   `${option.via}:${option.level}${option.use && option.via !== "use" ? ":use" : ""}`;
@@ -221,7 +221,7 @@ export function CastDialog({
                 }
               />
               <span>
-                {source} +{dice ?? bonus}
+                {source} {dice ?? signed(bonus)}
                 <span className="block text-muted text-label">{offer}</span>
               </span>
             </label>

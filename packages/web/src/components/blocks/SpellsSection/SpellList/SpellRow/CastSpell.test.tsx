@@ -711,6 +711,39 @@ describe("CastSpell", () => {
       expect(posted[0]).toMatchObject({ label: "Fireball damage", notation: "8d6" });
     });
 
+    it("reaches a spell that names no class with a bonus filtered to the class that casts it", async () => {
+      renderCast(
+        fireball,
+        {},
+        {
+          ...withCaster,
+          spellModifiers: [
+            modifier("Empowered Evocation", { bonus: 4, spells: { class: "Wizard" } }),
+          ],
+        },
+      );
+      const dialog = await openDialog("Fireball");
+      fireEvent.click(dialog.getByRole("radio", { name: "Level 3 slot, 1 left" }));
+      fireEvent.click(castButton(dialog));
+
+      await waitFor(() => expect(posted).toHaveLength(1));
+      expect(posted[0]).toMatchObject({ notation: "8d6+4" });
+    });
+
+    it("writes a negative offered bonus with its sign once", async () => {
+      renderCast(
+        fireball,
+        {},
+        {
+          ...withCaster,
+          spellModifiers: [modifier("Empowered Evocation", { bonus: -1, offer: "one roll" })],
+        },
+      );
+      const dialog = await openDialog("Fireball");
+
+      expect(dialog.getByText("Empowered Evocation -1")).toBeInTheDocument();
+    });
+
     it("adds an offered bonus only once the player takes it", async () => {
       const offered = {
         ...withCaster,
