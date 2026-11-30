@@ -1,6 +1,6 @@
 import type { CharacterFeatures } from "@dnd/catalog";
 import type { CharacterDerived, CharacterState } from "@dnd/character";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { characterRecord, derivedRecord, stateRecord } from "../../../test/records.ts";
 import { renderWithClient } from "../../../test/renderWithClient.tsx";
@@ -63,6 +63,7 @@ function renderFeatures(
         name: "Bladesong",
         source: "TCE",
         endsOn: ["incapacitated" as const, "shield" as const],
+        rounds: 10,
         blockedBy: bladesongBlockedBy,
       },
       { name: "Empty Body", source: "PHB", endsOn: [], blockedBy: null },
@@ -77,6 +78,30 @@ const row = (name: string) => screen.getByText(name).closest("li") as HTMLElemen
 afterEach(() => vi.unstubAllGlobals());
 
 describe("FeatureEffect", () => {
+  it("shows the rounds an effect has left, singular at one, and none where it began outside an encounter", async () => {
+    renderFeatures({
+      encounter: { round: 4, initiative: null },
+      activeEffects: [{ name: "Bladesong", round: 1 }],
+    });
+    const left = await screen.findByText("7 rd");
+    expect(left).toHaveAttribute("title", "7 rounds left");
+    cleanup();
+
+    renderFeatures({
+      encounter: { round: 10, initiative: null },
+      activeEffects: [{ name: "Bladesong", round: 1 }],
+    });
+    expect(await screen.findByText("1 rd")).toHaveAttribute("title", "1 round left");
+    cleanup();
+
+    renderFeatures({
+      encounter: { round: 4, initiative: null },
+      activeEffects: [{ name: "Bladesong" }],
+    });
+    await screen.findByRole("button", { name: "End Bladesong" });
+    expect(screen.queryByText(/ rd$/)).toBeNull();
+  });
+
   it("starts an effect in one write that spends a use, and ends it in one that restores none", async () => {
     const { writes } = renderFeatures();
 

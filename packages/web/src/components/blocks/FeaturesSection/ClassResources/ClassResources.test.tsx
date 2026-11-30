@@ -1,5 +1,5 @@
 import type { CharacterDerived, CharacterState } from "@dnd/character";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { characterRecord, derivedRecord, stateRecord } from "../../../../test/records.ts";
 import { renderWithClient } from "../../../../test/renderWithClient.tsx";
@@ -327,6 +327,28 @@ describe("ClassResources", () => {
 
       expect(start("Rages", "Barbarian")).toHaveAttribute("title", "Heavy armor is worn.");
       expect(start("Rages", "Barbarian")).toHaveAttribute("aria-disabled", "true");
+    });
+
+    it("shows the rounds left of a 2024 rage begun in an encounter, and none for one begun outside", async () => {
+      const raging = {
+        classResources: [{ class: BARBARIAN, key: "rages", maximum: 3, expended: 1 }],
+      };
+      renderPools({
+        ...raging,
+        encounter: { round: 4, initiative: null },
+        activeEffects: [{ name: "Rage", round: 1 }],
+      });
+      await screen.findByRole("region", { name: "Class Resources" });
+      expect(within(item("Rages", "Barbarian")).getByText("97 rd")).toBeInTheDocument();
+      cleanup();
+
+      renderPools({
+        ...raging,
+        encounter: { round: 4, initiative: null },
+        activeEffects: [{ name: "Rage" }],
+      });
+      await screen.findByRole("region", { name: "Class Resources" });
+      expect(card().queryByText(/ rd$/)).toBeNull();
     });
 
     it("ends the rage, restoring no use", async () => {
