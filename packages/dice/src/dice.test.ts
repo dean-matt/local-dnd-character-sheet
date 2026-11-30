@@ -329,6 +329,33 @@ describe("rollDice", () => {
   });
 });
 
+describe("rollDice lowDice", () => {
+  it("rerolls each die showing the threshold or less once, keeping the new die even when it is low", () => {
+    const roll = rollDice("2d6+3", { lowDice: { atMost: 2 }, random: loaded(6, 1, 5, 2) });
+    expect(values(roll)).toEqual([1, 2, 5]);
+    expect(roll.dice.map((die) => die.kept)).toEqual([false, true, true]);
+    expect(roll.total).toBe(2 + 5 + 3);
+  });
+
+  it("rerolls the dice of a critical's second copy too, and a high die not at all", () => {
+    const roll = rollDice("1d8", {
+      critical: true,
+      lowDice: { atMost: 2 },
+      random: loaded(8, 6, 2, 7),
+    });
+    expect(values(roll)).toEqual([6, 2, 7]);
+    expect(roll.total).toBe(13);
+  });
+
+  it("counts a low die as the raised number and keeps the value rolled", () => {
+    const roll = rollDice("2d6+1", { lowDice: { atMost: 2, as: 3 }, random: loaded(6, 1, 4) });
+    expect(values(roll)).toEqual([1, 4]);
+    expect(roll.dice[0]?.counts).toBe(3);
+    expect(roll.dice[1]?.counts).toBeUndefined();
+    expect(roll.total).toBe(3 + 4 + 1);
+  });
+});
+
 describe("rollDice d20 options", () => {
   it("rolls a third die on Elven Accuracy and keeps only the highest", () => {
     const roll = rollDice("1d20+5", {

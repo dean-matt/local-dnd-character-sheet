@@ -2030,6 +2030,29 @@ describe("deriveCharacter", () => {
       expect(attackOf(stowed, 4)?.grip).toEqual({ held: "two-handed", twoHandedBlocked: false });
     });
 
+    it("gives Great Weapon Fighting to a versatile weapon in two hands, and not in one or beside a shield", () => {
+      const fighting = {
+        optionalFeatures: [
+          { featureType: "FS:F", ref: { name: "Great Weapon Fighting", source: "XPHB" } },
+        ],
+      } as Partial<CharacterDefinition>;
+      const lowDice = (
+        entry: Partial<CharacterDefinition["inventory"][number]>,
+        base = definition,
+      ) =>
+        attackOf(
+          deriveCharacter({ ...withSword(entry, base), ...fighting }, catalog),
+          base.inventory.length,
+        )?.damage?.lowDice;
+      expect(lowDice({ grip: "two-handed" })).toEqual({
+        source: "Great Weapon Fighting",
+        atMost: 2,
+        as: 3,
+      });
+      expect(lowDice({})).toBeUndefined();
+      expect(lowDice({ equipped: true, grip: "two-handed" }, equipped)).toBeUndefined();
+    });
+
     it("adds a magic weapon's bonus to each roll, referencing the row that granted it", () => {
       const magic = deriveCharacter(withSword({ variant: PLUS_ONE }), {
         ...catalog,

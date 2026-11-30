@@ -13,6 +13,7 @@ import { useClearRolls } from "../../../hooks/useClearRolls.ts";
 import { useRolls } from "../../../hooks/useRolls.ts";
 import { when } from "../../../lib/when.ts";
 import { DiceRoller } from "./DiceRoller.tsx";
+import { LoggedDie } from "./LoggedDie.tsx";
 
 type Roll = z.infer<typeof rollLogEntrySchema>;
 
@@ -210,23 +211,16 @@ export function RollLog({
                 roll.type === "spell-attack" ||
                 roll.critical ||
                 roll.terms ||
-                roll.dice.some((die) => isExtraTerm(die, roll.dice)) ||
+                roll.dice.some(
+                  (die) => !die.kept || die.counts !== undefined || isExtraTerm(die, roll.dice),
+                ) ||
                 (roll.mode && roll.mode !== "normal")) && (
                 <span className="flex flex-wrap items-baseline gap-1 text-muted text-row">
                   {roll.critical && <span className="font-semibold">Critical hit</span>}
                   {roll.mode && roll.mode !== "normal" && <span>{roll.mode}</span>}
                   {roll.dice.map((die, index) => (
-                    <span
-                      // biome-ignore lint/suspicious/noArrayIndexKey: a roll's dice never reorder.
-                      key={index}
-                      className={die.kept ? "" : "line-through"}
-                      title={`d${die.faces}${die.kept ? "" : ", discarded"}`}
-                    >
-                      {isExtraTerm(die, roll.dice)
-                        ? `${die.sign < 0 ? "−" : "+"} d${die.faces} ${die.value}`
-                        : die.value}
-                      {!die.kept && <span className="sr-only"> discarded</span>}
-                    </span>
+                    // biome-ignore lint/suspicious/noArrayIndexKey: a roll's dice never reorder.
+                    <LoggedDie key={index} die={die} extra={isExtraTerm(die, roll.dice)} />
                   ))}
                   {roll.terms
                     ? roll.terms.map((term) => (

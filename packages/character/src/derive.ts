@@ -600,6 +600,10 @@ function weaponStrike(
     {
       weapon,
       proficient: proficiency === "proficient",
+      twoHanded:
+        !offHand &&
+        weapon.kind === "melee" &&
+        (isTwoHanded(weapon) || (weapon.versatileDamage !== undefined && held === "two-handed")),
       alone:
         !offHand &&
         held === "one-handed" &&
@@ -650,6 +654,7 @@ function weaponStrike(
               ...features.damage,
             ]),
           ),
+          ...(features.lowDice && { lowDice: features.lowDice }),
         }
       : null,
     options: features.options,

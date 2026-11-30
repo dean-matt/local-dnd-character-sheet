@@ -47,6 +47,7 @@ rollDice("2d6", { random: () => 0.5 });      // deterministic, for a test
 | `mode` | `"normal" \| "advantage" \| "disadvantage"` | `"normal"` | Rolls a second die and keeps the higher or the lower. Only valid on notation that rolls a single die, keeps it, and sums no second pool |
 | `critical` | `boolean` | `false` | Rolls every pool a second time and adds the modifier once, as a critical hit does. A mode with it is rejected |
 | `d20` | `{ reason: "elven-accuracy", dice } \| { reason: "lucky", kept: 0 \| 1 } \| { reason: "portent", kept }` | none | A d20 test `mode` cannot say: Elven Accuracy (with `advantage`) rolls `dice` d20s (3-20) and keeps the best; Lucky rolls an extra die and keeps the die at index `kept`; Portent uses `kept` (1-20) as the die's value in place of a roll. Only valid on a single d20, with the mode it needs, and never with a critical |
+| `lowDice` | `{ atMost, as? }` | none | Each kept die showing `atMost` or less is rerolled once and the new die kept; with `as` it counts as that number instead, its `value` staying as rolled and the number held in `counts` |
 | `random` | `() => number` | `Math.random` | Returns a float in `[0, 1)`. Pass one to make a test deterministic |
 
 It returns:
@@ -54,7 +55,7 @@ It returns:
 | Field | Type | Meaning |
 |---|---|---|
 | `total` | `number` | The kept dice plus the modifier |
-| `dice` | `{ faces, value, kept, sign }[]` | Every die rolled, across every pool, in roll order |
+| `dice` | `{ faces, value, kept, sign, counts? }[]` | Every die rolled, across every pool, in roll order |
 | `modifier` | `number` | Every constant in the notation, summed. `0` when it carries none |
 | `notation` | `string` | The input in canonical form |
 | `critical` | `boolean` | Whether the `critical` option doubled the pools |
