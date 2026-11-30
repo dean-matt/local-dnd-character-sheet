@@ -90,7 +90,7 @@ describe("an Oathbreaker paladin", () => {
       { kind: "extraDamage", dice: "cha", weapons: "melee" },
     ]);
     expect(paladin.get("Dread Lord")?.mechanics).toEqual([
-      { kind: "active" },
+      { kind: "active", rounds: 10 },
       { kind: "uses", count: 1, reset: "long" },
     ]);
   });

@@ -27,9 +27,11 @@ export type EffectEnd = z.infer<typeof effectEndSchema>;
  * A feature's effect the player starts and ends from its card, spending what a use of the
  * feature spends. Its mechanics marked `while: "active"` hold only while it runs. `endsOn`
  * names what ends it early; an armor category it names also refuses the start while worn.
+ * `rounds` is its duration, which ends it once that many rounds of an encounter have passed.
  */
 const activeMechanicSchema = z.strictObject({
   kind: z.literal("active"),
+  rounds: z.int().min(1).optional(),
   endsOn: z.array(effectEndSchema).min(1).optional(),
 });
 

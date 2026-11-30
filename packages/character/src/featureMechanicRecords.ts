@@ -270,7 +270,7 @@ const ATTACK_CHANGES: FeatureMechanics[] = [
     },
   ]),
   subclassFeature(paladin, ["Conquest", "XGE"], ["Invincible Conqueror", "XGE"], 20, [
-    { kind: "active" },
+    { kind: "active", rounds: 10 },
     { kind: "turn", more: 1, while: "active" },
     {
       kind: "attack",
@@ -390,18 +390,18 @@ const ATTACK_CHANGES: FeatureMechanics[] = [
  */
 const ONGOING_EFFECTS: FeatureMechanics[] = [
   classFeature(paladin24, ["Divine Sense", "XPHB"], 3, [
-    { kind: "active", endsOn: ["incapacitated"] },
+    { kind: "active", rounds: 100, endsOn: ["incapacitated"] },
   ]),
   subclassFeature(paladin, ["Devotion", "PHB"], ["Sacred Weapon", "PHB"], 3, [
-    { kind: "active", endsOn: ["incapacitated"] },
+    { kind: "active", rounds: 10, endsOn: ["incapacitated"] },
     { kind: "attack", weapons: "any", attack: "cha", option: SACRED_WEAPON, while: "active" },
   ]),
   subclassFeature(paladin24, ["Devotion", "XPHB"], ["Sacred Weapon", "XPHB"], 3, [
-    { kind: "active" },
+    { kind: "active", rounds: 100 },
     { kind: "attack", weapons: "any", attack: "cha", option: SACRED_WEAPON, while: "active" },
   ]),
   subclassFeature(paladin, ["Vengeance", "PHB"], ["Vow of Enmity", "PHB"], 3, [
-    { kind: "active" },
+    { kind: "active", rounds: 10 },
     {
       kind: "attack",
       advantage: true,
@@ -410,22 +410,22 @@ const ONGOING_EFFECTS: FeatureMechanics[] = [
     },
   ]),
   classFeature(monk, ["Empty Body", "PHB"], 18, [
-    { kind: "active" },
+    { kind: "active", rounds: 10 },
     { kind: "defense", resist: ALL_BUT_FORCE, while: "active" },
   ]),
   classFeature(monk24, ["Superior Defense", "XPHB"], 18, [
-    { kind: "active", endsOn: ["incapacitated"] },
+    { kind: "active", rounds: 10, endsOn: ["incapacitated"] },
     { kind: "defense", resist: ALL_BUT_FORCE, while: "active" },
   ]),
-  classFeature(sorcerer24, ["Innate Sorcery", "XPHB"], 1, [{ kind: "active" }]),
+  classFeature(sorcerer24, ["Innate Sorcery", "XPHB"], 1, [{ kind: "active", rounds: 10 }]),
   subclassFeature(sorcerer, ["Draconic", "PHB"], ["Dragon Wings", "PHB"], 14, WINGS),
   subclassFeature(sorcerer24, ["Draconic", "XPHB"], ["Dragon Wings", "XPHB"], 14, [
-    { kind: "active" },
+    { kind: "active", rounds: 600 },
     { kind: "speed", fly: 60, while: "active" },
   ]),
   subclassFeature(["Wizard", "PHB"], ["Bladesinging", "TCE"], ["Bladesong", "TCE"], 2, [
     { kind: "uses", count: "proficiency", reset: "long" },
-    { kind: "active", endsOn: ["incapacitated", "medium", "heavy", "shield"] },
+    { kind: "active", rounds: 10, endsOn: ["incapacitated", "medium", "heavy", "shield"] },
     { kind: "armorClass", value: "int", while: "active" },
     { kind: "speed", bonus: 10, while: "active" },
     { kind: "roll", roll: "check", skills: ["acrobatics"], advantage: true, while: "active" },
@@ -1700,7 +1700,7 @@ const DUNGEON_MASTERS_GUIDE: FeatureMechanics[] = [
   ]),
   dmgFeature(paladin, oathbreaker, "Supernatural Resistance", 15),
   dmgFeature(paladin, oathbreaker, "Dread Lord", 20, [
-    { kind: "active" },
+    { kind: "active", rounds: 10 },
     { kind: "uses", count: 1, reset: "long" },
   ]),
   dmgTrait(

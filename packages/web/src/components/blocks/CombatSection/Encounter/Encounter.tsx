@@ -3,6 +3,7 @@ import {
   type CharacterRecord,
   type CharacterState,
   derivedValue,
+  effectDurations,
   effectsOnRoll,
   encounterEnded,
   encounterStarted,
@@ -47,6 +48,7 @@ export function Encounter({
     | "spellSlots"
     | "pactSlots"
     | "classResources"
+    | "startableFeatures"
   >;
 }) {
   const play = useCharacterState(character.id);
@@ -112,7 +114,13 @@ export function Encounter({
     );
   }
 
-  const advanced = roundAdvanced(state);
+  const advanced = roundAdvanced(
+    state,
+    effectDurations(character.definition.edition, derived.startableFeatures),
+  );
+  const lapsed = state.activeEffects
+    .filter(({ name }) => !advanced.activeEffects.some((left) => left.name === name))
+    .map(({ name }) => `${name} ended`);
 
   return (
     <Card title="Encounter">
@@ -150,7 +158,8 @@ export function Encounter({
               ref={next}
               aria-disabled={busy || advanced === state}
               onClick={() =>
-                advanced !== state && change(advanced, `Round ${advanced.encounter?.round}`)
+                advanced !== state &&
+                change(advanced, [`Round ${advanced.encounter?.round}`, ...lapsed].join(". "))
               }
               className={BUTTON}
             >
