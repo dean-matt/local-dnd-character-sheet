@@ -147,9 +147,10 @@ export {
 } from "./featureMechanics.ts";
 export { restoredState, restoreFor } from "./featureRestores.ts";
 export {
-  type ClassFeatureGrantor,
   classFeatureGrantor,
   featureSpellPicks,
+  type HomebrewSpellPicks,
+  homebrewPickGrantor,
 } from "./featureSpellPicks.ts";
 export {
   featurePickOffers,

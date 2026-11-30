@@ -1,13 +1,24 @@
-import type { SearchHit } from "@dnd/catalog";
+import { HOMEBREW_SOURCE, type SearchHit } from "@dnd/catalog";
 import type { CharacterRecord, EntryRef } from "@dnd/character";
 import type { FeaturePickRow } from "../../../lib/featureSpellPicks.ts";
+import { CORE_SOURCE } from "../../../lib/proficiencyGrants.ts";
 import { searchHitKey } from "../../../lib/searchHitKey.ts";
 import { PickField } from "../../PickField.tsx";
 
 const BOOK = "book";
 
+/** The book a pick's class list is read in: the class's own, or the edition's core book where the feature has no catalog class. */
+const listSource = (feature: FeaturePickRow["feature"], edition: CharacterRecord["edition"]) =>
+  "classSource" in feature && feature.classSource !== HOMEBREW_SOURCE
+    ? feature.classSource
+    : CORE_SOURCE[edition];
+
 /** The `/search` filters one pick narrows to: its list, and its level or the levels the character can cast. */
-function filtersOf({ feature, pick }: FeaturePickRow, ceiling: number): Record<string, string> {
+function filtersOf(
+  { feature, pick }: FeaturePickRow,
+  ceiling: number,
+  edition: CharacterRecord["edition"],
+): Record<string, string> {
   const level =
     pick.level === undefined
       ? { minLevel: "0", maxLevel: String(ceiling) }
@@ -15,7 +26,7 @@ function filtersOf({ feature, pick }: FeaturePickRow, ceiling: number): Record<s
   const list: Record<string, string> =
     pick.from === "any" || pick.from === BOOK
       ? {}
-      : { class: `${pick.from}|${feature.classSource}` };
+      : { class: `${pick.from}|${listSource(feature, edition)}` };
   return { ...level, ...list };
 }
 
@@ -52,12 +63,12 @@ export function FeatureSpellPickField({
   const kind = cantrips ? "Cantrips" : row.pick.level ? `Level ${row.pick.level} spells` : "Spells";
   return (
     <PickField
-      heading={`${kind} from ${row.feature.name}, level ${row.feature.level}`}
+      heading={`${kind} from ${row.feature.name}${"level" in row.feature ? `, level ${row.feature.level}` : ""}`}
       noun={cantrips ? "cantrip" : "spell"}
       count={row.pick.count}
       picked={row.picked}
       edition={character.edition}
-      filters={filtersOf(row, ceiling)}
+      filters={filtersOf(row, ceiling, character.edition)}
       unavailableReason={unavailableReason}
       onPick={(ref) => onPick(ref, fromBook)}
       onRemove={(ref) => onRemove(ref, fromBook)}

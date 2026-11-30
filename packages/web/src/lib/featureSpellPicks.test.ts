@@ -67,3 +67,43 @@ describe("a homebrew effect on a feature that picks spells", () => {
     expect(grantedByFeature(book, pickedFor("Magical Secrets", bard.class_, 10))).toBe(false);
   });
 });
+
+describe("a homebrew feature that picks spells", () => {
+  const { definition } = characterRecord("1", "Vex");
+  const feat = { name: "Gift", source: "HB" };
+  const gift = { origin: "feat" as const, feature: feat, picks: [{ count: 2, from: "Druid" }] };
+  const lore = {
+    origin: "class" as const,
+    feature: { name: "Lore", source: "HB", className: "Warden", classSource: "HB", level: 2 },
+    picks: [{ count: 1, from: "book" }],
+  };
+
+  it("owes its picks after the catalog features', counting the spells picked for it", () => {
+    const made = { ref: { name: "Mage Hand", source: "PHB" }, name: "Mage Hand", prepared: true };
+    const rows = featurePickRows(
+      definition,
+      [{ ...made, pickedFor: { kind: "feat", ref: feat } }],
+      [gift, lore],
+    ).filter(({ feature }) => feature.source === "HB");
+
+    expect(rows.map(({ feature, picked }) => [feature.name, picked.length])).toEqual([
+      ["Gift", 1],
+      ["Lore", 0],
+    ]);
+    expect(rows[0]?.pickedFor).toEqual({ kind: "feat", ref: feat });
+    expect(rows[1]?.pickedFor).toMatchObject({ kind: "classFeature", class: { source: "HB" } });
+  });
+
+  it("is granted a spell only where a class feature picks outside the spellbook", () => {
+    const grantor = (feature: typeof lore.feature) => ({
+      kind: "classFeature" as const,
+      ref: { name: feature.name, source: feature.source },
+      class: { name: feature.className, source: feature.classSource },
+      level: feature.level,
+    });
+    const open = { ...lore, picks: [{ count: 1, from: "any" }] };
+    expect(grantedByFeature(definition, grantor(lore.feature), [lore])).toBe(false);
+    expect(grantedByFeature(definition, grantor(lore.feature), [open])).toBe(true);
+    expect(grantedByFeature(definition, grantor(lore.feature), [])).toBe(false);
+  });
+});

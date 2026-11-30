@@ -54,9 +54,14 @@ export function checkCharacterReferences(
   state: CharacterState,
 ): CharacterReferences {
   // A homebrew skill or deity is cited by `(name, source)` yet lives in homebrew.db, not
-  // content.db; the homebrew routes refuse the delete or rename that would orphan one.
+  // content.db; the homebrew routes refuse the delete or rename that would orphan one. So is
+  // the homebrew feat, option or race trait a spell pick was made for.
   const references = catalogReferences(definition, state).filter(
-    ({ kind, ref }) => !((kind === "skill" || kind === "deity") && ref.source === HOMEBREW_SOURCE),
+    ({ kind, ref, field }) =>
+      !(
+        ref.source === HOMEBREW_SOURCE &&
+        (kind === "skill" || kind === "deity" || field.includes(".pickedFor."))
+      ),
   );
   if (references.length === 0) return { unresolved: [] };
   const db = openContentDb(dataDir);

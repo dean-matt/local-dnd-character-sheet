@@ -1,7 +1,7 @@
 import type { z } from "zod";
 import { type CharacterDerived, characterDerivedSchema } from "./characterDerived.ts";
 import type { CharacterDefinition } from "./definition.ts";
-import { classResourceKey, entryKey, itemKey, refKey } from "./keys.ts";
+import { classResourceKey, entryKey, featureKey, itemKey, refKey } from "./keys.ts";
 
 type Lists = {
   [K in keyof CharacterDerived as CharacterDerived[K] extends readonly unknown[]
@@ -42,6 +42,8 @@ const ELEMENT_KEY: {
   limitedUses: (uses) => uses.key,
   startableFeatures: refKey,
   homebrewEffects: refKey,
+  homebrewSpellPicks: ({ origin, feature }) =>
+    `${origin}|${"className" in feature ? featureKey(feature) : refKey(feature)}`,
   featureConversions: (conversion) => refKey(conversion.feature),
   slotRecoveries: (recovery) => refKey(recovery.feature),
   regains: (regain) => refKey(regain.feature),

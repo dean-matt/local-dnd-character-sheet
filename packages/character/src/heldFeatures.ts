@@ -182,6 +182,8 @@ export type Held = {
   usesKey: string;
   /** Set where a homebrew effect replaces the mechanics recorded for the feature. */
   homebrew?: true;
+  /** Set where the feature is a homebrew row's own, whose mechanics the row records. */
+  own?: true;
 };
 
 const BY_KEY = new Map(FEATURE_MECHANICS.map((entry) => [featureMechanicsKey(entry), entry]));
@@ -320,7 +322,9 @@ function pickedFeatures(definition: HoldsFeatures, levels: number): Held[] {
       : catalog && pickedEntry(catalog, definition.homebrewEffects);
     if (!catalog || !entry) return [];
     const usesKey = featureUsesKey([origin, catalog.source], catalog.name);
-    return [{ ref: catalog, origin, entry, levels, usesKey }];
+    return [
+      { ref: catalog, origin, entry, levels, usesKey, ...(homebrew && { own: true as const }) },
+    ];
   });
 }
 
@@ -426,6 +430,7 @@ function homebrewGranted(definition: HoldsFeatures): Held[] {
     entry: { ref, mechanics },
     levels,
     usesKey,
+    own: true as const,
   }));
 }
 

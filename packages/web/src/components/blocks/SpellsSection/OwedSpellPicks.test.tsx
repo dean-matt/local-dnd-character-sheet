@@ -45,7 +45,11 @@ function renderOwed(
   granted: Record<string, unknown>,
   sheet: CharacterSpells,
   sheetLoads = false,
-  derived: Pick<CharacterDerived, "spellSlots" | "pactSlots"> = { spellSlots: [], pactSlots: null },
+  derived: Pick<CharacterDerived, "spellSlots" | "pactSlots" | "homebrewSpellPicks"> = {
+    spellSlots: [],
+    pactSlots: null,
+    homebrewSpellPicks: [],
+  },
 ) {
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
@@ -330,7 +334,8 @@ describe("OwedSpellPicks", () => {
           { level: 5, total: 2, used: 0 },
         ],
         pactSlots: null,
-      } as unknown as Pick<CharacterDerived, "spellSlots" | "pactSlots">);
+        homebrewSpellPicks: [],
+      } as unknown as Pick<CharacterDerived, "spellSlots" | "pactSlots" | "homebrewSpellPicks">);
 
       expect(await screen.findByText("Spells from Magical Secrets, level 10")).toBeInTheDocument();
       fireEvent.focus(screen.getAllByRole("combobox", { name: /spell/i })[0] as HTMLElement);
@@ -347,6 +352,68 @@ describe("OwedSpellPicks", () => {
       expect(search).toContain("minLevel=0");
       expect(search).toContain("maxLevel=5");
       expect(search).not.toContain("class=");
+    });
+
+    it("offers the pick a homebrew feat records, and keeps the spell under that feat", async () => {
+      const feat = { name: "Hex Initiate", source: "HB" };
+      const record = holding({ feats: [{ ref: { homebrewId: "hex" } }] });
+      const fetchMock = renderOwed(record, {}, { spells: [] }, false, {
+        spellSlots: [],
+        pactSlots: null,
+        homebrewSpellPicks: [
+          { origin: "feat", feature: feat, picks: [{ count: 1, level: 0, from: "Warlock" }] },
+        ],
+      });
+
+      expect(await screen.findByText("Cantrips from Hex Initiate")).toBeInTheDocument();
+      fireEvent.focus(screen.getAllByRole("combobox", { name: /cantrip/i })[0] as HTMLElement);
+      fireEvent.click(await screen.findByRole("option", { name: /Mage Hand/ }));
+
+      await waitFor(() => expect(written(fetchMock)).toBeDefined());
+      expect(written(fetchMock)?.spells).toEqual([
+        {
+          ref: { name: "Mage Hand", source: "PHB" },
+          prepared: true,
+          pickedFor: { kind: "feat", ref: feat },
+        },
+      ]);
+      const search = fetchMock.mock.calls
+        .map(([url]) => decodeURIComponent(String(url)))
+        .find((url) => url.startsWith("/api/search"));
+      expect(search).toContain("class=Warlock|PHB");
+    });
+
+    it("offers the pick a homebrew class's feature records without naming the homebrew class as its origin", async () => {
+      const feature = {
+        name: "Hex Lore",
+        source: "HB",
+        className: "Hexer",
+        classSource: "HB",
+        level: 3,
+      };
+      const record = holding({ levels: [{ class: { homebrewId: "hexer" } }] });
+      const fetchMock = renderOwed(record, {}, { spells: [] }, false, {
+        spellSlots: [],
+        pactSlots: null,
+        homebrewSpellPicks: [
+          { origin: "class", feature, picks: [{ count: 1, level: 0, from: "Druid" }] },
+        ],
+      });
+
+      expect(await screen.findByText("Cantrips from Hex Lore, level 3")).toBeInTheDocument();
+      fireEvent.focus(screen.getAllByRole("combobox", { name: /cantrip/i })[0] as HTMLElement);
+      fireEvent.click(await screen.findByRole("option", { name: /Mage Hand/ }));
+
+      await waitFor(() => expect(written(fetchMock)).toBeDefined());
+      const [spell] = written(fetchMock)?.spells ?? [];
+      expect(spell).toMatchObject({
+        pickedFor: { kind: "classFeature", ref: { name: "Hex Lore", source: "HB" }, level: 3 },
+      });
+      expect(spell).not.toHaveProperty("origin");
+      const search = fetchMock.mock.calls
+        .map(([url]) => decodeURIComponent(String(url)))
+        .find((url) => url.startsWith("/api/search"));
+      expect(search).toContain("class=Druid|PHB");
     });
 
     it("removes a Magical Secrets pick, which leaves the other owed", async () => {

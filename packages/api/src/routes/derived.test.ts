@@ -1036,6 +1036,45 @@ describe("derivedRoutes", () => {
     });
   });
 
+  it("lists the spell picks a held homebrew feat, class feature and race trait record", async () => {
+    const picks = [{ count: 1, level: 0, from: "Druid" }];
+    const mechanics = [{ kind: "spells", picks }];
+    insertHomebrewFeat(opened.homebrewDb, "gift", { name: "Gift", edition: "classic", mechanics });
+    insertHomebrewClass(opened.homebrewDb, "c", {
+      name: "Warden",
+      edition: "classic",
+      hd: { number: 1, faces: 10 },
+    });
+    replaceHomebrewClassFeatures(opened.homebrewDb, "c", [
+      { name: "Lore", level: 2, entries: ["Lore."], mechanics },
+      { name: "Later", level: 9, entries: ["Later."], mechanics },
+    ]);
+    insertHomebrewRace(opened.homebrewDb, "r", {
+      name: "Harrier",
+      edition: "classic",
+      size: ["M"],
+      speed: 30,
+      entries: [{ type: "entries", name: "Whisper", entries: ["x"], mechanics }],
+    });
+    store(
+      definitionWith({
+        feats: [{ ref: { homebrewId: "gift" } }],
+        race: { homebrewId: "r" },
+        subrace: undefined,
+        levels: [{ class: { homebrewId: "c" } }, { class: { homebrewId: "c" } }],
+      }),
+    );
+    expect((await derived()).homebrewSpellPicks).toEqual([
+      { origin: "feat", feature: { name: "Gift", source: "HB" }, picks },
+      {
+        origin: "class",
+        feature: { name: "Lore", source: "HB", className: "Warden", classSource: "HB", level: 2 },
+        picks,
+      },
+      { origin: "race", feature: { name: "Whisper", source: "HB" }, picks },
+    ]);
+  });
+
   it("applies nothing from a homebrew feat that records no mechanics", async () => {
     insertHomebrewFeat(opened.homebrewDb, "plain", { name: "Plain", edition: "classic" });
     store(definitionWith());
