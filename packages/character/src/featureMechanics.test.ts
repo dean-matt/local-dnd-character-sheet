@@ -158,14 +158,19 @@ describe("featureMechanicsSchema", () => {
     expect(parse({ attack: 1, scales: [{ level: 5, dice: "1d8" }], option: "x" })).toBe(false);
   });
 
-  it("refuses a dc naming both or neither of an ability and a spell, a one-entry ability list, or a second dc", () => {
+  it("refuses a dc naming more or fewer than one of an ability, a spell and a fixed number, a one-entry ability list, or a second dc", () => {
     const ref = { name: "Ki", source: "PHB" };
     const parse = (...mechanics: object[]) =>
       featureMechanicsSchema.safeParse({ ref, mechanics }).success;
     expect(parse({ kind: "dc", ability: "wis" })).toBe(true);
     expect(parse({ kind: "dc", ability: ["str", "dex"] })).toBe(true);
     expect(parse({ kind: "dc", spell: "Cleric" })).toBe(true);
+    expect(parse({ kind: "dc", fixed: 14 })).toBe(true);
     expect(parse({ kind: "dc" })).toBe(false);
+    expect(parse({ kind: "dc", fixed: 14, ability: "wis" })).toBe(false);
+    expect(parse({ kind: "dc", fixed: 14, spell: "Cleric" })).toBe(false);
+    expect(parse({ kind: "dc", fixed: 0 })).toBe(false);
+    expect(parse({ kind: "dc", fixed: 14.5 })).toBe(false);
     expect(parse({ kind: "dc", ability: "wis", spell: "Cleric" })).toBe(false);
     expect(parse({ kind: "dc", ability: ["str"] })).toBe(false);
     expect(parse({ kind: "dc", ability: "wis" }, { kind: "dc", spell: "Cleric" })).toBe(false);
