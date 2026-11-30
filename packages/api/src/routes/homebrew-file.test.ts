@@ -473,6 +473,53 @@ describe("homebrewFileRoutes import", () => {
     expect(getHomebrewItem(target, "i1")).toBeUndefined();
   });
 
+  it("keeps the mechanics a feature or trait records through an export and an import, and refuses a list the sheet cannot read", async () => {
+    const mechanics = [{ kind: "bonus", target: "walk", value: 10 }];
+    const trait = { type: "entries", name: "Fleet", entries: ["Run."], mechanics };
+    insertHomebrewRace(source, "r1", duskling({ entries: [trait] }) as never);
+    insertHomebrewClass(source, "c1", warden() as never);
+    replaceHomebrewClassFeatures(source, "c1", [{ ...VIGIL[0], mechanics }] as never);
+    const exported = await exportFrom(from, [
+      { collection: "races", id: "r1" },
+      { collection: "classes", id: "c1" },
+    ]);
+
+    expect(await importInto(exported)).toEqual({ status: 201, body: { created: 2 } });
+    expect(await exportFrom(to, [{ collection: "classes", id: "c1" }])).toEqual({
+      ...exported,
+      entries: exported.entries.filter(({ id }) => id === "c1"),
+    });
+    expect(exported.entries.find(({ id }) => id === "c1")?.features).toEqual([
+      { ...VIGIL[0], mechanics },
+    ]);
+
+    const bad = [{ kind: "levitate" }];
+    const refused = await importInto(
+      file([
+        {
+          collection: "races",
+          id: "r2",
+          input: duskling({ name: "Other", entries: [{ ...trait, mechanics: bad }] }),
+        },
+      ]),
+    );
+    expect(refused.status).toBe(422);
+    expect(refused.body.error).toContain("entries.0.input.entries.0.mechanics");
+    const refusedClass = await importInto(
+      file([
+        {
+          collection: "classes",
+          id: "c2",
+          input: warden({ name: "Other" }),
+          features: [{ ...VIGIL[0], mechanics: bad }],
+          resources: [],
+        },
+      ]),
+    );
+    expect(refusedClass.status).toBe(422);
+    expect(refusedClass.body.error).toContain("entries.0.features.0.mechanics");
+  });
+
   it("refuses a class feature its editor would refuse, naming its path", async () => {
     const { status, body } = await importInto(
       file([

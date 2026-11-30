@@ -24,7 +24,7 @@ class cannot leave an entry naming a class that is gone.
 A subclass's features live in `homebrew_subclass_features`, keyed `(subclass_id, level, name)`
 and deleted with the subclass. `/homebrew/subclasses/{id}/features` reads and replaces them
 as `/homebrew/classes/{id}/features` does a class's, and the editor saves them there after the
-row. An export carries them. The sheet lists a held subclass's features up to the
+row. An export carries them. A feature may record `mechanics`, as a class feature does. The sheet lists a held subclass's features up to the
 character's level in its class.
 
 ## Reads

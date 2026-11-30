@@ -24,8 +24,11 @@ import {
   insertHomebrewOptionalFeature,
   insertHomebrewRace,
   insertHomebrewSkill,
+  insertHomebrewSubclass,
   insertHomebrewSubrace,
+  replaceHomebrewClassFeatures,
   replaceHomebrewClassResources,
+  replaceHomebrewSubclassFeatures,
 } from "../db/queries/homebrew.ts";
 import {
   deleteHomebrewFeatureEffect,
@@ -870,6 +873,167 @@ describe("derivedRoutes", () => {
 
     deleteHomebrewFeatureEffect(opened.homebrewDb, "ruling");
     expect(await derived()).toEqual(recorded);
+  });
+
+  describe("a homebrew class feature, subclass feature or race trait that records mechanics", () => {
+    const initiative = (value: number) => [{ kind: "bonus", target: "initiative", value }];
+    const walk = (value: number) => [{ kind: "bonus", target: "walk", value }];
+    const warden = { homebrewId: "c" };
+
+    beforeEach(() => {
+      insertHomebrewClass(opened.homebrewDb, "c", {
+        name: "Warden",
+        edition: "classic",
+        hd: { number: 1, faces: 10 },
+      });
+    });
+
+    const levelsOf = (count: number, subclass?: { homebrewId: string }) =>
+      Array.from({ length: count }, (_, index) => ({
+        class: warden,
+        ...(index === count - 1 && subclass ? { subclass } : {}),
+      }));
+
+    it("applies a class feature once its level is reached", async () => {
+      store(definitionWith({ levels: levelsOf(1) }));
+      const bare = await derived();
+      replaceHomebrewClassFeatures(opened.homebrewDb, "c", [
+        { name: "Keen Eyes", level: 1, entries: ["See."], mechanics: initiative(3) },
+        { name: "Fleet", level: 5, entries: ["Run."], mechanics: walk(10) },
+        { name: "Plain", level: 1, entries: ["Nothing."] },
+      ]);
+
+      updateCharacterDefinition(opened.charactersDb, "1", definitionWith({ levels: levelsOf(3) }));
+      const held = await derived();
+      expect(held.initiative.computed).toBe(bare.initiative.computed + 3);
+      expect(held.initiative.terms.at(-1)).toMatchObject({ label: "Keen Eyes", value: 3 });
+      expect(held.speed.computed.walk).toBe(bare.speed.computed.walk);
+
+      updateCharacterDefinition(opened.charactersDb, "1", definitionWith({ levels: levelsOf(5) }));
+      expect((await derived()).speed.computed.walk).toBe(bare.speed.computed.walk + 10);
+    });
+
+    it("counts the uses a class feature records under its own key", async () => {
+      replaceHomebrewClassFeatures(opened.homebrewDb, "c", [
+        {
+          name: "Ward",
+          level: 2,
+          entries: ["Ward."],
+          mechanics: [{ kind: "uses", count: 2, reset: "long" }],
+        },
+      ]);
+      store(definitionWith({ levels: levelsOf(2) }));
+      expect((await derived()).limitedUses).toContainEqual(
+        expect.objectContaining({
+          feature: { name: "Ward", source: "HB" },
+          origin: "class",
+          level: 2,
+          key: "feature|Warden|HB|||2|HB|Ward",
+          count: 2,
+          reset: "long",
+        }),
+      );
+    });
+
+    it("applies a subclass feature of a homebrew class and of a catalog one", async () => {
+      insertHomebrewSubclass(opened.homebrewDb, "s", {
+        name: "Oak",
+        edition: "classic",
+        parent: { classId: "c" },
+      });
+      insertHomebrewSubclass(opened.homebrewDb, "k", {
+        name: "Hawk",
+        edition: "classic",
+        parent: FIGHTER,
+      });
+      replaceHomebrewSubclassFeatures(opened.homebrewDb, "s", [
+        { name: "Root", level: 3, entries: ["Root."], mechanics: initiative(2) },
+      ]);
+      replaceHomebrewSubclassFeatures(opened.homebrewDb, "k", [
+        { name: "Dive", level: 3, entries: ["Dive."], mechanics: walk(10) },
+      ]);
+      store(definitionWith());
+      const bare = await derived();
+
+      updateCharacterDefinition(
+        opened.charactersDb,
+        "1",
+        definitionWith({ levels: levelsOf(3, { homebrewId: "s" }) }),
+      );
+      const oak = await derived();
+      expect(oak.initiative.computed).toBe(bare.initiative.computed + 2);
+      expect(oak.initiative.terms.at(-1)).toMatchObject({ label: "Root", value: 2 });
+
+      updateCharacterDefinition(
+        opened.charactersDb,
+        "1",
+        definitionWith({
+          levels: [
+            { class: FIGHTER },
+            { class: FIGHTER },
+            { class: FIGHTER, subclass: { homebrewId: "k" } },
+          ],
+        }),
+      );
+      expect((await derived()).speed.computed.walk).toBe(bare.speed.computed.walk + 10);
+    });
+
+    it("applies a race trait of a homebrew race and of a homebrew subrace", async () => {
+      const trait = (name: string, mechanics: object[]) => ({
+        type: "entries",
+        name,
+        entries: ["Trait."],
+        mechanics,
+      });
+      insertHomebrewRace(opened.homebrewDb, "r", {
+        name: "Harrier",
+        edition: "classic",
+        size: ["M"],
+        speed: 30,
+        entries: [trait("Swift", walk(10)), { type: "entries", name: "Plain", entries: ["x"] }],
+      });
+      insertHomebrewSubrace(opened.homebrewDb, "sr", {
+        name: "Alert",
+        edition: "classic",
+        parent: { raceId: "r" },
+        entries: [trait("Watchful", initiative(1))],
+      });
+      const harrier = { race: { homebrewId: "r" }, subrace: undefined } as const;
+      store(definitionWith({ ...harrier }));
+      const race = await derived();
+      expect(race.speed.computed.walk).toBe(40);
+      expect(race.speed.terms.at(-1)).toMatchObject({
+        label: expect.stringContaining("Swift"),
+        value: 10,
+      });
+
+      updateCharacterDefinition(
+        opened.charactersDb,
+        "1",
+        definitionWith({ ...harrier, subrace: { homebrewId: "sr" } }),
+      );
+      const subrace = await derived();
+      expect(subrace.speed.computed.walk).toBe(40);
+      expect(subrace.initiative.terms.at(-1)).toMatchObject({
+        label: expect.stringContaining("Watchful"),
+        value: 1,
+      });
+    });
+
+    it("applies nothing from a list the sheet cannot read, and still derives", async () => {
+      replaceHomebrewClassFeatures(opened.homebrewDb, "c", [
+        {
+          name: "Odd",
+          level: 1,
+          entries: ["Odd."],
+          mechanics: [{ kind: "levitate" }],
+        },
+      ]);
+      store(definitionWith({ levels: levelsOf(1) }));
+      const odd = await derived();
+      replaceHomebrewClassFeatures(opened.homebrewDb, "c", []);
+      expect((await derived()).initiative).toEqual(odd.initiative);
+    });
   });
 
   it("applies nothing from a homebrew feat that records no mechanics", async () => {

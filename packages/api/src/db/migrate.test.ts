@@ -719,4 +719,67 @@ describe("migrations", () => {
       { name: "Warden (x)" },
     ]);
   });
+
+  it("adds a null mechanics column to the homebrew class and subclass features and changes no other row or column", () => {
+    sqlite = new Database(join(workspace, "homebrew.db"));
+    const db = drizzle(sqlite);
+    const staged = stageMigrationsThrough("0016_homebrew_feature_effects", HOMEBREW_MIGRATIONS);
+    migrate(db, { migrationsFolder: staged });
+    rmSync(staged, { recursive: true, force: true });
+
+    const json = JSON.stringify({ name: "Warden", source: "HB" });
+    sqlite
+      .prepare(
+        "INSERT INTO homebrew_classes (id, name, edition, hit_die, json, created_at) VALUES ('c', 'Warden', 'one', 10, ?, 1)",
+      )
+      .run(json);
+    sqlite
+      .prepare(
+        "INSERT INTO homebrew_subclasses (id, name, edition, class_id, json, created_at) VALUES ('s', 'Oak', 'one', 'c', ?, 2)",
+      )
+      .run(json);
+    sqlite
+      .prepare(
+        "INSERT INTO homebrew_races (id, name, edition, json, created_at) VALUES ('r', 'Sylph', 'one', ?, 3)",
+      )
+      .run(json);
+    sqlite
+      .prepare(
+        "INSERT INTO homebrew_subraces (id, name, edition, race_id, json, created_at) VALUES ('sr', 'Gale', 'one', 'r', ?, 4)",
+      )
+      .run(json);
+    const entries = JSON.stringify(["Text."]);
+    const classFeature = sqlite.prepare(
+      "INSERT INTO homebrew_class_features (class_id, name, level, entries) VALUES ('c', ?, ?, ?)",
+    );
+    classFeature.run("Ward", 1, entries);
+    classFeature.run("Bark", 3, entries);
+    sqlite
+      .prepare(
+        "INSERT INTO homebrew_subclass_features (subclass_id, name, level, entries) VALUES ('s', 'Root', 3, ?)",
+      )
+      .run(entries);
+
+    const tables = tableNames(sqlite).filter((name) => name.startsWith("homebrew_"));
+    const dump = () =>
+      Object.fromEntries(
+        tables.map((table) => [table, sqlite.prepare(`SELECT * FROM ${table}`).all()]),
+      );
+    const before = dump();
+    expect(before.homebrew_class_features).toHaveLength(2);
+
+    migrateHomebrew(db);
+
+    const after = dump();
+    const added = ["homebrew_class_features", "homebrew_subclass_features"];
+    for (const table of tables) {
+      const expected = added.includes(table)
+        ? (before[table] as object[]).map((row) => ({ ...row, mechanics: null }))
+        : before[table];
+      expect(after[table], table).toEqual(expected);
+    }
+    expect(tableNames(sqlite).filter((name) => name.startsWith("homebrew_"))).toEqual(tables);
+    expect(() => migrateHomebrew(db)).not.toThrow();
+    expect(dump()).toEqual(after);
+  });
 });

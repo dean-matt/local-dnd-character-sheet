@@ -350,6 +350,19 @@ describe("homebrewSubclassesRoutes", () => {
       expect(await read(created.id)).toEqual([later]);
     });
 
+    it("keeps the mechanics a feature records, and refuses a list the sheet cannot read", async () => {
+      const created = await create();
+      const mechanics = [{ kind: "bonus", target: "walk", value: 10 }];
+      expect((await putFeatures(created.id, [{ ...feature, mechanics }])).status).toBe(200);
+      expect(await read(created.id)).toEqual([{ ...feature, mechanics }]);
+
+      const bad = await putFeatures(created.id, [
+        { ...feature, mechanics: [{ kind: "levitate" }] },
+      ]);
+      expect(bad.status).toBe(400);
+      expect(await read(created.id)).toEqual([{ ...feature, mechanics }]);
+    });
+
     it("drops the features with the subclass", async () => {
       const created = await create();
       await putFeatures(created.id, [feature]);

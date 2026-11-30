@@ -1,9 +1,5 @@
 import { randomUUID } from "node:crypto";
-import {
-  type HomebrewSubraceInput,
-  homebrewSubraceInputSchema,
-  homebrewSubraceRecordSchema,
-} from "@dnd/catalog";
+import { type HomebrewSubraceInput, homebrewSubraceRecordSchema } from "@dnd/catalog";
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 import { type CharactersDb, charactersReferencingHomebrew } from "../db/queries/characters.ts";
 import {
@@ -27,6 +23,7 @@ import {
   referencedError,
   toSubraceRecord,
 } from "./homebrew.ts";
+import { homebrewSubraceInputSchema } from "./homebrew-mechanics.ts";
 
 const SUBRACE_NOT_FOUND = "No homebrew subrace with that id";
 const RACE_NOT_FOUND = "No race with that name and source, or homebrew race with that id";

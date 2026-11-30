@@ -369,11 +369,16 @@ export type HomebrewSubclassRecord = z.infer<typeof homebrewSubclassRecordSchema
 /** One row of a subclass list: a catalog subclass, or a homebrew one told apart by its `id`. */
 export const subclassListItemSchema = z.union([subclassRecordSchema, homebrewSubclassRecordSchema]);
 
-/** One feature of a homebrew class or subclass: a name, the level it arrives at and its rules text. */
+/**
+ * One feature of a homebrew class or subclass: a name, the level it arrives at and its rules text.
+ * `mechanics` is what the sheet applies, a list of recorded mechanics each with a `kind`; the API
+ * holds it to the list the sheet reads, which this package cannot import.
+ */
 const homebrewClassFeatureSchema = z.strictObject({
   name: z.string().min(1),
   level: z.int().min(1).max(20),
   entries: entriesSchema,
+  mechanics: z.array(z.record(z.string(), z.unknown())).optional(),
 });
 
 export type HomebrewClassFeature = z.infer<typeof homebrewClassFeatureSchema>;

@@ -4,7 +4,7 @@
  * feature is recorded under its subclass's short name, so `SUBCLASS_NAMES` maps it to the
  * full name a level stores.
  */
-import type { HomebrewFeature } from "./catalog.ts";
+import type { HomebrewFeature, HomebrewGranted } from "./catalog.ts";
 import type { CharacterDefinition } from "./definition.ts";
 import { FEATURE_MECHANICS } from "./featureMechanicRecords.ts";
 import {
@@ -301,6 +301,8 @@ export type HoldsFeatures = Partial<Pick<CharacterDefinition, "featureChoices" |
     started?: ReadonlySet<string>;
     /** The recorded mechanics of each homebrew feat and option the character holds, keyed by `homebrewId`. */
     homebrewFeatures?: ReadonlyMap<string, HomebrewFeature>;
+    /** The homebrew class and subclass features and race traits the character holds that record mechanics. */
+    homebrewGranted?: readonly HomebrewGranted[];
     /** The mechanics a homebrew effect rules for a catalog feature, keyed by its `refKey`, in place of the recorded ones. */
     homebrewEffects?: HomebrewEffects;
   };
@@ -417,6 +419,16 @@ function classFeatures(definition: HoldsFeatures): Held[] {
   });
 }
 
+function homebrewGranted(definition: HoldsFeatures): Held[] {
+  return (definition.homebrewGranted ?? []).map(({ ref, origin, levels, mechanics, usesKey }) => ({
+    ref: { name: ref.name, source: ref.source },
+    origin,
+    entry: { ref, mechanics },
+    levels,
+    usesKey,
+  }));
+}
+
 /** `held` with the mechanics a homebrew effect rules for it in place of its recorded ones. */
 function withHomebrewEffect(held: Held, effects?: HomebrewEffects): Held {
   const entry = ruled(held.entry, held.ref, effects);
@@ -441,6 +453,7 @@ export function heldFeatures(definition: HoldsFeatures): Held[] {
     ...pickedFeatures(definition, levels),
     ...raceTraits(definition, levels),
     ...classFeatures(definition),
+    ...homebrewGranted(definition),
   ])
     held.set(
       featureMechanicsKey(feature.entry),

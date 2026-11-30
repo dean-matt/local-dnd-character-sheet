@@ -44,6 +44,7 @@ export type {
   DefenseTrait,
   FeatGrantTrait,
   HomebrewFeature,
+  HomebrewGranted,
   ItemAbilityTrait,
   ItemAdvantageTrait,
   ItemBonusTrait,

@@ -10,7 +10,6 @@ import {
   type HomebrewExportRequest,
   type HomebrewFile,
   homebrewBackgroundInputSchema,
-  homebrewClassFeaturesInputSchema,
   homebrewClassInputSchema,
   homebrewCollectionSchema,
   homebrewDeityInputSchema,
@@ -21,16 +20,19 @@ import {
   homebrewItemInputSchema,
   homebrewMonsterInputSchema,
   homebrewOptionalFeatureInputSchema,
-  homebrewRaceInputSchema,
   homebrewSkillInputSchema,
   homebrewSpellInputSchema,
   homebrewSubclassInputSchema,
-  homebrewSubraceInputSchema,
 } from "@dnd/catalog";
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 import type { HomebrewDb } from "../db/queries/homebrew.ts";
 import { describeIssues, errorSchema, notFound } from "./errors.ts";
 import { type HeldRow, insertUnderId, nounOf, snapshotOf } from "./homebrew-history.ts";
+import {
+  homebrewClassFeaturesInputSchema,
+  homebrewRaceInputSchema,
+  homebrewSubraceInputSchema,
+} from "./homebrew-mechanics.ts";
 
 type Collection = z.infer<typeof homebrewCollectionSchema>;
 type Ref = HomebrewExportRequest["entries"][number];

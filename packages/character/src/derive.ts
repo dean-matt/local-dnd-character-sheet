@@ -1158,6 +1158,7 @@ export function deriveCharacter(
     ...input,
     started,
     homebrewFeatures: catalog.homebrewFeatures,
+    homebrewGranted: catalog.homebrewGranted,
     homebrewEffects: catalog.homebrewEffects,
   };
   const feats = featGrants(stored, catalog);
@@ -1165,6 +1166,7 @@ export function deriveCharacter(
     ...withFeatGrants(stored, feats.granted, feats.itemSkills),
     started,
     homebrewFeatures: catalog.homebrewFeatures,
+    homebrewGranted: catalog.homebrewGranted,
     homebrewEffects: catalog.homebrewEffects,
   };
   const level = totalLevel(definition);
