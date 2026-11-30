@@ -812,6 +812,7 @@ describe("Attacks", () => {
         ],
         total: 7,
       });
+      expect(posts[0]).not.toHaveProperty("lowDice");
     });
 
     it("counts a low damage die as the raised number and logs the die as rolled", async () => {

@@ -27,7 +27,10 @@ export function useRollAndRecord(characterId: string) {
 
   function roll(
     notation: string,
-    named: Pick<RollRecord, "label" | "type" | "origin" | "mode" | "terms"> & {
+    {
+      lowDice,
+      ...named
+    }: Pick<RollRecord, "label" | "type" | "origin" | "mode" | "terms"> & {
       critical?: boolean;
       lowDice?: { atMost: number; as?: number };
     },
@@ -40,7 +43,7 @@ export function useRollAndRecord(characterId: string) {
       rolled = rollDice(notation, {
         mode: named.mode,
         critical: named.critical,
-        lowDice: named.lowDice,
+        lowDice,
         maximumCritical:
           definition !== undefined && houseRule(definition, "criticalHit") === "maximum",
       });
