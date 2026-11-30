@@ -67,6 +67,10 @@ const grants = (grant: Omit<Extract<Mechanic, { kind: "proficiency" }>, "kind">)
 ];
 const narrative = (ref: FeatureMechanics["ref"]): FeatureMechanics => ({ ref, narrative: true });
 
+const POTENT_SPELLCASTING: Mechanic[] = [
+  { kind: "spellDamage", on: "damage", bonus: "wis", spells: { cantrip: true, class: "Cleric" } },
+];
+
 /** Invoking a rune once, twice from Master of Runes, which only a fighter's own levels reach. */
 const RUNE_USES: Mechanic = {
   kind: "uses",
@@ -435,7 +439,7 @@ const ONGOING_EFFECTS: FeatureMechanics[] = [
     },
   ]),
   // Persistent Rage restores uses on initiative; Elemental Affinity's resistance follows the
-  // ancestry the sheet does not hold; the others lay an area or spend a spell slot.
+  // ancestry the sheet does not hold, so only its damage bonus is recorded, offered; the others lay an area or spend a spell slot.
   narrative({
     name: "Persistent Rage",
     source: "XPHB",
@@ -450,14 +454,14 @@ const ONGOING_EFFECTS: FeatureMechanics[] = [
     classSource: "PHB",
     level: 3,
   }),
-  narrative({
-    name: "Elemental Affinity",
-    source: "PHB",
-    className: "Sorcerer",
-    classSource: "PHB",
-    subclass: { shortName: "Draconic", source: "PHB" },
-    level: 6,
-  }),
+  subclassFeature(["Sorcerer", "PHB"], ["Draconic", "PHB"], ["Elemental Affinity", "PHB"], 6, [
+    {
+      kind: "spellDamage",
+      on: "damage",
+      bonus: "cha",
+      option: "the spell deals the damage type of your draconic ancestry, to one damage roll",
+    },
+  ]),
   narrative({
     name: "Nature's Sanctuary",
     source: "XPHB",
@@ -3706,7 +3710,7 @@ const XANATHARS_GUIDE: FeatureMechanics[] = [
   ]),
   xgeFeature(cleric, ["Grave", "XGE"], "Channel Divinity: Path to the Grave", 2),
   xgeFeature(cleric24, ["Grave", "XGE"], "Channel Divinity: Path to the Grave", 3),
-  xgeFeature(cleric, ["Grave", "XGE"], "Potent Spellcasting", 8),
+  xgeFeature(cleric, ["Grave", "XGE"], "Potent Spellcasting", 8, POTENT_SPELLCASTING),
   // Druid
   xgeFeature(druid, ["Dreams", "XGE"], "Hearth of Moonlight and Shadow", 6),
   xgeFeature(druid, ["Dreams", "XGE"], "Walker in Dreams", 14, [LONG_REST_USE]),
@@ -3809,6 +3813,13 @@ const XANATHARS_GUIDE: FeatureMechanics[] = [
   // Warlock
   xgeFeature(warlock, ["Celestial", "XGE"], "Radiant Soul", 6, [
     { kind: "defense", resist: ["radiant"] },
+    {
+      kind: "spellDamage",
+      on: "damage",
+      bonus: "cha",
+      spells: { types: ["radiant", "fire"] },
+      option: "to one radiant or fire damage roll, against one target",
+    },
   ]),
   xgeFeature(warlock, ["Hexblade", "XGE"], "Armor of Hexes", 10),
   xgeFeature(warlock, ["Hexblade", "XGE"], "Master of Hexes", 14),
@@ -3944,6 +3955,48 @@ const TASHAS_CAULDRON: FeatureMechanics[] = [
     houseRule: "optionalClassFeatures" as const,
   })),
   tceFeature(fighter, ["Battle Master", "PHB"], "Maneuver Options", 3),
+  tceFeature(cleric, ["Peace", "TCE"], "Potent Spellcasting", 8, POTENT_SPELLCASTING),
+  tceFeature(artificer, ["Artillerist", "TCE"], "Arcane Firearm", 5, [
+    {
+      kind: "spellDamage",
+      on: "damage",
+      dice: "1d8",
+      spells: { class: "Artificer" },
+      option: "the spell is cast through your arcane firearm, to one damage roll",
+    },
+  ]),
+  tceFeature(artificer, ["Alchemist", "TCE"], "Alchemical Savant", 5, [
+    {
+      kind: "spellDamage",
+      on: "damage",
+      bonus: "int",
+      atLeastOne: true,
+      spells: { types: ["acid", "fire", "necrotic", "poison"] },
+      option: "the spell is cast with alchemist's supplies as the focus, to one damage roll",
+    },
+    {
+      kind: "spellDamage",
+      on: "healing",
+      bonus: "int",
+      atLeastOne: true,
+      option: "the spell is cast with alchemist's supplies as the focus, to one healing roll",
+    },
+  ]),
+  tceFeature(["Druid", "PHB"], ["Wildfire", "TCE"], "Enhanced Bond", 6, [
+    {
+      kind: "spellDamage",
+      on: "damage",
+      dice: "1d8",
+      spells: { types: ["fire"] },
+      option: "your wildfire spirit is summoned, to one damage roll",
+    },
+    {
+      kind: "spellDamage",
+      on: "healing",
+      dice: "1d8",
+      option: "your wildfire spirit is summoned, to one healing roll",
+    },
+  ]),
   // Subclasses
   ...(
     [
@@ -3957,7 +4010,6 @@ const TASHAS_CAULDRON: FeatureMechanics[] = [
       [artificer, ["Armorer", "TCE"], "Armor Modifications", 9],
       [artificer, ["Armorer", "TCE"], "Perfected Armor", 15],
       [artificer, ["Artillerist", "TCE"], "Artillerist", 3],
-      [artificer, ["Artillerist", "TCE"], "Arcane Firearm", 5],
       [artificer, ["Artillerist", "TCE"], "Fortified Position", 15],
       [artificer, ["Battle Smith", "TCE"], "Battle Smith", 3],
       [barbarian, ["Beast", "TCE"], "Path of the Beast", 3],
@@ -3977,7 +4029,6 @@ const TASHAS_CAULDRON: FeatureMechanics[] = [
       [cleric24, ["Order", "TCE"], "Order Domain", 3],
       [cleric24, ["Order", "TCE"], "Channel Divinity: Order's Demand", 3],
       [cleric, ["Peace", "TCE"], "Protective Bond", 6],
-      [cleric, ["Peace", "TCE"], "Potent Spellcasting", 8],
       [cleric, ["Peace", "TCE"], "Expansive Bond", 17],
       [cleric24, ["Peace", "TCE"], "Peace Domain", 3],
       [cleric, ["Twilight", "TCE"], "Vigilant Blessing", 1],
@@ -4289,7 +4340,15 @@ const PLAYERS_HANDBOOK_ARCANE: FeatureMechanics[] = [
   phbFeature(wizard, ["Evocation", "PHB"], "Sculpt Spells", 2),
   phbFeature(wizard24, ["Evocation", "PHB"], "School of Evocation", 3),
   phbFeature(wizard, ["Evocation", "PHB"], "Potent Cantrip", 6),
-  phbFeature(wizard, ["Evocation", "PHB"], "Empowered Evocation", 10),
+  phbFeature(wizard, ["Evocation", "PHB"], "Empowered Evocation", 10, [
+    {
+      kind: "spellDamage",
+      on: "damage",
+      bonus: "int",
+      spells: { school: "V", class: "Wizard" },
+      option: "to one damage roll of the spell",
+    },
+  ]),
   // Wizard, Enchantment
   phbFeature(wizard, ["Enchantment", "PHB"], "Enchantment Savant", 2),
   phbFeature(wizard, ["Enchantment", "PHB"], "School of Enchantment", 2),
@@ -4379,10 +4438,10 @@ const PLAYERS_HANDBOOK_DIVINE: FeatureMechanics[] = [
   ...["Knowledge", "Life", "Light", "Nature", "Tempest", "Trickery", "War"].map((domain) =>
     phbFeature(cleric24, [domain, "PHB"], `${domain} Domain`, 3),
   ),
-  phbFeature(cleric, ["Knowledge", "PHB"], "Potent Spellcasting", 8),
+  phbFeature(cleric, ["Knowledge", "PHB"], "Potent Spellcasting", 8, POTENT_SPELLCASTING),
   phbFeature(cleric, ["Knowledge", "PHB"], "Visions of the Past", 17),
   phbFeature(cleric, ["Light", "PHB"], "Improved Flare", 6),
-  phbFeature(cleric, ["Light", "PHB"], "Potent Spellcasting", 8),
+  phbFeature(cleric, ["Light", "PHB"], "Potent Spellcasting", 8, POTENT_SPELLCASTING),
   phbFeature(cleric, ["Light", "PHB"], "Corona of Light", 17),
   phbFeature(cleric, ["Nature", "PHB"], "Acolyte of Nature", 1, [
     skillsOf(1, ["animal handling", "nature", "survival"]),
@@ -4739,6 +4798,12 @@ const PLAYERS_HANDBOOK_FEATS: FeatureMechanics[] = [
     mechanics: grants({ armor: ["heavy"] }),
   },
   {
+    ref: { name: "Agonizing Blast", source: "PHB" },
+    mechanics: [
+      { kind: "spellDamage", on: "damage", bonus: "cha", spells: { spell: "Eldritch Blast" } },
+    ],
+  },
+  {
     ref: { name: "Lightly Armored", source: "PHB" },
     mechanics: grants({ armor: ["light"] }),
   },
@@ -4794,7 +4859,6 @@ const PLAYERS_HANDBOOK_FEATS: FeatureMechanics[] = [
     "Tavern Brawler",
     "Two-Weapon Fighting",
     "Weapon Master",
-    "Agonizing Blast",
     "Eldritch Spear",
     "Eyes of the Rune Keeper",
     "Gaze of Two Minds",
@@ -6354,11 +6418,13 @@ const RECORDS: FeatureMechanics[] = [
     races: ["Half-Orc|PHB"],
     mechanics: [{ kind: "heal", bonus: [1] }],
   },
+  phbFeature(cleric, ["Life", "PHB"], "Disciple of Life", 1, [
+    { kind: "spellDamage", on: "healing", bonus: 2, plusSlotLevel: true, spells: { minLevel: 1 } },
+  ]),
   // Each heals through another source, a spell, a rest's hit dice or a pool the player divides,
   // not on a use of its own.
   ...(
     [
-      [cleric, "Disciple of Life", "PHB", 1],
       [cleric24, "Disciple of Life", "XPHB", 3],
       [cleric, "Blessed Healer", "PHB", 6],
       [cleric24, "Blessed Healer", "XPHB", 6],
@@ -6528,7 +6594,6 @@ const RECORDS: FeatureMechanics[] = [
       [["Druid", "PHB"], "Spirit Totem", ["Shepherd", "XGE"], "XGE", 2],
       [["Druid", "PHB"], "Guardian Spirit", ["Shepherd", "XGE"], "XGE", 10],
       [["Druid", "PHB"], "Chalice", ["Stars", "TCE"], "TCE", 2],
-      [["Druid", "PHB"], "Enhanced Bond", ["Wildfire", "TCE"], "TCE", 6],
       [paladin, "Elder Champion", ["Ancients", "PHB"], "PHB", 20],
       [paladin, "Protective Spirit", ["Redemption", "XGE"], "XGE", 15],
       [paladin, "Inspiring Smite", ["Glory", "TCE"], "TCE", 3],
@@ -6544,7 +6609,6 @@ const RECORDS: FeatureMechanics[] = [
       [barbarian, "Tundra", ["Storm Herald", "XGE"], "XGE", 3],
       [bard, "Mote of Potential", ["Creation", "TCE"], "TCE", 3],
       [artificer, "Experimental Elixir", ["Alchemist", "TCE"], "TCE", 3],
-      [artificer, "Alchemical Savant", ["Alchemist", "TCE"], "TCE", 5],
       [artificer, "Eldritch Cannon", ["Artillerist", "TCE"], "TCE", 3],
       [artificer, "Steel Defender", ["Battle Smith", "TCE"], "TCE", 3],
       [warlock, "Sanctuary Vessel", ["Genie", "TCE"], "TCE", 10],

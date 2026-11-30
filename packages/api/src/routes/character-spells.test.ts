@@ -54,6 +54,27 @@ const withSpells = (spells: object[], inventory: object[] = []): CharacterDefini
     spells,
   });
 
+const healingRow = (name: string, level: number, text: string, scale?: string) => ({
+  name,
+  source: "PHB",
+  edition: "classic",
+  level,
+  school: "V",
+  concentration: 0 as const,
+  ritual: 0 as const,
+  json: JSON.stringify({
+    name,
+    source: "PHB",
+    level,
+    school: "V",
+    miscTags: ["HL"],
+    entries: [text],
+    ...(scale && {
+      entriesHigherLevel: [{ type: "entries", entries: [`Heals {@scaledice ${scale}} more.`] }],
+    }),
+  }),
+});
+
 const item = (name: string, attachedSpells: unknown, requiresAttunement: 0 | 1 = 0) => ({
   name,
   source: "DMG",
@@ -311,6 +332,19 @@ describe("characterSpellsRoutes", () => {
             ],
           }),
         },
+        healingRow(
+          "Cure Wounds",
+          1,
+          "{@dice 1d8} + your spellcasting ability modifier",
+          "1d8|1-9|1d8",
+        ),
+        healingRow(
+          "Prayer of Healing",
+          2,
+          "{@dice 2d8} + your spellcasting ability modifier",
+          "2d8|2-9|1d8",
+        ),
+        healingRow("Aura of Vitality", 3, "regain {@dice 2d6} hit points"),
         spellRow("Minor Illusion", "PHB", 0),
         spellRow("Darkness", "PHB", 2),
         spellRow("Darkvision", "PHB", 2),
@@ -564,6 +598,28 @@ describe("characterSpellsRoutes", () => {
     });
     expect(fireball).toMatchObject({ damageDice: "8d6", damageUpcast: "1d6" });
     expect(fireball).not.toHaveProperty("attack");
+  });
+
+  it("carries the dice a healing spell restores, its upcast step and its ability modifier", async () => {
+    store(
+      withSpells([
+        { ref: { name: "Cure Wounds", source: "PHB" } },
+        { ref: { name: "Prayer of Healing", source: "PHB" } },
+        { ref: { name: "Aura of Vitality", source: "PHB" } },
+        { ref: { name: "Fireball", source: "PHB" } },
+      ]),
+    );
+    const [cure, prayer, aura, fireball] = await spells();
+
+    expect(cure).toMatchObject({
+      healingDice: "1d8",
+      healingUpcast: "1d8",
+      healingModifier: true,
+    });
+    expect(prayer).toMatchObject({ healingDice: "2d8", healingUpcast: "1d8" });
+    expect(aura).toMatchObject({ healingDice: "2d6" });
+    expect(aura).not.toHaveProperty("healingModifier");
+    expect(fireball).not.toHaveProperty("healingDice");
   });
 
   it("counts a cantrip's beams by level from its text", async () => {

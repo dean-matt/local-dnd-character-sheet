@@ -7,10 +7,14 @@ import {
   type EntryRef,
   entryKey,
   resourceLabel,
+  type SpellBonus,
   type SpellCastOption,
+  spellBonuses,
   spellCast,
   spellCastOptions,
   spellDamageDice,
+  spellHealingDice,
+  spellRoll,
   spellUses,
 } from "@dnd/character";
 import { useQueryClient } from "@tanstack/react-query";
@@ -31,7 +35,11 @@ import { CastDialog } from "./CastDialog.tsx";
 type Choice = Omit<Parameters<typeof spellCast>[2], "spell"> & {
   roll: boolean;
   spendEntry: number | undefined;
+  /** The offered bonuses the player took, as `offerKey` keys them. */
+  taken: readonly string[];
 };
+
+const offerKey = (on: "damage" | "healing", { source }: SpellBonus) => `${on}|${source}`;
 
 type Rolled = { total: number; natural20: boolean; logged: boolean };
 
@@ -59,11 +67,17 @@ const spellRef = (spell: SheetSpell): EntryRef | undefined => {
   return spell.homebrewId ? { homebrewId: spell.homebrewId } : undefined;
 };
 
+/** The casting class the spell names, else the first one; undefined for a character with none. */
+function casterOf(derived: CharacterDerived, spell: SheetSpell) {
+  const key = spell.origin && entryKey(spell.origin);
+  return (
+    derived.spellcasting.find((each) => entryKey(each.class) === key) ?? derived.spellcasting[0]
+  );
+}
+
 /** The class's attack bonus where the spell names its class, else the first casting class's; undefined for a character with none. */
 function attackBonus(derived: CharacterDerived, spell: SheetSpell) {
-  const key = spell.origin && entryKey(spell.origin);
-  const caster =
-    derived.spellcasting.find((each) => entryKey(each.class) === key) ?? derived.spellcasting[0];
+  const caster = casterOf(derived, spell);
   return caster && derivedValue(caster.attackBonus);
 }
 
@@ -106,9 +120,16 @@ export function CastSpell({
   const held = useConcentrationName(stored?.concentration ?? null);
   const attackRoll = useRollAndRecord(characterId);
   const damageRoll = useRollAndRecord(characterId);
+  const healingRoll = useRollAndRecord(characterId);
   const bonus = spell.attack ? attackBonus(derived, spell) : undefined;
-  const rolls =
-    bonus !== undefined || spellDamageDice(spell, spell.level, characterLevel) !== undefined;
+  const damages = spellDamageDice(spell, spell.level, characterLevel) !== undefined;
+  const heals = spellHealingDice(spell, spell.level) !== undefined;
+  const rolls = bonus !== undefined || damages || heals;
+  const offers = (["damage", "healing"] as const).flatMap((on) =>
+    spellBonuses(derived.spellModifiers, spell, on, spell.level)
+      .filter(({ offer }) => offer !== null)
+      .map((each) => ({ key: offerKey(on, each), ...each })),
+  );
   const options: SpellCastOption[] = stored
     ? spellCastOptions({ ...spell, uses: spellUses(spell, derived) }, derived, stored)
     : [];
@@ -127,13 +148,14 @@ export function CastSpell({
     hook: typeof attackRoll,
     notation: string,
     label: string,
-    type: "spell-attack" | "spell-damage",
+    type: "spell-attack" | "spell-damage" | "healing",
     critical = false,
+    terms?: { source: string; value: number }[],
   ) {
     return new Promise<Rolled | undefined>((resolve) => {
       const failed = hook.roll(
         notation,
-        { label, type, origin: spell.name, critical },
+        { label, type, origin: spell.name, critical, ...(terms?.length && { terms }) },
         (made, logged) =>
           resolve({
             total: made.total,
@@ -147,27 +169,63 @@ export function CastSpell({
 
   async function rollParts(choice: Choice) {
     const level = choice.option.level;
-    const notation = spellDamageDice(spell, level, characterLevel);
+    const base = spellDamageDice(spell, level, characterLevel);
+    const applied = (on: "damage" | "healing") =>
+      spellBonuses(derived.spellModifiers, spell, on, level).filter(
+        (each) => each.offer === null || choice.taken.includes(offerKey(on, each)),
+      );
+    const named = (label: string, taken: SpellBonus[]) =>
+      taken.length === 0 ? label : `${label} (${taken.map(({ source }) => source).join(", ")})`;
     const hit =
       bonus === undefined
         ? undefined
         : await rolled(attackRoll, `1d20${signed(bonus)}`, `${spell.name} attack`, "spell-attack");
-    const damage =
-      notation === undefined
-        ? undefined
-        : await rolled(
-            damageRoll,
-            notation,
-            `${spell.name} damage`,
-            "spell-damage",
-            hit?.natural20,
-          );
+    const hurt = applied("damage");
+    const damageRolled = base && spellRoll(base, hurt);
+    const damage = damageRolled
+      ? await rolled(
+          damageRoll,
+          damageRolled.notation,
+          named(`${spell.name} damage`, hurt),
+          "spell-damage",
+          hit?.natural20,
+          damageRolled.terms,
+        )
+      : undefined;
+    const healed = applied("healing");
+    const healBase = spellHealingDice(spell, level);
+    const caster = casterOf(derived, spell);
+    const healRolled =
+      healBase &&
+      spellRoll(
+        healBase,
+        healed,
+        spell.healingModifier && caster
+          ? [
+              {
+                source: "Spellcasting ability",
+                value: derivedValue(derived.abilityModifiers[caster.ability]),
+              },
+            ]
+          : [],
+      );
+    const healing = healRolled
+      ? await rolled(
+          healingRoll,
+          healRolled.notation,
+          named(`${spell.name} healing`, healed),
+          "healing",
+          false,
+          healRolled.terms,
+        )
+      : undefined;
     const words = (name: string, roll: Rolled | undefined) =>
       roll && `${name} ${roll.total}${roll.logged ? "" : ", not logged"}`;
     return [
       words("attack", hit),
       hit?.natural20 ? "critical hit" : undefined,
       words("damage", damage),
+      words("healing", healing),
     ].filter((part) => part !== undefined);
   }
 
@@ -259,6 +317,8 @@ export function CastSpell({
           level={spell.level}
           concentration={spell.concentration}
           rolls={rolls}
+          rollsLabel={bonus !== undefined || damages ? "Roll attack and damage" : "Roll healing"}
+          offers={offers}
           options={options}
           held={held}
           consumed={consumed}

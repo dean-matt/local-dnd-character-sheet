@@ -38,6 +38,7 @@ const zero: Counts = {
   roll: 0,
   attack: 0,
   extraDamage: 0,
+  spellDamage: 0,
   martialArts: 0,
   pool: 0,
   convert: 0,
@@ -109,6 +110,42 @@ describe("mechanicGaps", () => {
     "PHB",
     "classic",
     json({ srd: true }, "an extra {@damage 1d8} radiant damage"),
+  );
+  feat.run(
+    "Boosted Cantrips",
+    "PHB",
+    "classic",
+    json(
+      { srd: true },
+      "you add your Wisdom modifier to the damage you deal with any cleric cantrip",
+    ),
+  );
+  feat.run(
+    "Blast Bonus",
+    "PHB",
+    "classic",
+    json(
+      { srd: true },
+      "you can add your Intelligence modifier to one damage roll of any wizard evocation spell you cast",
+    ),
+  );
+  feat.run(
+    "Mending Spells",
+    "PHB",
+    "classic",
+    json(
+      { srd: true },
+      "the creature regains additional hit points equal to 2 + the spell's level",
+    ),
+  );
+  feat.run(
+    "Boosted Wands",
+    "XPHB",
+    "one",
+    json(
+      { srd52: true },
+      "you add your Wisdom modifier to the damage you deal with any cleric cantrip",
+    ),
   );
   feat.run(
     "Fists",
@@ -243,8 +280,13 @@ describe("mechanicGaps", () => {
     expect(phb?.roll).toEqual(["Steady (PHB)"]);
     expect(phb?.attack).toEqual(["Aimed (PHB)"]);
     expect(phb?.extraDamage).toEqual(["Smiting (PHB)"]);
+    expect(phb?.spellDamage).toEqual([
+      "Blast Bonus (PHB)",
+      "Boosted Cantrips (PHB)",
+      "Mending Spells (PHB)",
+    ]);
     expect(phb?.martialArts).toEqual(["Fists (PHB)"]);
-    expect(phb?.heal).toEqual(["Mending (PHB)"]);
+    expect(phb?.heal).toEqual(["Mending (PHB)", "Mending Spells (PHB)"]);
     expect(phb?.tempHp).toEqual(["Shielding (PHB)"]);
     expect(phb?.pool).toEqual(["Superior (PHB)"]);
     expect(phb?.convert).toEqual(["Flexible (PHB)"]);
@@ -269,6 +311,7 @@ describe("mechanicGaps", () => {
     ]);
     expect(xphb?.bonus).toEqual(["Quick (XPHB)", "Relentlessly (XPHB)"]);
     expect(xphb?.unclassified).toEqual([
+      "Boosted Wands (XPHB)",
       "Fountain (XPHB)",
       "Recovered (XPHB)",
       "Restored (XPHB)",
@@ -289,7 +332,7 @@ describe("mechanicGaps", () => {
       unclassified: 7,
     });
     expect(counts.XGE).toEqual({ ...zero, bonus: 1 });
-    expect(counts.XPHB).toEqual({ ...zero, bonus: 2, unclassified: 4 });
+    expect(counts.XPHB).toEqual({ ...zero, bonus: 2, unclassified: 5 });
   });
 
   it("prints the count per kind, the features beneath it, and a rise past the baseline", () => {

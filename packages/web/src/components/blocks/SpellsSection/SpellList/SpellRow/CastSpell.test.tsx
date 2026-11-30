@@ -1,7 +1,7 @@
 import type { SheetSpell } from "@dnd/catalog";
 import type { CharacterDerived, CharacterState, RollRecord } from "@dnd/character";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { characterKey } from "../../../../../hooks/characterKeys.ts";
 import { characterRecord, derivedRecord, stateRecord } from "../../../../../test/records.ts";
@@ -654,6 +654,130 @@ describe("CastSpell", () => {
 
       await waitFor(() => expect(posted).toHaveLength(1));
       expect(posted[0]).toMatchObject({ notation: "10d6" });
+    });
+
+    const modifier = (
+      source: string,
+      extra: Partial<CharacterDerived["spellModifiers"][number]>,
+    ) => ({
+      source,
+      on: "damage" as const,
+      bonus: 0,
+      plusSlotLevel: false,
+      dice: null,
+      spells: {},
+      offer: null,
+      ...extra,
+    });
+
+    it("adds a feature's bonus to the damage roll, naming the feature in the label and terms", async () => {
+      renderCast(
+        fireBolt,
+        {},
+        {
+          ...withCaster,
+          spellModifiers: [
+            modifier("Potent Spellcasting", { bonus: 3, spells: { cantrip: true } }),
+          ],
+        },
+      );
+      const dialog = await openDialog("Fire Bolt");
+      fireEvent.click(castButton(dialog));
+
+      await waitFor(() => expect(posted).toHaveLength(2));
+      expect(posted[1]).toMatchObject({
+        label: "Fire Bolt damage (Potent Spellcasting)",
+        notation: "2d10+3",
+        terms: [{ source: "Potent Spellcasting", value: 3 }],
+      });
+    });
+
+    it("leaves out a feature that reaches other spells", async () => {
+      renderCast(
+        fireball,
+        {},
+        {
+          ...withCaster,
+          spellModifiers: [
+            modifier("Potent Spellcasting", { bonus: 3, spells: { cantrip: true } }),
+          ],
+        },
+      );
+      const dialog = await openDialog("Fireball");
+      fireEvent.click(dialog.getByRole("radio", { name: "Level 3 slot, 1 left" }));
+      fireEvent.click(castButton(dialog));
+
+      await waitFor(() => expect(posted).toHaveLength(1));
+      expect(posted[0]).toMatchObject({ label: "Fireball damage", notation: "8d6" });
+    });
+
+    it("adds an offered bonus only once the player takes it", async () => {
+      const offered = {
+        ...withCaster,
+        spellModifiers: [
+          modifier("Arcane Firearm", {
+            dice: "1d8",
+            offer: "the spell is cast through your firearm",
+          }),
+        ],
+      };
+      renderCast(fireball, {}, offered);
+      let dialog = await openDialog("Fireball");
+      fireEvent.click(dialog.getByRole("radio", { name: "Level 3 slot, 1 left" }));
+      fireEvent.click(castButton(dialog));
+      await waitFor(() => expect(posted).toHaveLength(1));
+      expect(posted[0]).toMatchObject({ notation: "8d6" });
+      cleanup();
+
+      posted = [];
+      renderCast(fireball, {}, offered);
+      dialog = await openDialog("Fireball");
+      fireEvent.click(dialog.getByRole("radio", { name: "Level 3 slot, 1 left" }));
+      fireEvent.click(dialog.getByRole("checkbox", { name: /Arcane Firearm/ }));
+      fireEvent.click(castButton(dialog));
+      await waitFor(() => expect(posted).toHaveLength(1));
+      expect(posted[0]).toMatchObject({
+        label: "Fireball damage (Arcane Firearm)",
+        notation: "8d6+1d8",
+      });
+    });
+
+    it("rolls a healing spell's dice with the casting ability modifier and the level-scaled bonus", async () => {
+      const cure = spell("Cure Wounds", 1, {
+        healingDice: "1d8",
+        healingUpcast: "1d8",
+        healingModifier: true,
+      });
+      renderCast(
+        cure,
+        {},
+        {
+          ...withCaster,
+          abilityModifiers: { ...withCaster.abilityModifiers, int: computed(3) },
+          spellModifiers: [
+            modifier("Disciple of Life", {
+              on: "healing",
+              bonus: 2,
+              plusSlotLevel: true,
+              spells: { minLevel: 1 },
+            }),
+          ],
+        },
+      );
+      const dialog = await openDialog("Cure Wounds");
+      fireEvent.click(dialog.getByRole("radio", { name: "Level 2 slot, 2 left" }));
+      fireEvent.click(castButton(dialog));
+
+      await waitFor(() => expect(posted).toHaveLength(1));
+      expect(posted[0]).toMatchObject({
+        type: "healing",
+        label: "Cure Wounds healing (Disciple of Life)",
+        notation: "2d8+7",
+        terms: [
+          { source: "Spellcasting ability", value: 3 },
+          { source: "Disciple of Life", value: 4 },
+        ],
+      });
     });
 
     it("calls out a natural 20 on the attack as a critical hit", async () => {

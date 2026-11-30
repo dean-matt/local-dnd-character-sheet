@@ -64,6 +64,9 @@ const pick = <T>(schema: ZodType<T>, value: unknown): T | undefined => {
 const DAMAGE_TAG = /\{@damage ([^|}]+)/;
 const SCALE_TAG = /\{@scaledamage ([^|}]+)\|[^|}]*\|([^|}]+)\}/;
 
+const DICE_TAG = /\{@dice (\d+d\d+)\}/;
+const SCALE_DICE_TAG = /\{@scaledice (\d+d\d+)\|[^|}]*\|([^|}]+)\}/;
+
 const BEAM_COUNTS = ["two", "three", "four", "five", "six"];
 const BEAMS = /\b(two|three|four|five|six) beams? at (?:level )?(\d+)/g;
 
@@ -100,6 +103,21 @@ function damageFacts(json: Record<string, unknown>) {
     ...(pick(spellEffectSchema.shape.spellAttack, json.spellAttack) && { attack: true as const }),
     ...(tiers.length > 0 && { damageTiers: tiers }),
     ...(upcast && { damageUpcast: upcast }),
+  };
+}
+
+/** The roll of a spell upstream tags `HL`, read as `damageFacts` reads damage. */
+function healingFacts(json: Record<string, unknown>) {
+  if (!(Array.isArray(json.miscTags) && json.miscTags.includes("HL"))) return {};
+  const text = JSON.stringify(json.entries ?? []);
+  const dice = DICE_TAG.exec(text)?.[1];
+  if (!dice) return {};
+  const scale = SCALE_DICE_TAG.exec(JSON.stringify(json.entriesHigherLevel ?? []));
+  const upcast = scale?.[1] === dice ? scale[2]?.trim() : undefined;
+  return {
+    healingDice: dice,
+    ...(upcast && { healingUpcast: upcast }),
+    ...(/spellcasting ability modifier/.test(text) && { healingModifier: true as const }),
   };
 }
 
@@ -164,6 +182,7 @@ function sheetSpell(entry: SpellEntry, row: SpellRow | undefined, grant: Grant =
     ritual: row.ritual,
     ...spellCastingFacts(row.json),
     ...damageFacts(row.json),
+    ...healingFacts(row.json),
     // Upstream keeps the upcast rule apart, and dropping it makes the text read complete.
     entries: [
       ...(pick(entriesSchema, row.json.entries) ?? []),

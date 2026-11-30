@@ -75,6 +75,7 @@ import { featureDcs } from "./featureDcs.ts";
 import { featureLimitedUses } from "./featureLimitedUses.ts";
 import { featureRestores } from "./featureRestores.ts";
 import { featureRolls, rollBonusTerms } from "./featureRolls.ts";
+import { featureSpellModifiers } from "./featureSpellModifiers.ts";
 import { featureTurn } from "./featureTurn.ts";
 import { halfProficiencyTerm } from "./halfProficiency.ts";
 import { heldFeatures, startableFeatures } from "./heldFeatures.ts";
@@ -1338,6 +1339,9 @@ export function deriveCharacter(
     ),
     spellcasting,
     spellDamageBonus,
+    spellModifiers: featureSpellModifiers(definition, (ability) =>
+      abilityModifier(abilityScore(definition, ability, grants)),
+    ),
     spellSlots: slotTotals(casters),
     pactSlots: pactSlots(casters),
     classResources: pools,
