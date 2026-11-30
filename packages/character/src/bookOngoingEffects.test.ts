@@ -54,7 +54,7 @@ describe("PHB, XGE and TCE features outside the SRD that start and end from thei
     ["Channel Divinity: Cloak of Shadows", levelled("Cleric", 6, ["Trickery", "PHB"]), 2, []],
     ["Channel Divinity: Invoke Duplicity", levelled("Cleric", 2, ["Trickery", "PHB"]), 10, []],
     ["Elder Champion", levelled("Paladin", 20, ["Ancients", "PHB"]), 10, []],
-    ["Cloak of Shadows", levelled("Monk", 11, ["Shadow", "PHB"]), 2, []],
+    ["Cloak of Shadows", levelled("Monk", 11, ["Shadow", "PHB"]), undefined, []],
     ["The Third Eye", levelled("Wizard", 10, ["Divination", "PHB"]), undefined, INCAPACITATED],
     ["Mantle of Majesty", levelled("Bard", 6, ["Glamour", "XGE"]), 10, INCAPACITATED],
     ["Unbreakable Majesty", levelled("Bard", 14, ["Glamour", "XGE"]), 10, INCAPACITATED],

@@ -500,9 +500,7 @@ const ONGOING_EFFECTS: FeatureMechanics[] = [
     LONG_REST_USE,
     { kind: "active", rounds: 10 },
   ]),
-  subclassFeature(monk, ["Shadow", "PHB"], ["Cloak of Shadows", "PHB"], 11, [
-    { kind: "active", rounds: 2 },
-  ]),
+  subclassFeature(monk, ["Shadow", "PHB"], ["Cloak of Shadows", "PHB"], 11, [{ kind: "active" }]),
   subclassFeature(bard, ["Glamour", "XGE"], ["Mantle of Majesty", "XGE"], 6, [
     SPELLS,
     LONG_REST_USE,
