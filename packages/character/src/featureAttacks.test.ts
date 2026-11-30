@@ -152,6 +152,24 @@ describe("featureStrike, Great Weapon Fighting", () => {
   });
 });
 
+describe("featureStrike, Brutal Critical", () => {
+  const barbarian = (level: number) => levelsOf("Barbarian", "PHB", level);
+
+  it("adds one, two and three dice at levels 9, 13 and 17 on a melee weapon", () => {
+    const dice = (level: number, strike = GREATSWORD) =>
+      featureStrike(barbarian(level), strike, () => 0).criticalDice?.dice;
+    expect([8, 9, 12, 13, 16, 17].map((level) => dice(level))).toEqual([undefined, 1, 1, 2, 2, 3]);
+    expect(featureStrike(barbarian(9), GREATSWORD, () => 0).criticalDice?.source).toBe(
+      "Brutal Critical (1 die)",
+    );
+  });
+
+  it("leaves a ranged or unarmed strike alone", () => {
+    for (const strike of [LONGBOW, UNARMED])
+      expect(featureStrike(barbarian(17), strike, () => 0).criticalDice).toBeUndefined();
+  });
+});
+
 describe("featureStrike, outside the SRD", () => {
   const offered = (definition: CharacterDefinition, strike: Strike) =>
     featureStrike(definition, strike, () => 0)

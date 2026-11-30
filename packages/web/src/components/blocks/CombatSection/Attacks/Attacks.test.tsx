@@ -890,6 +890,42 @@ describe("Attacks", () => {
       expect(posts[0]).toMatchObject({ total: 3 + 3 + 6 - 1 });
     });
 
+    describe("Brutal Critical", () => {
+      const brutal = () => {
+        const base = attack(0, 5);
+        return {
+          ...base,
+          damage: {
+            ...(base.damage as NonNullable<typeof base.damage>),
+            criticalDice: { source: "Brutal Critical (2 dice)", dice: 2 },
+          },
+        };
+      };
+
+      it("rolls its dice once more on a critical hit", async () => {
+        vi.spyOn(Math, "random").mockReturnValue(0);
+        const { posts } = renderRolling({ ...derivedRecord(), attacks: [brutal()] });
+        fireEvent.click(await longsword().findByRole("checkbox", { name: "Critical hit" }));
+        fireEvent.click(screen.getByRole("button", { name: /Roll Longsword damage/ }));
+
+        await waitFor(() => expect(posts).toHaveLength(1));
+        expect((posts[0]?.dice as unknown[] | undefined)?.length).toBe(4);
+        expect(posts[0]).toMatchObject({
+          label: expect.stringContaining("Brutal Critical (2 dice)"),
+        });
+      });
+
+      it("rolls nothing extra without a critical hit", async () => {
+        vi.spyOn(Math, "random").mockReturnValue(0);
+        const { posts } = renderRolling({ ...derivedRecord(), attacks: [brutal()] });
+        fireEvent.click(await screen.findByRole("button", { name: /Roll Longsword damage/ }));
+
+        await waitFor(() => expect(posts).toHaveLength(1));
+        expect((posts[0]?.dice as unknown[] | undefined)?.length).toBe(1);
+        expect(posts[0]?.label).not.toContain("Brutal Critical");
+      });
+    });
+
     describe("flanking", () => {
       it("offers none as printed", async () => {
         renderRolling({ ...derivedRecord(), attacks: [attack(0, 5)] });

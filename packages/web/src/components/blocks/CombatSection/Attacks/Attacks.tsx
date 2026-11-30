@@ -64,9 +64,16 @@ const NONE = (
 
 type Attack = CharacterDerived["attacks"][number];
 
-/** The features a damage roll names, the one that cheats its low dice among them. */
-const withLowDice = <T extends { source: string }>(sources: T[], lowDice?: { source: string }) =>
-  lowDice ? [...sources, lowDice] : sources;
+/** The features a damage roll names: the one that cheats its low dice, and the one that adds dice only on a critical hit. */
+const withDamageDice = <T extends { source: string }>(
+  sources: T[],
+  { lowDice, criticalDice }: Pick<NonNullable<Attack["damage"]>, "lowDice" | "criticalDice">,
+  critical: boolean,
+) => [
+  ...sources,
+  ...(lowDice ? [lowDice] : []),
+  ...(critical && criticalDice ? [criticalDice] : []),
+];
 
 /** Beside the damage only where an item lowers the number a critical hit needs, so the usual 20 adds nothing. */
 function critRange({ critThreshold }: Pick<Attack, "critThreshold">) {
@@ -462,6 +469,7 @@ export function Attacks({
     const options = attack.options.filter(({ afterRoll }) => !afterRoll);
     const afterRoll = attack.options.filter((option) => option.afterRoll);
     const taken = options.filter((option) => traded[rowKey]?.includes(tradeKey(option)));
+    const critical = crit[rowKey] ?? false;
     const take = (trade: Attack["options"][number], on: boolean) =>
       setTraded((now) => {
         const sameSource = new Set(
@@ -519,9 +527,10 @@ export function Attacks({
         rollDamage={
           damage && (
             <RollBonusButton
-              label={`${name} damage${struck.map(({ dice, type }) => ` and ${dice} ${type}`).join("")}${withLowDice(
+              label={`${name} damage${struck.map(({ dice, type }) => ` and ${dice} ${type}`).join("")}${withDamageDice(
                 [...taken, ...added.taken],
-                damage.lowDice,
+                damage,
+                critical,
               )
                 .map(({ source }) => ` with ${source}`)
                 .join("")}`}
@@ -529,8 +538,9 @@ export function Attacks({
               origin={name}
               dice={`${damage.dice}${struck.map(({ dice }) => `+${dice}`).join("")}${added.dice}`}
               bonus={addUp(taken, "damage", derivedValue(damage.modifier)) + added.bonus}
-              critical={crit[rowKey] ?? false}
+              critical={critical}
               lowDice={damage.lowDice}
+              criticalDice={damage.criticalDice?.dice}
               beforeRoll={spend}
               onRolled={(_hit, logged) => {
                 setCritical(rowKey, false);

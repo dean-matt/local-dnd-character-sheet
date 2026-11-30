@@ -383,6 +383,34 @@ describe("rollDice lowDice", () => {
   });
 });
 
+describe("rollDice criticalDice", () => {
+  it("adds the dice once on a critical, after the doubled first term, and not on a normal roll", () => {
+    const roll = rollDice("1d12+3", {
+      critical: true,
+      criticalDice: 2,
+      random: loaded(12, 4, 5, 6, 7),
+    });
+    expect(values(roll)).toEqual([4, 5, 6, 7]);
+    expect(roll.total).toBe(4 + 5 + 6 + 7 + 3);
+    expect(rollDice("1d12+3", { criticalDice: 2, random: loaded(12, 4) }).dice).toHaveLength(1);
+  });
+
+  it("leaves a later term as rolled and gives the added dice the first term's faces", () => {
+    const roll = rollDice("1d8+1d6", {
+      critical: true,
+      criticalDice: 1,
+      random: loadedMixed([8, 1], [8, 2], [8, 3], [6, 4], [6, 5]),
+    });
+    expect(roll.dice.map(({ faces, value }) => [faces, value])).toEqual([
+      [8, 1],
+      [8, 2],
+      [8, 3],
+      [6, 4],
+      [6, 5],
+    ]);
+  });
+});
+
 describe("rollDice d20 options", () => {
   it("rolls a third die on Elven Accuracy and keeps only the highest", () => {
     const roll = rollDice("1d20+5", {
