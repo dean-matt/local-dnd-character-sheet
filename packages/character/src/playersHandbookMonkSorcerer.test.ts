@@ -20,7 +20,6 @@ describe("the PHB Monk and Sorcerer records", () => {
     ["Extra Elemental Discipline", "Monk", 17, "Four Elements"],
     ["Sorcery Points", "Sorcerer", 2, undefined],
     ["Metamagic", "Sorcerer", 17, undefined],
-    ["Draconic Presence", "Sorcerer", 18, "Draconic"],
     ["Spell Bombardment", "Sorcerer", 18, "Wild"],
   ])("marks %s narrative", (name, className, level, subclass) => {
     expect(find(name, className, level, subclass)?.narrative).toBe(true);

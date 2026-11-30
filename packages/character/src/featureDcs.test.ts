@@ -64,4 +64,46 @@ describe("featureDcs", () => {
     expect(dcsOf(levelsOf("Monk", 1), "Ki")).toEqual([]);
     expect(dcsOf(levelsOf("Fighter", 5), "Combat Superiority")).toEqual([]);
   });
+
+  it("takes the spell save DC for a class feature that forces a save and names no DC", () => {
+    const storm = levelsOf("Cleric", 1, { name: "Tempest Domain", source: "PHB" });
+    expect(dcsOf(storm, "Wrath of the Storm")).toMatchObject([{ saveDc: dc(16) }]);
+    const sheet: DcSheet = {
+      ...SHEET,
+      spell: (className) => dc(className === "Sorcerer" ? 17 : 18),
+    };
+    const sorcerer = levelsOf("Sorcerer", 18, { name: "Draconic Bloodline", source: "PHB" });
+    expect(
+      featureDcs(sorcerer, sheet).filter(({ feature }) => feature.name === "Draconic Presence"),
+    ).toMatchObject([{ saveDc: dc(17) }]);
+    const vengeance = levelsOf("Paladin", 20, { name: "Oath of Vengeance", source: "PHB" });
+    expect(
+      featureDcs(vengeance, sheet).filter(({ feature }) => feature.name === "Avenging Angel"),
+    ).toMatchObject([{ saveDc: dc(18) }]);
+  });
+
+  it("sets a dragonborn's Breath Weapon DC from Constitution", () => {
+    const dragonborn: CharacterDefinition = {
+      ...definition,
+      feats: [],
+      optionalFeatures: [],
+      race: { name: "Dragonborn", source: "PHB" },
+      subrace: undefined,
+      levels: [{ class: { name: "Fighter", source: "PHB" } }],
+    };
+    expect(dcsOf(dragonborn, "Breath Weapon")).toMatchObject([{ saveDc: dc(12) }]);
+  });
+
+  it("sets Telekinetic's DC from the ability the feat raised", () => {
+    const telekinetic = { ref: { name: "Telekinetic", source: "TCE" } };
+    const of = (ability: "int" | "wis" | "cha"): CharacterDefinition => ({
+      ...definition,
+      feats: [{ ...telekinetic, picks: { ability: [{ ability, amount: 1 }] } }],
+      optionalFeatures: [],
+      levels: [{ class: { name: "Fighter", source: "PHB" } }],
+    });
+    expect(dcsOf(of("int"), "Telekinetic")).toMatchObject([{ saveDc: dc(11) }]);
+    expect(dcsOf(of("wis"), "Telekinetic")).toMatchObject([{ saveDc: dc(15) }]);
+    expect(dcsOf(of("cha"), "Telekinetic")).toMatchObject([{ saveDc: dc(13) }]);
+  });
 });
