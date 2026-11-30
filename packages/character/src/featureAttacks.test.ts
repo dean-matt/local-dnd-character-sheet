@@ -164,6 +164,18 @@ describe("featureStrike, Brutal Critical", () => {
     );
   });
 
+  it("holds beside Great Weapon Fighting, which then treats the added dice", () => {
+    const both = character({
+      ...barbarian(13),
+      optionalFeatures: [
+        { featureType: "FS:F", ref: { name: "Great Weapon Fighting", source: "PHB" } },
+      ],
+    } as Partial<CharacterDefinition>);
+    const strike = featureStrike(both, GREATSWORD, () => 0);
+    expect(strike.criticalDice?.dice).toBe(2);
+    expect(strike.lowDice?.source).toBe("Great Weapon Fighting");
+  });
+
   it("leaves a ranged or unarmed strike alone", () => {
     for (const strike of [LONGBOW, UNARMED])
       expect(featureStrike(barbarian(17), strike, () => 0).criticalDice).toBeUndefined();

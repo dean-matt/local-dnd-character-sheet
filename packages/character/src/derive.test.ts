@@ -2074,6 +2074,30 @@ describe("deriveCharacter", () => {
       expect(twoHandedProperty({ equipped: true }, equipped)).toBeUndefined();
     });
 
+    it("gives a melee weapon a Barbarian's Brutal Critical dice, and a Barbarian below 9 none", () => {
+      const barbarian = (level: number) =>
+        attackOf(
+          deriveCharacter(
+            {
+              ...withSword({}),
+              levels: Array.from({ length: level }, () => ({
+                class: { name: "Barbarian", source: "PHB" },
+              })),
+            },
+            {
+              ...catalog,
+              hitDice: new Map([
+                ...hitDice,
+                [entryKey({ name: "Barbarian", source: "PHB" }), 12 as const],
+              ]),
+            },
+          ),
+          2,
+        )?.damage?.criticalDice;
+      expect(barbarian(13)).toEqual({ source: "Brutal Critical (2 dice)", dice: 2 });
+      expect(barbarian(8)).toBeUndefined();
+    });
+
     it("adds a magic weapon's bonus to each roll, referencing the row that granted it", () => {
       const magic = deriveCharacter(withSword({ variant: PLUS_ONE }), {
         ...catalog,
