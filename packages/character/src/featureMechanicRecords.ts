@@ -79,6 +79,8 @@ const RUNE_USES: Mechanic = {
   levelsIn: { name: "Fighter", source: "PHB" },
   scales: [{ level: 15, count: 2 }],
 };
+const SHORT_REST_USE: Mechanic = { kind: "uses", count: 1, reset: "short" };
+const LONG_REST_USE: Mechanic = { kind: "uses", count: 1, reset: "long" };
 const SPELLS: Mechanic = { kind: "spells" };
 const SPELLS_BY_SLOT: Mechanic = { kind: "spells", casting: "slot" };
 const SPELLS_AT_WILL: Mechanic = { kind: "spells", casting: "atWill" };
@@ -187,7 +189,15 @@ const ATTACK_CHANGES: FeatureMechanics[] = [
       ["Trickery", "PHB"],
       ["Channel Divinity: Invoke Duplicity", "PHB"],
       level,
-      [advantageOn("against a creature within 5 feet of both you and your illusion")],
+      [
+        { kind: "active", rounds: 10 },
+        {
+          kind: "attack",
+          advantage: true,
+          option: "against a creature within 5 feet of both you and your illusion",
+          while: "active",
+        },
+      ],
     ),
   ]),
   subclassFeature(paladin, ["Conquest", "XGE"], ["Guided Strike", "XGE"], 3, [GUIDED_STRIKE]),
@@ -277,13 +287,19 @@ const ATTACK_CHANGES: FeatureMechanics[] = [
       weapons: "melee",
       unarmed: true,
       critical: 19,
-      option: "while Invincible Conqueror lasts",
+      option: "with a melee weapon or unarmed strike",
+      while: "active",
     },
   ]),
   subclassFeature(paladin, ["Watchers", "TCE"], ["Mortal Bulwark", "TCE"], 20, [
-    advantageOn(
-      "against an aberration, celestial, elemental, fey or fiend, while Mortal Bulwark lasts",
-    ),
+    LONG_REST_USE,
+    { kind: "active", rounds: 10 },
+    {
+      kind: "attack",
+      advantage: true,
+      option: "against an aberration, celestial, elemental, fey or fiend",
+      while: "active",
+    },
   ]),
   subclassFeature(sorcerer, ["Wild", "PHB"], ["Tides of Chaos", "PHB"], 1, [
     advantageOn("spending Tides of Chaos"),
@@ -340,7 +356,29 @@ const ATTACK_CHANGES: FeatureMechanics[] = [
   {
     ref: { name: "Storm Rune", source: "TCE" },
     mechanics: [
-      advantageOn("spending your reaction while the rune's prophetic state lasts"),
+      { kind: "active", rounds: 10, endsOn: ["incapacitated"] },
+      {
+        kind: "attack",
+        advantage: true,
+        option: "spending your reaction while the rune's prophetic state lasts",
+        while: "active",
+      },
+      RUNE_USES,
+    ],
+  },
+  {
+    ref: { name: "Frost Rune", source: "TCE" },
+    mechanics: [
+      { kind: "active", rounds: 100 },
+      { kind: "roll", roll: "save", abilities: ["str", "con"], bonus: 2, while: "active" },
+      RUNE_USES,
+    ],
+  },
+  {
+    ref: { name: "Hill Rune", source: "TCE" },
+    mechanics: [
+      { kind: "active", rounds: 10 },
+      { kind: "defense", resist: ["bludgeoning", "piercing", "slashing"], while: "active" },
       RUNE_USES,
     ],
   },
@@ -438,6 +476,67 @@ const ONGOING_EFFECTS: FeatureMechanics[] = [
       while: "active",
     },
   ]),
+  subclassFeature(cleric, ["Light", "PHB"], ["Corona of Light", "PHB"], 17, [
+    { kind: "active", rounds: 10 },
+  ]),
+  ...(
+    [
+      [cleric, 2],
+      [cleric24, 3],
+    ] as const
+  ).map(([owner, level]) =>
+    subclassFeature(
+      owner,
+      ["Knowledge", "PHB"],
+      ["Channel Divinity: Knowledge of the Ages", "PHB"],
+      level,
+      [{ kind: "active", rounds: 100 }],
+    ),
+  ),
+  subclassFeature(cleric, ["Trickery", "PHB"], ["Channel Divinity: Cloak of Shadows", "PHB"], 6, [
+    { kind: "active", rounds: 2 },
+  ]),
+  subclassFeature(paladin, ["Ancients", "PHB"], ["Elder Champion", "PHB"], 20, [
+    LONG_REST_USE,
+    { kind: "active", rounds: 10 },
+  ]),
+  subclassFeature(monk, ["Shadow", "PHB"], ["Cloak of Shadows", "PHB"], 11, [{ kind: "active" }]),
+  subclassFeature(bard, ["Glamour", "XGE"], ["Mantle of Majesty", "XGE"], 6, [
+    SPELLS,
+    LONG_REST_USE,
+    { kind: "active", rounds: 10, endsOn: ["incapacitated"] },
+  ]),
+  subclassFeature(bard, ["Glamour", "XGE"], ["Unbreakable Majesty", "XGE"], 14, [
+    SHORT_REST_USE,
+    { kind: "active", rounds: 10, endsOn: ["incapacitated"] },
+  ]),
+  subclassFeature(["Druid", "PHB"], ["Shepherd", "XGE"], ["Spirit Totem", "XGE"], 2, [
+    SHORT_REST_USE,
+    { kind: "active", rounds: 10, endsOn: ["incapacitated"] },
+  ]),
+  subclassFeature(["Artificer", "TCE"], ["Alchemist", "TCE"], ["Experimental Elixir", "TCE"], 3, [
+    { kind: "active" },
+  ]),
+  subclassFeature(druid, ["Stars", "TCE"], ["Starry Form", "TCE"], 2, [
+    { kind: "active", rounds: 100, endsOn: ["incapacitated"] },
+  ]),
+  subclassFeature(monk, ["Astral Self", "TCE"], ["Arms of the Astral Self", "TCE"], 3, [
+    { kind: "active", rounds: 100, endsOn: ["incapacitated"] },
+  ]),
+  subclassFeature(monk, ["Astral Self", "TCE"], ["Visage of the Astral Self", "TCE"], 6, [
+    { kind: "active", rounds: 100, endsOn: ["incapacitated"] },
+    {
+      kind: "roll",
+      roll: "check",
+      skills: ["insight", "intimidation"],
+      advantage: true,
+      while: "active",
+    },
+  ]),
+  subclassFeature(sorcerer, ["Aberrant Mind", "TCE"], ["Revelation in Flesh", "TCE"], 14, [
+    { kind: "active", rounds: 100 },
+  ]),
+  { ref: { name: "One with Shadows", source: "PHB" }, mechanics: [{ kind: "active" }] },
   // Persistent Rage restores uses on initiative; Elemental Affinity's resistance follows the
   // ancestry the sheet does not hold, so only its damage bonus is recorded, offered.
   // The others lay an area or spend a spell slot.
@@ -545,10 +644,13 @@ const TURN_ECONOMY: FeatureMechanics[] = [
     mechanics: [{ kind: "turn", bonusAction: ["Dash"], while: "raging" }],
   },
   subclassFeature(monk, ["Astral Self", "TCE"], ["Awakened Astral Self", "TCE"], 17, [
+    { kind: "active", rounds: 100, endsOn: ["incapacitated"] },
+    { kind: "armorClass", value: 2, while: "active" },
     {
       kind: "turn",
       attacks: 3,
       option: "when every attack is made with your astral arms",
+      while: "active",
     },
   ]),
   subclassFeature(ranger, ["Horizon Walker", "XGE"], ["Distant Strike", "XGE"], 11, [
@@ -703,7 +805,6 @@ const LIMITED_USES: FeatureMechanics[] = [
       [cleric, "Sentinel at Death's Door", ["Grave", "XGE"], "XGE", 6, "wis"],
       [cleric, "Embodiment of the Law", ["Order", "TCE"], "TCE", 6, "wis"],
       [cleric, "Wrath of the Storm", ["Tempest", "PHB"], "PHB", 1, "wis"],
-      [cleric, "Steps of Night", ["Twilight", "TCE"], "TCE", 6, "proficiency"],
       [cleric, "War Priest", ["War", "PHB"], "PHB", 1, "wis"],
       [druid, "Hidden Paths", ["Dreams", "XGE"], "XGE", 10, "wis"],
       [druid, "Fungal Infestation", ["Spores", "TCE"], "TCE", 6, "wis"],
@@ -716,14 +817,12 @@ const LIMITED_USES: FeatureMechanics[] = [
       [ranger, "Fey Reinforcements", ["Fey Wanderer", "TCE"], "TCE", 11, 1],
       [ranger, "Misty Wanderer", ["Fey Wanderer", "TCE"], "TCE", 15, "wis"],
       [ranger, "Hunter's Sense", ["Monster Slayer", "XGE"], "XGE", 3, "wis"],
-      [ranger, "Writhing Tide", ["Swarmkeeper", "TCE"], "TCE", 7, "proficiency"],
       [ranger, "Swarming Dispersal", ["Swarmkeeper", "TCE"], "TCE", 15, "proficiency"],
       [rogue, "Unerring Eye", ["Inquisitive", "XGE"], "XGE", 13, "wis"],
       [rogue, "Wails from the Grave", ["Phantom", "TCE"], "TCE", 3, "proficiency"],
       [sorcerer, "Restore Balance", ["Clockwork Soul", "TCE"], "TCE", 1, "proficiency"],
       [warlock, "Tentacle of the Deeps", ["Fathomless", "TCE"], "TCE", 1, "proficiency"],
       [warlock, "Bottled Respite", ["Genie", "TCE"], "TCE", 1, 1],
-      [warlock, "Elemental Gift", ["Genie", "TCE"], "TCE", 6, "proficiency"],
       [warlock, "Accursed Specter", ["Hexblade", "XGE"], "XGE", 6, 1],
     ] as const
   ).map(([owner, name, [shortName, subclassSource], source, level, count]) =>
@@ -731,8 +830,25 @@ const LIMITED_USES: FeatureMechanics[] = [
       { kind: "uses", count, reset: "long" },
     ]),
   ),
+  subclassFeature(cleric, ["Twilight", "TCE"], ["Steps of Night", "TCE"], 6, [
+    PROFICIENCY_USES,
+    { kind: "active", rounds: 10 },
+    { kind: "speed", equalToWalk: ["fly"], while: "active" },
+  ]),
+  subclassFeature(ranger, ["Swarmkeeper", "TCE"], ["Writhing Tide", "TCE"], 7, [
+    PROFICIENCY_USES,
+    { kind: "active", rounds: 10, endsOn: ["incapacitated"] },
+    { kind: "speed", fly: 10, while: "active" },
+  ]),
+  subclassFeature(warlock, ["Genie", "TCE"], ["Elemental Gift", "TCE"], 6, [
+    PROFICIENCY_USES,
+    { kind: "active", rounds: 100 },
+    { kind: "speed", fly: 30, while: "active" },
+  ]),
   subclassFeature(rogue, ["Phantom", "TCE"], ["Ghost Walk", "TCE"], 13, [
     { kind: "uses", count: 1, reset: "long", restoredBy: "soulTrinket" },
+    { kind: "active", rounds: 100 },
+    { kind: "speed", fly: 10, while: "active" },
   ]),
   subclassFeature(wizard, ["Scribes", "TCE"], ["Manifest Mind", "TCE"], 6, [
     { kind: "uses", count: "proficiency", reset: "long" },
@@ -748,18 +864,22 @@ const LIMITED_USES: FeatureMechanics[] = [
   ]),
   subclassFeature(cleric, ["Peace", "TCE"], ["Emboldening Bond", "TCE"], 1, [
     { kind: "uses", count: "proficiency", reset: "long" },
+    { kind: "active", rounds: 100 },
     {
       kind: "attack",
       dice: "1d4",
       oncePerTurn: true,
       option: "once a turn while a bonded creature is within 30 feet",
+      while: "active",
     },
   ]),
   subclassFeature(wizard, ["Divination", "PHB"], ["The Third Eye", "PHB"], 10, [
     { kind: "uses", count: 1, reset: "short" },
+    { kind: "active", endsOn: ["incapacitated"] },
   ]),
   subclassFeature(bard, ["Whispers", "XGE"], ["Mantle of Whispers", "XGE"], 6, [
     { kind: "uses", count: 1, reset: "short" },
+    { kind: "active", rounds: 600 },
   ]),
   // Twice the proficiency bonus in Psionic Energy dice; the bonus action that regains one is
   // the `recovery` count, restored by a short rest.
@@ -800,7 +920,10 @@ const LIMITED_USES: FeatureMechanics[] = [
     houseRule: "optionalClassFeatures" as const,
   })),
   {
-    ...classFeature(ranger, ["Nature's Veil", "TCE"], 10, [PROFICIENCY_USES]),
+    ...classFeature(ranger, ["Nature's Veil", "TCE"], 10, [
+      PROFICIENCY_USES,
+      { kind: "active", rounds: 1 },
+    ]),
     houseRule: "optionalClassFeatures",
   },
   ...["Pact of the Talisman", "Bond of the Talisman", "Protection of the Talisman"].map((name) => ({
@@ -891,12 +1014,10 @@ const LIMITED_USES: FeatureMechanics[] = [
 ];
 
 /** The runes whose records carry only their uses. */
-const RUNES_INVOKED: FeatureMechanics[] = [
-  "Cloud Rune",
-  "Frost Rune",
-  "Hill Rune",
-  "Stone Rune",
-].map((name) => ({ ref: { name, source: "TCE" }, mechanics: [RUNE_USES] }));
+const RUNES_INVOKED: FeatureMechanics[] = ["Cloud Rune", "Stone Rune"].map((name) => ({
+  ref: { name, source: "TCE" },
+  mechanics: [RUNE_USES],
+}));
 
 /**
  * The feats, optional features and race traits that grant spells outright or leave them to
@@ -1024,7 +1145,6 @@ const FEATURES_GRANTING_SPELLS: GrantingFeature[] = [
   ["Barbarian", ["Ancestral Guardian", "XGE"], "Consult the Spirits", "XGE", 10],
   ["Barbarian", ["Totem Warrior", "PHB"], "Spirit Seeker", "PHB", 3],
   ["Barbarian", ["Totem Warrior", "PHB"], "Spirit Walker", "PHB", 10],
-  ["Bard", ["Glamour", "XGE"], "Mantle of Majesty", "XGE", 6],
   ["Cleric", ["Death", "DMG"], "Death Domain", "DMG", 1],
   ["Cleric", ["Forge", "XGE"], "Forge Domain", "XGE", 1],
   ["Cleric", ["Grave", "XGE"], "Grave Domain", "XGE", 1],
@@ -3620,8 +3740,6 @@ const SWORD_COAST_AND_WILDEMOUNT: FeatureMechanics[] = [
 ];
 
 const xgeFeature = bookFeature("XGE");
-const SHORT_REST_USE: Mechanic = { kind: "uses", count: 1, reset: "short" };
-const LONG_REST_USE: Mechanic = { kind: "uses", count: 1, reset: "long" };
 const UMBRAL_RESISTANCES = DAMAGE_TYPES_BUT_PSYCHIC.filter(
   (type) => type !== "force" && type !== "radiant",
 ).concat("psychic");
@@ -3737,7 +3855,7 @@ const XANATHARS_GUIDE: FeatureMechanics[] = [
   xgeFeature(monk, ["Drunken Master", "XGE"], "Drunkard's Luck", 11),
   xgeFeature(monk, ["Drunken Master", "XGE"], "Intoxicated Frenzy", 17),
   xgeFeature(monk, ["Kensei", "XGE"], "Agile Parry", 3, [
-    { kind: "active" },
+    { kind: "active", rounds: 1 },
     { kind: "armorClass", value: 2, while: "active" },
   ]),
   // The kensei weapons are chosen by type, which no pick holds.
@@ -3756,7 +3874,7 @@ const XANATHARS_GUIDE: FeatureMechanics[] = [
   xgeFeature(paladin, ["Conquest", "XGE"], "Aura of Conquest", 7),
   xgeFeature(paladin, ["Conquest", "XGE"], "Scornful Rebuke", 15),
   xgeFeature(paladin, ["Redemption", "XGE"], "Emissary of Peace", 3, [
-    { kind: "active" },
+    { kind: "active", rounds: 100 },
     { kind: "roll", roll: "check", skills: ["persuasion"], bonus: 5, while: "active" },
   ]),
   xgeFeature(paladin, ["Redemption", "XGE"], "Aura of the Guardian", 7),
@@ -3765,14 +3883,19 @@ const XANATHARS_GUIDE: FeatureMechanics[] = [
   xgeFeature(ranger, ["Gloom Stalker", "XGE"], "Stalker's Flurry", 11),
   xgeFeature(ranger, ["Gloom Stalker", "XGE"], "Shadowy Dodge", 15),
   xgeFeature(ranger, ["Horizon Walker", "XGE"], "Detect Portal", 3, [SHORT_REST_USE]),
-  xgeFeature(ranger, ["Horizon Walker", "XGE"], "Ethereal Step", 7, [SHORT_REST_USE]),
+  xgeFeature(ranger, ["Horizon Walker", "XGE"], "Ethereal Step", 7, [
+    SHORT_REST_USE,
+    { kind: "active", rounds: 1 },
+  ]),
   xgeFeature(ranger, ["Horizon Walker", "XGE"], "Spectral Defense", 15),
   xgeFeature(ranger, ["Monster Slayer", "XGE"], "Supernatural Defense", 7),
   xgeFeature(ranger, ["Monster Slayer", "XGE"], "Slayer's Counter", 15),
   // Rogue
   xgeFeature(rogue, ["Inquisitive", "XGE"], "Ear for Deceit", 3),
   xgeFeature(rogue, ["Inquisitive", "XGE"], "Eye for Detail", 3),
-  xgeFeature(rogue, ["Inquisitive", "XGE"], "Insightful Fighting", 3),
+  xgeFeature(rogue, ["Inquisitive", "XGE"], "Insightful Fighting", 3, [
+    { kind: "active", rounds: 10 },
+  ]),
   xgeFeature(rogue, ["Inquisitive", "XGE"], "Steady Eye", 9, [
     {
       kind: "roll",
@@ -3800,7 +3923,7 @@ const XANATHARS_GUIDE: FeatureMechanics[] = [
   ]),
   xgeFeature(sorcerer, ["Shadow", "XGE"], "Shadow Walk", 14),
   xgeFeature(sorcerer, ["Shadow", "XGE"], "Umbral Form", 18, [
-    { kind: "active", endsOn: ["incapacitated"] },
+    { kind: "active", rounds: 10, endsOn: ["incapacitated"] },
     { kind: "defense", resist: UMBRAL_RESISTANCES, while: "active" },
   ]),
   xgeFeature(sorcerer, ["Storm", "XGE"], "Tempestuous Magic", 1),
@@ -3808,6 +3931,7 @@ const XANATHARS_GUIDE: FeatureMechanics[] = [
   xgeFeature(sorcerer, ["Storm", "XGE"], "Storm Guide", 6),
   xgeFeature(sorcerer, ["Storm", "XGE"], "Wind Soul", 18, [
     SHORT_REST_USE,
+    { kind: "active", rounds: 600 },
     { kind: "defense", immune: ["lightning", "thunder"] },
     { kind: "speed", fly: 60 },
   ]),
@@ -3833,7 +3957,7 @@ const XANATHARS_GUIDE: FeatureMechanics[] = [
   // Racial feats
   xgeOptional("Bountiful Luck"),
   xgeOptional("Elven Accuracy"),
-  xgeOptional("Fade Away", [SHORT_REST_USE]),
+  xgeOptional("Fade Away", [SHORT_REST_USE, { kind: "active", rounds: 2 }]),
   xgeOptional("Flames of Phlegethos"),
   xgeOptional("Infernal Constitution", [
     { kind: "defense", resist: ["cold", "poison"] },
@@ -3863,7 +3987,7 @@ const XANATHARS_GUIDE: FeatureMechanics[] = [
     { kind: "active", endsOn: ["incapacitated"] },
     { kind: "roll", roll: "check", skills: ["intimidation"], advantage: true, while: "active" },
   ]),
-  xgeOptional("Ghostly Gaze", [SHORT_REST_USE, { kind: "active" }]),
+  xgeOptional("Ghostly Gaze", [SHORT_REST_USE, { kind: "active", rounds: 10 }]),
   xgeOptional("Grasp of Hadar"),
   xgeOptional("Lance of Lethargy"),
   xgeOptional("Maddening Hex"),
@@ -4039,7 +4163,6 @@ const TASHAS_CAULDRON: FeatureMechanics[] = [
       [druid24, ["Spores", "TCE"], "Circle of Spores", 3],
       [druid, ["Stars", "TCE"], "Circle of Stars", 2],
       [druid24, ["Stars", "TCE"], "Circle of Stars", 3],
-      [druid, ["Stars", "TCE"], "Starry Form", 2],
       [druid, ["Stars", "TCE"], "Archer", 2],
       [druid, ["Stars", "TCE"], "Dragon", 2],
       [druid, ["Stars", "TCE"], "Twinkling Constellations", 10],
@@ -4055,7 +4178,6 @@ const TASHAS_CAULDRON: FeatureMechanics[] = [
       ),
       [monk, ["Astral Self", "TCE"], "Way of the Astral Self", 3],
       [monk, ["Astral Self", "TCE"], "Forms of Your Astral Self", 3],
-      [monk, ["Astral Self", "TCE"], "Visage of the Astral Self", 6],
       [monk, ["Mercy", "TCE"], "Way of Mercy", 3],
       [monk, ["Mercy", "TCE"], "Physician's Touch", 6],
       [monk, ["Mercy", "TCE"], "Flurry of Healing and Harm", 11],
@@ -4083,7 +4205,6 @@ const TASHAS_CAULDRON: FeatureMechanics[] = [
       [sorcerer24, ["Aberrant Mind", "TCE"], "Aberrant Mind", 3],
       [sorcerer, ["Aberrant Mind", "TCE"], "Telepathic Speech", 1],
       [sorcerer, ["Aberrant Mind", "TCE"], "Psionic Sorcery", 6],
-      [sorcerer, ["Aberrant Mind", "TCE"], "Revelation in Flesh", 14],
       [sorcerer, ["Clockwork Soul", "TCE"], "Clockwork Soul", 1],
       [sorcerer24, ["Clockwork Soul", "TCE"], "Clockwork Soul", 3],
       [sorcerer, ["Clockwork Soul", "TCE"], "Bastion of Law", 6],
@@ -4113,11 +4234,17 @@ const TASHAS_CAULDRON: FeatureMechanics[] = [
     { kind: "defense", conditionImmune: ["blinded", "deafened", "frightened", "poisoned"] },
   ]),
   tceFeature(fighter, ["Psi Warrior", "TCE"], "Telekinetic Movement", 3, [SHORT_REST_USE]),
-  tceFeature(fighter, ["Psi Warrior", "TCE"], "Psi-Powered Leap", 7, [SHORT_REST_USE]),
+  tceFeature(fighter, ["Psi Warrior", "TCE"], "Psi-Powered Leap", 7, [
+    SHORT_REST_USE,
+    { kind: "active", rounds: 1 },
+  ]),
   tceFeature(fighter, ["Psi Warrior", "TCE"], "Guarded Mind", 10, [PSYCHIC_RESISTANCE]),
-  tceFeature(fighter, ["Psi Warrior", "TCE"], "Bulwark of Force", 15, [LONG_REST_USE]),
+  tceFeature(fighter, ["Psi Warrior", "TCE"], "Bulwark of Force", 15, [
+    LONG_REST_USE,
+    { kind: "active", rounds: 10, endsOn: ["incapacitated"] },
+  ]),
   tceFeature(paladin, ["Glory", "TCE"], "Peerless Athlete", 3, [
-    { kind: "active" },
+    { kind: "active", rounds: 100 },
     {
       kind: "roll",
       roll: "check",
@@ -4128,11 +4255,11 @@ const TASHAS_CAULDRON: FeatureMechanics[] = [
   ]),
   tceFeature(paladin, ["Glory", "TCE"], "Living Legend", 20, [
     LONG_REST_USE,
-    { kind: "active" },
+    { kind: "active", rounds: 10 },
     { kind: "roll", roll: "check", abilities: ["cha"], advantage: true, while: "active" },
   ]),
   tceFeature(paladin, ["Watchers", "TCE"], "Watcher's Will", 3, [
-    { kind: "active" },
+    { kind: "active", rounds: 10 },
     {
       kind: "roll",
       roll: "save",
@@ -4159,12 +4286,18 @@ const TASHAS_CAULDRON: FeatureMechanics[] = [
       bonus: "wis",
     },
   ]),
-  tceFeature(rogue, ["Soulknife", "TCE"], "Psychic Veil", 13, [LONG_REST_USE]),
+  tceFeature(rogue, ["Soulknife", "TCE"], "Psychic Veil", 13, [
+    LONG_REST_USE,
+    { kind: "active", rounds: 600 },
+  ]),
   tceFeature(sorcerer, ["Aberrant Mind", "TCE"], "Psychic Defenses", 6, [
     PSYCHIC_RESISTANCE,
     saveAdvantage(CHARMED_OR_FRIGHTENED),
   ]),
-  tceFeature(sorcerer, ["Clockwork Soul", "TCE"], "Trance of Order", 14, [LONG_REST_USE]),
+  tceFeature(sorcerer, ["Clockwork Soul", "TCE"], "Trance of Order", 14, [
+    LONG_REST_USE,
+    { kind: "active", rounds: 10 },
+  ]),
   tceFeature(warlock, ["Fathomless", "TCE"], "Oceanic Soul", 6, [
     { kind: "defense", resist: ["cold"] },
   ]),
@@ -4423,8 +4556,6 @@ const PLAYERS_HANDBOOK_DIVINE: FeatureMechanics[] = [
   ].map(([cr, level]) => phbClassFeature(cleric, `Destroy Undead (${cr})`, Number(level))),
   phbClassFeature(cleric, "Divine Intervention Improvement", 20),
   // Cleric, Knowledge
-  phbFeature(cleric, ["Knowledge", "PHB"], "Channel Divinity: Knowledge of the Ages", 2),
-  phbFeature(cleric24, ["Knowledge", "PHB"], "Channel Divinity: Knowledge of the Ages", 3),
   // Cleric, Light; the 2014 row's save DC is in `SAVE_DCS`
   phbFeature(cleric24, ["Light", "PHB"], "Channel Divinity: Radiance of the Dawn", 3, [
     { kind: "dc", spell: "Cleric" },
@@ -4443,7 +4574,6 @@ const PLAYERS_HANDBOOK_DIVINE: FeatureMechanics[] = [
   phbFeature(cleric, ["Knowledge", "PHB"], "Visions of the Past", 17),
   phbFeature(cleric, ["Light", "PHB"], "Improved Flare", 6),
   phbFeature(cleric, ["Light", "PHB"], "Potent Spellcasting", 8, POTENT_SPELLCASTING),
-  phbFeature(cleric, ["Light", "PHB"], "Corona of Light", 17),
   phbFeature(cleric, ["Nature", "PHB"], "Acolyte of Nature", 1, [
     skillsOf(1, ["animal handling", "nature", "survival"]),
     ...spellPicks({ count: 1, level: 0, from: "Druid" }),
@@ -4453,7 +4583,6 @@ const PLAYERS_HANDBOOK_DIVINE: FeatureMechanics[] = [
   phbFeature(cleric, ["Tempest", "PHB"], "Thunderbolt Strike", 6),
   phbFeature(cleric, ["Tempest", "PHB"], "Stormborn", 17),
   phbFeature(cleric, ["Trickery", "PHB"], "Blessing of the Trickster", 1),
-  phbFeature(cleric, ["Trickery", "PHB"], "Channel Divinity: Cloak of Shadows", 6),
   phbFeature(cleric, ["Trickery", "PHB"], "Improved Duplicity", 17),
   phbFeature(cleric, ["War", "PHB"], "Channel Divinity: War God's Blessing", 6),
   phbFeature(cleric, ["War", "PHB"], "Avatar of Battle", 17),
@@ -4680,7 +4809,8 @@ const PLAYERS_HANDBOOK_PALADIN_ROGUE: FeatureMechanics[] = [
   phbFeature(paladin, ["Vengeance", "PHB"], "Relentless Avenger", 7),
   phbFeature(paladin, ["Vengeance", "PHB"], "Soul of Vengeance", 15),
   phbFeature(paladin, ["Vengeance", "PHB"], "Avenging Angel", 20, [
-    { kind: "active" },
+    LONG_REST_USE,
+    { kind: "active", rounds: 600 },
     { kind: "speed", fly: 60, while: "active" },
   ]),
   // Rogue
@@ -4745,7 +4875,6 @@ const PLAYERS_HANDBOOK_MONK_SORCERER: FeatureMechanics[] = [
   phbFeature(monk, ["Open Hand", "PHB"], "Way of the Open Hand", 3),
   // Monk, Shadow
   phbFeature(monk, ["Shadow", "PHB"], "Way of Shadow", 3),
-  phbFeature(monk, ["Shadow", "PHB"], "Cloak of Shadows", 11),
   phbFeature(monk, ["Shadow", "PHB"], "Opportunist", 17),
   // Sorcerer
   ...[4, 8, 12, 16, 19].map((level) =>
@@ -4863,7 +4992,6 @@ const PLAYERS_HANDBOOK_FEATS: FeatureMechanics[] = [
     "Eldritch Spear",
     "Eyes of the Rune Keeper",
     "Gaze of Two Minds",
-    "One with Shadows",
     "Repelling Blast",
     "Voice of the Chain Master",
     "Witch Sight",
@@ -5831,8 +5959,10 @@ const RECORDS: FeatureMechanics[] = [
         unarmed: true,
         oncePerTurn: true,
         option: "against your favored enemy",
+        while: "active",
       },
       PROFICIENCY_USES,
+      { kind: "active", rounds: 10 },
     ]),
     houseRule: "optionalClassFeatures",
   },
@@ -5941,6 +6071,7 @@ const RECORDS: FeatureMechanics[] = [
     { kind: "uses", count: "int", reset: "long" },
   ]),
   subclassFeature(["Druid", "PHB"], ["Spores", "TCE"], ["Symbiotic Entity", "TCE"], 2, [
+    { kind: "active", rounds: 100 },
     { kind: "tempHp", bonus: ["level"], times: 4 },
     {
       kind: "extraDamage",
@@ -5948,7 +6079,7 @@ const RECORDS: FeatureMechanics[] = [
       type: "necrotic",
       weapons: "melee",
       unarmed: true,
-      option: "while Symbiotic Entity is active",
+      while: "active",
     },
   ]),
   subclassFeature(fighter, ["Rune Knight", "TCE"], ["Giant's Might", "TCE"], 3, [
@@ -5961,8 +6092,12 @@ const RECORDS: FeatureMechanics[] = [
       ],
       unarmed: true,
       oncePerTurn: true,
-      option: "while Giant's Might is active",
+      option: "with a weapon or an unarmed strike",
+      while: "active",
     },
+    { kind: "active", rounds: 10 },
+    { kind: "roll", roll: "check", abilities: ["str"], advantage: true, while: "active" },
+    { kind: "roll", roll: "save", abilities: ["str"], advantage: true, while: "active" },
     PROFICIENCY_USES,
   ]),
   subclassFeature(fighter, ["Cavalier", "XGE"], ["Unwavering Mark", "XGE"], 3, [
@@ -6069,11 +6204,13 @@ const RECORDS: FeatureMechanics[] = [
     },
   ]),
   subclassFeature(monk, ["Kensei", "XGE"], ["Kensei's Shot", "XGE"], 3, [
+    { kind: "active", rounds: 1 },
     {
       kind: "extraDamage",
       dice: "1d4",
       weapons: "ranged",
-      option: "with a kensei weapon, after the bonus action this turn",
+      option: "with a kensei weapon",
+      while: "active",
     },
   ]),
   subclassFeature(monk, ["Kensei", "XGE"], ["One with the Blade", "XGE"], 6, [
@@ -6126,12 +6263,14 @@ const RECORDS: FeatureMechanics[] = [
     },
   ]),
   subclassFeature(ranger, ["Monster Slayer", "XGE"], ["Slayer's Prey", "XGE"], 3, [
+    { kind: "active" },
     {
       kind: "extraDamage",
       dice: "1d6",
       unarmed: true,
       oncePerTurn: true,
       option: "against the creature you designated",
+      while: "active",
     },
   ]),
   subclassFeature(ranger, ["Swarmkeeper", "TCE"], ["Gathered Swarm", "TCE"], 3, [
@@ -6157,13 +6296,16 @@ const RECORDS: FeatureMechanics[] = [
   ]),
   // Its heal lands when the target dies, which a `heal` would move to the use that curses it.
   subclassFeature(warlock, ["Hexblade", "XGE"], ["Hexblade's Curse", "XGE"], 1, [
+    SHORT_REST_USE,
+    { kind: "active", rounds: 10, endsOn: ["incapacitated"] },
     {
       kind: "extraDamage",
       dice: "proficiency",
       unarmed: true,
       option: "against your cursed target",
+      while: "active",
     },
-    { kind: "attack", critical: 19, option: "against your cursed target" },
+    { kind: "attack", critical: 19, option: "against your cursed target", while: "active" },
   ]),
   {
     ref: { name: "Eldritch Smite", source: "XGE" },
@@ -6316,7 +6458,9 @@ const RECORDS: FeatureMechanics[] = [
         { level: 15, bonus: 15 },
       ],
     },
-    { kind: "attack", advantage: true, option: "on the turn you use Fighting Spirit" },
+    { kind: "active", rounds: 1 },
+    { kind: "attack", advantage: true, option: "on weapon attacks this turn", while: "active" },
+    { kind: "uses", count: 3, reset: "long" },
   ]),
   classFeature(cleric, ["Channel Divinity", "PHB"], 2, [
     {
@@ -6493,7 +6637,10 @@ const RECORDS: FeatureMechanics[] = [
       ["Twilight", "TCE"],
       ["Channel Divinity: Twilight Sanctuary", "TCE"],
       level,
-      [{ kind: "tempHp", dice: "1d6", bonus: ["level"] }],
+      [
+        { kind: "tempHp", dice: "1d6", bonus: ["level"] },
+        { kind: "active", rounds: 10, endsOn: ["incapacitated"] },
+      ],
     ),
   ]),
   subclassFeature(monk, ["Mercy", "TCE"], ["Hand of Healing", "TCE"], 3, [
@@ -6581,6 +6728,7 @@ const RECORDS: FeatureMechanics[] = [
     mechanics: [
       { kind: "tempHp", bonus: ["level"], times: 10, levelsIn: { name: "Warlock", source: "PHB" } },
       { kind: "uses", count: 1, reset: "short" },
+      { kind: "active", rounds: 2 },
     ],
   },
   // Each narrative record from here to the limited uses heals on an event rather than a use,
@@ -6592,10 +6740,8 @@ const RECORDS: FeatureMechanics[] = [
       [cleric, "Circle of Mortality", ["Grave", "XGE"], "XGE", 1],
       [cleric, "Keeper of Souls", ["Grave", "XGE"], "XGE", 17],
       [["Druid", "PHB"], "Balm of the Summer Court", ["Dreams", "XGE"], "XGE", 2],
-      [["Druid", "PHB"], "Spirit Totem", ["Shepherd", "XGE"], "XGE", 2],
       [["Druid", "PHB"], "Guardian Spirit", ["Shepherd", "XGE"], "XGE", 10],
       [["Druid", "PHB"], "Chalice", ["Stars", "TCE"], "TCE", 2],
-      [paladin, "Elder Champion", ["Ancients", "PHB"], "PHB", 20],
       [paladin, "Protective Spirit", ["Redemption", "XGE"], "XGE", 15],
       [paladin, "Inspiring Smite", ["Glory", "TCE"], "TCE", 3],
       [warlock, "Healing Light", ["Celestial", "XGE"], "XGE", 1],
@@ -6609,7 +6755,6 @@ const RECORDS: FeatureMechanics[] = [
       [barbarian, "Wild Surge", ["Wild Magic", "TCE"], "TCE", 3],
       [barbarian, "Tundra", ["Storm Herald", "XGE"], "XGE", 3],
       [bard, "Mote of Potential", ["Creation", "TCE"], "TCE", 3],
-      [artificer, "Experimental Elixir", ["Alchemist", "TCE"], "TCE", 3],
       [artificer, "Eldritch Cannon", ["Artillerist", "TCE"], "TCE", 3],
       [artificer, "Steel Defender", ["Battle Smith", "TCE"], "TCE", 3],
       [warlock, "Sanctuary Vessel", ["Genie", "TCE"], "TCE", 10],

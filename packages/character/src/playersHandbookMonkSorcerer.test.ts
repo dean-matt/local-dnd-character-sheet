@@ -17,7 +17,6 @@ describe("the PHB Monk and Sorcerer records", () => {
     ["Unarmored Movement", "Monk", 2, undefined],
     ["Ki-Empowered Strikes", "Monk", 6, undefined],
     ["Timeless Body", "Monk", 15, undefined],
-    ["Cloak of Shadows", "Monk", 11, "Shadow"],
     ["Extra Elemental Discipline", "Monk", 17, "Four Elements"],
     ["Sorcery Points", "Sorcerer", 2, undefined],
     ["Metamagic", "Sorcerer", 17, undefined],
