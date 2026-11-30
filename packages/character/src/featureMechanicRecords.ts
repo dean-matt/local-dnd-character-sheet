@@ -1260,9 +1260,10 @@ const SPELLS_FROM_CLASS_FEATURES_2024: FeatureMechanics[] = [
 
 /** Mechanics only, never rules text; the SRD credit that covers the drafting is in `NOTICE`. */
 /**
- * Each feature that forces a save and prints its DC, or the feature it is an option of does:
- * an ability's modifier, the higher of two, or a class's spell save DC. A feature that does
- * not state its DC, or states a fixed one, is not here.
+ * Each feature that forces a save and prints its DC, or the feature it is an option of does,
+ * or prints none: an ability's modifier, the higher of two, or a class's spell save DC, which
+ * a class feature that forces a save and names no DC takes. A feature that states a fixed DC
+ * is not here.
  */
 const SAVE_DCS: FeatureMechanics[] = [
   ...(
@@ -1287,6 +1288,7 @@ const SAVE_DCS: FeatureMechanics[] = [
       ["Cleric", "PHB", "Light", "PHB", "Channel Divinity: Radiance of the Dawn", "PHB", 2],
       ["Cleric", "PHB", "Nature", "PHB", "Channel Divinity: Charm Animals and Plants", "PHB", 2],
       ["Cleric", "PHB", "Order", "TCE", "Channel Divinity: Order's Demand", "TCE", 2],
+      ["Cleric", "PHB", "Tempest", "PHB", "Wrath of the Storm", "PHB", 1],
     ] as const
   ).map(([className, classSource, shortName, subclassSource, name, source, level]) =>
     subclassFeature([className, classSource], [shortName, subclassSource], [name, source], level, [
@@ -1299,6 +1301,7 @@ const SAVE_DCS: FeatureMechanics[] = [
       ["Paladin", "PHB", "Ancients", "PHB", "Nature's Wrath", "PHB", 3],
       ["Paladin", "PHB", "Devotion", "PHB", "Turn the Unholy", "PHB", 3],
       ["Paladin", "PHB", "Vengeance", "PHB", "Abjure Enemy", "PHB", 3],
+      ["Paladin", "PHB", "Vengeance", "PHB", "Avenging Angel", "PHB", 20],
       ["Paladin", "PHB", "Watchers", "TCE", "Abjure the Extraplanar", "TCE", 3],
       ["Paladin", "PHB", "Watchers", "TCE", "Mortal Bulwark", "TCE", 20],
       ["Paladin", "PHB", "Conquest", "XGE", "Conquering Presence", "XGE", 3],
@@ -1371,6 +1374,7 @@ const SAVE_DCS: FeatureMechanics[] = [
     [
       ["Sorcerer", "PHB", "Aberrant Mind", "TCE", "Warping Implosion", "TCE", 18],
       ["Sorcerer", "PHB", "Storm", "XGE", "Storm's Fury", "XGE", 14],
+      ["Sorcerer", "PHB", "Draconic", "PHB", "Draconic Presence", "PHB", 18],
     ] as const
   ).map(([className, classSource, shortName, subclassSource, name, source, level]) =>
     subclassFeature([className, classSource], [shortName, subclassSource], [name, source], level, [
@@ -1588,6 +1592,7 @@ const SAVE_DCS: FeatureMechanics[] = [
         [{ kind: "dc", ability: "str" }],
       ),
   ),
+  { ref: { name: "Telekinetic", source: "TCE" }, mechanics: [CHOSEN_CASTING_DC] },
   ...([["Dragon Fear", "XGE"]] as const).map(
     ([name, source]): FeatureMechanics => ({
       ref: { name, source },
