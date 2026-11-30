@@ -2,7 +2,7 @@
 import { ABILITIES } from "@dnd/rules";
 import type { CharacterDerived } from "./characterDerived.ts";
 import type { CharacterDefinition } from "./definition.ts";
-import { mechanicsOfKind } from "./featureMechanics.ts";
+import { type Mechanic, mechanicsOfKind } from "./featureMechanics.ts";
 import { type HoldsFeatures, heldFeatures } from "./heldFeatures.ts";
 import { refKey } from "./keys.ts";
 import { type Ability, type ContentRef, catalogRef } from "./refs.ts";
@@ -38,6 +38,27 @@ function raisedBy(definition: Increases, ref: ContentRef): Ability[] {
     .map((increase) => increase.ability);
 }
 
+type DcMechanic = Extract<Mechanic, { kind: "dc" }>;
+
+/** The DC a mechanic sets on this sheet: the printed number, an ability's, or a class's spell save DC. */
+function dcOf(
+  definition: Increases,
+  sheet: DcSheet,
+  ref: ContentRef,
+  { ability, spell, fixed }: DcMechanic,
+): Dc | undefined {
+  if (fixed !== undefined) {
+    return { computed: fixed, manual: null, terms: [{ label: "Printed DC", value: fixed }] };
+  }
+  if (ability === undefined) return spell === undefined ? undefined : sheet.spell(spell);
+  const named = Array.isArray(ability) ? ability : [ability];
+  const raised = named.filter((candidate) => raisedBy(definition, ref).includes(candidate));
+  const [best] = (raised.length ? raised : named).toSorted(
+    (a, b) => sheet.modifier(b) - sheet.modifier(a) || ABILITIES.indexOf(a) - ABILITIES.indexOf(b),
+  );
+  return best && sheet.ability(best);
+}
+
 /**
  * A feature once however many levels record it; one with no DC on this sheet is left out. A
  * feat whose DC names several abilities reads the one it raised, or the highest of them where
@@ -49,21 +70,7 @@ export function featureDcs(definition: Increases, sheet: DcSheet): FeatureDc[] {
     const [mechanic] = mechanicsOfKind(entry, "dc");
     if (!mechanic || seen.has(refKey(ref))) return [];
     seen.add(refKey(ref));
-    const { ability, spell, label = ref.name } = mechanic;
-    const named = Array.isArray(ability) ? ability : ability && [ability];
-    const raised = named?.filter((candidate) => raisedBy(definition, ref).includes(candidate));
-    const abilities = raised?.length ? raised : named;
-    const best = abilities
-      ?.toSorted(
-        (a, b) =>
-          sheet.modifier(b) - sheet.modifier(a) || ABILITIES.indexOf(a) - ABILITIES.indexOf(b),
-      )
-      .at(0);
-    const saveDc = best
-      ? sheet.ability(best)
-      : spell === undefined
-        ? undefined
-        : sheet.spell(spell);
-    return saveDc ? [{ feature: ref, label, saveDc }] : [];
+    const saveDc = dcOf(definition, sheet, ref, mechanic);
+    return saveDc ? [{ feature: ref, label: mechanic.label ?? ref.name, saveDc }] : [];
   });
 }
