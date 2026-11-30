@@ -76,6 +76,7 @@ import { featureLimitedUses } from "./featureLimitedUses.ts";
 import { featureRestores } from "./featureRestores.ts";
 import { featureRolls, rollBonusTerms } from "./featureRolls.ts";
 import { featureSpellModifiers } from "./featureSpellModifiers.ts";
+import { homebrewSpellPicks } from "./featureSpellPicks.ts";
 import { featureTurn } from "./featureTurn.ts";
 import { halfProficiencyTerm } from "./halfProficiency.ts";
 import { heldFeatures, startableFeatures } from "./heldFeatures.ts";
@@ -1413,6 +1414,7 @@ export function deriveCharacter(
     homebrewEffects: heldFeatures(definition).flatMap(({ ref, homebrew }) =>
       homebrew ? [ref] : [],
     ),
+    homebrewSpellPicks: homebrewSpellPicks(definition),
     unproficientItems: derivedUnproficientItems(definition, catalog),
     pendingAbilityPicks: derivedPendingAbilityPicks(definition, catalog),
     castingBlockedBy: unproficientArmorWorn(definition, catalog),

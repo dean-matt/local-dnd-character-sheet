@@ -99,7 +99,9 @@ export function SpellList({
   const drawn = character.definition.spells;
   const ruled = { ...character.definition, homebrewEffects };
   const featureGranted = new Set(
-    drawn.flatMap(({ pickedFor }, index) => (grantedByFeature(ruled, pickedFor) ? [index] : [])),
+    drawn.flatMap(({ pickedFor }, index) =>
+      grantedByFeature(ruled, pickedFor, derived.homebrewSpellPicks) ? [index] : [],
+    ),
   );
   const edit = (index: number, change: Parameters<typeof editSpellEntry>[3]) => {
     const entry = drawn[index];

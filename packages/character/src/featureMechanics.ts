@@ -737,7 +737,7 @@ const turnMechanicSchema = z
  * name of the class whose list it is. `counted` marks picks the class's table already
  * counts among its spells known, which the ordinary picks then leave out.
  */
-const spellPickSchema = z.strictObject({
+export const spellPickSchema = z.strictObject({
   count: z.int().min(1),
   level: z.int().min(0).max(9).optional(),
   from: z.string().min(1),

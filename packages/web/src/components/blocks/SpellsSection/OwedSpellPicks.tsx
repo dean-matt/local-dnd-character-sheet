@@ -23,7 +23,7 @@ export function OwedSpellPicks({
   derived,
 }: {
   character: CharacterRecord;
-  derived: Pick<CharacterDerived, "spellSlots" | "pactSlots">;
+  derived: Pick<CharacterDerived, "spellSlots" | "pactSlots" | "homebrewSpellPicks">;
 }) {
   const {
     rows,
@@ -38,7 +38,7 @@ export function OwedSpellPicks({
     remove,
     pickForFeature,
     unpickForFeature,
-  } = useOwedSpellPicks(character);
+  } = useOwedSpellPicks(character, derived.homebrewSpellPicks);
   if (!failed && !ready) return null;
   if (rows.length === 0 && featureRows.length === 0 && choosing.length === 0 && !failed) {
     return null;
@@ -64,7 +64,7 @@ export function OwedSpellPicks({
         ))}
         {featureRows.map((row) => (
           <FeatureSpellPickField
-            key={`${row.feature.name}|${row.feature.level}|${row.pick.level}|${row.pick.from}`}
+            key={`${row.pickedFor.kind}|${row.feature.name}|${"level" in row.feature ? row.feature.level : 0}|${row.pick.level}|${row.pick.from}`}
             row={row}
             character={character}
             ceiling={ceilingOf(derived)}

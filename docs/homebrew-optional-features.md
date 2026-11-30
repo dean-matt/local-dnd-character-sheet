@@ -6,6 +6,10 @@ A homebrew optional feature lives in `homebrew_optional_features`; its types sit
 `featureType` a list of the codes that offer it, such as `["EI"]`, and `prerequisite` upstream's raw
 list. The edition is a column. An optional `mechanics` list, here and in a homebrew feat's `json`, records what the sheet
 applies as a catalog feature's recorded mechanics do; a write refuses a list `mechanicListSchema` rejects.
+A `spells` mechanic's `picks`, on any homebrew feature a character holds, appear in the derived block's
+`homebrewSpellPicks`, and the Spell Picks card offers them. A pick for a feat, option or race trait stores
+`pickedFor` as `{kind: "feat" | "optionalFeature" | "race", ref: {name, source: "HB"}}`; one for a class or
+subclass feature, as a catalog one's `classFeature` grantor.
 
 This is the pool half of the join in `docs/optional-features.md`. The count half, a class's or
 subclass's `optionalfeatureProgression`, rides in a homebrew class's or subclass's own `json` in

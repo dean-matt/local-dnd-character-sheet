@@ -1,4 +1,5 @@
-import type { CharacterRecord, ClassFeatureGrantor, EntryRef } from "@dnd/character";
+import { HOMEBREW_SOURCE } from "@dnd/catalog";
+import type { CharacterDerived, CharacterRecord, EntryRef } from "@dnd/character";
 import { catalogRef, classLevels, entryKey } from "@dnd/character";
 import { characterSpellsKey } from "../../../hooks/characterKeys.ts";
 import { useCharacterSpells } from "../../../hooks/useCharacterSpells.ts";
@@ -26,6 +27,12 @@ import {
 const sameGrantor = (a: PickGrantor | undefined, b: PickGrantor) =>
   !!a && pickKey(a) === pickKey(b);
 
+/** The class a pick made for a catalog class feature was learned through; none for a homebrew class's or any other row's. */
+const originOf = (pickedFor: PickGrantor) =>
+  pickedFor.kind === "classFeature" && pickedFor.class.source !== HOMEBREW_SOURCE
+    ? { origin: pickedFor.class }
+    : {};
+
 /** Each catalog subclass the character holds, at its class's level, with the block chosen for it. */
 const subclassGrantors = (definition: CharacterRecord["definition"]): SpellGrantorRef[] =>
   classLevels(definition).flatMap(({ class: cls, subclass, level }) => {
@@ -44,7 +51,10 @@ const subclassGrantors = (definition: CharacterRecord["definition"]): SpellGrant
  * Mastery does, marks a spell already known rather than adding one. The writes land in the
  * definition, so each enters the undo log.
  */
-export function useOwedSpellPicks(character: CharacterRecord) {
+export function useOwedSpellPicks(
+  character: CharacterRecord,
+  homebrew: CharacterDerived["homebrewSpellPicks"],
+) {
   const { definition } = character;
   const spells = useCharacterSpells(character.id);
   const homebrewEffects = useHomebrewEffects();
@@ -79,7 +89,9 @@ export function useOwedSpellPicks(character: CharacterRecord) {
       cantripsOf(row.picked).length < row.owed.cantrips ||
       spellsOf(row.picked).length < row.owed.spells,
   );
-  const featureRows = featurePickRows({ ...definition, homebrewEffects }, picked).filter(owesPick);
+  const featureRows = featurePickRows({ ...definition, homebrewEffects }, picked, homebrew).filter(
+    owesPick,
+  );
   const owing = new Set(rows.map(({ row }) => `${row.grantor}|${entryKey(row.ref)}`));
   const choosing = offers.filter(
     ({ row, blocks }) =>
@@ -121,7 +133,7 @@ export function useOwedSpellPicks(character: CharacterRecord) {
           ? latest.spells
           : [...latest.spells, { ref, prepared: true, pickedFor }],
       })),
-    pickForFeature: (ref: EntryRef, pickedFor: ClassFeatureGrantor, fromBook: boolean) =>
+    pickForFeature: (ref: EntryRef, pickedFor: PickGrantor, fromBook: boolean) =>
       edit(`pick:${JSON.stringify([ref, pickedFor])}`, (latest) => {
         const known = latest.spells.some((entry) => entryKey(entry.ref) === entryKey(ref));
         if (!fromBook) {
@@ -129,7 +141,7 @@ export function useOwedSpellPicks(character: CharacterRecord) {
             ...latest,
             spells: known
               ? latest.spells
-              : [...latest.spells, { ref, prepared: true, origin: pickedFor.class, pickedFor }],
+              : [...latest.spells, { ref, prepared: true, ...originOf(pickedFor), pickedFor }],
           };
         }
         return {
@@ -141,7 +153,7 @@ export function useOwedSpellPicks(character: CharacterRecord) {
           ),
         };
       }),
-    unpickForFeature: (ref: EntryRef, pickedFor: ClassFeatureGrantor, fromBook: boolean) =>
+    unpickForFeature: (ref: EntryRef, pickedFor: PickGrantor, fromBook: boolean) =>
       edit(`drop:${JSON.stringify([ref, pickedFor])}`, (latest) => ({
         ...latest,
         spells: fromBook

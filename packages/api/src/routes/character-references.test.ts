@@ -174,6 +174,21 @@ describe("characterReferencesRoutes", () => {
     expect(await unresolved()).toEqual([]);
   });
 
+  it("leaves the homebrew feat or race trait a spell pick was made for to homebrew.db", async () => {
+    publishReferencesFixture(dataDir, CATALOG);
+    const hb = (name: string) => ({ name, source: "HB" });
+    store(
+      definitionWith({
+        spells: [
+          { ref: SHIELD, pickedFor: { kind: "feat", ref: hb("Gift") } },
+          { ref: SHIELD, pickedFor: { kind: "optionalFeature", ref: hb("Rite") } },
+          { ref: SHIELD, pickedFor: { kind: "race", ref: hb("Whisper") } },
+        ],
+      }),
+    );
+    expect(await unresolved()).toEqual([]);
+  });
+
   it("renders a spell the catalog dropped and reports it by field", async () => {
     publishReferencesFixture(dataDir, { ...CATALOG, spells: [] });
     store(definitionWith());

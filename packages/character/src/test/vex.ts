@@ -95,6 +95,7 @@ export const derivedInput = (traits: object = {}) => ({
   limitedUses: [],
   startableFeatures: [],
   homebrewEffects: [],
+  homebrewSpellPicks: [],
   unproficientItems: [],
   pendingAbilityPicks: [],
   castingBlockedBy: [],
