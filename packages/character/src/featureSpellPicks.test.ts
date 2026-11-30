@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { CharacterDefinition } from "./definition.ts";
 import { FEATURE_MECHANICS } from "./featureMechanicRecords.ts";
-import { classFeatureGrantor, featureSpellPicks } from "./featureSpellPicks.ts";
+import { classFeatureGrantor, featureSpellPicks, homebrewSpellPicks } from "./featureSpellPicks.ts";
 import { tableCountedPicks } from "./heldFeatures.ts";
 import { definition } from "./test/vex.ts";
 
@@ -53,6 +53,15 @@ describe("featureSpellPicks", () => {
     expect(
       featureSpellPicks(holding({ levels: levels(BARD, 6) })).map(({ feature }) => feature.name),
     ).not.toContain("Additional Magical Secrets");
+  });
+});
+
+describe("homebrewSpellPicks", () => {
+  it("leaves a catalog feature's picks to featureSpellPicks", () => {
+    const held = holding({ levels: levels(BARD, 14) });
+
+    expect(featureSpellPicks(held).length).toBeGreaterThan(0);
+    expect(homebrewSpellPicks(held)).toEqual([]);
   });
 });
 
