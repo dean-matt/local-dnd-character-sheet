@@ -1,17 +1,71 @@
 /** A feature's effect the player starts and ends, held by the feature's name in the state's `activeEffects`. */
+
+import type { CharacterDefinition } from "./definition.ts";
 import type { EffectEnd } from "./featureMechanics.ts";
 import type { CharacterState } from "./state.ts";
 
-type Effects = Pick<CharacterState, "activeEffects">;
+type Effects = Pick<CharacterState, "activeEffects"> & Partial<Pick<CharacterState, "encounter">>;
+
+/** The name a rage goes by in the state's `activeEffects`. */
+export const RAGE = "Rage";
+
+/** An effect that ends once this many rounds of an encounter have passed since it started. */
+export type EffectDuration = { name: string; rounds: number };
+
+/**
+ * The durations of the running-effect names, a rage's by the edition: a 2014 rage lasts 1
+ * minute, and a 2024 one holds for up to 10 minutes of being kept up each turn, which the sheet
+ * does not track. A feature with no duration in rounds is left out.
+ */
+export const effectDurations = (
+  edition: CharacterDefinition["edition"],
+  startable: readonly { name: string; rounds?: number }[],
+): EffectDuration[] => [
+  { name: RAGE, rounds: edition === "classic" ? 10 : 100 },
+  ...startable.flatMap(({ name, rounds }) => (rounds === undefined ? [] : [{ name, rounds }])),
+];
 
 export const effectRunning = (state: Effects, name: string) =>
   state.activeEffects.some((effect) => effect.name === name);
 
-/** The state with the effect begun; a running one is unchanged. */
+/** The state with the effect begun, in the encounter round it began in where one runs; a running one is unchanged. */
 export const effectStarted = <S extends Effects>(state: S, name: string): S =>
   effectRunning(state, name)
     ? state
-    : { ...state, activeEffects: [...state.activeEffects, { name }] };
+    : {
+        ...state,
+        activeEffects: [
+          ...state.activeEffects,
+          state.encounter ? { name, round: state.encounter.round } : { name },
+        ],
+      };
+
+/**
+ * The rounds the running effect has left of `rounds`, or null where it is not running, began
+ * outside an encounter or has no encounter running, which leaves it until the player ends it.
+ */
+export function effectRoundsLeft(state: Effects, name: string, rounds: number): number | null {
+  const started = state.activeEffects.find((effect) => effect.name === name)?.round;
+  if (started === undefined || !state.encounter) return null;
+  return Math.max(0, started + rounds - state.encounter.round);
+}
+
+/** The state with each effect of `durations` that has run its rounds ended. */
+export const effectsLapsed = <S extends Effects>(
+  state: S,
+  durations: readonly EffectDuration[],
+): S =>
+  durations.reduce(
+    (lapsing, { name, rounds }) =>
+      effectRoundsLeft(lapsing, name, rounds) === 0 ? effectEnded(lapsing, name) : lapsing,
+    state,
+  );
+
+/** The state with no effect holding an encounter round, which the encounter's end makes meaningless. */
+export const effectRoundsForgotten = <S extends Effects>(state: S): S => ({
+  ...state,
+  activeEffects: state.activeEffects.map(({ name }) => ({ name })),
+});
 
 /** The state with the effect ended and nothing it spent restored. */
 export const effectEnded = <S extends Effects>(state: S, name: string): S => ({

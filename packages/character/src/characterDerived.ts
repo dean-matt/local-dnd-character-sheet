@@ -532,6 +532,7 @@ export const characterDerivedSchema = z.strictObject({
   startableFeatures: z.array(
     contentRefSchema.extend({
       endsOn: z.array(effectEndSchema),
+      rounds: z.int().min(1).optional(),
       blockedBy: z.string().min(1).nullable(),
     }),
   ),

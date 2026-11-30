@@ -281,4 +281,29 @@ describe("Encounter", () => {
     );
     expect(screen.getByText("No encounter running.")).toBeInTheDocument();
   });
+
+  it("ends an effect whose rounds ran out in the round's one write, naming it", async () => {
+    const writes = renderEncounter(
+      {
+        encounter: { round: 11, initiative: null },
+        activeEffects: [{ name: "Bladesong", round: 1 }],
+      },
+      "classic",
+      [],
+      {
+        startableFeatures: [
+          { name: "Bladesong", source: "TCE", endsOn: [], rounds: 10, blockedBy: null },
+        ],
+      },
+    );
+
+    fireEvent.click(await screen.findByRole("button", { name: "Next round" }));
+
+    await waitFor(() => expect(writes).toHaveLength(1));
+    expect(writes[0]?.body.state.activeEffects).toEqual([]);
+    expect(writes[0]?.body.state.encounter?.round).toBe(12);
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent("Round 12. Bladesong ended"),
+    );
+  });
 });

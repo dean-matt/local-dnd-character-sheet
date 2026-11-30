@@ -1,15 +1,23 @@
 import { describe, expect, it } from "vitest";
 import { armorClassEffects } from "./armorClassEffects.ts";
 import type { CharacterDefinition } from "./definition.ts";
+import { encounterEnded, roundAdvanced } from "./encounter.ts";
 import { speedWithFeats } from "./featEffects.ts";
 import { featureStrike } from "./featureAttacks.ts";
 import { featureLimitedUses } from "./featureLimitedUses.ts";
 import { featureMechanicsSchema } from "./featureMechanics.ts";
 import { featureRolls } from "./featureRolls.ts";
 import { startableFeatures } from "./heldFeatures.ts";
-import { effectBlockedBy, effectEnded, effectRunning, effectStarted } from "./ongoingEffects.ts";
+import {
+  effectBlockedBy,
+  effectDurations,
+  effectEnded,
+  effectRoundsLeft,
+  effectRunning,
+  effectStarted,
+} from "./ongoingEffects.ts";
 import type { Ability } from "./refs.ts";
-import { definition } from "./test/vex.ts";
+import { definition, state } from "./test/vex.ts";
 
 type Holder = CharacterDefinition & { started?: ReadonlySet<string> };
 
@@ -77,6 +85,7 @@ describe("a started feature's mechanics", () => {
         name: "Bladesong",
         source: "TCE",
         endsOn: ["incapacitated", "medium", "heavy", "shield"],
+        rounds: 10,
       },
     ]);
     const uses = featureLimitedUses(bladesinger(), (term) => (term === "proficiency" ? 2 : 0));
@@ -138,5 +147,41 @@ describe("featureMechanicsSchema", () => {
     expect(featureMechanicsSchema.safeParse(entry).success).toBe(false);
     entry.mechanics.push({ kind: "active" } as never);
     expect(featureMechanicsSchema.safeParse(entry).success).toBe(true);
+  });
+});
+
+describe("an effect with a duration in rounds", () => {
+  const durations = effectDurations("classic", [{ name: "Bladesong", rounds: 10 }]);
+  const fighting = { ...state, activeEffects: [], encounter: { round: 3, initiative: null } };
+
+  it("counts the rounds left from the round it began in, and ends when they run out", () => {
+    const started = effectStarted(fighting, "Bladesong");
+    expect(started.activeEffects).toEqual([{ name: "Bladesong", round: 3 }]);
+    expect(effectRoundsLeft(started, "Bladesong", 10)).toBe(10);
+    const nearly = { ...started, encounter: { round: 12, initiative: null } };
+    expect(effectRoundsLeft(nearly, "Bladesong", 10)).toBe(1);
+    expect(roundAdvanced(nearly, durations).activeEffects).toEqual([]);
+    expect(
+      roundAdvanced({ ...nearly, encounter: { round: 11, initiative: null } }, durations)
+        .activeEffects,
+    ).toHaveLength(1);
+  });
+
+  it("ends a rage by its edition's rounds, and never ends one started outside an encounter", () => {
+    const raging = {
+      ...effectStarted(fighting, "Rage"),
+      encounter: { round: 13, initiative: null },
+    };
+    expect(roundAdvanced(raging, durations).activeEffects).toEqual([]);
+    expect(roundAdvanced(raging, effectDurations("one", [])).activeEffects).toHaveLength(1);
+    const outside = effectStarted({ ...fighting, encounter: null }, "Bladesong");
+    const later = { ...outside, encounter: { round: 500, initiative: null } };
+    expect(effectRoundsLeft(later, "Bladesong", 10)).toBeNull();
+    expect(roundAdvanced(later, durations).activeEffects).toEqual([{ name: "Bladesong" }]);
+  });
+
+  it("forgets the rounds when the encounter ends, so a later encounter starts clean", () => {
+    const ended = encounterEnded(effectStarted(fighting, "Bladesong"));
+    expect(ended.activeEffects).toEqual([{ name: "Bladesong" }]);
   });
 });

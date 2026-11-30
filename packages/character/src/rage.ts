@@ -3,16 +3,13 @@ import type { CharacterDerived } from "./characterDerived.ts";
 import { withClassResource } from "./classResources.ts";
 import type { CharacterDefinition } from "./definition.ts";
 import { entryKey } from "./keys.ts";
-import { effectEnded, effectRunning, effectStarted } from "./ongoingEffects.ts";
+import { effectEnded, effectRunning, effectStarted, RAGE } from "./ongoingEffects.ts";
 import type { Ability } from "./refs.ts";
 import type { CharacterState } from "./state.ts";
 import { classLevels } from "./summaries.ts";
 
 /** The `resource_key` of the Rages pool a class table prints. */
 export const RAGES = "rages";
-
-/** The name a rage goes by in the state's `activeEffects`. */
-const RAGE = "Rage";
 
 type Pool = CharacterState["classResources"][number];
 

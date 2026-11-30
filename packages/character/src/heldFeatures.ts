@@ -438,7 +438,11 @@ export function heldFeatures(definition: HoldsFeatures): Held[] {
 /** The held features whose effect the player starts and ends, with what ends each early. */
 export const startableFeatures = (
   definition: HoldsFeatures,
-): (ContentRef & { endsOn: EffectEnd[] })[] =>
+): (ContentRef & { endsOn: EffectEnd[]; rounds?: number })[] =>
   heldFeatures(definition).flatMap(({ ref, entry }) =>
-    mechanicsOfKind(entry, "active").map(({ endsOn = [] }) => ({ ...ref, endsOn })),
+    mechanicsOfKind(entry, "active").map(({ endsOn = [], rounds }) => ({
+      ...ref,
+      endsOn,
+      ...(rounds !== undefined && { rounds }),
+    })),
   );

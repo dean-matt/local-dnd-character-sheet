@@ -92,14 +92,18 @@ const spentAmmunitionSchema = z.strictObject({
   count: z.int().min(1),
 });
 
+/** Far past any fight, so a round counter left running stays a small number. */
+export const MAX_ROUND = 999;
+
 /**
  * Something in force until the user ends it, such as a rage. Keyed by `name`, so a second
  * effect needs no change to this shape; what an effect does is the rule that reads the name.
  */
-const activeEffectSchema = z.strictObject({ name: z.string().min(1) });
-
-/** Far past any fight, so a round counter left running stays a small number. */
-export const MAX_ROUND = 999;
+const activeEffectSchema = z.strictObject({
+  name: z.string().min(1),
+  /** The encounter round it began in; absent where none was running, which leaves it until the player ends it. */
+  round: z.int().min(1).max(MAX_ROUND).optional(),
+});
 
 /**
  * The encounter the character is in: its round, from 1, and the initiative rolled for it.

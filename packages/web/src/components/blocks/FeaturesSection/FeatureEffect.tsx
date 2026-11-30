@@ -3,6 +3,7 @@ import {
   type CharacterDerived,
   type CharacterRecord,
   effectEnded,
+  effectRoundsLeft,
   effectRunning,
   effectStarted,
 } from "@dnd/character";
@@ -13,6 +14,7 @@ import { useFeatureRestore } from "../../../hooks/useFeatureRestore.ts";
 import { featureResource } from "../../../lib/featureResource.ts";
 import { Announcer } from "../../Announcer.tsx";
 import { PoolButton } from "../../PoolButton.tsx";
+import { RoundsLeft } from "./RoundsLeft.tsx";
 
 /**
  * Starts and ends a feature's effect, each one announced state write. A start spends what a
@@ -48,6 +50,8 @@ export function FeatureEffect({
     { name, source, uses },
     group,
   );
+  const left =
+    startable.rounds === undefined ? null : effectRoundsLeft(stored, name, startable.rounds);
   const blocked = running ? null : (startable.blockedBy ?? resource?.blocked ?? null);
 
   return (
@@ -72,6 +76,7 @@ export function FeatureEffect({
           if (await replace.write(effectStarted(restored.state, name), text)) restored.log();
         }}
       />
+      {running && <RoundsLeft rounds={left} />}
       {replace.error && (
         <span role="alert" className="text-error text-row">
           {name} was not changed: {replace.error.message}

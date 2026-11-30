@@ -5,7 +5,10 @@ import {
   classResourceKey,
   derivedValue,
   displayName,
+  effectDurations,
+  effectRoundsLeft,
   isRaging,
+  RAGE,
   RAGES,
   rageBlockedBy,
   rageEnded,
@@ -23,6 +26,7 @@ import { Announcer } from "../../../Announcer.tsx";
 import { Card } from "../../../Card.tsx";
 import { PoolButton } from "../../../PoolButton.tsx";
 import { DerivedValue } from "../../DerivedValue.tsx";
+import { RoundsLeft } from "../RoundsLeft.tsx";
 
 type Pool = CharacterState["classResources"][number];
 
@@ -68,6 +72,12 @@ export function ClassResources({
   const isRage = (pool: { key: string; resets?: unknown }) =>
     pool.key === RAGES && pool.resets === undefined;
   const rages = derived.classResources.some(isRage);
+  const raging = isRaging(stored);
+  const rageRounds = effectDurations(character.definition.edition, []).find(
+    ({ name }) => name === RAGE,
+  )?.rounds;
+  const rageLeft =
+    raging && rageRounds !== undefined ? effectRoundsLeft(stored, RAGE, rageRounds) : null;
 
   return (
     <Card title="Class Resources" className="max-w-full self-start">
@@ -86,22 +96,24 @@ export function ClassResources({
             </span>
           );
           const held = sheet.classResources[index] as Pool;
-          const raging = isRaging(stored);
           const blocked = rageBlockedBy(derived, held);
           const rageButton = isRage(pool) && (
-            <PoolButton
-              icon={raging ? X : Flame}
-              label={raging ? "End rage" : "Start rage"}
-              tooltip={raging ? "End rage" : (blocked ?? "Start rage")}
-              disabled={replace.writing || (!raging && blocked !== null)}
-              on={raging}
-              onPress={() =>
-                replace.write(
-                  raging ? rageEnded(stored) : rageStarted(stored, held),
-                  raging ? "Rage ended." : "Rage started.",
-                )
-              }
-            />
+            <span className="flex items-center gap-1">
+              <RoundsLeft rounds={rageLeft} />
+              <PoolButton
+                icon={raging ? X : Flame}
+                label={raging ? "End rage" : "Start rage"}
+                tooltip={raging ? "End rage" : (blocked ?? "Start rage")}
+                disabled={replace.writing || (!raging && blocked !== null)}
+                on={raging}
+                onPress={() =>
+                  replace.write(
+                    raging ? rageEnded(stored) : rageStarted(stored, held),
+                    raging ? "Rage ended." : "Rage started.",
+                  )
+                }
+              />
+            </span>
           );
           if (pool.maximum === null) {
             return (
