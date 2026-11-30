@@ -1310,6 +1310,38 @@ describe("deriveCharacter", () => {
     expect(overridden.armorClass.manual).toBe(20);
   });
 
+  it("takes one unarmored base for a Barbarian and Monk, naming the higher, and the better Extra Attack", () => {
+    const BARBARIAN = { name: "Barbarian", source: "XPHB" };
+    const MONK = { name: "Monk", source: "XPHB" };
+    const FIGHTER = { name: "Fighter", source: "XPHB" };
+    const withClasses = {
+      ...catalog,
+      hitDice: new Map([
+        ...hitDice,
+        [entryKey(BARBARIAN), 12 as const],
+        [entryKey(MONK), 8 as const],
+        [entryKey(FIGHTER), 10 as const],
+      ]),
+    };
+    const multi: CharacterDefinition = {
+      ...definition,
+      levels: [{ class: BARBARIAN }, { class: MONK }],
+      inventory: [],
+    };
+    const { armorClass } = deriveCharacter(multi, withClasses);
+    const bases = armorClass.terms.filter((term) => term.label.startsWith("Unarmored Defense"));
+    expect(bases).toHaveLength(1);
+    expect(armorClass.computed).toBe(armorClass.terms.reduce((sum, term) => sum + term.value, 0));
+
+    const levelled = (...groups: [typeof FIGHTER, number][]): CharacterDefinition => ({
+      ...definition,
+      levels: groups.flatMap(([owner, count]) =>
+        Array.from({ length: count }, () => ({ class: owner })),
+      ),
+    });
+    expect(deriveCharacter(levelled([FIGHTER, 5], [MONK, 5]), withClasses).turn.attacks).toBe(2);
+  });
+
   it("omits the reference when the equipped armor is homebrew", () => {
     const homebrewArmor = { homebrewId: "hb_leather" };
     const withHomebrew: CharacterDefinition = {
