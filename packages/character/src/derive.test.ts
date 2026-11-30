@@ -1310,6 +1310,50 @@ describe("deriveCharacter", () => {
     expect(overridden.armorClass.manual).toBe(20);
   });
 
+  describe("a multiclass character", () => {
+    const BARBARIAN = { name: "Barbarian", source: "XPHB" };
+    const MONK = { name: "Monk", source: "XPHB" };
+    const FIGHTER = { name: "Fighter", source: "XPHB" };
+    const withClasses = {
+      ...catalog,
+      hitDice: new Map([
+        ...hitDice,
+        [entryKey(BARBARIAN), 12 as const],
+        [entryKey(MONK), 8 as const],
+        [entryKey(FIGHTER), 10 as const],
+      ]),
+    };
+    const levelled = (...groups: [typeof FIGHTER, number][]): CharacterDefinition => ({
+      ...definition,
+      inventory: [],
+      levels: groups.flatMap(([owner, count]) =>
+        Array.from({ length: count }, () => ({ class: owner })),
+      ),
+    });
+
+    it("takes the higher of a Barbarian's and a Monk's unarmored base, once, and names it", () => {
+      const bases = (con: number, wis: number) =>
+        deriveCharacter(
+          {
+            ...levelled([BARBARIAN, 1], [MONK, 1]),
+            abilityScores: { ...definition.abilityScores, con, wis },
+          },
+          withClasses,
+        ).armorClass.terms.filter((term) => term.label.startsWith("Unarmored Defense"));
+      expect(bases(12, 16)).toMatchObject([{ label: "Unarmored Defense (Wisdom)", value: 3 }]);
+      expect(bases(18, 10)).toMatchObject([
+        { label: "Unarmored Defense (Constitution)", value: 4 },
+      ]);
+    });
+
+    it("takes the better Extra Attack of two classes, never their sum", () => {
+      const attacks = (...groups: [typeof FIGHTER, number][]) =>
+        deriveCharacter(levelled(...groups), withClasses).turn.attacks;
+      expect(attacks([FIGHTER, 5], [MONK, 5])).toBe(2);
+      expect(attacks([FIGHTER, 11], [MONK, 5])).toBe(3);
+    });
+  });
+
   it("omits the reference when the equipped armor is homebrew", () => {
     const homebrewArmor = { homebrewId: "hb_leather" };
     const withHomebrew: CharacterDefinition = {
