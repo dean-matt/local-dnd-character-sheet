@@ -347,6 +347,33 @@ describe("rollDice lowDice", () => {
     expect(roll.total).toBe(13);
   });
 
+  it("leaves the dice of a later term as rolled, rerolled or raised", () => {
+    const rerolled = rollDice("1d8+1d6+2", {
+      lowDice: { atMost: 2 },
+      random: loadedMixed([8, 1], [8, 7], [6, 1]),
+    });
+    expect(values(rerolled)).toEqual([1, 7, 1]);
+    expect(rerolled.dice.map((die) => die.kept)).toEqual([false, true, true]);
+    expect(rerolled.total).toBe(7 + 1 + 2);
+
+    const raised = rollDice("1d8+1d6", {
+      lowDice: { atMost: 2, as: 3 },
+      random: loadedMixed([8, 1], [6, 1]),
+    });
+    expect(raised.dice.map((die) => die.counts)).toEqual([3, undefined]);
+    expect(raised.total).toBe(3 + 1);
+  });
+
+  it("treats both copies of the first term on a critical and not a later one", () => {
+    const roll = rollDice("1d8+1d6", {
+      critical: true,
+      lowDice: { atMost: 2, as: 3 },
+      random: loadedMixed([8, 1], [8, 1], [6, 1], [6, 1]),
+    });
+    expect(roll.dice.map((die) => die.counts)).toEqual([3, 3, undefined, undefined]);
+    expect(roll.total).toBe(3 + 1 + 3 + 1);
+  });
+
   it("counts a low die as the raised number and keeps the value rolled", () => {
     const roll = rollDice("2d6+1", { lowDice: { atMost: 2, as: 3 }, random: loaded(6, 1, 4) });
     expect(values(roll)).toEqual([1, 4]);

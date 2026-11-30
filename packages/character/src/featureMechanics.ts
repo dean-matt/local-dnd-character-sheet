@@ -323,7 +323,7 @@ const attackMechanicSchema = z
 
 /**
  * A feature that cheats the low end of the damage dice of a melee weapon wielded in two
- * hands, the two-handed property or a versatile grip: each die showing `atMost` or less is
+ * hands, the two-handed property or a versatile grip, on the weapon's own dice only: each die showing `atMost` or less is
  * rerolled once, or, with `as`, counts as that number.
  */
 const damageDiceMechanicSchema = z

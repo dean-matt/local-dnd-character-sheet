@@ -75,8 +75,9 @@ type RollOptions = {
    */
   maximumCritical?: boolean;
   /**
-   * A feature that cheats the low end of a damage die. Each kept die showing `atMost` or less
-   * is rerolled once with the new die kept, or, given `as`, counts as that number while its
+   * A feature that cheats the low end of a damage die, applied to the notation's first term
+   * alone, a critical's second copy of it included, so the dice a later term adds are left as
+   * rolled. Each kept die showing `atMost` or less is rerolled once with the new die kept, or, given `as`, counts as that number while its
    * `value` stays as rolled.
    */
   lowDice?: { atMost: number; as?: number };
@@ -408,7 +409,7 @@ export function rollDice(notation: string, options: RollOptions = {}): Roll {
         d20,
         random,
       );
-      return lowDice ? cheatLow(pool, lowDice, random) : pool;
+      return lowDice && position === 0 ? cheatLow(pool, lowDice, random) : pool;
     }).flat(),
   );
 
