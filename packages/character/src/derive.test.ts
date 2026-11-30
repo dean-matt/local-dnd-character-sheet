@@ -1310,7 +1310,7 @@ describe("deriveCharacter", () => {
     expect(overridden.armorClass.manual).toBe(20);
   });
 
-  it("takes one unarmored base for a Barbarian and Monk, naming the higher, and the better Extra Attack", () => {
+  describe("a multiclass character", () => {
     const BARBARIAN = { name: "Barbarian", source: "XPHB" };
     const MONK = { name: "Monk", source: "XPHB" };
     const FIGHTER = { name: "Fighter", source: "XPHB" };
@@ -1323,23 +1323,35 @@ describe("deriveCharacter", () => {
         [entryKey(FIGHTER), 10 as const],
       ]),
     };
-    const multi: CharacterDefinition = {
-      ...definition,
-      levels: [{ class: BARBARIAN }, { class: MONK }],
-      inventory: [],
-    };
-    const { armorClass } = deriveCharacter(multi, withClasses);
-    const bases = armorClass.terms.filter((term) => term.label.startsWith("Unarmored Defense"));
-    expect(bases).toHaveLength(1);
-    expect(armorClass.computed).toBe(armorClass.terms.reduce((sum, term) => sum + term.value, 0));
-
     const levelled = (...groups: [typeof FIGHTER, number][]): CharacterDefinition => ({
       ...definition,
+      inventory: [],
       levels: groups.flatMap(([owner, count]) =>
         Array.from({ length: count }, () => ({ class: owner })),
       ),
     });
-    expect(deriveCharacter(levelled([FIGHTER, 5], [MONK, 5]), withClasses).turn.attacks).toBe(2);
+
+    it("takes the higher of a Barbarian's and a Monk's unarmored base, once, and names it", () => {
+      const bases = (con: number, wis: number) =>
+        deriveCharacter(
+          {
+            ...levelled([BARBARIAN, 1], [MONK, 1]),
+            abilityScores: { ...definition.abilityScores, con, wis },
+          },
+          withClasses,
+        ).armorClass.terms.filter((term) => term.label.startsWith("Unarmored Defense"));
+      expect(bases(12, 16)).toMatchObject([{ label: "Unarmored Defense (Wisdom)", value: 3 }]);
+      expect(bases(18, 10)).toMatchObject([
+        { label: "Unarmored Defense (Constitution)", value: 4 },
+      ]);
+    });
+
+    it("takes the better Extra Attack of two classes, never their sum", () => {
+      const attacks = (...groups: [typeof FIGHTER, number][]) =>
+        deriveCharacter(levelled(...groups), withClasses).turn.attacks;
+      expect(attacks([FIGHTER, 5], [MONK, 5])).toBe(2);
+      expect(attacks([FIGHTER, 11], [MONK, 5])).toBe(3);
+    });
   });
 
   it("omits the reference when the equipped armor is homebrew", () => {
