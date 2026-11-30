@@ -99,11 +99,15 @@ describe("the casts a race trait records for its known spells", () => {
     ["Human", "PHB", { name: "Variant; Mark of Finding", source: "ERLW" }],
     ["Halfling", "PHB", { name: "Mark of Healing", source: "ERLW" }],
     ["Halfling", "PHB", { name: "Mark of Hospitality", source: "ERLW" }],
-    ["Human", "PHB", { name: "Mark of Making", source: "ERLW" }],
     ["Human", "PHB", { name: "Mark of Passage", source: "ERLW" }],
     ["Human", "PHB", { name: "Mark of Sentinel", source: "ERLW" }],
   ])("counts one cast a long rest for %s %s %o", (name, source, subrace) => {
     expect(raceSpellCasts({ name, source }, subrace)).toEqual(once);
+  });
+
+  it("counts no cast for Spellsmith, whose one use the feature itself counts", () => {
+    const making = { name: "Mark of Making", source: "ERLW" };
+    expect(raceSpellCasts({ name: "Human", source: "PHB" }, making)).toBeUndefined();
   });
 
   it("counts none for a race whose spells upstream counts itself", () => {

@@ -2055,7 +2055,8 @@ const EBERRON: FeatureMechanics[] = [
       ["Healing Touch", "Halfling", "Mark of Healing", SPELLS_ONCE_PER_LONG_REST],
       ["Innkeeper's Magic", "Halfling", "Mark of Hospitality", SPELLS_ONCE_PER_LONG_REST],
       ["Primal Connection", "Human", "Mark of Handling", SPELLS],
-      ["Spellsmith", "Human", "Mark of Making", SPELLS_ONCE_PER_LONG_REST],
+      // Its one use is the catalog's.
+      ["Spellsmith", "Human", "Mark of Making", SPELLS],
       ["Magical Passage", "Human", "Mark of Passage", SPELLS_ONCE_PER_LONG_REST],
       ["Guardian's Shield", "Human", "Mark of Sentinel", SPELLS_ONCE_PER_LONG_REST],
     ] as const
