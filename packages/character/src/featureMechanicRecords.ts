@@ -6425,15 +6425,14 @@ const RECORDS: FeatureMechanics[] = [
   classFeature(monk24, ["Dexterous Attacks", "XPHB"], 1, [
     { kind: "martialArts", monkWeapons: "one", dexterity: true },
   ]),
-  // A critical hit doubles every die the roll holds, so it cannot add dice it does not double.
   ...(
     [
-      ["Brutal Critical (1 die)", 9],
-      ["Brutal Critical (2 dice)", 13],
-      ["Brutal Critical (3 dice)", 17],
+      ["Brutal Critical (1 die)", 9, 1],
+      ["Brutal Critical (2 dice)", 13, 2],
+      ["Brutal Critical (3 dice)", 17, 3],
     ] as const
-  ).map(([name, level]) =>
-    narrative({ name, source: "PHB", className: "Barbarian", classSource: "PHB", level }),
+  ).map(([name, level, dice]) =>
+    classFeature(barbarian, [name, "PHB"], level, [{ kind: "criticalDice", dice }]),
   ),
   // Each lands on another creature, or on a roll of 20 for an amount the boon's pick sets.
   narrative({

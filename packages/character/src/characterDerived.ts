@@ -307,6 +307,8 @@ const attackSchema = z.strictObject({
           as: z.int().optional(),
         })
         .optional(),
+      /** Weapon dice a held feature adds to a critical hit, rolled once; absent where none does. */
+      criticalDice: z.strictObject({ source: z.string().min(1), dice: z.int().min(1) }).optional(),
     })
     .nullable(),
   /** The trades held features offer on this attack, in the order the features are held. */

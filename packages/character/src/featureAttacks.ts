@@ -34,6 +34,8 @@ export type FeatureStrike = {
   options: CharacterDerived["attacks"][number]["options"];
   /** How a held feature cheats the weapon's low damage dice, absent where none does. */
   lowDice?: LowDice;
+  /** The weapon dice a held feature adds to a critical hit, absent where none does. */
+  criticalDice?: { source: string; dice: number };
 };
 
 type LowDice = { source: string; atMost: number; as?: number };
@@ -131,6 +133,23 @@ function addMechanic(
   }
 }
 
+function lowDiceOf(definition: HoldsFeatures): FeatureStrike["lowDice"] {
+  let found: FeatureStrike["lowDice"];
+  for (const held of heldFeatures(definition))
+    for (const { atMost, as } of mechanicsOfKind(held.entry, "damageDice"))
+      found = { source: held.ref.name, atMost, ...(as && { as }) };
+  return found;
+}
+
+/** The most dice a held feature adds: Brutal Critical's levels each replace the last. */
+function criticalDiceOf(definition: HoldsFeatures): FeatureStrike["criticalDice"] {
+  let found: FeatureStrike["criticalDice"];
+  for (const held of heldFeatures(definition))
+    for (const { dice } of mechanicsOfKind(held.entry, "criticalDice"))
+      if (dice > (found?.dice ?? 0)) found = { source: held.ref.name, dice };
+  return found;
+}
+
 /** What held features add to one attack, as terms where a bonus always holds and as options where the player chooses it. */
 export function featureStrike(
   definition: HoldsFeatures,
@@ -141,10 +160,8 @@ export function featureStrike(
   for (const { held, mechanic } of attackMechanics(definition))
     if (!mechanic.advantage && fits(mechanic, strike))
       addMechanic(result, held, mechanic, modifier);
-  if (strike.twoHanded)
-    for (const held of heldFeatures(definition))
-      for (const { atMost, as } of mechanicsOfKind(held.entry, "damageDice"))
-        result.lowDice = { source: held.ref.name, atMost, ...(as && { as }) };
+  if (strike.twoHanded) result.lowDice = lowDiceOf(definition);
+  if (strike.weapon?.kind === "melee") result.criticalDice = criticalDiceOf(definition);
   return result;
 }
 

@@ -81,6 +81,11 @@ type RollOptions = {
    * `value` stays as rolled.
    */
   lowDice?: { atMost: number; as?: number };
+  /**
+   * Weapon dice a critical hit adds beyond its doubling: this many more of the first term's die,
+   * rolled once and not doubled. Ignored without `critical`.
+   */
+  criticalDice?: number;
   /** Returns a float in [0, 1), like `Math.random`. Injected so tests are deterministic. */
   random?: () => number;
 };
@@ -378,6 +383,7 @@ export function rollDice(notation: string, options: RollOptions = {}): Roll {
     critical = false,
     maximumCritical = false,
     lowDice,
+    criticalDice = 0,
     d20,
     random = Math.random,
   } = options;
@@ -398,10 +404,11 @@ export function rollDice(notation: string, options: RollOptions = {}): Roll {
     checkD20(single, d20, mode, notation);
   }
   const repeats = critical ? 2 : 1;
-  checkPooled(pooled * repeats, notation);
+  const added = critical ? criticalDice : 0;
+  checkPooled(pooled * repeats + added, notation);
 
-  const dice = terms.flatMap((term, position) =>
-    Array.from({ length: repeats }, (_, repeat) => {
+  const dice = terms.flatMap((term, position) => {
+    const pools = Array.from({ length: repeats }, (_, repeat) => {
       const pool = rollCopy(
         term,
         repeat === 0 && critical && maximumCritical,
@@ -410,8 +417,16 @@ export function rollDice(notation: string, options: RollOptions = {}): Roll {
         random,
       );
       return lowDice && position === 0 ? cheatLow(pool, lowDice, random) : pool;
-    }).flat(),
-  );
+    }).flat();
+    if (position > 0 || added === 0) return pools;
+    const extra: RolledDie[] = Array.from({ length: added }, () => ({
+      faces: term.faces,
+      value: Math.floor(random() * term.faces) + 1,
+      kept: true,
+      sign: term.sign,
+    }));
+    return [...pools, ...(lowDice ? cheatLow(extra, lowDice, random) : extra)];
+  });
 
   const total =
     dice.reduce((sum, die) => sum + (die.kept ? die.sign * (die.counts ?? die.value) : 0), 0) +

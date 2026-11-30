@@ -336,6 +336,15 @@ const damageDiceMechanicSchema = z
     error: "a die counts as a number above the ones it replaces",
   });
 
+/**
+ * A feature that adds weapon damage dice to the roll of a critical hit with a melee weapon: `dice`
+ * more of the weapon's own die, rolled once and not doubled.
+ */
+const criticalDiceMechanicSchema = z.strictObject({
+  kind: z.literal("criticalDice"),
+  dice: z.int().min(1),
+});
+
 const flatSchema = z.union([abilitySchema, z.enum(["proficiency", "halfLevel"])]);
 
 /**
@@ -790,6 +799,7 @@ const mechanicSchema = z.union([
   martialArtsMechanicSchema,
   attackMechanicSchema,
   damageDiceMechanicSchema,
+  criticalDiceMechanicSchema,
   rollMechanicSchema,
   speedMechanicSchema,
   defenseMechanicSchema,

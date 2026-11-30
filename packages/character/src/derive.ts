@@ -659,6 +659,7 @@ function weaponStrike(
             ]),
           ),
           ...(features.lowDice && { lowDice: features.lowDice }),
+          ...(features.criticalDice && { criticalDice: features.criticalDice }),
         }
       : null,
     options: features.options,

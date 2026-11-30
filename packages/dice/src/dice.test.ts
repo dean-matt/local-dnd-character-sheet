@@ -383,6 +383,72 @@ describe("rollDice lowDice", () => {
   });
 });
 
+describe("rollDice criticalDice", () => {
+  it("adds the dice once on a critical, after the doubled first term, and not on a normal roll", () => {
+    const roll = rollDice("1d12+3", {
+      critical: true,
+      criticalDice: 2,
+      random: loaded(12, 4, 5, 6, 7),
+    });
+    expect(values(roll)).toEqual([4, 5, 6, 7]);
+    expect(roll.total).toBe(4 + 5 + 6 + 7 + 3);
+    expect(rollDice("1d12+3", { criticalDice: 2, random: loaded(12, 4) }).dice).toHaveLength(1);
+  });
+
+  it("leaves a later term as rolled and gives the added dice the first term's faces", () => {
+    const roll = rollDice("1d8+1d6", {
+      critical: true,
+      criticalDice: 1,
+      random: loadedMixed([8, 1], [8, 2], [8, 3], [6, 4], [6, 5]),
+    });
+    expect(roll.dice.map(({ faces, value }) => [faces, value])).toEqual([
+      [8, 1],
+      [8, 2],
+      [8, 3],
+      [6, 4],
+      [6, 5],
+    ]);
+  });
+});
+
+describe("rollDice criticalDice with the weapon's other rules", () => {
+  it("rerolls or raises the added dice as the first term's own, under Great Weapon Fighting", () => {
+    const rerolled = rollDice("1d12+3", {
+      critical: true,
+      criticalDice: 1,
+      lowDice: { atMost: 2 },
+      random: loaded(12, 6, 7, 1, 9),
+    });
+    expect(rerolled.dice.map(({ value, kept }) => [value, kept])).toEqual([
+      [6, true],
+      [7, true],
+      [1, false],
+      [9, true],
+    ]);
+    expect(rerolled.total).toBe(6 + 7 + 9 + 3);
+
+    const raised = rollDice("1d12", {
+      critical: true,
+      criticalDice: 1,
+      lowDice: { atMost: 2, as: 3 },
+      random: loaded(12, 6, 7, 1),
+    });
+    expect(raised.dice.map((die) => die.counts)).toEqual([undefined, undefined, 3]);
+    expect(raised.total).toBe(6 + 7 + 3);
+  });
+
+  it("still rolls the added dice on a maximum critical", () => {
+    const roll = rollDice("1d12+3", {
+      critical: true,
+      maximumCritical: true,
+      criticalDice: 2,
+      random: loaded(12, 2, 1, 4, 5),
+    });
+    expect(values(roll)).toEqual([12, 1, 4, 5]);
+    expect(roll.total).toBe(12 + 1 + 4 + 5 + 3);
+  });
+});
+
 describe("rollDice d20 options", () => {
   it("rolls a third die on Elven Accuracy and keeps only the highest", () => {
     const roll = rollDice("1d20+5", {
