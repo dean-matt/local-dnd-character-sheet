@@ -254,6 +254,7 @@ describe("deriveCharacter", () => {
     containers: new Map<string, ContainerTrait>(),
     featGrants: new Map(),
     homebrewFeatures: new Map(),
+    homebrewGranted: [],
     homebrewEffects: new Map(),
     weaponMasteryKinds: new Map<string, number>(),
     classResources: new Map(),

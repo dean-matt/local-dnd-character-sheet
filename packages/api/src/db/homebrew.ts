@@ -13,6 +13,7 @@ import type {
   CharacterOptionEntry,
   Entries,
   HomebrewClass,
+  HomebrewClassFeature,
   HomebrewDeity,
   HomebrewItem,
   HomebrewMonster,
@@ -61,6 +62,7 @@ export const homebrewClassFeatures = sqliteTable(
     name: text("name").notNull(),
     level: integer("level").notNull(),
     entries: text("entries", { mode: "json" }).$type<Entries>().notNull(),
+    mechanics: text("mechanics", { mode: "json" }).$type<HomebrewClassFeature["mechanics"]>(),
   },
   (t) => [primaryKey({ columns: [t.classId, t.level, t.name] })],
 );
@@ -112,6 +114,7 @@ export const homebrewSubclassFeatures = sqliteTable(
     name: text("name").notNull(),
     level: integer("level").notNull(),
     entries: text("entries", { mode: "json" }).$type<Entries>().notNull(),
+    mechanics: text("mechanics", { mode: "json" }).$type<HomebrewClassFeature["mechanics"]>(),
   },
   (t) => [primaryKey({ columns: [t.subclassId, t.level, t.name] })],
 );

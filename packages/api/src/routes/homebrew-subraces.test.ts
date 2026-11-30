@@ -145,6 +145,30 @@ describe("homebrewSubracesRoutes", () => {
     ).toBe(404);
   });
 
+  describe("mechanics", () => {
+    it("keeps the mechanics a trait records and refuses a list the sheet cannot read", async () => {
+      const mechanics = [{ kind: "bonus", target: "initiative", value: 1 }];
+      const trait = (extra: Record<string, unknown>) => ({
+        type: "entries",
+        name: "Keen",
+        entries: ["Look."],
+        ...extra,
+      });
+      const created = await subraces.request(
+        "/homebrew/subraces",
+        json(moon({ entries: [trait({ mechanics })] })),
+      );
+      expect(created.status).toBe(201);
+      expect((await created.json()).json.entries[0].mechanics).toEqual(mechanics);
+
+      const bad = await subraces.request(
+        "/homebrew/subraces",
+        json(moon({ name: "Sun", entries: [trait({ mechanics: [{ kind: "levitate" }] })] })),
+      );
+      expect(bad.status).toBe(400);
+    });
+  });
+
   describe("name", () => {
     it("is unique within a catalog parent, ignoring case", async () => {
       const first = await (await subraces.request("/homebrew/subraces", json(moon()))).json();

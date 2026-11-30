@@ -45,6 +45,37 @@ describe("homebrewRacesRoutes", () => {
       expect(issues).toContainEqual(expect.objectContaining({ path: ["name"] }));
     });
 
+    it("keeps the mechanics a trait records, on create and update, and refuses a list the sheet cannot read", async () => {
+      const mechanics = [{ kind: "bonus", target: "walk", value: 10 }];
+      const entries = ["Flavor.", { type: "entries", name: "Fleet", entries: ["Run."], mechanics }];
+      const created = await (
+        await routes.request("/homebrew/races", json(duskling({ entries })))
+      ).json();
+      expect(created.json.entries[1].mechanics).toEqual(mechanics);
+
+      const put = (body: unknown) =>
+        routes.request(`/homebrew/races/${created.id}`, { ...json(body), method: "PUT" });
+      const trait = (extra: Record<string, unknown>) => ({
+        type: "entries",
+        entries: ["Run."],
+        mechanics,
+        ...extra,
+      });
+      const refused = [trait({ name: "Fleet", mechanics: [{ kind: "levitate" }] }), trait({})];
+      for (const node of refused) {
+        expect((await put(duskling({ entries: [node] }))).status).toBe(400);
+        const res = await routes.request(
+          "/homebrew/races",
+          json(duskling({ name: "Other", entries: [node] })),
+        );
+        expect(res.status).toBe(400);
+      }
+      const twice = duskling({ entries: [trait({ name: "Fleet" }), trait({ name: "fleet" })] });
+      expect((await put(twice)).status).toBe(400);
+      const read = await (await routes.request(`/homebrew/races/${created.id}`)).json();
+      expect(read.json.entries[1].mechanics).toEqual(mechanics);
+    });
+
     it("reads a race it just created", async () => {
       const created = await (await routes.request("/homebrew/races", json(duskling()))).json();
 

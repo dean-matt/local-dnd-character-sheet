@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
 import {
   type HomebrewSubclassInput,
-  homebrewClassFeaturesInputSchema,
   homebrewClassFeaturesSchema,
   homebrewSubclassInputSchema,
   homebrewSubclassRecordSchema,
@@ -33,6 +32,7 @@ import {
   referencedError,
   toSubclassRecord,
 } from "./homebrew.ts";
+import { homebrewClassFeaturesInputSchema } from "./homebrew-mechanics.ts";
 
 const SUBCLASS_NOT_FOUND = "No homebrew subclass with that id";
 const CLASS_NOT_FOUND = "No class with that name and source, or homebrew class with that id";

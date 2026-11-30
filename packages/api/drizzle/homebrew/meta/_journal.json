@@ -120,6 +120,13 @@
       "when": 1795465714412,
       "tag": "0016_homebrew_feature_effects",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "6",
+      "when": 1796070787477,
+      "tag": "0017_homebrew_feature_mechanics",
+      "breakpoints": true
     }
   ]
 }

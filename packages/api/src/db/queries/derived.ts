@@ -44,12 +44,16 @@ import {
   type ContainerTrait,
   type ContentRef,
   catalogRef,
+  classFeatureUsesKey,
   classLevels,
   type DefenseTrait,
   type EntryRef,
   entryKey,
   type FeatGrantTrait,
+  type FeatureKey,
+  featureUsesKey,
   type HomebrewFeature,
+  type HomebrewGranted,
   type ItemAbilityTrait,
   type ItemAdvantageTrait,
   type ItemBonusTrait,
@@ -62,6 +66,7 @@ import {
   type Preparation,
   refKey,
   type SkillTrait,
+  totalLevel,
   type WeaponTrait,
 } from "@dnd/character";
 import { ABILITIES, HIT_DICE, type HitDie } from "@dnd/rules";
@@ -81,10 +86,13 @@ import {
   getHomebrewFeat,
   getHomebrewOptionalFeature,
   getHomebrewRace,
+  getHomebrewSubclass,
   getHomebrewSubrace,
   type HomebrewDb,
+  listHomebrewClassFeatures,
   listHomebrewClassResources,
   listHomebrewSkills,
+  listHomebrewSubclassFeatures,
 } from "./homebrew.ts";
 import { listHomebrewFeatureEffects } from "./homebrew-feature-effects.ts";
 import { type ItemFacts, itemWeights, resolveItemRows } from "./inventory.ts";
@@ -559,6 +567,96 @@ function homebrewFeatures(
   return features;
 }
 
+const traitSchema = z.looseObject({ name: z.string().min(1), mechanics: mechanicListSchema });
+
+type FeatureOwner = Omit<FeatureKey, "name" | "source" | "level">;
+
+/** The features of one class or subclass its `levels` have reached whose recorded mechanics the sheet can read. */
+function grantedFeatures(
+  features: ReturnType<typeof listHomebrewClassFeatures>,
+  owner: FeatureOwner,
+  levels: number,
+): HomebrewGranted[] {
+  return features.flatMap((feature) => {
+    const mechanics = parseJson(mechanicListSchema, feature.mechanics);
+    if (!mechanics || feature.level > levels) return [];
+    const ref = { ...owner, name: feature.name, source: HOMEBREW_SOURCE, level: feature.level };
+    const origin = owner.subclass ? ("subclass" as const) : ("class" as const);
+    return [{ origin, ref, levels, mechanics, usesKey: classFeatureUsesKey(ref) }];
+  });
+}
+
+/** A homebrew subclass's features, none where the subclass is a catalog one or its row is gone. */
+function grantedBySubclass(
+  homebrewDb: HomebrewDb,
+  owner: FeatureOwner,
+  subclass: EntryRef | undefined,
+  level: number,
+): HomebrewGranted[] {
+  const named =
+    subclass && "homebrewId" in subclass && getHomebrewSubclass(homebrewDb, subclass.homebrewId);
+  if (!named) return [];
+  return grantedFeatures(
+    listHomebrewSubclassFeatures(homebrewDb, named.id),
+    { ...owner, subclass: { shortName: named.name, source: HOMEBREW_SOURCE } },
+    level,
+  );
+}
+
+/** The features of each homebrew class and subclass the definition holds. */
+function grantedByLevels(homebrewDb: HomebrewDb, definition: CharacterDefinition) {
+  return classLevels(definition).flatMap(({ class: ref, level, subclass }) => {
+    const cited = asHomebrewIdRef(homebrewDb, ref, definition.edition);
+    const row = "homebrewId" in cited ? getHomebrewClass(homebrewDb, cited.homebrewId) : undefined;
+    const catalog = catalogRef(cited);
+    const owner = row
+      ? { className: row.name, classSource: HOMEBREW_SOURCE }
+      : catalog && { className: catalog.name, classSource: catalog.source };
+    if (!owner) return [];
+    const ofClass =
+      row && "homebrewId" in cited
+        ? grantedFeatures(listHomebrewClassFeatures(homebrewDb, cited.homebrewId), owner, level)
+        : [];
+    return [...ofClass, ...grantedBySubclass(homebrewDb, owner, subclass, level)];
+  });
+}
+
+/** The traits of a homebrew race or subrace that record mechanics, read from the merged row `race`. */
+function grantedTraits(definition: CharacterDefinition, race: unknown): HomebrewGranted[] {
+  const homebrew =
+    "homebrewId" in definition.race || (definition.subrace && "homebrewId" in definition.subrace);
+  const row = homebrew
+    ? parseJson(z.looseObject({ entries: z.array(z.unknown()).optional() }), race)
+    : undefined;
+  return (row?.entries ?? []).flatMap((node) => {
+    const trait = traitSchema.safeParse(node).data;
+    if (!trait) return [];
+    return [
+      {
+        origin: "race" as const,
+        ref: { name: trait.name, source: HOMEBREW_SOURCE },
+        levels: totalLevel(definition),
+        mechanics: trait.mechanics,
+        usesKey: featureUsesKey(["trait", entryKey(definition.race)], trait.name),
+      },
+    ];
+  });
+}
+
+/**
+ * Each homebrew class feature, subclass feature and race trait the definition holds whose row
+ * records mechanics; a list the sheet cannot read is left out. `race` is the character's race
+ * row with its subrace merged in.
+ */
+const homebrewGranted = (
+  homebrewDb: HomebrewDb,
+  definition: CharacterDefinition,
+  race: unknown,
+): HomebrewGranted[] => [
+  ...grantedByLevels(homebrewDb, definition),
+  ...grantedTraits(definition, race),
+];
+
 /** Each homebrew effect's mechanics, keyed by `refKey` of the catalog feature it rules for; a row the schema no longer reads is left out. */
 export function homebrewEffects(homebrewDb: HomebrewDb): Map<string, Mechanic[]> {
   return new Map(
@@ -690,6 +788,7 @@ export function resolveCharacterCatalog(
     armorBurdens: armorBurdens(definition, items),
     featGrants: featGrants(dataDir, homebrewDb, definition),
     homebrewFeatures: homebrewFeatures(homebrewDb, definition),
+    homebrewGranted: homebrewGranted(homebrewDb, definition, json),
     homebrewEffects: homebrewEffects(homebrewDb),
     ammunition: ammunition(definition, items),
     containers: containers(definition, items),

@@ -509,6 +509,16 @@ export function deleteHomebrewClass(db: HomebrewDb, id: string): boolean {
   return db.delete(homebrewClasses).where(eq(homebrewClasses.id, id)).run().changes > 0;
 }
 
+/** A stored feature as a feature list holds it, the `mechanics` a row stores none of left out. */
+function withMechanics({
+  mechanics,
+  ...feature
+}: Omit<HomebrewClassFeature, "mechanics"> & {
+  mechanics: HomebrewClassFeature["mechanics"] | null;
+}) {
+  return mechanics ? { ...feature, mechanics } : feature;
+}
+
 /** A class's features in the order the level table prints them. */
 export function listHomebrewClassFeatures(db: HomebrewDb, classId: string): HomebrewClassFeature[] {
   return db
@@ -516,11 +526,13 @@ export function listHomebrewClassFeatures(db: HomebrewDb, classId: string): Home
       name: homebrewClassFeatures.name,
       level: homebrewClassFeatures.level,
       entries: homebrewClassFeatures.entries,
+      mechanics: homebrewClassFeatures.mechanics,
     })
     .from(homebrewClassFeatures)
     .where(eq(homebrewClassFeatures.classId, classId))
     .orderBy(homebrewClassFeatures.level, homebrewClassFeatures.name)
-    .all();
+    .all()
+    .map(withMechanics);
 }
 
 /** Replaces the class's whole feature list in one transaction. */
@@ -711,11 +723,13 @@ export function listHomebrewSubclassFeatures(
       name: homebrewSubclassFeatures.name,
       level: homebrewSubclassFeatures.level,
       entries: homebrewSubclassFeatures.entries,
+      mechanics: homebrewSubclassFeatures.mechanics,
     })
     .from(homebrewSubclassFeatures)
     .where(eq(homebrewSubclassFeatures.subclassId, subclassId))
     .orderBy(homebrewSubclassFeatures.level, homebrewSubclassFeatures.name)
-    .all();
+    .all()
+    .map(withMechanics);
 }
 
 /** Replaces the subclass's whole feature list in one transaction. */

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { homebrewRaceInputSchema, homebrewRaceRecordSchema } from "@dnd/catalog";
+import { homebrewRaceRecordSchema } from "@dnd/catalog";
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 import { homebrewRaces } from "../db/homebrew.ts";
 import { type CharactersDb, charactersReferencingHomebrew } from "../db/queries/characters.ts";
@@ -23,6 +23,7 @@ import {
   referencedError,
   toRaceRecord,
 } from "./homebrew.ts";
+import { homebrewRaceInputSchema } from "./homebrew-mechanics.ts";
 
 const RACE_NOT_FOUND = "No homebrew race with that id";
 

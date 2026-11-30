@@ -236,6 +236,7 @@ describe("homebrewClassesRoutes", () => {
 
   describe("features", () => {
     const feature = { name: "Second Wind", level: 1, entries: ["Regain hit points."] };
+    const later = { name: "Action Surge", level: 2, entries: ["Take one extra action."] };
 
     async function put(id: string, body: unknown) {
       return routes.request(`/homebrew/classes/${id}/features`, {
@@ -269,6 +270,26 @@ describe("homebrewClassesRoutes", () => {
           .prepare("SELECT count(*) AS n FROM homebrew_class_features")
           .get(),
       ).toEqual({ n: 0 });
+    });
+
+    it("keeps the mechanics a feature records, and refuses a list the sheet cannot read", async () => {
+      const created = await (await routes.request("/homebrew/classes", json(warden()))).json();
+      const mechanics = [
+        { kind: "bonus", target: "initiative", value: 2 },
+        { kind: "uses", count: 2, reset: "long" },
+      ];
+      expect((await put(created.id, [{ ...feature, mechanics }, later])).status).toBe(200);
+      const stored = await routes.request(`/homebrew/classes/${created.id}/features`);
+      expect(await stored.json()).toEqual([{ ...feature, mechanics }, later]);
+
+      const bad = await put(created.id, [{ ...feature, mechanics: [{ kind: "levitate" }] }]);
+      expect(bad.status).toBe(400);
+      const twice = [mechanics[0], mechanics[0]];
+      expect((await put(created.id, [{ ...feature, mechanics: twice }])).status).toBe(400);
+      expect((await put(created.id, [{ ...feature, mechanics: [] }])).status).toBe(400);
+      expect(
+        await (await routes.request(`/homebrew/classes/${created.id}/features`)).json(),
+      ).toEqual([{ ...feature, mechanics }, later]);
     });
 
     it("rejects a level outside 1 to 20 and a repeated name at a level", async () => {

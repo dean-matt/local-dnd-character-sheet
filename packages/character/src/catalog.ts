@@ -12,7 +12,7 @@ import type {
 import type { AbilityGrant } from "./abilityScore.ts";
 import type { Speed } from "./characterDerived.ts";
 import type { Mechanic } from "./featureMechanics.ts";
-import type { Ability, ContentRef } from "./refs.ts";
+import type { Ability, ContentRef, FeatureKey } from "./refs.ts";
 
 /** One catalog skill row a derived block iterates: its ability, since a character stores none. */
 /** `flat` marks a homebrew skill whose base is the number the character holds beside its level. */
@@ -216,6 +216,21 @@ export type ContainerTrait = {
 export type HomebrewFeature = { ref: ContentRef; mechanics: Mechanic[] };
 
 /**
+ * A homebrew class feature, subclass feature or race trait the character holds, its mechanics
+ * read from the row. A class or subclass feature carries its whole key, which `usesKey` names;
+ * a trait, its `(name, source)`.
+ */
+export type HomebrewGranted = {
+  origin: "class" | "subclass" | "race";
+  ref: FeatureKey | ContentRef;
+  /** Levels in the class that gives it, or the total level for a trait. */
+  levels: number;
+  mechanics: Mechanic[];
+  /** Its entry in the state's `featureUses`. */
+  usesKey: string;
+};
+
+/**
  * The catalog facts a derived block needs, each already resolved by the caller from
  * `content.db` or homebrew — never a raw 5etools shape, which is a catalog schema's job
  * to parse. Keyed the way the field that reads it already keys a lookup: `hitDice` and
@@ -272,6 +287,8 @@ export type CharacterCatalog = {
   featGrants: ReadonlyMap<string, FeatGrantTrait>;
   /** Keyed by `homebrewId`, for each homebrew feat or optional feature the character holds that records mechanics. */
   homebrewFeatures: ReadonlyMap<string, HomebrewFeature>;
+  /** Each homebrew class feature, subclass feature and race trait the character holds that records mechanics. */
+  homebrewGranted: readonly HomebrewGranted[];
   /** Keyed by `refKey` of a catalog feature, the mechanics a homebrew effect rules for it in place of its recorded ones. */
   homebrewEffects: ReadonlyMap<string, readonly Mechanic[]>;
   /** Keyed like `weapons`, and absent for an entry that is not ammunition. */

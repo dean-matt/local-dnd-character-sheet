@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
 import {
   homebrewClassDetailSchema,
-  homebrewClassFeaturesInputSchema,
   homebrewClassFeaturesSchema,
   homebrewClassInputSchema,
   homebrewClassRecordSchema,
@@ -34,6 +33,7 @@ import {
   referencedError,
   toClassRecord,
 } from "./homebrew.ts";
+import { homebrewClassFeaturesInputSchema } from "./homebrew-mechanics.ts";
 
 const CLASS_NOT_FOUND = "No homebrew class with that id";
 
