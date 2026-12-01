@@ -17,7 +17,7 @@ import { JsonView } from "./JsonView.tsx";
 import { ModalEntry } from "./ModalEntry.tsx";
 import { RulesEntries } from "./RulesEntries/RulesEntries.tsx";
 import { ResolvedRefs } from "./resolvedRefsContext.ts";
-import { RollingSpell } from "./rollerContext.ts";
+import { RollingCreature, RollingSpell } from "./rollerContext.ts";
 import { SourceChip } from "./SourceChip.tsx";
 import { TypeChip } from "./TypeChip.tsx";
 
@@ -79,10 +79,12 @@ export function CatalogEntry({ address }: { address: string }) {
       {addable && <AddedNotice outcome={added} />}
       {entries.length > 0 ? (
         // A block of its own: the map of the sheet that opened it holds none of this row's references.
-        // Nor is this row the spell whose text opened it, so its rolls are not that spell's.
+        // Nor is this row the spell or creature whose text opened it, so its rolls are not theirs.
         <ResolvedRefs value={null}>
           <RollingSpell value={null}>
-            <RulesEntries entries={entries} headingLevel={3} />
+            <RollingCreature value={null}>
+              <RulesEntries entries={entries} headingLevel={3} />
+            </RollingCreature>
           </RollingSpell>
         </ResolvedRefs>
       ) : (

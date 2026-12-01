@@ -1,7 +1,7 @@
 import type { RollType } from "@dnd/character";
 import { useContext } from "react";
 import { useRollAndRecord } from "../../../hooks/useRollAndRecord.ts";
-import { RollingSpell } from "../../rollerContext.ts";
+import { RollingCreature, RollingSpell } from "../../rollerContext.ts";
 
 /** What each roll tag rolls. `{@dice}`, `{@d20}` and `{@scaledice}` do not say. */
 const TAG_TYPE: Readonly<Record<string, RollType>> = {
@@ -21,9 +21,9 @@ const SPELL_TAG_TYPE: Readonly<Record<string, RollType>> = {
 
 /**
  * Rolls its notation and records the roll, typed by its tag and by whether a spell's own text
- * holds it, that spell its origin; the character layout shows it in the roll log. The status region exists before the
- * first roll so a reader speaks the one failure that has no entry to show: a roll that could
- * not be recorded.
+ * holds it. Its origin is that spell, or else the creature whose stat block holds it; the
+ * character layout shows it in the roll log. The status region exists before the first roll so
+ * a reader speaks the one failure that has no entry to show: a roll that could not be recorded.
  */
 export function RollButton({
   characterId,
@@ -38,6 +38,7 @@ export function RollButton({
 }) {
   const { roll, failed } = useRollAndRecord(characterId);
   const spell = useContext(RollingSpell);
+  const creature = useContext(RollingCreature);
   const types = spell === null ? TAG_TYPE : SPELL_TAG_TYPE;
 
   return (
@@ -45,7 +46,11 @@ export function RollButton({
       <button
         type="button"
         onClick={() =>
-          roll(notation, { label: display, type: types[tag] ?? "dice", origin: spell ?? undefined })
+          roll(notation, {
+            label: display,
+            type: types[tag] ?? "dice",
+            origin: spell ?? creature ?? undefined,
+          })
         }
         aria-label={`Roll ${display}`}
         className="cursor-pointer underline decoration-dotted underline-offset-2"
