@@ -1,6 +1,5 @@
-import type { CharacterState } from "@dnd/character";
 import { useState } from "react";
-import { useReplaceCharacterState } from "./useReplaceCharacterState.ts";
+import { type StateWrite, useReplaceCharacterState } from "./useReplaceCharacterState.ts";
 
 /**
  * A state write that announces `text` once it lands. `write` resolves `true` when the write
@@ -16,7 +15,7 @@ export function useAnnouncedStateWrite(id: string) {
     setAnnounced(({ count }) => ({ text, count: count + 1 }));
   }
 
-  async function write(after: CharacterState, text: string) {
+  async function write(after: StateWrite, text: string) {
     if (replace.writing) return false;
     try {
       await replace.mutateAsync(after);

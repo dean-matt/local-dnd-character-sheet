@@ -67,6 +67,7 @@ describe("default state", () => {
       inspiration: false,
       bardicInspiration: null,
       wildShape: null,
+      polymorph: null,
     });
   });
 
@@ -340,6 +341,15 @@ describe("wild shape", () => {
     expect(characterStateSchema.parse(structuredClone(shaped))).toEqual(shaped);
     const { wildShape: _, ...stored } = state;
     expect(characterStateSchema.parse(structuredClone(stored)).wildShape).toBeNull();
+  });
+});
+
+describe("polymorph", () => {
+  it("stores a form and reads back, and a state stored before it holds none", () => {
+    const shaped = { ...state, polymorph: { name: "Giant Ape", source: "MM" } };
+    expect(characterStateSchema.parse(structuredClone(shaped))).toEqual(shaped);
+    const { polymorph: _, ...stored } = state;
+    expect(characterStateSchema.parse(structuredClone(stored)).polymorph).toBeNull();
   });
 });
 

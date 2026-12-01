@@ -11,8 +11,8 @@ the unique index.
 - A monster takes an edition, `classic` or `one`, because a 2024 stat block reads it and a catalog
   monster's name recurs across editions (Goblin MM, Goblin Warrior XMM).
 - A name is unique within its edition, ignoring case.
-- Nothing cites a monster yet, so a delete is never refused. Companions, wild shape and familiars
-  cannot draw on one.
+- Nothing cites a monster yet, so a delete is never refused. Companions, wild shape,
+  polymorph and familiars cannot draw on one.
 
 ## Reads
 
