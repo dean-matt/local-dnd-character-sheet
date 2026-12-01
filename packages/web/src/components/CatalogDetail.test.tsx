@@ -4,7 +4,7 @@ import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { stubFetchByUrl } from "../test/stubFetch.ts";
 import { CatalogDetail } from "./CatalogDetail.tsx";
-import { RollingFor, RollingSpell } from "./rollerContext.ts";
+import { RollingCreature, RollingFor, RollingSpell } from "./rollerContext.ts";
 
 function renderAt(address: string) {
   const onClose = vi.fn();
@@ -421,6 +421,39 @@ describe("CatalogDetail", () => {
           .filter(([url]) => String(url) === "/api/characters/c1/rolls")
           .map(([, init]) => JSON.parse(String(init?.body)).type),
       ).toEqual(["attack", "damage"]),
+    );
+  });
+
+  it("records a roll in a row opened from a creature's stat block with no origin", async () => {
+    const fetchMock = stubFetchByUrl({
+      "/api/catalog/spell/Fire%20Bolt/PHB": {
+        type: "spell",
+        name: "Fire Bolt",
+        source: "PHB",
+        edition: "classic",
+        json: { entries: ["The target takes {@damage 1d10} fire damage."] },
+      },
+    });
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter>
+          <RollingFor value="c1">
+            <RollingCreature value="Wolf">
+              <CatalogDetail address="/catalog/spell/Fire%20Bolt/PHB" onClose={() => {}} />
+            </RollingCreature>
+          </RollingFor>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    fireEvent.click(await screen.findByRole("button", { name: "Roll 1d10" }));
+    await waitFor(() =>
+      expect(
+        fetchMock.mock.calls
+          .filter(([url]) => String(url) === "/api/characters/c1/rolls")
+          .map(([, init]) => JSON.parse(String(init?.body))),
+      ).toEqual([expect.not.objectContaining({ origin: expect.anything() })]),
     );
   });
 
