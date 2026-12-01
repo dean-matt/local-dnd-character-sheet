@@ -45,6 +45,11 @@ const state = (current: number | null) => ({
   hitPoints: { current, temporary: 0 },
 });
 
+const wolf = (current: number, own: number | null = 20) => ({
+  ...state(own),
+  wildShape: { name: "Wolf", source: "MM", hitPoints: { current, maximum: 11 } },
+});
+
 describe("damagedState", () => {
   const bless = { spell: { name: "Bless", source: "XPHB" }, level: 1 };
 
@@ -114,12 +119,64 @@ describe("damagedState", () => {
     expect(outcome).toBe("dying");
     expect(after.hitPoints).toEqual({ current: 0, temporary: 0 });
   });
+
+  it("lands on a Wild Shape form's hit points, leaving the character's own", () => {
+    const after = damagedState(unhurt, defended, wolf(11), 4).state;
+    expect(after.wildShape?.hitPoints).toEqual({ current: 7, maximum: 11 });
+    expect(after.hitPoints.current).toBe(20);
+  });
+
+  it("lets temporary hit points absorb damage before the form", () => {
+    const held = { ...wolf(11), hitPoints: { current: 20, temporary: 3 } };
+    const after = damagedState(unhurt, defended, held, 5).state;
+    expect(after.hitPoints).toEqual({ current: 20, temporary: 0 });
+    expect(after.wildShape?.hitPoints?.current).toBe(9);
+  });
+
+  it("reverts at 0 and carries the damage past the form over", () => {
+    const { state: after, outcome } = damagedState(unhurt, defended, wolf(1), 10);
+    expect(after.wildShape).toBeNull();
+    expect(after.hitPoints.current).toBe(11);
+    expect(outcome).toBe("conscious");
+    expect(damagedState(unhurt, defended, wolf(4), 4).state).toMatchObject({
+      wildShape: null,
+      hitPoints: { current: 20 },
+    });
+  });
+
+  it("leaves the character at 0 where the excess reaches it", () => {
+    const held = {
+      ...wolf(2, 5),
+      concentration: { spell: { name: "Bless", source: "PHB" }, level: 1 },
+    };
+    const { state: after, outcome } = damagedState(unhurt, defended, held, 8);
+    expect(outcome).toBe("dying");
+    expect(after).toMatchObject({
+      wildShape: null,
+      hitPoints: { current: 0 },
+      concentration: null,
+    });
+  });
+
+  it("lands on the character for a form with no counted hit points", () => {
+    const held = { ...state(20), wildShape: { name: "Wolf", source: "MM" } };
+    const after = damagedState(unhurt, defended, held, 4).state;
+    expect(after.hitPoints.current).toBe(16);
+    expect(after.wildShape).toEqual({ name: "Wolf", source: "MM" });
+  });
 });
 
 describe("healedState", () => {
   it("heals up to the maximum the sheet shows", () => {
     expect(healedState(sheet, state(5), 24).state.hitPoints.current).toBe(29);
     expect(healedState(sheet, state(5), 25).state.hitPoints.current).toBeNull();
+  });
+
+  it("heals a Wild Shape form up to its maximum, leaving the character's own", () => {
+    const after = healedState(sheet, wolf(3, 12), 5).state;
+    expect(after.wildShape?.hitPoints).toEqual({ current: 8, maximum: 11 });
+    expect(after.hitPoints.current).toBe(12);
+    expect(healedState(sheet, wolf(3), 50).state.wildShape?.hitPoints?.current).toBe(11);
   });
 });
 
@@ -214,6 +271,13 @@ describe("hitDieSpentState", () => {
     const dying = { ...held(0), deathSaves: { successes: 1, failures: 2 } };
     const spent = hitDieSpentState({ edition: "classic" }, con(2), dying, 8, 3);
     expect(spent?.state.deathSaves).toEqual({ successes: 0, failures: 0 });
+  });
+
+  it("heals a Wild Shape form, and spends nothing with the form at its maximum", () => {
+    const shaped = (current: number) => ({ ...held(null), wildShape: wolf(current).wildShape });
+    const spent = hitDieSpentState({ edition: "classic" }, con(2), shaped(3), 8, 5);
+    expect(spent?.state.wildShape?.hitPoints?.current).toBe(10);
+    expect(hitDieSpentState({ edition: "classic" }, con(2), shaped(11), 8, 5)).toBeUndefined();
   });
 
   it("spends nothing at maximum hit points", () => {

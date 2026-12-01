@@ -7,7 +7,7 @@ import { ABILITY_LABEL } from "@dnd/rules";
 import { z } from "zod";
 import { resourceLabel } from "./classResources.ts";
 import type { CharacterDefinition } from "./definition.ts";
-import { classResourceKey, itemKey } from "./keys.ts";
+import { classResourceKey, itemKey, refKey } from "./keys.ts";
 import type { Ability, EntryRef } from "./refs.ts";
 import { type CharacterState, modifierKey, TURN_MARKS } from "./state.ts";
 import { TURN_LABELS } from "./turn.ts";
@@ -518,8 +518,17 @@ const STATE_CHANGES: {
       after.bardicInspiration,
       (die) => (die === null ? undefined : `d${die}`),
     ),
-  wildShape: (before, after) =>
-    one("wildShape", "Wild Shape", before.wildShape, after.wildShape, (form) => form?.name),
+  wildShape: ({ wildShape: was }, { wildShape: now }) => {
+    const ref = (form: typeof was) => form && refKey(form);
+    if (ref(was) !== ref(now))
+      return one("wildShape", "Wild Shape", was, now, (form) => form?.name);
+    return one(
+      "wildShape.hitPoints",
+      "Wild Shape hit points",
+      was?.hitPoints?.current,
+      now?.hitPoints?.current,
+    );
+  },
   polymorph: (before, after) =>
     one("polymorph", "Polymorph", before.polymorph, after.polymorph, (form) => form?.name),
 };

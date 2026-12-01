@@ -7,6 +7,7 @@ import {
   hitDieHealing,
   REQUIRED_DEATH_SAVES,
   takeDamage,
+  wildShapeDamage,
 } from "@dnd/rules";
 import type { CharacterDerived } from "./characterDerived.ts";
 import { concentrationLapsed } from "./concentration.ts";
@@ -24,6 +25,8 @@ type HitDiceSheet = Sheet &
     CharacterDerived,
     "hitDice" | "spellSlots" | "pactSlots" | "classResources" | "abilityModifiers"
   >;
+
+const NO_SAVES = { successes: 0, failures: 0 };
 
 type Changed = { state: CharacterState; outcome: ReturnType<typeof heal>["outcome"] };
 
@@ -61,6 +64,8 @@ function defensesAgainst(
  * taken and the defenses that changed it. Damage at 0 counts one death save failure, or two
  * from a `critical` hit. Damage that leaves the character at 0 ends concentration, by
  * `concentrationLapsed`, any rage, by `rageEnded`, and each effect that incapacitation ends.
+ * A Wild Shape form with counted hit points takes the damage first, by `wildShapeDamage`; at 0
+ * the character reverts, and the damage past the form falls on their own hit points as above.
  */
 export function damagedState(
   definition: Pick<CharacterDefinition, "houseRules" | "addedDefenses">,
@@ -73,11 +78,35 @@ export function damagedState(
     amount,
     type === undefined ? [] : defensesAgainst(definition, derived, type),
   );
+  const form = state.wildShape;
+  if (!form?.hitPoints) {
+    return { ...ownDamage(definition, derived, state, adjusted.amount, critical), ...adjusted };
+  }
+  const struck = wildShapeDamage(
+    { current: form.hitPoints.current, temporary: state.hitPoints.temporary },
+    adjusted.amount,
+  );
+  const hitPoints = { ...state.hitPoints, temporary: struck.hitPoints.temporary };
+  if (struck.hitPoints.current > 0) {
+    const shaped = { ...form, hitPoints: { ...form.hitPoints, current: struck.hitPoints.current } };
+    return { state: { ...state, hitPoints, wildShape: shaped }, outcome: "conscious", ...adjusted };
+  }
+  const reverted = { ...state, hitPoints, wildShape: null };
+  return { ...ownDamage(definition, derived, reverted, struck.excess, critical), ...adjusted };
+}
+
+function ownDamage(
+  definition: Pick<CharacterDefinition, "houseRules">,
+  derived: Sheet & Pick<CharacterDerived, "startableFeatures">,
+  state: CharacterState,
+  amount: number,
+  critical: boolean,
+): Changed {
   const result = takeDamage(
     state.hitPoints,
     state.deathSaves,
     derivedValue(derived.hitPointMaximum),
-    adjusted.amount,
+    amount,
     { instantDeath: !houseRule(definition, "noInstantDeath"), critical },
   );
   const after = changed(state, result);
@@ -88,20 +117,31 @@ export function damagedState(
       lapsed.hitPoints.current === 0
         ? effectsEndedBy(rageEnded(lapsed), derived.startableFeatures, "incapacitated")
         : lapsed,
-    ...adjusted,
   };
 }
 
-/** The state after `amount` healing, by `heal`, against the maximum the sheet shows. */
+/**
+ * The state after `amount` healing, by `heal`, against the maximum the sheet shows, or against
+ * the maximum of a Wild Shape form with counted hit points, which takes the healing instead.
+ */
 export function healedState(derived: Sheet, state: CharacterState, amount: number): Changed {
-  return changed(
-    state,
-    heal(state.hitPoints, state.deathSaves, derivedValue(derived.hitPointMaximum), amount),
-  );
+  const form = state.wildShape;
+  if (!form?.hitPoints) {
+    return changed(
+      state,
+      heal(state.hitPoints, state.deathSaves, derivedValue(derived.hitPointMaximum), amount),
+    );
+  }
+  const { current, maximum } = form.hitPoints;
+  const healed = heal({ current, temporary: 0 }, NO_SAVES, maximum, amount);
+  const hitPoints = { current: healed.hitPoints.current ?? maximum, maximum };
+  return { state: { ...state, wildShape: { ...form, hitPoints } }, outcome: "conscious" };
 }
 
-/** Whether the character's hit points stand at the maximum the sheet shows. */
+/** Whether the hit points healing lands on, a Wild Shape form's or the character's own, stand at their maximum. */
 export function atHitPointMaximum(derived: Sheet, state: CharacterState): boolean {
+  const form = state.wildShape?.hitPoints;
+  if (form) return form.current >= form.maximum;
   const maximum = derivedValue(derived.hitPointMaximum);
   return (state.hitPoints.current ?? maximum) >= maximum;
 }

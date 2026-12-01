@@ -26,3 +26,26 @@ export const beastShapeAllowed = (
   limits: BeastShapeLimits,
   beast: { cr: number; swim: boolean; fly: boolean },
 ) => beast.cr <= limits.maxCr && (limits.swim || !beast.swim) && (limits.fly || !beast.fly);
+
+/**
+ * `amount` damage against a 2014 Wild Shape form. Temporary hit points take it first, then the
+ * form's `current`; at 0 the druid reverts, and `excess` is the damage past the form that carries
+ * over to their own hit points, 0 while the form stands.
+ */
+export function wildShapeDamage(
+  hitPoints: { current: number; temporary: number },
+  amount: number,
+): { hitPoints: { current: number; temporary: number }; excess: number } {
+  if (!Number.isInteger(amount) || amount < 0) {
+    throw new RangeError(`An amount of damage is 0 or more, got ${amount}`);
+  }
+  const absorbed = Math.min(hitPoints.temporary, amount);
+  const through = amount - absorbed;
+  return {
+    hitPoints: {
+      current: Math.max(0, hitPoints.current - through),
+      temporary: hitPoints.temporary - absorbed,
+    },
+    excess: Math.max(0, through - hitPoints.current),
+  };
+}

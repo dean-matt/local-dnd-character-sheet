@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { beastShapeAllowed, beastShapeLimits } from "./index.ts";
+import { beastShapeAllowed, beastShapeLimits, wildShapeDamage } from "./index.ts";
 
 describe("beastShapeLimits", () => {
   it("allows no shape below 2nd level", () => {
@@ -37,5 +37,26 @@ describe("beastShapeAllowed", () => {
   it("refuses a higher rating or a flying speed", () => {
     expect(beastShapeAllowed(limits, { cr: 1, swim: false, fly: false })).toBe(false);
     expect(beastShapeAllowed(limits, { cr: 0, swim: false, fly: true })).toBe(false);
+  });
+});
+
+describe("wildShapeDamage", () => {
+  it("takes damage from temporary hit points first, then the form", () => {
+    expect(wildShapeDamage({ current: 11, temporary: 3 }, 5)).toEqual({
+      hitPoints: { current: 9, temporary: 0 },
+      excess: 0,
+    });
+  });
+
+  it("carries the damage past the form over, and none at exactly 0", () => {
+    expect(wildShapeDamage({ current: 1, temporary: 0 }, 10)).toEqual({
+      hitPoints: { current: 0, temporary: 0 },
+      excess: 9,
+    });
+    expect(wildShapeDamage({ current: 4, temporary: 0 }, 4).excess).toBe(0);
+  });
+
+  it("refuses a negative amount", () => {
+    expect(() => wildShapeDamage({ current: 4, temporary: 0 }, -1)).toThrow(RangeError);
   });
 });
