@@ -32,7 +32,7 @@ function listed(json: unknown): Record<string, number> {
 
 /**
  * The statistics of a monster in the 5etools bestiary shape, or null where it prints a score
- * that is no plain number. `skill.other`, a choice among skills, is no listed skill.
+ * that is not a plain number. `skill.other`, a choice among skills, is no listed skill.
  */
 export function monsterStatistics(json: unknown): MonsterStatistics | null {
   if (!isRecord(json)) return null;

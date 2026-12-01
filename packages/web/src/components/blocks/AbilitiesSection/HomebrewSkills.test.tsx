@@ -248,6 +248,26 @@ describe("a flat homebrew skill on the sheet", () => {
       ]),
     );
   });
+
+  it("offers no number to edit while a form's statistics stand in", () => {
+    stubServer(flatHolding());
+    renderSeeded(flatHolding(), (record) => (
+      <CatalogSkills
+        character={record}
+        derived={flatDerived(record)}
+        onRemoved={() => {}}
+        form={{
+          scores: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+          saves: {},
+          skills: {},
+        }}
+      />
+    ));
+
+    fireEvent.click(screen.getByRole("button", { name: "Cartography" }));
+    const modal = within(screen.getByRole("dialog", { name: "Cartography" }));
+    expect(modal.queryByRole("textbox", { name: "Cartography flat bonus" })).toBeNull();
+  });
 });
 
 describe("AddHomebrewSkill", () => {

@@ -161,7 +161,7 @@ export function CatalogSkills({
                   />
                 )}
                 <div className="ms-auto flex items-center gap-4">
-                  {homebrew && skill.ability === null && (
+                  {!form && homebrew && skill.ability === null && (
                     <div className="flex items-center gap-2">
                       <span aria-hidden="true" className="text-muted text-row">
                         Flat bonus
