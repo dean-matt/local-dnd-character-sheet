@@ -73,6 +73,7 @@ export {
   spellAttackBonus,
   spellSaveDc,
 } from "./spellcasting.ts";
+export { summonHitPoints } from "./summon.ts";
 export type { Breakdown, Term } from "./term.ts";
 export { breakdown } from "./term.ts";
 export type { Weapon } from "./weapon.ts";
