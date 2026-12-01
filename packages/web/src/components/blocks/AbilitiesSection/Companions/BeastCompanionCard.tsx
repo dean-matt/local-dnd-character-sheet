@@ -1,4 +1,4 @@
-import { type BeastShape, beastCompanionEntries } from "@dnd/catalog";
+import { type BeastShape, beastCompanionEntries, beastCompanionHitPoints } from "@dnd/catalog";
 import {
   type CharacterDerived,
   type CharacterRecord,
@@ -13,11 +13,13 @@ import { BeastDialog } from "../../../BeastDialog.tsx";
 import { Card } from "../../../Card.tsx";
 import { RulesEntries } from "../../../RulesEntries/RulesEntries.tsx";
 import { MonsterRow } from "../MonsterRow.tsx";
+import { CompanionHitPoints } from "./CompanionHitPoints.tsx";
 
 /**
  * The beast a feature lets the player pick, as Ranger's Companion (PHB) does: a dialog over the
  * catalog beasts within its limits, the pick saved with the feature's choices, then the beast's
- * stat block with the proficiency bonus added and its hit points raised to the feature's minimum.
+ * stat block with the proficiency bonus added and its hit points raised to the feature's minimum,
+ * and its current hit points with Damage and Heal.
  */
 export function BeastCompanionCard({
   character,
@@ -74,12 +76,21 @@ export function BeastCompanionCard({
           name={picked.name}
           monster={monster}
           body={(row) => (
-            <RulesEntries
-              entries={beastCompanionEntries(row.json, {
-                proficiencyBonus: derivedValue(derived.proficiencyBonus),
-                minimumHitPoints: derivedValue(minimumHitPoints),
-              })}
-            />
+            <>
+              <CompanionHitPoints
+                characterId={character.id}
+                derived={derived}
+                feature={feature}
+                creature={picked}
+                maximum={beastCompanionHitPoints(row.json, derivedValue(minimumHitPoints))}
+              />
+              <RulesEntries
+                entries={beastCompanionEntries(row.json, {
+                  proficiencyBonus: derivedValue(derived.proficiencyBonus),
+                  minimumHitPoints: derivedValue(minimumHitPoints),
+                })}
+              />
+            </>
           )}
         />
       ) : (

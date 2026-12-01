@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { beastCompanionEntries, summonEntries } from "./index.ts";
+import { beastCompanionEntries, beastCompanionHitPoints, summonEntries } from "./index.ts";
 
 // Every field but the prose is upstream's own, at the pinned tag: the prose is WotC's.
 const STEEL_DEFENDER_TCE = {
@@ -182,5 +182,7 @@ describe("a beast companion's stat block", () => {
     expect(beastCompanionEntries(WOLF_MM, { ...COMPANION, minimumHitPoints: 20 })).toContain(
       "{@b Hit Points} 20",
     );
+    expect(beastCompanionHitPoints(WOLF_MM, 8)).toBe(11);
+    expect(beastCompanionHitPoints(WOLF_MM, 20)).toBe(20);
   });
 });

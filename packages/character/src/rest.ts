@@ -97,6 +97,7 @@ function longRestEnded(state: CharacterState): CharacterState {
   const reduction = state.hitPointMaximumReduction;
   return {
     ...concentrationEnded(state),
+    companionDamage: [],
     hitPointMaximumReduction: reduction?.clearsOnLongRest ? null : reduction,
   };
 }
@@ -111,7 +112,7 @@ function longRestEnded(state: CharacterState): CharacterState {
  * what was spent. A rest drops the charges of an entry the inventory no longer lists. Any rest
  * ends a rage, each running effect of a held feature, and each temporary modifier that ends
  * on it, lowering current hit points to the maximum that leaves; a long rest also ends
- * concentration and clears a reduction to the hit point maximum that a long rest clears.
+ * concentration, restores every companion's hit points, and clears a reduction to the hit point maximum that a long rest clears.
  */
 export function restedState(
   definition: Resting,

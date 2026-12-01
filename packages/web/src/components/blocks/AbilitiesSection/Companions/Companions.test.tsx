@@ -1,9 +1,14 @@
-import type { CharacterDerived, CharacterRecord } from "@dnd/character";
+import {
+  type CharacterDerived,
+  type CharacterRecord,
+  type CharacterState,
+  featureKey,
+} from "@dnd/character";
 import { QueryClient, QueryClientProvider, skipToken, useQuery } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { characterKey } from "../../../../hooks/characterKeys.ts";
-import { characterRecord, derivedRecord } from "../../../../test/records.ts";
+import { characterRecord, derivedRecord, stateRecord } from "../../../../test/records.ts";
 import { stubFetchByUrl } from "../../../../test/stubFetch.ts";
 import { Companions } from "./Companions.tsx";
 
@@ -126,6 +131,25 @@ function renderCompanions(
   );
 }
 
+/** `stubFetchByUrl` over `MONSTERS`, with the play state holding `damage` and taking a write. */
+function stubWithState(damage: CharacterState["companionDamage"]) {
+  let record = stateRecord();
+  record = { ...record, state: { ...record.state, companionDamage: damage } };
+  const byUrl = stubFetchByUrl(MONSTERS);
+  const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    if (String(input) !== "/api/characters/1/state") return byUrl(input, init);
+    if (init?.method === "PUT") record = { ...record, state: JSON.parse(String(init.body)) };
+    return new Response(JSON.stringify(record), { status: 200 });
+  });
+  vi.stubGlobal("fetch", fetchMock);
+  return fetchMock;
+}
+
+const writtenState = (fetchMock: ReturnType<typeof stubWithState>) =>
+  fetchMock.mock.calls
+    .filter(([url, init]) => url === "/api/characters/1/state" && init?.method === "PUT")
+    .map(([, init]) => JSON.parse(String(init?.body)));
+
 afterEach(() => {
   vi.unstubAllGlobals();
 });
@@ -243,6 +267,64 @@ describe("Companions", () => {
     expect(card.getByText("Armor Class").parentElement).toHaveTextContent("16 (natural armor)");
     expect(card.getByText("Skills").parentElement).toHaveTextContent("Perception +6, Stealth +7");
     expect(card.getByText("Bite").parentElement).toHaveTextContent("+7 to hit. Hit: 10 (2d4 + 5)");
+  });
+
+  it("shows the Steel Defender's stored hit points beside its maximum, and damages it", async () => {
+    const key = featureKey(STEEL_DEFENDER);
+    const creature = { name: "Steel Defender", source: "TCE" };
+    const fetchMock = stubWithState([{ key, creature, damage: 12 }]);
+    renderCompanions(
+      withCompanions([
+        {
+          feature: STEEL_DEFENDER,
+          attackBonus: derived(7),
+          creatures: [
+            {
+              ref: { name: "Steel Defender", source: "TCE" },
+              hitPoints: derived(30),
+              hitDice: "5d8",
+            },
+          ],
+        },
+      ]),
+    );
+
+    const card = within(await screen.findByRole("region", { name: "Steel Defender" }));
+    expect(await card.findByText("18 / 30 hit points")).toBeInTheDocument();
+    fireEvent.change(card.getByRole("spinbutton", { name: "Steel Defender hit point amount" }), {
+      target: { value: "5" },
+    });
+    fireEvent.click(card.getByRole("button", { name: "Damage Steel Defender" }));
+
+    expect(await card.findByText("13 / 30 hit points")).toBeInTheDocument();
+    expect(writtenState(fetchMock).map((state) => state.companionDamage)).toEqual([
+      [{ key, creature, damage: 17 }],
+    ]);
+  });
+
+  it("heals Ranger's Companion's beast no higher than its maximum, storing no damage at full", async () => {
+    const key = featureKey(RANGERS_COMPANION);
+    const fetchMock = stubWithState([{ key, creature: WOLF, damage: 5 }]);
+    renderCompanions(withCompanions([], [rangersCompanion(20)]), ranger([WOLF]));
+
+    const card = within(screen.getByRole("region", { name: "Wolf" }));
+    expect(await card.findByText("15 / 20 hit points")).toBeInTheDocument();
+    fireEvent.change(card.getByRole("spinbutton", { name: "Wolf hit point amount" }), {
+      target: { value: "10" },
+    });
+    fireEvent.click(card.getByRole("button", { name: "Heal Wolf" }));
+
+    expect(await card.findByText("20 / 20 hit points")).toBeInTheDocument();
+    expect(writtenState(fetchMock).map((state) => state.companionDamage)).toEqual([[]]);
+  });
+
+  it("shows a newly picked beast at full, though the beast it replaced took damage", async () => {
+    const panther = { name: "Panther", source: "MM" };
+    stubWithState([{ key: featureKey(RANGERS_COMPANION), creature: panther, damage: 5 }]);
+    renderCompanions(withCompanions([], [rangersCompanion(20)]), ranger([WOLF]));
+
+    const card = within(screen.getByRole("region", { name: "Wolf" }));
+    expect(await card.findByText("20 / 20 hit points")).toBeInTheDocument();
   });
 
   it("renders nothing for a character no feature grants a creature", () => {

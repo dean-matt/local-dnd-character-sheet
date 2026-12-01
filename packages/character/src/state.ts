@@ -81,6 +81,18 @@ const itemChargeSchema = z.strictObject({
 });
 
 /**
+ * The damage a feature's companion, such as the Steel Defender, has taken, keyed by the
+ * feature's `featureKey`. Damage, not current hit points, so a raised maximum raises what is
+ * left; the maximum is the derived block's, so a reader caps the damage at it. `creature` is
+ * the one that took it, so a feature whose pick changes reads its new creature at full.
+ */
+const companionDamageSchema = z.strictObject({
+  key: z.string().min(1),
+  creature: contentRefSchema,
+  damage: z.int().min(1),
+});
+
+/**
  * Pieces of one kind of ammunition fired and not yet recovered. `type` is the ammunition uid
  * the weapon fires, and `ref` and `variant` name the item the piece came from, so a recovery
  * can add it back where no stack of it remains.
@@ -296,6 +308,12 @@ export const characterStateSchema = z.strictObject({
       error: "the same item is listed twice",
     })
     .default([]),
+  companionDamage: z
+    .array(companionDamageSchema)
+    .refine((taken) => isUnique(taken, (companion) => companion.key), {
+      error: "the same companion is listed twice",
+    })
+    .default([]),
   spentAmmunition: z
     .array(spentAmmunitionSchema)
     .refine((spent) => isUnique(spent, spentAmmunitionKey), {
@@ -410,6 +428,45 @@ export function withItemChargesSpent(
 ): CharacterState {
   const others = state.itemCharges.filter((spent) => spent.id !== id && ids.has(spent.id));
   return { ...state, itemCharges: expended > 0 ? [...others, { id, expended }] : others };
+}
+
+/** A feature's companion, by the feature's `featureKey` and the creature it grants. */
+export interface CompanionRef {
+  key: string;
+  creature: ContentRef;
+}
+
+/** The hit points one companion has left of `maximum`; damage another creature took reads as none. */
+export function companionHitPoints(
+  state: CharacterState,
+  { key, creature }: CompanionRef,
+  maximum: number,
+): number {
+  const taken = state.companionDamage.find((companion) => companion.key === key);
+  const damage = taken && refKey(taken.creature) === refKey(creature) ? taken.damage : 0;
+  return Math.max(0, maximum - damage);
+}
+
+/**
+ * The state with one companion at `current` of `maximum` hit points, clamped to that range.
+ * Damage whose key is not in `keys`, the companions the character has, is dropped, which is
+ * how losing the feature clears it; a companion at full is not stored.
+ */
+export function withCompanionHitPoints(
+  state: CharacterState,
+  keys: ReadonlySet<string>,
+  { key, creature }: CompanionRef,
+  current: number,
+  maximum: number,
+): CharacterState {
+  const damage = maximum - Math.min(Math.max(current, 0), maximum);
+  const others = state.companionDamage.filter(
+    (companion) => companion.key !== key && keys.has(companion.key),
+  );
+  return {
+    ...state,
+    companionDamage: damage > 0 ? [...others, { key, creature, damage }] : others,
+  };
 }
 
 /** The first piece fired of ammunition `type` and not yet recovered, or undefined where none is. */

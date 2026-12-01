@@ -299,6 +299,7 @@ export {
   type Concentration,
   characterStateRecordSchema,
   characterStateSchema,
+  companionHitPoints,
   defaultCharacterState,
   featureUsesSpent,
   type HitPointMaximumReduction,
@@ -313,6 +314,7 @@ export {
   TURN_MARKS,
   temporaryModifierSchema,
   withAmmunitionSpent,
+  withCompanionHitPoints,
   withFeatureUse,
   withItemChargesSpent,
 } from "./state.ts";

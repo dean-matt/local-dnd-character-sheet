@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   characterStateRecordSchema,
   characterStateSchema,
+  companionHitPoints,
   defaultCharacterState,
   featureUsesKey,
   featureUsesSpent,
@@ -11,6 +12,7 @@ import {
   spellSlotSchema,
   spentAmmunitionOf,
   withAmmunitionSpent,
+  withCompanionHitPoints,
   withFeatureUse,
   withItemChargesSpent,
 } from "./index.ts";
@@ -49,6 +51,7 @@ describe("default state", () => {
       classResources: [],
       featureUses: [],
       itemCharges: [],
+      companionDamage: [],
       spentAmmunition: [],
       activeEffects: [],
       temporaryModifiers: [],
@@ -420,6 +423,54 @@ describe("concentration", () => {
   it("parses a state stored before it with none held", () => {
     const { concentration: _, ...stored } = state;
     expect(characterStateSchema.parse(structuredClone(stored)).concentration).toBeNull();
+  });
+});
+
+describe("companion hit points", () => {
+  const keys = new Set(["defender", "wolf"]);
+  const STEEL = { name: "Steel Defender", source: "TCE" };
+  const WOLF = { name: "Wolf", source: "MM" };
+  const defender = { key: "defender", creature: STEEL };
+
+  it("stores the damage left by a companion's hit points and drops a companion no longer held", () => {
+    const held = {
+      ...state,
+      companionDamage: [
+        { key: "gone", creature: STEEL, damage: 2 },
+        { key: "wolf", creature: WOLF, damage: 1 },
+      ],
+    };
+    expect(withCompanionHitPoints(held, keys, defender, 12, 20).companionDamage).toEqual([
+      { key: "wolf", creature: WOLF, damage: 1 },
+      { key: "defender", creature: STEEL, damage: 8 },
+    ]);
+  });
+
+  it("clamps to the range 0 to the maximum, storing nothing at full", () => {
+    const hurt = withCompanionHitPoints(state, keys, defender, -5, 20);
+    expect(hurt.companionDamage).toEqual([{ key: "defender", creature: STEEL, damage: 20 }]);
+    expect(withCompanionHitPoints(hurt, keys, defender, 30, 20).companionDamage).toEqual([]);
+  });
+
+  it("reads what is left of the maximum, never below 0, and full where state holds no damage", () => {
+    const hurt = withCompanionHitPoints(state, keys, defender, 5, 20);
+    expect(companionHitPoints(hurt, defender, 25)).toBe(10);
+    expect(companionHitPoints(hurt, defender, 10)).toBe(0);
+    expect(companionHitPoints(hurt, { key: "wolf", creature: WOLF }, 11)).toBe(11);
+  });
+
+  it("reads a feature's newly picked creature at full, and replaces the old one's damage on a write", () => {
+    const hurt = withCompanionHitPoints(state, keys, { key: "wolf", creature: STEEL }, 5, 20);
+    const swapped = { key: "wolf", creature: WOLF };
+    expect(companionHitPoints(hurt, swapped, 11)).toBe(11);
+    expect(withCompanionHitPoints(hurt, keys, swapped, 8, 11).companionDamage).toEqual([
+      { key: "wolf", creature: WOLF, damage: 3 },
+    ]);
+  });
+
+  it("parses a state stored before it with no damage taken", () => {
+    const { companionDamage: _, ...stored } = state;
+    expect(characterStateSchema.parse(structuredClone(stored)).companionDamage).toEqual([]);
   });
 });
 

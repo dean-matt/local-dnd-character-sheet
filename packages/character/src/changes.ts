@@ -432,6 +432,15 @@ const STATE_CHANGES: {
       () => "Item charges",
       (spent) => `${spent.expended} spent`,
     ),
+  companionDamage: (before, after) =>
+    keyed(
+      "companionDamage",
+      before.companionDamage,
+      after.companionDamage,
+      (taken) => taken.key,
+      (at) => `${at.slice(0, at.indexOf("|"))} damage`,
+      (taken) => String(taken.damage),
+    ),
   spentAmmunition: (before, after) =>
     keyed(
       "spentAmmunition",

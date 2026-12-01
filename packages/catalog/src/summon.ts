@@ -123,6 +123,10 @@ function companionText(text: string, bonus: number): string {
     });
 }
 
+/** A beast companion's hit point maximum: its own or `minimumHitPoints`, whichever is higher. */
+export const beastCompanionHitPoints = (json: Json, minimumHitPoints: number) =>
+  Math.max(monsterHitPoints(json) ?? 0, minimumHitPoints);
+
 /**
  * A beast companion's stat block, as Ranger's Companion (PHB) grants one: the proficiency bonus
  * added to its armor class, attack rolls, damage rolls, the saving throws and skills it is
@@ -135,7 +139,7 @@ export function beastCompanionEntries(
 ): Entries {
   const block = mapStrings(json, (text) => companionText(text, proficiencyBonus)) as Json;
   const skills = block.skill;
-  const ownHitPoints = monsterHitPoints(json) ?? 0;
+  const hitPoints = beastCompanionHitPoints(json, minimumHitPoints);
   return monsterEntries({
     ...block,
     ...(Array.isArray(block.ac) && {
@@ -147,6 +151,6 @@ export function beastCompanionEntries(
       typeof skills === "object" &&
       skills !== null &&
       "perception" in skills && { passive: block.passive + proficiencyBonus }),
-    ...(minimumHitPoints > ownHitPoints && { hp: { average: minimumHitPoints } }),
+    ...(hitPoints > (monsterHitPoints(json) ?? 0) && { hp: { average: hitPoints } }),
   });
 }
