@@ -17,7 +17,7 @@ type Sheet = Pick<
   "hitDice" | "spellSlots" | "pactSlots" | "classResources" | "limitedUses"
 >;
 
-/** Each held class feature's, subclass feature's, feat's and option's regains, in the order the features are held. */
+/** The regains of each held feature but a race trait, in the order the features are held. */
 export function regains(definition: HoldsFeatures): Regain[] {
   return heldFeatures(definition).flatMap(({ entry, ref, origin }) => {
     if (origin === "race") return [];
