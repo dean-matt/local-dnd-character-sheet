@@ -2,6 +2,7 @@ import { type CharacterFeatures, characterFeaturesSchema } from "@dnd/catalog";
 import type { CharacterDerived } from "@dnd/character";
 import { useQuery } from "@tanstack/react-query";
 import { apiGet } from "../lib/api.ts";
+import { heldSource } from "../lib/heldSource.ts";
 import { retryUnlessClientError } from "../lib/retryUnlessClientError.ts";
 import { characterKey } from "./characterKeys.ts";
 
@@ -24,7 +25,7 @@ function withLimitedUses(
           (uses) =>
             uses.origin === group.origin &&
             uses.feature.name === feature.name &&
-            uses.feature.source === feature.source &&
+            uses.feature.source === heldSource(feature) &&
             (uses.level === null || uses.level === feature.level),
         );
         const [main, ...others] = counted.map(({ key, count, reset, restoredBy, part }) => ({

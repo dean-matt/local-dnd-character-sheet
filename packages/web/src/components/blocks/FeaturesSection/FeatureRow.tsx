@@ -1,6 +1,7 @@
 import type { FeatureGroup, FeatureOrigin, SheetFeature } from "@dnd/catalog";
 import type { CatalogKind, CharacterDerived, CharacterRecord, ContentRef } from "@dnd/character";
 import { featureTypeLabel } from "../../../lib/featureTypeLabel.ts";
+import { heldSource } from "../../../lib/heldSource.ts";
 import { renamedRef } from "../../../lib/renamed.ts";
 import { firstLine } from "../../../lib/rulesProse.ts";
 import { ListRow } from "../../ListRow/ListRow.tsx";
@@ -54,14 +55,14 @@ function featureControls(
 const findHeld = <T extends ContentRef>(
   list: readonly T[] | undefined,
   name: string,
-  source: string | undefined,
+  source: string,
 ) => list?.find((ref) => ref.name === name && ref.source === source);
 
 /** Whether starting the feature's effect gives what its use restores, which its spend then must not. */
 const startsRestore = (
   derived: CharacterDerived | undefined,
   name: string,
-  source: string | undefined,
+  source: string,
   startable: ContentRef | undefined,
 ) => {
   const restores = derived?.featureRestores.filter(
@@ -118,13 +119,14 @@ export function FeatureRow({
   }
   const controls = featureControls(feature, character, featIndex);
   const { source } = feature;
-  const startable = findHeld(derived?.startableFeatures, feature.name, source);
-  const startsRestored = startsRestore(derived, feature.name, source, startable);
+  const held = heldSource(feature);
+  const startable = findHeld(derived?.startableFeatures, feature.name, held);
+  const startsRestored = startsRestore(derived, feature.name, held, startable);
   const homebrew = derived?.homebrewEffects.some(
     (ref) => ref.name === feature.name && ref.source === source,
   );
   const hasDc = derived?.featureDcs.some(
-    ({ feature: held }) => held.name === feature.name && held.source === source,
+    ({ feature: each }) => each.name === feature.name && each.source === held,
   );
   return (
     <ListRow
@@ -140,12 +142,7 @@ export function FeatureRow({
       controls={
         (feature.uses || controls || startable || hasDc) && (
           <>
-            <FeatureDc
-              character={character}
-              derived={derived}
-              name={feature.name}
-              source={feature.source}
-            />
+            <FeatureDc character={character} derived={derived} name={feature.name} source={held} />
             {[feature.uses, ...(feature.otherUses ?? [])].map(
               (uses) =>
                 uses && (
@@ -154,7 +151,7 @@ export function FeatureRow({
                     characterId={character.id}
                     derived={derived}
                     name={feature.name}
-                    source={feature.source}
+                    source={held}
                     uses={uses}
                     startsRestore={startsRestored}
                   />
