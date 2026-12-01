@@ -15,8 +15,12 @@ export type BeastShape = z.infer<typeof beastShapeSchema>;
 
 export const beastShapesResponseSchema = z.strictObject({ items: z.array(beastShapeSchema) });
 
-/** A whole number of hit points: the average, or a `special` that prints only a number. */
-function plainHitPoints(hp: unknown): number | null {
+/**
+ * A monster's hit points as a whole number: the average, or a `special` that prints only a
+ * number. Null where it prints none, such as hit points that scale with a caster's level.
+ */
+export function monsterHitPoints(json: unknown): number | null {
+  const hp = isRecord(json) ? json.hp : undefined;
   if (!isRecord(hp)) return null;
   const value =
     typeof hp.average === "number"
@@ -38,7 +42,7 @@ export function beastShapeFacts(json: unknown) {
   if (type.type !== "beast" || type.swarmSize !== undefined) return null;
   const cr = isRecord(json.cr) ? json.cr.cr : json.cr;
   if (typeof cr !== "string" || Number.isNaN(challengeRatingValue(cr))) return null;
-  const hp = plainHitPoints(json.hp);
+  const hp = monsterHitPoints(json);
   if (hp === null) return null;
   const speed = isRecord(json.speed) ? json.speed : {};
   return {

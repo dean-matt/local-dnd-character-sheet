@@ -333,6 +333,17 @@ describe("describeStateChange", () => {
     expect(stateChangePhrases(shaped, state)).toEqual(["Polymorph cleared"]);
   });
 
+  it("records a polymorph form's hit points apart from the form", () => {
+    const ape = (current: number) => ({
+      name: "Giant Ape",
+      source: "MM",
+      hitPoints: { current, maximum: 157 },
+    });
+    expect(
+      stateChangePhrases({ ...state, polymorph: ape(157) }, { ...state, polymorph: ape(150) }),
+    ).toEqual(["Polymorph hit points 157 to 150"]);
+  });
+
   it("records a custom condition added and removed", () => {
     const marked: CharacterState = { ...state, customConditions: ["Marked"] };
     expect(describeStateChange(state, marked)).not.toBeNull();

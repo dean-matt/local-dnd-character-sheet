@@ -28,11 +28,12 @@ export const beastShapeAllowed = (
 ) => beast.cr <= limits.maxCr && (limits.swim || !beast.swim) && (limits.fly || !beast.fly);
 
 /**
- * `amount` damage against a 2014 Wild Shape form. Temporary hit points take it first, then the
- * form's `current`; at 0 the druid reverts, and `excess` is the damage past the form that carries
- * over to their own hit points, 0 while the form stands.
+ * `amount` damage against a 2014 form with hit points of its own, such as Wild Shape's or
+ * Polymorph's. Temporary hit points take it first, then the form's `current`; at 0 the creature
+ * reverts, and `excess` is the damage past the form that carries over to its normal form's hit
+ * points, 0 while the form stands.
  */
-export function wildShapeDamage(
+export function formDamage(
   hitPoints: { current: number; temporary: number },
   amount: number,
 ): { hitPoints: { current: number; temporary: number }; excess: number } {

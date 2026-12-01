@@ -361,6 +361,18 @@ describe("polymorph", () => {
     const { polymorph: _, ...stored } = state;
     expect(characterStateSchema.parse(structuredClone(stored)).polymorph).toBeNull();
   });
+
+  it("stores the spell and the form's hit points, refusing another spell and 0", () => {
+    const shaped = (polymorph: object) => ({
+      ...state,
+      polymorph: { name: "Giant Ape", source: "MM", ...polymorph },
+    });
+    const held = shaped({ spell: "True Polymorph", hitPoints: { current: 4, maximum: 157 } });
+    expect(characterStateSchema.parse(structuredClone(held))).toEqual(held);
+    expect(characterStateSchema.safeParse(shaped({ spell: "Shapechange" })).success).toBe(false);
+    const dropped = shaped({ hitPoints: { current: 0, maximum: 157 } });
+    expect(characterStateSchema.safeParse(dropped).success).toBe(false);
+  });
 });
 
 describe("bardic inspiration", () => {
