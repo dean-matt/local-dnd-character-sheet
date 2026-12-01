@@ -1,9 +1,6 @@
 import type { BeastShape } from "@dnd/catalog";
-import type { CharacterDerived, CharacterRecord } from "@dnd/character";
-import { useRef, useState } from "react";
-import { useAnnouncedStateWrite } from "../../../../hooks/useAnnouncedStateWrite.ts";
-import { useCharacterState } from "../../../../hooks/useCharacterState.ts";
-import { Announcer } from "../../../Announcer.tsx";
+import type { CharacterDerived, CharacterRecord, CharacterState } from "@dnd/character";
+import { useRef } from "react";
 import { WildShapeDialog } from "./WildShapeDialog.tsx";
 
 const BUTTON =
@@ -12,43 +9,42 @@ const BUTTON =
 /**
  * A 2014 Wild Shape's Use, which opens the beasts its limits allow; `onChoose` spends the use
  * with the pick and resolves whether it landed, which closes the dialog. The beast the
- * character is, where they are one, shows beside it with Revert, which clears it in one state
- * write.
+ * character is, where they are one, shows beside it with Revert, whose `onRevert` clears it.
+ * The caller owns `open` so it can hide its own error while the dialog shows it.
  */
 export function WildShapeUse({
   character,
   limits,
+  form,
   blocked,
   busy,
   error,
+  open,
+  onOpenChange,
   onChoose,
+  onRevert,
 }: {
   character: CharacterRecord;
   limits: NonNullable<CharacterDerived["wildShape"]>;
+  form: CharacterState["wildShape"];
   blocked: string | null;
   busy: boolean;
   error: string | undefined;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
   onChoose: (beast: BeastShape) => Promise<boolean>;
+  onRevert: () => void;
 }) {
-  const play = useCharacterState(character.id);
-  const reverting = useAnnouncedStateWrite(character.id);
-  const [open, setOpen] = useState(false);
   const opener = useRef<HTMLButtonElement>(null);
-  const form = play.data?.state.wildShape;
   const disabled = busy || blocked !== null;
 
   function close() {
-    setOpen(false);
+    onOpenChange(false);
     opener.current?.focus();
   }
 
   async function choose(beast: BeastShape) {
     if (await onChoose(beast)) close();
-  }
-
-  async function revert() {
-    if (reverting.writing || !play.data || !form) return;
-    await reverting.write({ ...play.data.state, wildShape: null }, `Reverted from ${form.name}.`);
   }
 
   return (
@@ -59,7 +55,7 @@ export function WildShapeUse({
         aria-label="Use Wild Shape"
         title={blocked ?? "Use"}
         aria-disabled={disabled}
-        onClick={() => !disabled && setOpen(true)}
+        onClick={() => !disabled && onOpenChange(true)}
         className={BUTTON}
       >
         Use
@@ -71,8 +67,8 @@ export function WildShapeUse({
             type="button"
             aria-label={`Revert from ${form.name}`}
             title="Revert"
-            aria-disabled={reverting.writing}
-            onClick={revert}
+            aria-disabled={busy}
+            onClick={onRevert}
             className={BUTTON}
           >
             Revert
@@ -89,12 +85,6 @@ export function WildShapeUse({
           onClose={close}
         />
       )}
-      {reverting.error && (
-        <span role="alert" className="text-error text-row">
-          Wild Shape was not reverted: {reverting.error.message}
-        </span>
-      )}
-      <Announcer announced={reverting.announced} />
     </>
   );
 }

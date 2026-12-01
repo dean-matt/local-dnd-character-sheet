@@ -16,7 +16,7 @@ export const beastShapesResponseSchema = z.strictObject({ items: z.array(beastSh
 
 /**
  * What a Wild Shape reads of a monster: its rating, as printed and as a number, and whether it
- * swims or flies, in any form. Null where it is no beast a druid can become: another type, a
+ * swims or flies. Null where it is no beast a druid can become: another type, a
  * swarm, or a beast with no plain rating.
  */
 export function beastShapeFacts(json: unknown) {
@@ -26,7 +26,10 @@ export function beastShapeFacts(json: unknown) {
   const cr = isRecord(json.cr) ? json.cr.cr : json.cr;
   if (typeof cr !== "string" || Number.isNaN(challengeRatingValue(cr))) return null;
   const speed = isRecord(json.speed) ? json.speed : {};
-  const alternate = isRecord(speed.alternate) ? speed.alternate : {};
-  const moves = (mode: string) => speed[mode] !== undefined || alternate[mode] !== undefined;
-  return { cr, value: challengeRatingValue(cr), swim: moves("swim"), fly: moves("fly") };
+  return {
+    cr,
+    value: challengeRatingValue(cr),
+    swim: speed.swim !== undefined,
+    fly: speed.fly !== undefined,
+  };
 }

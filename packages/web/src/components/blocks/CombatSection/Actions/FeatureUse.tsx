@@ -99,7 +99,7 @@ export function FeatureUse({
   const play = useCharacterState(character.id);
   const replace = useAnnouncedStateWrite(character.id);
   const restore = useFeatureRestore(character.id);
-  const [converting, setConverting] = useState(false);
+  const [dialogOpen, setDialogOpen] = useState(false);
   const [chosen, setChosen] = useState<number | null>(null);
   const [picked, setPicked] = useState<number | null>(null);
   const opener = useRef<HTMLButtonElement>(null);
@@ -157,8 +157,14 @@ export function FeatureUse({
     return landed;
   }
 
+  async function revert() {
+    const form = stored.wildShape;
+    if (replace.writing || !form) return;
+    await replace.write({ ...stored, wildShape: null }, `Reverted from ${form.name}.`);
+  }
+
   function closeConvert() {
-    setConverting(false);
+    setDialogOpen(false);
     opener.current?.focus();
   }
 
@@ -173,10 +179,14 @@ export function FeatureUse({
     <WildShapeUse
       character={character}
       limits={shapes}
+      form={stored.wildShape}
       blocked={blocked}
       busy={replace.writing}
       error={replace.error?.message}
+      open={dialogOpen}
+      onOpenChange={setDialogOpen}
       onChoose={use}
+      onRevert={revert}
     />
   ) : (
     <button
@@ -208,7 +218,7 @@ export function FeatureUse({
           aria-label={`Convert with ${name}`}
           title={blocked ?? "Convert"}
           aria-disabled={disabled}
-          onClick={() => !disabled && setConverting(true)}
+          onClick={() => !disabled && setDialogOpen(true)}
           className={BUTTON}
         >
           Convert
@@ -216,7 +226,7 @@ export function FeatureUse({
       ) : (
         control
       )}
-      {conversion && converting && (
+      {conversion && dialogOpen && (
         <ConvertDialog
           name={name}
           pool={conversion.pool}
@@ -227,7 +237,7 @@ export function FeatureUse({
           onClose={closeConvert}
         />
       )}
-      {replace.error && !converting && (
+      {replace.error && !dialogOpen && (
         <span role="alert" className="text-error text-row">
           {name} was not changed: {replace.error.message}
         </span>
