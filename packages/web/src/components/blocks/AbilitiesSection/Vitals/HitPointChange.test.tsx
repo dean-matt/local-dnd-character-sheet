@@ -339,6 +339,46 @@ describe("HitPointChange", () => {
   });
 });
 
+describe("Polymorph", () => {
+  const ape = { name: "Giant Ape", source: "MM" };
+
+  it("lands a classic character's damage on the form, reverting at 0 in one write", async () => {
+    const own = vex();
+    const character = {
+      ...own,
+      edition: "classic" as const,
+      definition: { ...own.definition, edition: "classic" as const },
+    };
+    const { writes } = renderVitals(
+      {
+        hitPoints: { current: 12, temporary: 0 },
+        polymorph: { ...ape, hitPoints: { current: 3, maximum: 157 } },
+      },
+      { character },
+    );
+    expect(await screen.findByText(/As Giant Ape\. Own hit points: 12/)).toBeInTheDocument();
+    expect(ring()).toHaveAccessibleName("Giant Ape: 3 of 157 hit points");
+    await apply("5", "Damage");
+
+    await waitFor(() =>
+      expect(announced()).toHaveTextContent(/^Reverted from Giant Ape\. 10 hit points\.$/),
+    );
+    expect(writes).toHaveLength(1);
+    expect(writes[0]).toMatchObject({ hitPoints: { current: 10 }, polymorph: null });
+  });
+
+  it("ends a 2024 Polymorph when its temporary hit points run out, in one write", async () => {
+    const { writes } = renderVitals({ hitPoints: { current: 12, temporary: 4 }, polymorph: ape });
+    await apply("6", "Damage");
+
+    await waitFor(() =>
+      expect(announced()).toHaveTextContent(/^Reverted from Giant Ape\. 10 hit points\.$/),
+    );
+    expect(writes).toHaveLength(1);
+    expect(writes[0]).toMatchObject({ hitPoints: { current: 10, temporary: 0 }, polymorph: null });
+  });
+});
+
 describe("Wild Shape", () => {
   const wolf = (current: number) => ({
     name: "Wolf",

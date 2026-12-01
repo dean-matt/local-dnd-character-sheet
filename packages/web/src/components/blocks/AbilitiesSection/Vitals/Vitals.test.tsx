@@ -5,7 +5,7 @@ import { characterRecord, derivedRecord, stateRecord } from "../../../../test/re
 import { renderWithClient } from "../../../../test/renderWithClient.tsx";
 import { stubFetch, stubFetchByUrl } from "../../../../test/stubFetch.ts";
 import { OnRolled, RollingFor } from "../../../rollerContext.ts";
-import { renderVitals as renderWriting } from "./renderVitals.tsx";
+import { renderVitals as renderWriting, vex } from "./renderVitals.tsx";
 import { Vitals } from "./Vitals.tsx";
 
 /** `derivedRecord`'s Warlock with a second pool, so each die reads apart. */
@@ -186,7 +186,9 @@ describe("Vitals", () => {
     it("adds a catalog condition without Exhaustion or a held one, and keeps it after a reload", async () => {
       const { writes, reload } = renderWriting({ conditions: [{ name: "Prone", source: "XPHB" }] });
       fireEvent.click(await screen.findByRole("combobox", { name: "Condition to add" }));
-      const offered = (await screen.findAllByRole("option")).map((option) => option.textContent);
+      const offered = (
+        await within(await screen.findByRole("listbox")).findAllByRole("option")
+      ).map((option) => option.textContent);
       expect(offered).toEqual(["Poisoned", "Stunned", "Unconscious"]);
 
       await addCondition("Poisoned");
@@ -456,7 +458,8 @@ describe("Vitals", () => {
       const level = await status().findByRole("combobox", { name: "Spell level" });
       await waitFor(() => expect(level).toHaveTextContent("Level 2"));
       fireEvent.click(level);
-      expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual(
+      const levels = within(screen.getByRole("listbox")).getAllByRole("option");
+      expect(levels.map((option) => option.textContent)).toEqual(
         [2, 3, 4, 5, 6, 7, 8, 9].map((each) => `Level ${each}`),
       );
       fireEvent.click(screen.getByRole("option", { name: "Level 4" }));
@@ -602,6 +605,57 @@ describe("Vitals", () => {
       reload();
       expect(await screen.findByText("Polymorphed into")).toBeInTheDocument();
       expect(status().getByText("Giant Ape")).toBeInTheDocument();
+    });
+
+    it("gives a 2024 character the form's hit points as temporary ones in the same write", async () => {
+      const { writes } = renderWriting({ hitPoints: { current: 12, temporary: 3 } });
+      await pickMonster("Giant Ape");
+
+      await waitFor(() => expect(writes).toHaveLength(1));
+      expect(writes[0]).toMatchObject({
+        polymorph: giantApe,
+        hitPoints: { current: 12, temporary: 157 },
+      });
+    });
+
+    it("records True Polymorph where the 2024 character names it", async () => {
+      const { writes } = renderWriting({});
+      fireEvent.change(await screen.findByRole("combobox", { name: "Spell that sets the form" }), {
+        target: { value: "True Polymorph" },
+      });
+      await pickMonster("Giant Ape");
+
+      await waitFor(() => expect(writes).toHaveLength(1));
+      expect(writes[0]?.polymorph).toEqual({ ...giantApe, spell: "True Polymorph" });
+      expect(await status().findByText("(True Polymorph)")).toBeInTheDocument();
+    });
+
+    it("gives a classic form the monster's hit points as its own, with no spell to name", async () => {
+      const own = vex();
+      const character = {
+        ...own,
+        edition: "classic" as const,
+        definition: { ...own.definition, edition: "classic" as const },
+      };
+      const { writes } = renderWriting({ hitPoints: { current: 12, temporary: 0 } }, { character });
+      await picker();
+      expect(screen.queryByRole("combobox", { name: "Spell that sets the form" })).toBeNull();
+      await pickMonster("Giant Ape");
+
+      await waitFor(() => expect(writes).toHaveLength(1));
+      expect(writes[0]).toMatchObject({
+        polymorph: { ...giantApe, hitPoints: { current: 157, maximum: 157 } },
+        hitPoints: { current: 12, temporary: 0 },
+      });
+    });
+
+    it("writes nothing and says so where the monster cannot be read", async () => {
+      const { writes } = renderWriting({});
+      await pickMonster("Wolf");
+
+      expect(await screen.findByText(/^The form was not set/)).toBeInTheDocument();
+      expect(writes).toHaveLength(0);
+      expect(await picker()).toBeInTheDocument();
     });
 
     it("shows the picked form, with no picker, until its write lands", async () => {

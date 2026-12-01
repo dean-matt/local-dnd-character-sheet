@@ -1,3 +1,4 @@
+import { monsterHitPoints } from "@dnd/catalog";
 import {
   type CharacterDerived,
   type CharacterRecord,
@@ -8,9 +9,13 @@ import {
   concentrationRounds,
   concentrationStarted,
   deathSaveStatus,
+  polymorphedState,
 } from "@dnd/character";
+import { useQueryClient } from "@tanstack/react-query";
 import { Minus, Plus, X } from "lucide-react";
+import { useState } from "react";
 import { useAnnouncedStateWrite } from "../../../../hooks/useAnnouncedStateWrite.ts";
+import { monsterRowQuery } from "../../../../hooks/useMonsterRow.ts";
 import { PILL } from "../../../../lib/chipStyles.ts";
 import { Announcer } from "../../../Announcer.tsx";
 import { Card } from "../../../Card.tsx";
@@ -29,7 +34,8 @@ const STEP =
  * over the edition's catalog conditions or a custom name, an exhaustion stepper from 0 to 6,
  * the held concentration, and the form another creature's spell such as Polymorph turned the
  * character into, each with controls that set and end it. Each change is one state write, announced once
- * it lands, and a condition that incapacitates ends concentration in it.
+ * it lands, and a condition that incapacitates ends concentration in it. A form set reads the
+ * monster's hit points first, which `polymorphedState` gives the character in that one write.
  * At 0 hit points the sheet owns Unconscious: dying or stable shows it, named as from 0 hit
  * points and with no remove control, and dead shows it not at all, whether or not it is held.
  */
@@ -43,6 +49,8 @@ export function StatusEffects({
   state: CharacterState;
 }) {
   const replace = useAnnouncedStateWrite(character.id);
+  const client = useQueryClient();
+  const [formError, setFormError] = useState<Error>();
   const status = deathSaveStatus(derived, state);
   const down = status === "dying" || status === "stable";
   // A chip shows the name alone, so one condition held from two sources reads as one chip.
@@ -160,13 +168,32 @@ export function StatusEffects({
         edition={character.edition}
         held={state.polymorph}
         busy={replace.writing}
-        onSet={(form, text) => replace.write((latest) => ({ ...latest, polymorph: form }), text)}
+        onSet={async (form, text) => {
+          setFormError(undefined);
+          try {
+            const hitPoints = monsterHitPoints(
+              (await client.fetchQuery(monsterRowQuery(form))).json,
+            );
+            return await replace.write(
+              (latest) => polymorphedState(character, latest, form, hitPoints),
+              text,
+            );
+          } catch (error) {
+            setFormError(error instanceof Error ? error : new Error(String(error)));
+            return false;
+          }
+        }}
         onEnd={(text) => replace.write({ ...state, polymorph: null }, text)}
       />
       {state.activeEffects.length > 0 && (
         <p className="mt-2 text-row">
           <span className="text-muted">Active effects: </span>
           {state.activeEffects.map((effect) => effect.name).join(", ")}
+        </p>
+      )}
+      {formError && (
+        <p role="alert" className="mt-1 text-error text-row">
+          The form was not set: {formError.message}
         </p>
       )}
       {replace.error && (
