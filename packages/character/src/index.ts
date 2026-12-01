@@ -334,3 +334,4 @@ export {
   turnReset,
   usedThisTurn,
 } from "./turn.ts";
+export { WILD_SHAPE } from "./wildShape.ts";

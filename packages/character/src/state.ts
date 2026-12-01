@@ -302,6 +302,8 @@ export const characterStateSchema = z.strictObject({
     .union([z.literal(6), z.literal(8), z.literal(10), z.literal(12)])
     .nullable()
     .default(null),
+  /** The beast a 2014 Wild Shape turned the character into, until they revert; null in their own form. */
+  wildShape: contentRefSchema.nullable().default(null),
 });
 
 /**

@@ -518,6 +518,8 @@ const STATE_CHANGES: {
       after.bardicInspiration,
       (die) => (die === null ? undefined : `d${die}`),
     ),
+  wildShape: (before, after) =>
+    one("wildShape", "Wild Shape", before.wildShape, after.wildShape, (form) => form?.name),
 };
 
 const stateChanges = (before: CharacterState, after: CharacterState) =>

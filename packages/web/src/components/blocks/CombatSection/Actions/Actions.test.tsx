@@ -268,6 +268,10 @@ describe("Actions", () => {
         turn = derivedRecord().turn,
         poolKey = "second_wind",
         slots = [],
+        wildShape = null,
+        form = null,
+        edition = "one",
+        failWrites = false,
       }: {
         expended?: number;
         maximum?: number;
@@ -276,6 +280,10 @@ describe("Actions", () => {
         turn?: CharacterDerived["turn"];
         poolKey?: string;
         slots?: CharacterState["spellSlots"];
+        wildShape?: CharacterDerived["wildShape"];
+        form?: CharacterState["wildShape"];
+        edition?: "classic" | "one";
+        failWrites?: boolean;
       } = {},
     ) {
       let stored = stateRecord();
@@ -286,10 +294,18 @@ describe("Actions", () => {
           hitPoints,
           spellSlots: slots,
           classResources: [{ class: FIGHTER, key: poolKey, maximum, expended }],
+          wildShape: form,
         },
       };
       const writes: CharacterState[] = [];
       const rolls: RollRecord[] = [];
+      const read = (url: string) => {
+        if (url.includes("/beasts?")) return { items: BEASTS };
+        if (!url.endsWith("/features")) return stored;
+        return {
+          groups: [{ origin: "class", name: "Fighter", class: FIGHTER, features: [feature] }],
+        };
+      };
       vi.stubGlobal(
         "fetch",
         vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -304,18 +320,16 @@ describe("Actions", () => {
               rolledAt: "2024-01-01T00:00:00.000Z",
             });
           }
+          if (init?.method === "PUT" && failWrites) {
+            return Response.json({ error: "disk full" }, { status: 500 });
+          }
           if (init?.method === "PUT") {
             const written = JSON.parse(String(init.body));
             writes.push(written);
             stored = { ...stored, state: written };
             return Response.json(stored);
           }
-          if (String(input).endsWith("/features")) {
-            return Response.json({
-              groups: [{ origin: "class", name: "Fighter", class: FIGHTER, features: [feature] }],
-            });
-          }
-          return Response.json(stored);
+          return Response.json(read(String(input)));
         }),
       );
       const derived: CharacterDerived = {
@@ -327,6 +341,7 @@ describe("Actions", () => {
           total: { computed: total, manual: null, terms: [] },
         })),
         turn,
+        wildShape,
         classResources: [
           {
             class: FIGHTER,
@@ -335,9 +350,73 @@ describe("Actions", () => {
           },
         ],
       };
-      const card = renderActions("one", derived);
+      const card = renderActions(edition, derived);
       return { card, writes, rolls };
     }
+
+    const WILD_SHAPE = {
+      ...SECOND_WIND,
+      name: "Wild Shape",
+      source: "PHB",
+      uses: { key: "feature|Druid|PHB|Wild Shape", count: 2, reset: "short" },
+    };
+    const BEASTS = [
+      { name: "Cat", source: "MM", cr: "0" },
+      { name: "Wolf", source: "MM", cr: "1/4" },
+    ];
+    const LIMITS = { maxCr: 0.25, swim: false, fly: false };
+
+    it("offers the beasts within Wild Shape's limits, and takes the pick with the use in one write", async () => {
+      const fetches = () => vi.mocked(fetch).mock.calls.map(([input]) => String(input));
+      const { card, writes } = renderUse(WILD_SHAPE, { wildShape: LIMITS, edition: "classic" });
+      fireEvent.click(await within(card).findByRole("button", { name: "Use Wild Shape" }));
+
+      const dialog = await screen.findByRole("dialog");
+      expect(dialog).toHaveTextContent("CR 1/4 or lower, no swimming or flying speed");
+      const wolf = await within(dialog).findByRole("radio", { name: /Wolf/ });
+      expect(fetches()).toContainEqual(
+        expect.stringContaining("/beasts?edition=classic&maxCr=0.25&swim=false&fly=false"),
+      );
+      fireEvent.click(wolf);
+      fireEvent.click(within(dialog).getByRole("button", { name: "Transform" }));
+
+      const row = (await within(card).findByText("As Wolf")).closest("li");
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(writes).toHaveLength(1);
+      expect(writes[0]?.wildShape).toEqual({ name: "Wolf", source: "MM" });
+      expect(writes[0]?.featureUses).toEqual([
+        { key: "feature|Druid|PHB|Wild Shape", expended: 1 },
+      ]);
+      expect(writes[0]?.turn.action).toBe(true);
+      expect(row).toHaveTextContent("Wild Shape used to become Wolf: 1 of 2 left. Action spent.");
+    });
+
+    it("reverts to the character's own form in one write", async () => {
+      const { card, writes } = renderUse(WILD_SHAPE, {
+        wildShape: LIMITS,
+        form: { name: "Wolf", source: "MM" },
+      });
+      fireEvent.click(await within(card).findByRole("button", { name: "Revert from Wolf" }));
+
+      await waitFor(() => expect(writes).toHaveLength(1));
+      expect(writes[0]?.wildShape).toBeNull();
+      expect(writes[0]?.featureUses).toEqual([]);
+      await waitFor(() =>
+        expect(within(card).queryByRole("button", { name: "Revert from Wolf" })).toBeNull(),
+      );
+    });
+
+    it("shows a failed Transform once, in the dialog", async () => {
+      const { card } = renderUse(WILD_SHAPE, { wildShape: LIMITS, failWrites: true });
+      fireEvent.click(await within(card).findByRole("button", { name: "Use Wild Shape" }));
+      const dialog = await screen.findByRole("dialog");
+      fireEvent.click(await within(dialog).findByRole("radio", { name: /Wolf/ }));
+      fireEvent.click(within(dialog).getByRole("button", { name: "Transform" }));
+
+      const alert = await within(dialog).findByRole("alert");
+      expect(alert).toHaveTextContent("Wild Shape was not used: disk full");
+      expect(screen.getAllByRole("alert", { hidden: true })).toEqual([alert]);
+    });
 
     it("spends the pool and the action type in one write, and announces it", async () => {
       const { card, writes } = renderUse(SECOND_WIND);
