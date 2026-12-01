@@ -21,6 +21,7 @@ import { CONTENT_SCHEMA } from "./schema.ts";
 const VENDOR = join(import.meta.dirname, "../../../vendor/5etools");
 
 const zero: Counts = {
+  companion: 0,
   dc: 0,
   active: 0,
   heal: 0,

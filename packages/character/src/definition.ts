@@ -407,7 +407,8 @@ const optionalFeatureEntrySchema = z.strictObject({
 /**
  * What the player chose where a class or subclass feature offers a choice: the options taken
  * from a feature that offers a choice of the features beside it — `Bear` (PHB) from `Totem
- * Spirit` (PHB) — and the picks of one that grants a proficiency of the player's choosing, as
+ * Spirit` (PHB) — or of the creature it grants — `Beast of the Sky` (TCE) from `Primal
+ * Companion` (TCE) — and the picks of one that grants a proficiency of the player's choosing, as
  * a feat's `picks` hold them — two skills for `Expertise` (PHB). A choice whose feature the
  * character no longer has stays stored and applies nothing, so taking the feature back
  * restores it.

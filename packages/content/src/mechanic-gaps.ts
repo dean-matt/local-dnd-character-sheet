@@ -31,6 +31,8 @@ type Kind = Mechanic["kind"] | "poolCost" | "triggered";
  * (`classic`) feature, since the 2024 ones wait on their own records.
  * `convert`, `slotRecovery` and `regain` count only a 2014 (`classic`) feature, since the 2024 ones wait on their own records.
  * `triggered` looks for an effect that waits on rolling initiative or on reducing or killing a creature, in a 2014 (`classic`) feature, since the 2024 ones wait on their own records.
+ * `companion` looks for a creature's stat block the feature grants, in a 2014 (`classic`)
+ * feature, since the 2024 ones wait on their own records.
  * `dc` looks for a save DC the text states from the character, so a fixed one is not one, in a
  * 2014 (`classic`) feature, since the 2024 ones wait on their own records.
  * `poolCost` counts a feature that names a cost from ki, sorcery points, Channel Divinity,
@@ -38,6 +40,7 @@ type Kind = Mechanic["kind"] | "poolCost" | "triggered";
  * a 2014 (`classic`) feature, since the 2024 ones wait on their own records.
  */
 const KIND_PATTERNS: Record<Kind, RegExp> = {
+  companion: /"type":"statblock"|\{@creature [^}]+\}[^."]{0,80}\bstat block\b/i,
   dc: /\{@dc 8\}(?:\|XPHB)? \+|\bagainst your (?:\w+ )?spell save DC|\bDC equals your (?:\w+ )?spell save DC|\bDC (?:equals|is) 8 \+|\bsave DC (?:is|equals) /i,
   active:
     /\b(?:for|lasts? for) (?:the next )?(?:1|10|one) (?:minute|hour)s?\b[^.]{0,120}?\byou (?:have|gain|add|know|can sense)\b|\byou (?:have|gain|add|become|can sense)\b[^.]{0,60}?\bfor (?:1|10|one) (?:minute|hour)s?\b|\blasts? (?:for 10 minutes|until you dismiss)|\b(?:during that time|for the duration|until the end of your next turn), you (?:also )?(?:have|gain|know)\b|\bfor (?:1|10) (?:minute|hour)s?, you add\b|\bto gain [^.]{0,40}\bfor (?:1|10) (?:minute|hour)s?\b/i,
@@ -292,6 +295,7 @@ export function mechanicGaps(db: Database.Database): Gaps {
       kind !== "slotRecovery" &&
       kind !== "regain" &&
       kind !== "dc" &&
+      kind !== "companion" &&
       kind !== "spellDamage" &&
       kind !== "triggered") ||
       row.edition === "classic") &&

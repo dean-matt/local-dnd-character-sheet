@@ -70,6 +70,7 @@ import {
   featureDamage,
   featureStrike,
 } from "./featureAttacks.ts";
+import { featureCompanions } from "./featureCompanions.ts";
 import { featureConversions } from "./featureConversions.ts";
 import { featureDcs } from "./featureDcs.ts";
 import { featureLimitedUses } from "./featureLimitedUses.ts";
@@ -1389,6 +1390,12 @@ export function deriveCharacter(
         ),
       spell: (className) =>
         spellcasting.find(({ class: held }) => "name" in held && held.name === className)?.saveDc,
+    }),
+    companions: featureCompanions(definition, {
+      modifier: (ability) => abilityModifier(scores[ability].total),
+      attackBonus: (className) =>
+        spellcasting.find(({ class: held }) => "name" in held && held.name === className)
+          ?.attackBonus,
     }),
     featureRestores: featureRestores(definition, {
       column: tableColumn(definition, catalog),

@@ -1,0 +1,86 @@
+import { describe, expect, it } from "vitest";
+import type { CharacterDefinition } from "./definition.ts";
+import { type CompanionSheet, featureCompanions } from "./featureCompanions.ts";
+import { definition } from "./test/vex.ts";
+
+const attack = (computed: number) => ({ computed, manual: null, terms: [] });
+
+const SHEET: CompanionSheet = {
+  modifier: (ability) => (ability === "int" ? 3 : 1),
+  attackBonus: (className) => (className === "Ranger" ? undefined : attack(6)),
+};
+
+const levelsOf = (
+  [className, classSource]: [string, string],
+  count: number,
+  subclass: { name: string; source: string },
+): CharacterDefinition => ({
+  ...definition,
+  edition: "classic",
+  feats: [],
+  optionalFeatures: [],
+  levels: Array.from({ length: count }, (_, index) => ({
+    class: { name: className, source: classSource },
+    ...(index === 0 ? { subclass } : {}),
+  })),
+});
+
+describe("featureCompanions", () => {
+  it("scales the Steel Defender's hit points with Intelligence and artificer level", () => {
+    const smith = levelsOf(["Artificer", "TCE"], 5, { name: "Battle Smith", source: "TCE" });
+    expect(featureCompanions(smith, SHEET)).toEqual([
+      {
+        feature: expect.objectContaining({ name: "Steel Defender", className: "Artificer" }),
+        attackBonus: attack(6),
+        creatures: [
+          {
+            ref: { name: "Steel Defender", source: "TCE" },
+            hitPoints: {
+              computed: 30,
+              manual: null,
+              terms: [
+                { label: "Base", value: 2 },
+                { label: "Intelligence", value: 3 },
+                { label: "5 per class level", value: 25 },
+              ],
+            },
+            hitDice: "5d8",
+          },
+        ],
+      },
+    ]);
+  });
+
+  it("gives the Wildfire Spirit hit points and no Hit Dice", () => {
+    const druid = levelsOf(["Druid", "PHB"], 2, { name: "Circle of Wildfire", source: "TCE" });
+    const [spirit] = featureCompanions(druid, SHEET);
+    expect(spirit?.creatures).toEqual([
+      {
+        ref: { name: "Wildfire Spirit", source: "TCE" },
+        hitPoints: expect.objectContaining({ computed: 15 }),
+      },
+    ]);
+  });
+
+  it("offers each Primal Companion beast, and no attack bonus where the class casts none", () => {
+    const ranger = levelsOf(["Ranger", "PHB"], 7, { name: "Beast Master", source: "PHB" });
+    const [companion] = featureCompanions(ranger, SHEET);
+    expect(companion?.attackBonus).toBeNull();
+    expect(
+      companion?.creatures.map(({ ref, hitPoints, hitDice }) => [
+        ref.name,
+        hitPoints.computed,
+        hitDice,
+      ]),
+    ).toEqual([
+      ["Beast of the Land", 40, "7d8"],
+      ["Beast of the Sea", 40, "7d8"],
+      ["Beast of the Sky", 32, "7d6"],
+    ]);
+  });
+
+  it("grants no companion below the feature's level", () => {
+    const smith = levelsOf(["Artificer", "TCE"], 2, { name: "Battle Smith", source: "TCE" });
+    expect(featureCompanions(smith, SHEET)).toEqual([]);
+  });
+});

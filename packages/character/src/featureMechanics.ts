@@ -788,7 +788,29 @@ const dcMechanicSchema = z
     { error: "a dc mechanic names an ability, a class's spell save DC or a fixed DC, one of them" },
   );
 
+/**
+ * The creature the feature grants, its stat block the catalog monster `ref` names, one the player
+ * picks where `creatures` names several. Its hit points are `base`, plus the modifier of `ability`
+ * where named, plus `perLevel` for each level in the feature's class; its Hit Dice, where `die`
+ * names a size, number one per level.
+ */
+const companionMechanicSchema = z.strictObject({
+  kind: z.literal("companion"),
+  creatures: z
+    .array(
+      z.strictObject({
+        ref: contentRefSchema,
+        base: z.int().min(0),
+        perLevel: z.int().min(1),
+        ability: abilitySchema.optional(),
+        die: dieSizeSchema.optional(),
+      }),
+    )
+    .min(1),
+});
+
 const mechanicSchema = z.union([
+  companionMechanicSchema,
   dcMechanicSchema,
   activeMechanicSchema,
   spellsMechanicSchema,

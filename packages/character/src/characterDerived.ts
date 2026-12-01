@@ -233,6 +233,28 @@ const featureDcSchema = z.strictObject({
 });
 
 /**
+ * The creature a held feature grants: each of the catalog monsters it offers, with the hit points
+ * and Hit Dice it has at the character's level in the feature's class. `attackBonus` is the spell
+ * attack bonus of that class, which the creature's attacks use; null where it casts no spells.
+ */
+const companionSchema = z.strictObject({
+  feature: featureKeySchema,
+  attackBonus: derivedSchema(z.int()).nullable(),
+  creatures: z
+    .array(
+      z.strictObject({
+        ref: contentRefSchema,
+        hitPoints: derivedSchema(z.int()),
+        hitDice: z
+          .string()
+          .regex(/^\d+d\d+$/)
+          .optional(),
+      }),
+    )
+    .min(1),
+});
+
+/**
  * A held feature's trade between its class's pool keyed `pool` and spell slots: `costs` from
  * the pool for one expended slot, the first a level 1 slot's, and no slot above the last at the
  * character's level; `refund` lets a slot be expended for as many uses as its level.
@@ -509,6 +531,8 @@ export const characterDerivedSchema = z.strictObject({
   featureRestores: z.array(featureRestoreSchema),
   /** The save DC each held feature sets, in the order the features are held. */
   featureDcs: z.array(featureDcSchema),
+  /** The creature each held feature grants, in the order the features are held. */
+  companions: z.array(companionSchema),
   /** The pool and slot trades held features make, in the order the features are held. */
   featureConversions: z.array(featureConversionSchema),
   /** The slot recoveries held features make, in the order the features are held. */
