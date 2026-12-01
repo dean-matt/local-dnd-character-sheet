@@ -439,8 +439,9 @@ export function monsterEntries(json: Json, edition?: string | null): Entries {
 
 /**
  * A Wild Shape form as the sheet shows it: the beast's Strength, Dexterity and Constitution
- * beside the druid's `mental` scores, then the beast's armor class, hit points, speed, senses
- * and actions. Passive Perception stays the druid's, so the senses leave it out.
+ * beside the druid's `mental` scores, then the beast's armor class, hit points, speed, saves,
+ * skills, senses, traits, actions, bonus actions and reactions. Passive Perception stays the
+ * druid's, so the senses leave it out.
  */
 export function beastFormEntries(
   json: Json,
@@ -451,10 +452,12 @@ export function beastFormEntries(
     ...line("Armor Class", armorClass(json.ac)),
     ...line("Hit Points", hitPoints(json.hp)),
     ...line("Speed", speed(json.speed)),
+    ...line("Saving Throws", saves(json.save)),
+    ...line("Skills", skills(json.skill)),
     ...line("Senses", texts(list(json.senses)).join(", ") || undefined),
     ...sections(
       json,
-      SECTIONS.filter(({ key }) => key === "action"),
+      SECTIONS.filter(({ key }) => key !== "legendary" && key !== "mythic"),
     ),
   ];
 }

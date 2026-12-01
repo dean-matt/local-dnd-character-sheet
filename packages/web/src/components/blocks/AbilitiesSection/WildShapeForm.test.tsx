@@ -74,7 +74,7 @@ describe("WildShapeForm", () => {
     expect(card.getByText("Bite")).toBeInTheDocument();
     expect(
       card.getByText(
-        "Intelligence, Wisdom, Charisma, proficiencies and features stay the druid's.",
+        "Intelligence, Wisdom and Charisma stay the druid's, as do their proficiencies and features.",
       ),
     ).toBeInTheDocument();
   });

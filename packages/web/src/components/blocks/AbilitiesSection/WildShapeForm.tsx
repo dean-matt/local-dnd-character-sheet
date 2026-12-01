@@ -11,7 +11,7 @@ import { RulesEntries } from "../../RulesEntries/RulesEntries.tsx";
 
 /**
  * The beast a Wild Shaped druid is, read from its catalog row: its physical scores beside the
- * druid's mental ones, armor class, hit points, speed, senses and actions. Nothing renders while
+ * druid's mental ones, armor class, hit points, speed, senses, traits and actions. Nothing renders while
  * the druid is in their own shape.
  */
 export function WildShapeForm({
@@ -51,7 +51,8 @@ export function WildShapeForm({
             })}
           />
           <p className="mt-1.5 text-muted">
-            Intelligence, Wisdom, Charisma, proficiencies and features stay the druid's.
+            Intelligence, Wisdom and Charisma stay the druid's, as do their proficiencies and
+            features.
           </p>
         </>
       )}

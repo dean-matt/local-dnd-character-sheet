@@ -418,6 +418,15 @@ const GIANT_BADGER_MM = {
   action: [{ name: "Bite", entries: ["{@atk mw} {@hit 3} to hit. {@h}4 ({@damage 1d6 + 1})."] }],
 };
 
+const WOLF_MM = {
+  ...GIANT_BADGER_MM,
+  name: "Wolf",
+  skill: { perception: "+3", stealth: "+4" },
+  save: { dex: "+4" },
+  reaction: [{ name: "Snap", entries: ["Snaps."] }],
+  legendary: [{ name: "Howl", entries: ["Howls."] }],
+};
+
 describe("a Wild Shape form", () => {
   const entries = beastFormEntries(GIANT_BADGER_MM, { int: 10, wis: 16, cha: 8 });
 
@@ -438,8 +447,15 @@ describe("a Wild Shape form", () => {
     ]);
   });
 
-  it("carries the beast's actions and none of its traits", () => {
-    expect(named(entries)).toEqual(["Actions"]);
+  it("carries the beast's traits and actions", () => {
+    expect(named(entries)).toEqual(["Traits", "Actions"]);
     expect(entries.at(-1)).toMatchObject({ entries: [{ name: "Bite" }] });
+  });
+
+  it("carries the beast's saves, skills and reactions, and no legendary actions", () => {
+    const wolf = beastFormEntries(WOLF_MM, { int: 10, wis: 16, cha: 8 });
+    expect(wolf).toContain("{@b Saving Throws} Dex +4");
+    expect(wolf).toContain("{@b Skills} Perception +3, Stealth +4");
+    expect(named(wolf)).toEqual(["Traits", "Actions", "Reactions"]);
   });
 });
