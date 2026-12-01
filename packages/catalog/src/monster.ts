@@ -388,9 +388,9 @@ const SECTIONS = [
   { name: "Mythic Actions", key: "mythic", header: "mythicHeader" },
 ];
 
-function sections(json: Json): Entries {
+function sections(json: Json, groups = SECTIONS): Entries {
   const casting = list(json.spellcasting).filter(isRecord);
-  return SECTIONS.flatMap(({ name, key, as, header }) => {
+  return groups.flatMap(({ name, key, as, header }) => {
     const own = list(json[key]).flatMap((one) =>
       isRecord(one) ? { type: "entries", ...one } : [],
     );
@@ -434,6 +434,28 @@ export function monsterEntries(json: Json, edition?: string | null): Entries {
     ...line("Challenge", challenge(json.cr)),
     ...sections(json),
     ...lair(json.legendaryGroup),
+  ];
+}
+
+/**
+ * A Wild Shape form as the sheet shows it: the beast's Strength, Dexterity and Constitution
+ * beside the druid's `mental` scores, then the beast's armor class, hit points, speed, senses
+ * and actions. Passive Perception stays the druid's, so the senses leave it out.
+ */
+export function beastFormEntries(
+  json: Json,
+  mental: Record<"int" | "wis" | "cha", number>,
+): Entries {
+  return [
+    ...abilityTable({ ...json, ...mental }),
+    ...line("Armor Class", armorClass(json.ac)),
+    ...line("Hit Points", hitPoints(json.hp)),
+    ...line("Speed", speed(json.speed)),
+    ...line("Senses", texts(list(json.senses)).join(", ") || undefined),
+    ...sections(
+      json,
+      SECTIONS.filter(({ key }) => key === "action"),
+    ),
   ];
 }
 

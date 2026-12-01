@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { catalogRowEntries } from "./index.ts";
+import { beastFormEntries, catalogRowEntries } from "./index.ts";
 
 const FIXTURES = join(import.meta.dirname, "../../../tests/fixtures/5etools/data/bestiary");
 
@@ -392,5 +392,54 @@ describe("catalogRowEntries", () => {
     ]);
     expect(catalogRowEntries("condition", { entries: ["Blinded."] })).toEqual(["Blinded."]);
     expect(catalogRowEntries("book", {})).toEqual([]);
+  });
+});
+
+// Every field but the prose is upstream's own, at the pinned tag.
+const GIANT_BADGER_MM = {
+  name: "Giant Badger",
+  source: "MM",
+  size: ["M"],
+  type: "beast",
+  alignment: ["U"],
+  ac: [10],
+  hp: { average: 13, formula: "2d8 + 4" },
+  speed: { walk: 30, burrow: 10 },
+  str: 13,
+  dex: 10,
+  con: 15,
+  int: 2,
+  wis: 12,
+  cha: 5,
+  senses: ["darkvision 30 ft."],
+  passive: 11,
+  cr: "1/4",
+  trait: [{ name: "Keen Smell", entries: ["Smells."] }],
+  action: [{ name: "Bite", entries: ["{@atk mw} {@hit 3} to hit. {@h}4 ({@damage 1d6 + 1})."] }],
+};
+
+describe("a Wild Shape form", () => {
+  const entries = beastFormEntries(GIANT_BADGER_MM, { int: 10, wis: 16, cha: 8 });
+
+  it("takes the beast's Strength, Dexterity and Constitution and the druid's other scores", () => {
+    expect(entries[0]).toEqual({
+      type: "table",
+      colLabels: ["STR", "DEX", "CON", "INT", "WIS", "CHA"],
+      rows: [["13 (+1)", "10 (+0)", "15 (+2)", "10 (+0)", "16 (+3)", "8 (-1)"]],
+    });
+  });
+
+  it("reads the beast's armor class, hit points, speed and senses, leaving passive Perception the druid's", () => {
+    expect(entries.filter((entry) => typeof entry === "string")).toEqual([
+      "{@b Armor Class} 10",
+      "{@b Hit Points} 13 (2d8 + 4)",
+      "{@b Speed} 30 ft., burrow 10 ft.",
+      "{@b Senses} darkvision 30 ft.",
+    ]);
+  });
+
+  it("carries the beast's actions and none of its traits", () => {
+    expect(named(entries)).toEqual(["Actions"]);
+    expect(entries.at(-1)).toMatchObject({ entries: [{ name: "Bite" }] });
   });
 });
