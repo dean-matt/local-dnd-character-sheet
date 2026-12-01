@@ -4243,6 +4243,7 @@ const TASHAS_CAULDRON: FeatureMechanics[] = [
           perLevel: 5,
           ability: "int",
           die: 8,
+          armorClass: { level: 15, bonus: 2 },
         },
       ],
     },
@@ -4254,16 +4255,19 @@ const TASHAS_CAULDRON: FeatureMechanics[] = [
       creatures: [{ ref: { name: "Wildfire Spirit", source: "TCE" }, base: 5, perLevel: 5 }],
     },
   ]),
-  tceFeature(ranger, ["Beast Master", "PHB"], "Primal Companion", 3, [
-    {
-      kind: "companion",
-      creatures: [
-        { ref: { name: "Beast of the Land", source: "TCE" }, base: 5, perLevel: 5, die: 8 },
-        { ref: { name: "Beast of the Sea", source: "TCE" }, base: 5, perLevel: 5, die: 8 },
-        { ref: { name: "Beast of the Sky", source: "TCE" }, base: 4, perLevel: 4, die: 6 },
-      ],
-    },
-  ]),
+  {
+    ...tceFeature(ranger, ["Beast Master", "PHB"], "Primal Companion", 3, [
+      {
+        kind: "companion",
+        creatures: [
+          { ref: { name: "Beast of the Land", source: "TCE" }, base: 5, perLevel: 5, die: 8 },
+          { ref: { name: "Beast of the Sea", source: "TCE" }, base: 5, perLevel: 5, die: 8 },
+          { ref: { name: "Beast of the Sky", source: "TCE" }, base: 4, perLevel: 4, die: 6 },
+        ],
+      },
+    ]),
+    houseRule: "optionalClassFeatures" as const,
+  },
   tceFeature(bard, ["Creation", "TCE"], "Performance of Creation", 3, [LONG_REST_USE]),
   tceFeature(bard, ["Eloquence", "TCE"], "Universal Speech", 6, [LONG_REST_USE]),
   tceFeature(cleric, ["Peace", "TCE"], "Implement of Peace", 1, [

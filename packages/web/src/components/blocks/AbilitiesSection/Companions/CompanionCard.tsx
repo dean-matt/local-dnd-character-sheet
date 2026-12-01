@@ -45,6 +45,7 @@ export function CompanionCard({
                 attackBonus: companion.attackBonus && derivedValue(companion.attackBonus),
                 hitPoints: derivedValue(creature.hitPoints),
                 hitDice: creature.hitDice,
+                armorClassBonus: creature.armorClassBonus,
               })}
             />
           )}

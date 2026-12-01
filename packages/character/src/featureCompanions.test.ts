@@ -62,8 +62,39 @@ describe("featureCompanions", () => {
     ]);
   });
 
-  it("offers each Primal Companion beast, and no attack bonus where the class casts none", () => {
+  it("raises the Steel Defender's armor class by 2 from artificer level 15", () => {
+    const at = (count: number) =>
+      featureCompanions(
+        levelsOf(["Artificer", "TCE"], count, { name: "Battle Smith", source: "TCE" }),
+        SHEET,
+      )[0]?.creatures[0]?.armorClassBonus;
+    expect(at(14)).toBeUndefined();
+    expect(at(15)).toBe(2);
+  });
+
+  it("counts only levels in the feature's class when multiclassed", () => {
+    const druid = levelsOf(["Druid", "PHB"], 2, { name: "Circle of Wildfire", source: "TCE" });
+    const multiclass: CharacterDefinition = {
+      ...druid,
+      levels: [
+        ...druid.levels,
+        ...Array.from({ length: 3 }, () => ({ class: { name: "Fighter", source: "PHB" } })),
+      ],
+    };
+    const [spirit] = featureCompanions(multiclass, SHEET);
+    expect(spirit?.creatures[0]?.hitPoints.computed).toBe(15);
+  });
+
+  it("grants Primal Companion only under the optional class features house rule", () => {
     const ranger = levelsOf(["Ranger", "PHB"], 7, { name: "Beast Master", source: "PHB" });
+    expect(featureCompanions(ranger, SHEET)).toEqual([]);
+  });
+
+  it("offers each Primal Companion beast, and no attack bonus where the class casts none", () => {
+    const ranger = {
+      ...levelsOf(["Ranger", "PHB"], 7, { name: "Beast Master", source: "PHB" }),
+      houseRules: { optionalClassFeatures: true },
+    };
     const [companion] = featureCompanions(ranger, SHEET);
     expect(companion?.attackBonus).toBeNull();
     expect(

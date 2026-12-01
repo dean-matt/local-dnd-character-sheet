@@ -10,19 +10,23 @@ import { monsterEntries } from "./monster.ts";
 
 type Json = Record<string, unknown>;
 
-/** What the summoner brings: a null `attackBonus` leaves upstream's own words for it. */
+/**
+ * What the summoner brings: a null `attackBonus` leaves upstream's own words for it, and
+ * `armorClassBonus` raises each armor class the block prints.
+ */
 export type SummonScale = {
   proficiencyBonus: number;
   attackBonus: number | null;
   hitPoints: number;
   hitDice?: string;
+  armorClassBonus?: number;
 };
 
 /** `(PB × 2)` reads as `PB × 2`, so the patterns below need no parentheses. */
 const BRACKETED_PB = /\(\s*(PB(?:\s*×\s*\d+)?)\s*\)/g;
 /**
- * A run of whole numbers joined by `+` or `plus`, ending in `PB` or a multiple of it, which the
- * number before it starts unless a die's size is: `1d8 + 2 + PB` keeps its die.
+ * A run of whole numbers joined by `+` or `plus` and ending in `PB` or a multiple of it. The run
+ * starts at the first number not preceded by a digit or `d`, so `1d8 + 2 + PB` keeps its die.
  */
 const SUM_WITH_PB =
   /(?<![\dd])([+-]?)(\d+)((?:\s*(?:\+|plus)\s*\d+)*)\s*(?:\+|plus)\s*PB\b(?:\s*×\s*(\d+))?/g;
@@ -52,10 +56,26 @@ function scaled(value: unknown, scale: SummonScale): unknown {
   return Object.fromEntries(Object.entries(value).map(([key, each]) => [key, scaled(each, scale)]));
 }
 
+/** Upstream's armor class is a number, `{ ac }`, or `{ special }` text that opens with one. */
+function raisedArmorClass(ac: unknown, bonus: number): unknown {
+  if (typeof ac === "number") return ac + bonus;
+  if (typeof ac !== "object" || ac === null) return ac;
+  if ("ac" in ac && typeof ac.ac === "number") return { ...ac, ac: ac.ac + bonus };
+  if ("special" in ac && typeof ac.special === "string") {
+    return { ...ac, special: ac.special.replace(/^\d+/, (n) => `${Number(n) + bonus}`) };
+  }
+  return ac;
+}
+
 export function summonEntries(json: Json, scale: SummonScale): Entries {
-  const { hitPoints, hitDice } = scale;
+  const { hitPoints, hitDice, armorClassBonus } = scale;
+  const block = scaled(json, scale) as Json;
   return monsterEntries({
-    ...(scaled(json, scale) as Json),
+    ...block,
+    ...(armorClassBonus &&
+      Array.isArray(block.ac) && {
+        ac: block.ac.map((ac) => raisedArmorClass(ac, armorClassBonus)),
+      }),
     hp: { average: hitPoints, ...(hitDice && { formula: hitDice }) },
   });
 }

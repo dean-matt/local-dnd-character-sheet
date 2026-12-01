@@ -234,7 +234,8 @@ const featureDcSchema = z.strictObject({
 
 /**
  * The creature a held feature grants: each of the catalog monsters it offers, with the hit points
- * and Hit Dice it has at the character's level in the feature's class. `attackBonus` is the spell
+ * and Hit Dice it has at the character's level in the feature's class, and `armorClassBonus` where
+ * that level raises its armor class above its stat block's. `attackBonus` is the spell
  * attack bonus of that class, which the creature's attacks use; null where it casts no spells.
  */
 const companionSchema = z.strictObject({
@@ -249,6 +250,7 @@ const companionSchema = z.strictObject({
           .string()
           .regex(/^\d+d\d+$/)
           .optional(),
+        armorClassBonus: z.int().min(1).optional(),
       }),
     )
     .min(1),

@@ -78,4 +78,19 @@ describe("a summoned creature's stat block", () => {
     expect(entries).toContain("{@b Hit Points} 15");
     expect(JSON.stringify(entries)).toContain("{@hitYourSpellAttack}");
   });
+
+  it("raises a numbered armor class and one written as text by the summoner's bonus", () => {
+    const raised = { ...SCALE, armorClassBonus: 2 };
+    expect(summonEntries(STEEL_DEFENDER_TCE, raised)).toContain(
+      "{@b Armor Class} 17 (natural armor)",
+    );
+    expect(summonEntries(BEAST_OF_THE_LAND_TCE, raised)).toContain(
+      "{@b Armor Class} 18 (natural armor)",
+    );
+  });
+
+  it("sums a negative number before the proficiency bonus, keeping a sign", () => {
+    const block = { ...STEEL_DEFENDER_TCE, save: { dex: "-1 plus PB", con: "-4 plus PB" } };
+    expect(summonEntries(block, SCALE)).toContain("{@b Saving Throws} Dex +2, Con -1");
+  });
 });

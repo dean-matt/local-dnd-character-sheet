@@ -22,7 +22,7 @@ export function featureCompanions(definition: HoldsFeatures, sheet: CompanionShe
       {
         feature: entry.ref,
         attackBonus: sheet.attackBonus(entry.ref.className) ?? null,
-        creatures: mechanic.creatures.map(({ ref, base, perLevel, ability, die }) => {
+        creatures: mechanic.creatures.map(({ ref, base, perLevel, ability, die, armorClass }) => {
           const { total, terms } = summonHitPoints<TermReference>(
             base,
             perLevel,
@@ -33,6 +33,7 @@ export function featureCompanions(definition: HoldsFeatures, sheet: CompanionShe
             ref,
             hitPoints: { computed: total, manual: null, terms },
             ...(die && { hitDice: `${levels}d${die}` }),
+            ...(armorClass && levels >= armorClass.level && { armorClassBonus: armorClass.bonus }),
           };
         }),
       },

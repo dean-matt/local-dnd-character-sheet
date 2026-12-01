@@ -792,7 +792,8 @@ const dcMechanicSchema = z
  * The creature the feature grants, its stat block the catalog monster `ref` names, one the player
  * picks where `creatures` names several. Its hit points are `base`, plus the modifier of `ability`
  * where named, plus `perLevel` for each level in the feature's class; its Hit Dice, where `die`
- * names a size, number one per level.
+ * names a size, number one per level. `armorClass` raises its armor class by `bonus` from `level`
+ * in the class, as Improved Defender raises the Steel Defender's.
  */
 const companionMechanicSchema = z.strictObject({
   kind: z.literal("companion"),
@@ -804,6 +805,7 @@ const companionMechanicSchema = z.strictObject({
         perLevel: z.int().min(1),
         ability: abilitySchema.optional(),
         die: dieSizeSchema.optional(),
+        armorClass: z.strictObject({ level: z.int().min(2), bonus: z.int().min(1) }).optional(),
       }),
     )
     .min(1),
