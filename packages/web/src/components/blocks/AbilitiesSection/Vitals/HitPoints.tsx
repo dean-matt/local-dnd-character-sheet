@@ -13,7 +13,8 @@ import { HitPointRing } from "./HitPointRing.tsx";
 /**
  * Current and temporary hit points over the maximum in a ring, the maximum's breakdown setting
  * temporary hit points and the reduction, and beside the ring the controls that apply damage
- * and healing.
+ * and healing. While a Wild Shape form's hit points are counted, the ring shows the form's, which
+ * damage and healing land on, and a line above names the character's own over the breakdown.
  */
 export function HitPoints({
   character,
@@ -27,26 +28,39 @@ export function HitPoints({
   const maximum = derivedValue(derived.hitPointMaximum);
   const current = state.hitPoints.current ?? maximum;
   const { temporary } = state.hitPoints;
+  const form = state.wildShape?.hitPoints && { ...state.wildShape, ...state.wildShape.hitPoints };
+  const shown = form?.current ?? current;
 
   return (
     <Card title="Hit Points">
+      {form && (
+        <div className="mb-2 flex flex-wrap items-center gap-1 text-muted text-row">
+          As {form.name}. Own hit points: {current} /
+          <HitPointMaximum character={character} derived={derived} state={state} />
+        </div>
+      )}
       <div className="flex items-center gap-4">
         <HitPointRing
-          current={current}
+          current={shown}
           temporary={temporary}
-          maximum={maximum}
-          unreduced={hitPointMaximumUnder(character.definition, derived, null)}
+          maximum={form?.maximum ?? maximum}
+          unreduced={form?.maximum ?? hitPointMaximumUnder(character.definition, derived, null)}
+          form={form?.name}
         >
           <span
             aria-hidden="true"
-            title={temporary > 0 ? `${current} plus ${temporary} temporary` : undefined}
+            title={temporary > 0 ? `${shown} plus ${temporary} temporary` : undefined}
             className={`font-bold text-[26px] leading-none ${temporary > 0 ? "text-temporary" : ""}`}
           >
-            {current + temporary}
+            {shown + temporary}
           </span>
           <span className="text-muted text-title">
             <span aria-hidden="true">/ </span>
-            <HitPointMaximum character={character} derived={derived} state={state} />
+            {form ? (
+              <span aria-hidden="true">{form.maximum}</span>
+            ) : (
+              <HitPointMaximum character={character} derived={derived} state={state} />
+            )}
           </span>
         </HitPointRing>
         <div className="min-w-0">

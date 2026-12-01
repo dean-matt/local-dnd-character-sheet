@@ -339,6 +339,54 @@ describe("HitPointChange", () => {
   });
 });
 
+describe("Wild Shape", () => {
+  const wolf = (current: number) => ({
+    name: "Wolf",
+    source: "MM",
+    hitPoints: { current, maximum: 11 },
+  });
+
+  it("shows the form's hit points over the character's own, and lands damage on the form", async () => {
+    const { writes } = renderVitals({
+      hitPoints: { current: 12, temporary: 0 },
+      wildShape: wolf(11),
+    });
+    expect(await screen.findByText(/As Wolf\. Own hit points: 12/)).toBeInTheDocument();
+    expect(ring()).toHaveAccessibleName("Wolf: 11 of 11 hit points");
+    await apply("4", "Damage");
+
+    await waitFor(() => expect(announced()).toHaveTextContent("Wolf: 7 hit points."));
+    expect(writes[0]).toMatchObject({ hitPoints: { current: 12 }, wildShape: wolf(7) });
+    expect(ring()).toHaveAccessibleName("Wolf: 7 of 11 hit points");
+  });
+
+  it("heals the form up to its maximum", async () => {
+    const { writes } = renderVitals({
+      hitPoints: { current: 12, temporary: 0 },
+      wildShape: wolf(3),
+    });
+    await apply("20", "Heal");
+
+    await waitFor(() => expect(announced()).toHaveTextContent("Wolf: 11 hit points."));
+    expect(writes[0]).toMatchObject({ hitPoints: { current: 12 }, wildShape: wolf(11) });
+  });
+
+  it("reverts at 0 in one write, carrying the damage past the form over", async () => {
+    const { writes } = renderVitals({
+      hitPoints: { current: 12, temporary: 0 },
+      wildShape: wolf(2),
+    });
+    await apply("5", "Damage");
+
+    await waitFor(() =>
+      expect(announced()).toHaveTextContent(/^Reverted from Wolf\. 9 hit points\.$/),
+    );
+    expect(writes).toHaveLength(1);
+    expect(writes[0]).toMatchObject({ hitPoints: { current: 9 }, wildShape: null });
+    expect(ring()).toHaveAccessibleName("9 of 20 hit points");
+  });
+});
+
 describe("concentration", () => {
   const bless = { spell: { name: "Bless", source: "XPHB" }, level: 1 };
   const hitPoints = card.bind(null, "Hit Points");
