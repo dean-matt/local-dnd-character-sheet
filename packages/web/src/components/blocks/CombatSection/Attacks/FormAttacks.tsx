@@ -47,7 +47,7 @@ export function FormAttacks({
               .join(" plus ")
           )
         }
-        notes={critical[index] && <p className="font-semibold text-label">Critical hit</p>}
+        notes={dice && critical[index] && <p className="font-semibold text-label">Critical hit</p>}
         rollAttack={
           <AttackRoll
             label={`${name} attack`}

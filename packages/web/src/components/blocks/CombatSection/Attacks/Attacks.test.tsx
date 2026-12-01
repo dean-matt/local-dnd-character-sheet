@@ -1564,6 +1564,7 @@ describe("Attacks", () => {
                 ...derivedRecord(),
                 attacks: [attack(0, 5)],
                 unarmedStrike,
+                weaponMasteryLimit: { computed: 1, manual: null, terms: [] },
                 rollEffects: {
                   computed: [{ source: "Oathbow", mode: "advantage", roll: "attack" }],
                   manual: null,
@@ -1658,10 +1659,11 @@ describe("Attacks", () => {
       );
     });
 
-    it("lists the character's own attacks again once a 2024 form ends, writing nothing", async () => {
+    it("lists the character's own attacks and mastery picks again once a 2024 form ends, writing nothing", async () => {
       const { posts, writes, endForm } = renderPolymorphed(giantSpider);
 
       await screen.findByRole("rowheader", { name: "Bite" });
+      expect(screen.queryByRole("heading", { name: "Weapon mastery" })).toBeNull();
       expect(listed()).toEqual([["Bite", "+5", "1d8+3 piercing plus 2d6 poison"]]);
       fireEvent.click(screen.getByRole("button", { name: "Roll Bite damage" }));
       await waitFor(() => expect(posts).toHaveLength(1));
@@ -1669,6 +1671,7 @@ describe("Attacks", () => {
 
       endForm();
       await screen.findByRole("rowheader", { name: "Longsword" });
+      expect(screen.getByRole("heading", { name: "Weapon mastery" })).toBeVisible();
       expect(listed().map(([name]) => name)).toEqual([
         "Longsword",
         "Unarmed Strike",
