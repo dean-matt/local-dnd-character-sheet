@@ -15,9 +15,10 @@ const homebrewRefused = (hit: SearchHit) =>
   "source" in hit ? undefined : "A homebrew monster cannot be taken as a form";
 
 /**
- * The catalog monster another's spell, such as Polymorph, turned the character into, with a
- * control that ends it, or a picker over the edition's catalog monsters that sets one. `onSet`
- * and `onEnd` each make one write, announced with the text given, and resolve whether it landed.
+ * The catalog monster another creature's spell, such as Polymorph, turned the character into,
+ * with a control that ends it, or a picker over the edition's catalog monsters that sets one.
+ * `onSet` and `onEnd` each make one write, announced with the text given, and resolve whether it
+ * landed. A form picked while another write is pending shows at once and is written once it settles.
  */
 export function PolymorphField({
   edition,
@@ -35,27 +36,34 @@ export function PolymorphField({
   // Where focus goes, once, after a set or an end, so an undo that changes `held` leaves it be.
   const [focusNext, setFocusNext] = useState<"end" | "picker">();
   const root = useRef<HTMLDivElement>(null);
+  const [queued, setQueued] = useState<ContentRef>();
   useEffect(() => {
     if (focusNext === undefined || (focusNext === "end") !== (held !== null)) return;
     root.current?.querySelector<HTMLElement>("button, [role='combobox']")?.focus();
     setFocusNext(undefined);
   }, [focusNext, held]);
 
-  async function set(form: ContentRef) {
-    if (!busy && (await onSet(form, `Polymorphed into ${form.name}`))) setFocusNext("end");
-  }
+  useEffect(() => {
+    if (busy || !queued) return;
+    setQueued(undefined);
+    onSet(queued, `Polymorphed into ${queued.name}`).then((landed) => {
+      if (landed) setFocusNext("end");
+    });
+  }, [busy, queued, onSet]);
 
   async function endHeld() {
     if (!busy && held && (await onEnd(`Polymorph into ${held.name} ended`))) setFocusNext("picker");
   }
 
-  return held ? (
+  const shown = held ?? queued;
+
+  return shown ? (
     <div ref={root} className="mt-2 flex items-center gap-2">
       <p className="min-w-0 flex-1 text-row">
         <span className="text-muted">Polymorphed into </span>
-        <span className="font-semibold">{held.name}</span>
+        <span className="font-semibold">{shown.name}</span>
       </p>
-      <button type="button" aria-disabled={busy} onClick={endHeld} className={BUTTON}>
+      <button type="button" aria-disabled={busy || !held} onClick={endHeld} className={BUTTON}>
         End form
       </button>
     </div>
@@ -69,7 +77,7 @@ export function PolymorphField({
         unavailableReason={homebrewRefused}
         onPick={(ref) => {
           const form = catalogRef(ref);
-          if (form) set(form);
+          if (form) setQueued(form);
         }}
         placeholder="Polymorphed into…"
       />

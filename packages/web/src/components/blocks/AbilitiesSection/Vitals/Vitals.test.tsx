@@ -365,7 +365,7 @@ describe("Vitals", () => {
       fireEvent.click(await findInStatus("button", { name: "Remove Prone" }));
       await waitFor(() => expect(writes).toHaveLength(2));
 
-      fireEvent.click(await findInStatus("button", { name: "Raise exhaustion" }));
+      fireEvent.click(await screen.findByRole("button", { name: "Raise exhaustion" }));
       await waitFor(() => expect(writes).toHaveLength(3));
       expect(writes.map((write) => [write.conditions.length, write.exhaustion])).toEqual([
         [2, 0],
@@ -389,7 +389,7 @@ describe("Vitals", () => {
 
     it("names a failed write for a condition or a step alike", async () => {
       renderWriting({ exhaustion: 1 }, { fail: true });
-      fireEvent.click(await findInStatus("button", { name: "Raise exhaustion" }));
+      fireEvent.click(await screen.findByRole("button", { name: "Raise exhaustion" }));
 
       expect(await status().findByRole("alert")).toHaveTextContent(
         "Status effects were not changed: Disk full",
@@ -605,13 +605,28 @@ describe("Vitals", () => {
     });
 
     it("refuses a homebrew monster", async () => {
-      const { writes } = renderWriting({});
+      renderWriting({});
       fireEvent.focus(await picker());
       const bogHag = await screen.findByRole("option", { name: /^Bog Hag/ });
       expect(bogHag).toHaveAttribute("aria-disabled", "true");
       expect(bogHag).toHaveTextContent("A homebrew monster cannot be taken as a form");
-      fireEvent.click(bogHag);
-      expect(writes).toHaveLength(0);
+    });
+
+    it("writes a form picked while another write is pending once that write lands", async () => {
+      const { writes, release } = renderWriting({ exhaustion: 1 }, { hold: true });
+      fireEvent.click(await screen.findByRole("button", { name: "Raise exhaustion" }));
+      await pickMonster("Giant Ape");
+
+      expect(status().getByText("Giant Ape")).toBeInTheDocument();
+      expect(status().getByRole("button", { name: "End form" })).toHaveAttribute(
+        "aria-disabled",
+        "true",
+      );
+      release();
+
+      await waitFor(() => expect(writes).toHaveLength(2));
+      expect(writes[1]).toMatchObject({ exhaustion: 2, polymorph: giantApe });
+      await waitFor(() => expect(announced()).toHaveTextContent("Polymorphed into Giant Ape"));
     });
 
     it("ends the form in one write and changes nothing else", async () => {

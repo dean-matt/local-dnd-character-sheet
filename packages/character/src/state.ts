@@ -304,7 +304,7 @@ export const characterStateSchema = z.strictObject({
     .default(null),
   /** The beast a 2014 Wild Shape turned the character into, until they revert; null in their own form. */
   wildShape: contentRefSchema.nullable().default(null),
-  /** The catalog monster another's spell, such as Polymorph, turned the character into, until it ends; null in their own form. */
+  /** The catalog monster another creature's spell, such as Polymorph, turned the character into, until it ends; null in their own form. */
   polymorph: contentRefSchema.nullable().default(null),
 });
 

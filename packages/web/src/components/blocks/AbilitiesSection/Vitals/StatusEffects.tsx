@@ -27,8 +27,8 @@ const STEP =
 /**
  * The Status Effects card: a chip per held condition with a remove control, an add control
  * over the edition's catalog conditions or a custom name, an exhaustion stepper from 0 to 6,
- * the held concentration, and the form another's spell such as Polymorph turned the character
- * into, each with controls that set and end it. Each change is one state write, announced once
+ * the held concentration, and the form another creature's spell such as Polymorph turned the
+ * character into, each with controls that set and end it. Each change is one state write, announced once
  * it lands, and a condition that incapacitates ends concentration in it.
  * At 0 hit points the sheet owns Unconscious: dying or stable shows it, named as from 0 hit
  * points and with no remove control, and dead shows it not at all, whether or not it is held.
@@ -160,7 +160,7 @@ export function StatusEffects({
         edition={character.edition}
         held={state.polymorph}
         busy={replace.writing}
-        onSet={(form, text) => replace.write({ ...state, polymorph: form }, text)}
+        onSet={(form, text) => replace.write((latest) => ({ ...latest, polymorph: form }), text)}
         onEnd={(text) => replace.write({ ...state, polymorph: null }, text)}
       />
       {state.activeEffects.length > 0 && (
