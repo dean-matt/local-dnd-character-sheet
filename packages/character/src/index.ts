@@ -242,6 +242,7 @@ export {
   VALUE_BLOCK_FIELDS,
   type ValueBlockField,
 } from "./pages.ts";
+export { polymorphedDerived } from "./polymorphedDerived.ts";
 export { isRaging, RAGES, rageBlockedBy, rageEnded, rageStarted } from "./rage.ts";
 export {
   type CatalogKind,

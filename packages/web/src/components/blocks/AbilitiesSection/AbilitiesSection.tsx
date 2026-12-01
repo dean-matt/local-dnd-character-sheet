@@ -5,7 +5,8 @@
  * grant beside them, and `Vitals` reads what play has spent from state. A number opens its
  * terms and override in a popover; an ability, a save or a skill opens its terms and the
  * catalog's rules text in a modal. While Wild Shaped or Polymorphed, the form's stat block
- * leads; a companion a feature grants follows the character's own numbers.
+ * leads, and a Polymorph form's scores, saves and skills replace the character's, whose
+ * overrides wait unedited. A companion a feature grants follows the character's own numbers.
  */
 import {
   ABILITIES,
@@ -14,11 +15,14 @@ import {
   type CharacterRecord,
   derivedValue,
   effectsOnRoll,
+  polymorphedDerived,
 } from "@dnd/character";
-import { useRef, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { EmptyState } from "../../../EmptyState.tsx";
 import { useConditionEffects } from "../../../hooks/useConditionEffects.ts";
+import { usePolymorphForm } from "../../../hooks/usePolymorphForm.ts";
 import { Card } from "../../Card.tsx";
+import { SaveOverride } from "../../overrideContext.ts";
 import { AbilityScores } from "./AbilityScores.tsx";
 import { AddHomebrewSkill } from "./AddHomebrewSkill.tsx";
 import { editionRules, SAVE_RULES } from "./abilityRules.ts";
@@ -48,89 +52,103 @@ export function AbilitiesSection({
   const ruled = character?.definition ?? { edition: "classic" as const, houseRules: {} };
   const saveConditions = useConditionEffects(character?.id ?? "", ruled, "save");
   const checkConditions = useConditionEffects(character?.id ?? "", ruled, "check");
+  const polymorphed = usePolymorphForm(character?.id ?? "");
   if (!character || !derived) return <EmptyState>Abilities isn't available yet.</EmptyState>;
   const { definition } = character;
 
-  const saveProficient = new Set([
-    ...definition.proficiencies.savingThrows,
-    ...derivedValue(derived.featGrants).savingThrows.map(({ name }) => name),
-  ]);
-  const rollEffects = derivedValue(derived.rollEffects);
-  const rollOptions = derivedValue(derived.rollOptions);
+  const form = polymorphed?.form;
+  const shown = polymorphed
+    ? polymorphedDerived(derived, polymorphed.form, polymorphed.state, definition)
+    : derived;
+  // A form's numbers are none of the character's, so no override of them saves.
+  const asForm = (card: ReactNode) =>
+    form ? <SaveOverride.Provider value={null}>{card}</SaveOverride.Provider> : card;
+
+  const saveProficient = form
+    ? new Set(Object.keys(form.saves))
+    : new Set<string>([
+        ...definition.proficiencies.savingThrows,
+        ...derivedValue(derived.featGrants).savingThrows.map(({ name }) => name),
+      ]);
+  const rollEffects = derivedValue(shown.rollEffects);
+  const rollOptions = derivedValue(shown.rollOptions);
 
   return (
     <div className="flex flex-col gap-3">
       <WildShapeForm characterId={character.id} derived={derived} />
       <PolymorphForm characterId={character.id} />
-      <AbilityScores character={character} derived={derived} />
+      {asForm(<AbilityScores character={character} derived={shown} form={form?.name} />)}
       <CombatStats characterId={character.id} definition={definition} derived={derived} />
       <Vitals character={character} derived={derived} />
       <Defenses character={character} derived={derived} />
       <Senses derived={derived} />
       <ItemGrants derived={derived} />
       <FeatGrants derived={derived} />
-      <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
-        <Card title="Saving Throws">
-          <ul className="flex flex-col gap-0.5">
-            {ABILITIES.map((ability) => (
-              <ProficiencyRow
-                key={ability}
-                level={saveProficient.has(ability) ? "proficient" : "none"}
-                name={ABILITY_LABEL[ability]}
-                label={ability.toUpperCase()}
-                modifier={derived.savingThrows[ability]}
-                overrideKey={`savingThrows.${ability}`}
-                title={`${ABILITY_LABEL[ability]} saving throw`}
-                rules={editionRules(definition, SAVE_RULES)}
-                effects={effectsOnRoll([...rollEffects, ...saveConditions], {
-                  roll: "save",
-                  ability,
-                })}
-                options={effectsOnRoll(rollOptions, { roll: "save", ability })}
+      {asForm(
+        <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+          <Card title="Saving Throws">
+            <ul className="flex flex-col gap-0.5">
+              {ABILITIES.map((ability) => (
+                <ProficiencyRow
+                  key={ability}
+                  level={saveProficient.has(ability) ? "proficient" : "none"}
+                  name={ABILITY_LABEL[ability]}
+                  label={ability.toUpperCase()}
+                  modifier={shown.savingThrows[ability]}
+                  overrideKey={`savingThrows.${ability}`}
+                  title={`${ABILITY_LABEL[ability]} saving throw`}
+                  rules={editionRules(definition, SAVE_RULES)}
+                  effects={effectsOnRoll([...rollEffects, ...saveConditions], {
+                    roll: "save",
+                    ability,
+                  })}
+                  options={effectsOnRoll(rollOptions, { roll: "save", ability })}
+                />
+              ))}
+              {shown.concentrationSave && (
+                <ProficiencyRow
+                  level={saveProficient.has("con") ? "proficient" : "none"}
+                  name="Concentration"
+                  modifier={shown.concentrationSave}
+                  overrideKey="concentrationSave"
+                  title="Concentration saving throw"
+                  rules={undefined}
+                  effects={effectsOnRoll([...rollEffects, ...saveConditions], {
+                    roll: "save",
+                    ability: "con",
+                  })}
+                  options={effectsOnRoll(rollOptions, { roll: "save", ability: "con" })}
+                />
+              )}
+            </ul>
+          </Card>
+          <Card
+            title="Skills"
+            action={
+              <AddHomebrewSkill
+                character={character}
+                buttonRef={addButton}
+                onAdded={(name) => setAnnouncement(`Added ${name}.`)}
               />
-            ))}
-            {derived.concentrationSave && (
-              <ProficiencyRow
-                level={saveProficient.has("con") ? "proficient" : "none"}
-                name="Concentration"
-                modifier={derived.concentrationSave}
-                overrideKey="concentrationSave"
-                title="Concentration saving throw"
-                rules={undefined}
-                effects={effectsOnRoll([...rollEffects, ...saveConditions], {
-                  roll: "save",
-                  ability: "con",
-                })}
-                options={effectsOnRoll(rollOptions, { roll: "save", ability: "con" })}
-              />
-            )}
-          </ul>
-        </Card>
-        <Card
-          title="Skills"
-          action={
-            <AddHomebrewSkill
+            }
+          >
+            <CatalogSkills
               character={character}
-              buttonRef={addButton}
-              onAdded={(name) => setAnnouncement(`Added ${name}.`)}
+              derived={shown}
+              form={form}
+              checkEffects={checkConditions}
+              onRemoved={(name) => {
+                setAnnouncement(`Removed ${name}.`);
+                addButton.current?.focus();
+              }}
             />
-          }
-        >
-          <CatalogSkills
-            character={character}
-            derived={derived}
-            checkEffects={checkConditions}
-            onRemoved={(name) => {
-              setAnnouncement(`Removed ${name}.`);
-              addButton.current?.focus();
-            }}
-          />
-          <p role="status" className="sr-only">
-            {announcement}
-          </p>
-          <PassiveScores character={character} derived={derived} />
-        </Card>
-      </div>
+            <p role="status" className="sr-only">
+              {announcement}
+            </p>
+            <PassiveScores character={character} derived={shown} />
+          </Card>
+        </div>,
+      )}
       <ProficiencyLegend />
       <Companions character={character} derived={derived} />
     </div>

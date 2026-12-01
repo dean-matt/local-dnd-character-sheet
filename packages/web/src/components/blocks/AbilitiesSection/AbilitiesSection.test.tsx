@@ -1,6 +1,7 @@
 import {
   type CharacterDerived,
   type CharacterRecord,
+  type CharacterStateRecord,
   deriveCharacter,
   entryKey,
   type ItemAbilityTrait,
@@ -9,7 +10,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { characterKey } from "../../../hooks/characterKeys.ts";
+import { characterKey, characterStateKey } from "../../../hooks/characterKeys.ts";
 import { useReplaceCharacterState } from "../../../hooks/useReplaceCharacterState.ts";
 import { characterRecord, stateRecord } from "../../../test/records.ts";
 import { renderWithClient } from "../../../test/renderWithClient.tsx";
@@ -1321,6 +1322,149 @@ describe("AbilitiesSection", () => {
     it("shows no roll button where no character's sheet is open", () => {
       renderSection();
       expect(screen.queryByRole("button", { name: /^Roll / })).toBeNull();
+    });
+  });
+
+  describe("while Polymorphed", () => {
+    // Every field the cards read is upstream's own, at the pinned tag.
+    const GIANT_APE = {
+      type: "monster",
+      name: "Giant Ape",
+      source: "MM",
+      edition: "classic",
+      json: {
+        name: "Giant Ape",
+        source: "MM",
+        str: 23,
+        dex: 14,
+        con: 18,
+        int: 7,
+        wis: 12,
+        cha: 7,
+        skill: { athletics: "+9", perception: "+4" },
+      },
+    };
+
+    /** Vex Polymorphed into a Giant Ape, with a Strength override and a Charisma save override stored. */
+    function renderPolymorphed() {
+      stubRules([]);
+      const base = globalThis.fetch;
+      const posts: Record<string, unknown>[] = [];
+      let state: CharacterStateRecord = {
+        ...stateRecord(),
+        state: { ...stateRecord().state, polymorph: { name: "Giant Ape", source: "MM" } },
+      };
+      const answers: Record<string, (init?: RequestInit) => Response> = {
+        "/api/characters/1/state": () => Response.json(state),
+        "/api/catalog/monster/Giant%20Ape/MM": () => Response.json(GIANT_APE),
+        "/api/characters/1/rolls": (init) => {
+          if (init?.method === "POST") posts.push(JSON.parse(String(init.body)));
+          return Response.json(
+            init?.method === "POST"
+              ? { id: 1, characterId: "1", rolledAt: "2026-01-01T00:00:00.000Z", total: 1 }
+              : [],
+            { status: init?.method === "POST" ? 201 : 200 },
+          );
+        },
+      };
+      vi.stubGlobal(
+        "fetch",
+        async (url: RequestInfo | URL, init?: RequestInit) =>
+          answers[String(url)]?.(init) ?? base(url, init),
+      );
+      const record = warlock();
+      const derived = derivedFor(record);
+      const client = new QueryClient();
+      render(
+        <QueryClientProvider client={client}>
+          <RollingFor value="1">
+            <OnRolled value={vi.fn()}>
+              <AbilitiesSection
+                character={record}
+                derived={{
+                  ...derived,
+                  abilityScores: {
+                    ...derived.abilityScores,
+                    str: { ...derived.abilityScores.str, manual: 15 },
+                  },
+                  savingThrows: {
+                    ...derived.savingThrows,
+                    cha: { ...derived.savingThrows.cha, manual: 9 },
+                  },
+                }}
+              />
+            </OnRolled>
+          </RollingFor>
+        </QueryClientProvider>,
+      );
+      const end = () => {
+        state = stateRecord();
+        client.setQueryData(characterStateKey("1"), state);
+      };
+      return { end, posts };
+    }
+
+    const row = (region: string, name: string) =>
+      spoken(card(region).getByText(name).closest("li") as HTMLElement);
+
+    it("shows the form's scores and modifiers in place of the character's and their overrides, and edits none", async () => {
+      renderPolymorphed();
+
+      expect(
+        await screen.findByText(
+          "As Giant Ape. The character's own scores return when the form ends.",
+        ),
+      ).toBeInTheDocument();
+      expect(screen.getByRole("textbox", { name: "Strength score" })).toHaveValue("23");
+      expect(screen.getByRole("textbox", { name: "Strength score" })).toHaveAttribute("readonly");
+      expect(spoken(tile("Ability Scores", "Strength"))).toContain("Strength modifier+6");
+      expect(screen.getByRole("textbox", { name: "Intelligence score" })).toHaveValue("7");
+      expect(screen.queryByRole("textbox", { name: /override/ })).not.toBeInTheDocument();
+    });
+
+    it("shows the form's listed skills, and its ability modifier for every other save and skill", async () => {
+      renderPolymorphed();
+      await screen.findByText(/^As Giant Ape/);
+
+      expect(row("Saving Throws", "Charisma")).toContain("Charisma-2");
+      expect(row("Saving Throws", "Constitution")).toContain("Constitution+4");
+      expect(row("Saving Throws", "Wisdom")).not.toContain("proficient");
+      expect(row("Skills", "Perception")).toBe("Perception, proficientWisdom+4NormalAdvDis");
+      expect(row("Skills", "Stealth")).toBe("StealthDexterity+2NormalAdvDis");
+      expect(row("Skills", "Deception")).toBe("DeceptionCharisma-2NormalAdvDis");
+      expect(screen.queryByRole("button", { name: /Stealth proficiency/ })).not.toBeInTheDocument();
+      expect(
+        spoken(card("Skills").getByText("Passive Perception").parentElement as HTMLElement),
+      ).toBe("Passive Perception14");
+    });
+
+    it("rolls the form's check, save and skill bonuses", async () => {
+      const { posts } = renderPolymorphed();
+      await screen.findByText(/^As Giant Ape/);
+
+      fireEvent.click(screen.getByRole("button", { name: "Roll Strength check" }));
+      fireEvent.click(screen.getByRole("button", { name: "Roll Constitution saving throw" }));
+      fireEvent.click(screen.getByRole("button", { name: "Roll Perception check" }));
+
+      await waitFor(() => expect(posts).toHaveLength(3));
+      expect(posts.map((post) => post.modifier)).toEqual([6, 4, 4]);
+    });
+
+    it("returns to the character's own scores, overrides, saves and skills once the form ends", async () => {
+      const { end } = renderPolymorphed();
+      await screen.findByText(/^As Giant Ape/);
+
+      act(end);
+
+      await waitFor(() =>
+        expect(screen.getByRole("textbox", { name: "Strength score" })).toHaveValue("15"),
+      );
+      expect(screen.queryByText(/^As Giant Ape/)).not.toBeInTheDocument();
+      expect(row("Saving Throws", "Charisma")).toContain(
+        "Charisma, proficient+9, overridden from +5",
+      );
+      expect(row("Skills", "Stealth")).toContain("Stealth, expertiseDexterity+7");
+      expect(screen.getByRole("button", { name: /Stealth proficiency/ })).toBeInTheDocument();
     });
   });
 });

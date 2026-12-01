@@ -67,9 +67,12 @@ const parseScore = (raw: string) => (/^\d+$/.test(raw.trim()) ? Number(raw.trim(
 export function AbilityScores({
   character,
   derived,
+  form,
 }: {
   character: CharacterRecord;
   derived: CharacterDerived;
+  /** The name of a form whose scores `derived` holds in place of the character's, which no edit reaches. */
+  form?: string | undefined;
 }) {
   const { definition } = character;
   const update = useUpdateCharacterDefinition(character.id);
@@ -77,12 +80,19 @@ export function AbilityScores({
   const checkExhaustion = useConditionEffects(character.id, definition, "check");
   return (
     <Card title="Ability Scores">
+      {form && (
+        <p className="mb-2 text-muted text-row">
+          As {form}. The character's own scores return when the form ends.
+        </p>
+      )}
       <dl className="grid grid-cols-3 gap-2 sm:grid-cols-6">
         {ABILITIES.map((ability) => {
           const { terms } = derived.abilityScores[ability];
           const score = derivedValue(derived.abilityScores[ability]);
           const raised = score - definition.abilityScores[ability];
-          const locked = lockReason(definition, derived.abilityScores[ability], ability);
+          const locked = form
+            ? `set by ${form}`
+            : lockReason(definition, derived.abilityScores[ability], ability);
           const increases = terms
             .slice(1)
             .map((term) => `${signed(term.value)} ${term.label.toLowerCase()}`);
@@ -155,7 +165,7 @@ export function AbilityScores({
                     className={`${SCORE_BOX} border-dashed bg-subtle text-muted`}
                   />
                   <span id={`${reasonId}-${ability}`} className="sr-only">
-                    {locked}; change it with Score override in the details
+                    {form ? locked : `${locked}; change it with Score override in the details`}
                   </span>
                   <span className="-translate-y-1/2 absolute top-1/2 left-full ml-0.5 font-normal text-muted">
                     <Popover

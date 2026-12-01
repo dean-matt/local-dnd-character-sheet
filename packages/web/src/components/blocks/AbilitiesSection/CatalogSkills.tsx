@@ -1,4 +1,4 @@
-import { HOMEBREW_SOURCE } from "@dnd/catalog";
+import { HOMEBREW_SOURCE, type MonsterStatistics } from "@dnd/catalog";
 import {
   type CharacterDerived,
   type CharacterRecord,
@@ -34,19 +34,22 @@ const wholeNumber = (raw: string) =>
  * from a granted proficiency is stored `onGrant`, and stops counting if the grant goes.
  * A homebrew skill is listed only while the character holds it, so stepping it to none keeps
  * it; its row removes it instead. A flat one also edits its number there. `onRemoved` runs once
- * a removed skill's row is gone, since until then its modal holds the page inert.
+ * a removed skill's row is gone, since until then its modal holds the page inert. While a `form`
+ * stands in for the character, a ring marks the skills its stat block lists and steps nothing.
  */
 export function CatalogSkills({
   character,
   derived,
   onRemoved,
   checkEffects = [],
+  form,
 }: {
   character: CharacterRecord;
   derived: CharacterDerived;
   onRemoved: (name: string) => void;
   /** Effects on every ability check, such as exhaustion's. */
   checkEffects?: readonly RollEffectEntry[];
+  form?: MonsterStatistics | undefined;
 }) {
   const write = useHeldSave(character.id, "Skill proficiency");
   // A flat number saves through its own field, which reports its own failure.
@@ -106,7 +109,13 @@ export function CatalogSkills({
         return (
           <ProficiencyRow
             key={key}
-            level={shown(key)}
+            level={
+              form
+                ? form.skills[skill.ref.name.toLowerCase()] === undefined
+                  ? "none"
+                  : "proficient"
+                : shown(key)
+            }
             name={skill.ref.name}
             ability={skill.ability ?? "flat"}
             modifier={skill.modifier}
@@ -130,7 +139,7 @@ export function CatalogSkills({
               skill: skill.ref.name,
               ability: skill.ability,
             })}
-            onCycleLevel={() => cycle(skill.ref)}
+            onCycleLevel={form ? undefined : () => cycle(skill.ref)}
             homebrew={homebrew}
             detailFooter={
               <div className="flex flex-1 items-center gap-3">
@@ -152,7 +161,7 @@ export function CatalogSkills({
                   />
                 )}
                 <div className="ms-auto flex items-center gap-4">
-                  {homebrew && skill.ability === null && (
+                  {!form && homebrew && skill.ability === null && (
                     <div className="flex items-center gap-2">
                       <span aria-hidden="true" className="text-muted text-row">
                         Flat bonus
