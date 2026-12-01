@@ -368,7 +368,10 @@ describe("Polymorph", () => {
   });
 
   it("ends a 2024 Polymorph when its temporary hit points run out, in one write", async () => {
-    const { writes } = renderVitals({ hitPoints: { current: 12, temporary: 4 }, polymorph: ape });
+    const { writes } = renderVitals({
+      hitPoints: { current: 12, temporary: 4 },
+      polymorph: { ...ape, grantedTemporary: true },
+    });
     await apply("6", "Damage");
 
     await waitFor(() =>

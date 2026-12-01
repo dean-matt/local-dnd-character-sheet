@@ -598,7 +598,7 @@ describe("Vitals", () => {
       await pickMonster("Giant Ape");
 
       await waitFor(() => expect(writes).toHaveLength(1));
-      expect(writes[0]?.polymorph).toEqual(giantApe);
+      expect(writes[0]?.polymorph).toEqual({ ...giantApe, grantedTemporary: true });
       await waitFor(() => expect(announced()).toHaveTextContent("Polymorphed into Giant Ape"));
       await waitFor(() => expect(status().getByRole("button", { name: "End form" })).toHaveFocus());
 
@@ -626,7 +626,11 @@ describe("Vitals", () => {
       await pickMonster("Giant Ape");
 
       await waitFor(() => expect(writes).toHaveLength(1));
-      expect(writes[0]?.polymorph).toEqual({ ...giantApe, spell: "True Polymorph" });
+      expect(writes[0]?.polymorph).toEqual({
+        ...giantApe,
+        spell: "True Polymorph",
+        grantedTemporary: true,
+      });
       expect(await status().findByText("(True Polymorph)")).toBeInTheDocument();
     });
 
@@ -667,7 +671,7 @@ describe("Vitals", () => {
       release();
 
       await waitFor(() => expect(writes).toHaveLength(1));
-      expect(writes[0]?.polymorph).toEqual(giantApe);
+      expect(writes[0]?.polymorph).toEqual({ ...giantApe, grantedTemporary: true });
       expect(status().getByText("Giant Ape")).toBeInTheDocument();
     });
 
@@ -698,7 +702,7 @@ describe("Vitals", () => {
 
     it("clears a 2024 form's temporary hit points in the write that ends it", async () => {
       const { writes } = renderWriting({
-        polymorph: giantApe,
+        polymorph: { ...giantApe, grantedTemporary: true },
         hitPoints: { current: 12, temporary: 40 },
       });
       fireEvent.click(await screen.findByRole("button", { name: "End form" }));

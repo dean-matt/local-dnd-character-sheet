@@ -369,6 +369,8 @@ describe("polymorph", () => {
     });
     const held = shaped({ spell: "True Polymorph", hitPoints: { current: 4, maximum: 157 } });
     expect(characterStateSchema.parse(structuredClone(held))).toEqual(held);
+    const granted = shaped({ spell: "True Polymorph", grantedTemporary: true });
+    expect(characterStateSchema.parse(structuredClone(granted))).toEqual(granted);
     expect(characterStateSchema.safeParse(shaped({ spell: "Shapechange" })).success).toBe(false);
     const dropped = shaped({ hitPoints: { current: 0, maximum: 157 } });
     expect(characterStateSchema.safeParse(dropped).success).toBe(false);

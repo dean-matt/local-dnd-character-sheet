@@ -184,7 +184,7 @@ export function StatusEffects({
             return false;
           }
         }}
-        onEnd={(text) => replace.write(polymorphEndedState(character, state), text)}
+        onEnd={(text) => replace.write(polymorphEndedState(state), text)}
       />
       {state.activeEffects.length > 0 && (
         <p className="mt-2 text-row">

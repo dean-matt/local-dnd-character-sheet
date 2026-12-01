@@ -86,12 +86,16 @@ const withForm = (state: CharacterState, key: (typeof FORMS)[number], form: Form
 export function polymorphedState(
   definition: Pick<CharacterDefinition, "edition">,
   state: CharacterState,
-  form: Omit<Form, "hitPoints">,
+  form: Omit<Form, "hitPoints" | "grantedTemporary">,
   hitPoints: number | null,
 ): CharacterState {
   if (hitPoints === null) return { ...state, polymorph: form };
   if (definition.edition === "one") {
-    return { ...state, polymorph: form, hitPoints: { ...state.hitPoints, temporary: hitPoints } };
+    return {
+      ...state,
+      polymorph: { ...form, grantedTemporary: true },
+      hitPoints: { ...state.hitPoints, temporary: hitPoints },
+    };
   }
   return {
     ...state,
@@ -100,15 +104,12 @@ export function polymorphedState(
 }
 
 /**
- * `state` with its Polymorph form ended. A 2024 form's temporary hit points vanish with it,
- * since taking the form replaced any held; a classic form's pool goes with the form.
+ * `state` with its Polymorph form ended. The temporary hit points a 2024 form granted vanish with
+ * it; a classic form's pool goes with the form.
  */
-export function polymorphEndedState(
-  definition: Pick<CharacterDefinition, "edition">,
-  state: CharacterState,
-): CharacterState {
+export function polymorphEndedState(state: CharacterState): CharacterState {
   const ended = { ...state, polymorph: null };
-  if (definition.edition !== "one" || !state.polymorph) return ended;
+  if (!state.polymorph?.grantedTemporary) return ended;
   return { ...ended, hitPoints: { ...state.hitPoints, temporary: 0 } };
 }
 
@@ -124,7 +125,7 @@ export function polymorphEndedState(
  * Polymorph ends once the temporary hit points it granted run out; True Polymorph lasts.
  */
 export function damagedState(
-  definition: Pick<CharacterDefinition, "edition" | "houseRules" | "addedDefenses">,
+  definition: Pick<CharacterDefinition, "houseRules" | "addedDefenses">,
   derived: Sheet & Pick<CharacterDerived, "defenses" | "startableFeatures">,
   state: CharacterState,
   amount: number,
@@ -138,19 +139,14 @@ export function damagedState(
 }
 
 function formsDamage(
-  definition: Pick<CharacterDefinition, "edition" | "houseRules">,
+  definition: Pick<CharacterDefinition, "houseRules">,
   derived: Sheet & Pick<CharacterDerived, "startableFeatures">,
   state: CharacterState,
   amount: number,
   critical: boolean,
 ): Changed {
   const counted = countedForm(state);
-  if (!counted)
-    return polymorphLapsed(
-      definition,
-      state,
-      ownDamage(definition, derived, state, amount, critical),
-    );
+  if (!counted) return polymorphLapsed(ownDamage(definition, derived, state, amount, critical));
   const { key, form } = counted;
   const struck = formDamage(
     { current: counted.hitPoints.current, temporary: state.hitPoints.temporary },
@@ -168,14 +164,9 @@ function formsDamage(
   return formsDamage(definition, derived, reverted, struck.excess, critical);
 }
 
-function polymorphLapsed(
-  definition: Pick<CharacterDefinition, "edition">,
-  before: CharacterState,
-  after: Changed,
-): Changed {
+function polymorphLapsed(after: Changed): Changed {
   const form = after.state.polymorph;
-  const ranOut = before.hitPoints.temporary > 0 && after.state.hitPoints.temporary === 0;
-  if (definition.edition !== "one" || !form || form.spell || !ranOut) return after;
+  if (!form?.grantedTemporary || form.spell || after.state.hitPoints.temporary > 0) return after;
   return { ...after, state: { ...after.state, polymorph: null } };
 }
 

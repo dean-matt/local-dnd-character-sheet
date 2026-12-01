@@ -220,10 +220,13 @@ const wildShapeSchema = contentRefSchema.extend({ hitPoints: formHitPointsSchema
  * The catalog monster another creature's spell turned the character into, and in the 2014 rules
  * its hit points. `spell` is set where True Polymorph, not Polymorph, cast it: a 2024 Polymorph
  * ends when the temporary hit points it granted run out, and True Polymorph does not.
+ * `grantedTemporary` is set where a 2024 form granted temporary hit points, which ending it
+ * clears; a monster that prints no plain number grants none.
  */
 const polymorphSchema = contentRefSchema.extend({
   spell: z.literal("True Polymorph").optional(),
   hitPoints: formHitPointsSchema,
+  grantedTemporary: z.literal(true).optional(),
 });
 
 /** The catalog's spelling in both rulesets. The list matches the name alone, so no source can smuggle in a second one. */
