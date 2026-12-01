@@ -5,7 +5,8 @@ import { useMonsterRow } from "./useMonsterRow.ts";
 /**
  * The form a spell such as Polymorph holds the character in, with its stat block's statistics,
  * beside the play state they were read with. Null in the character's own form, until the
- * monster row loads, and where the row prints a score that is not a plain number.
+ * monster row loads, and where the row prints a score, armor class, challenge rating,
+ * initiative or speed that is not plain.
  */
 export function usePolymorphForm(characterId: string) {
   const state = useCharacterState(characterId).data?.state;

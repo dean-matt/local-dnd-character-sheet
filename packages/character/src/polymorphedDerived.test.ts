@@ -7,6 +7,10 @@ const GIANT_APE = {
   scores: { str: 23, dex: 14, con: 18, int: 7, wis: 12, cha: 7 },
   saves: { con: 7 },
   skills: { athletics: 9, perception: 4 },
+  armorClass: 12,
+  proficiencyBonus: 3,
+  initiative: { bonus: 2 },
+  speed: { walk: 40, climb: 40 },
 };
 
 const ATHLETICS = { name: "Athletics", source: "XPHB" };
@@ -23,6 +27,11 @@ const derived = characterDerivedSchema.parse(
     abilityScores: { str: own, dex: own, con: own, int: own, wis: own, cha: own },
     savingThrows: { str: own, dex: own, con: own, int: own, wis: own, cha: own },
     concentrationSave: own,
+    armorClass: { computed: 16, manual: 18 },
+    proficiencyBonus: { computed: 2, manual: 4 },
+    initiative: { computed: 1, manual: 3 },
+    speed: { computed: { walk: 30 }, manual: { walk: 35 } },
+    carriedWeight: 120,
     skills: [
       ownSkill(ATHLETICS, "str"),
       ownSkill(PERCEPTION, "wis"),
@@ -36,7 +45,7 @@ const derived = characterDerivedSchema.parse(
   }),
 );
 
-const calm = { exhaustion: 0, temporaryModifiers: [] };
+const calm = { exhaustion: 0, temporaryModifiers: [], conditions: [] };
 const ruled = { edition: "classic" as const, houseRules: {} };
 
 describe("polymorphedDerived", () => {
@@ -79,7 +88,10 @@ describe("polymorphedDerived", () => {
         temporaryModifiers: [
           { name: "Curse", target: { kind: "check" }, amount: -1, endsOn: null },
           { name: "Blessing", target: { kind: "save", ability: "con" }, amount: 1, endsOn: null },
+          { name: "Shield of Faith", target: { kind: "armorClass" }, amount: 2, endsOn: null },
+          { name: "Longstrider", target: { kind: "speed" }, amount: 10, endsOn: null },
         ],
+        conditions: [],
       },
       { edition: "one", houseRules: {} },
     );
@@ -88,12 +100,54 @@ describe("polymorphedDerived", () => {
     expect(derivedValue(form.savingThrows.con)).toBe(4);
     expect(derivedValue(form.skills[0]?.modifier ?? own)).toBe(4);
     expect(derivedValue(form.skills[0]?.passive ?? own)).toBe(18);
+    expect(derivedValue(form.armorClass)).toBe(14);
+    expect(derivedValue(form.initiative)).toBe(-3);
+    expect(derivedValue(form.speed)).toEqual({ walk: 50, climb: 50 });
+  });
+
+  it("reads the form's armor class, proficiency bonus, initiative and speed, past any override", () => {
+    const form = polymorphedDerived(derived, GIANT_APE, calm, ruled);
+
+    expect(form.armorClass).toEqual({
+      computed: 12,
+      manual: null,
+      terms: [{ label: "Giant Ape's stat block", value: 12 }],
+    });
+    expect(derivedValue(form.proficiencyBonus)).toBe(3);
+    expect(derivedValue(form.initiative)).toBe(2);
+    expect(form.speed.manual).toBeNull();
+    expect(derivedValue(form.speed)).toEqual({ walk: 40, climb: 40 });
+    expect(form.carriedWeight).toBe(0);
+  });
+
+  it("zeroes the form's speed while Restrained", () => {
+    const form = polymorphedDerived(
+      derived,
+      GIANT_APE,
+      { ...calm, conditions: [{ name: "Restrained", source: "PHB" }] },
+      ruled,
+    );
+
+    expect(derivedValue(form.speed)).toEqual({ walk: 0, climb: 0 });
+  });
+
+  it("rolls initiative with the Advantage the form's stat block gives", () => {
+    const form = polymorphedDerived(
+      derived,
+      { ...GIANT_APE, initiative: { bonus: 2, mode: "advantage" } },
+      calm,
+      ruled,
+    );
+
+    expect(derivedValue(form.rollEffects)).toEqual([
+      { source: "Giant Ape", mode: "advantage", roll: "initiative" },
+    ]);
   });
 
   it("leaves the rest of the character's numbers alone", () => {
     const form = polymorphedDerived(derived, GIANT_APE, calm, ruled);
 
-    expect(form.armorClass).toBe(derived.armorClass);
+    expect(form.hitPointMaximum).toBe(derived.hitPointMaximum);
     expect(form.skills.map((skill) => skill.ref)).toEqual(derived.skills.map((skill) => skill.ref));
   });
 });

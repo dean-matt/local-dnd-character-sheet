@@ -1342,10 +1342,13 @@ describe("AbilitiesSection", () => {
         wis: 12,
         cha: 7,
         skill: { athletics: "+9", perception: "+4" },
+        ac: [12],
+        cr: "7",
+        speed: { walk: 40, climb: 40 },
       },
     };
 
-    /** Vex Polymorphed into a Giant Ape, with a Strength override and a Charisma save override stored. */
+    /** Vex Polymorphed into a Giant Ape, with Strength, Charisma save and armor class overrides stored. */
     function renderPolymorphed() {
       stubRules([]);
       const base = globalThis.fetch;
@@ -1391,6 +1394,7 @@ describe("AbilitiesSection", () => {
                     ...derived.savingThrows,
                     cha: { ...derived.savingThrows.cha, manual: 9 },
                   },
+                  armorClass: { ...derived.armorClass, manual: 18 },
                 }}
               />
             </OnRolled>
@@ -1450,6 +1454,23 @@ describe("AbilitiesSection", () => {
       expect(posts.map((post) => post.modifier)).toEqual([6, 4, 4]);
     });
 
+    const combat = (name: string) => spoken(tile("Combat", name));
+
+    it("shows the form's armor class, proficiency bonus, initiative and speed, and edits none", async () => {
+      renderPolymorphed();
+      await screen.findByText(/^As Giant Ape/);
+
+      expect(combat("Armor Class")).toBe("Armor Class12");
+      expect(combat("Proficiency Bonus")).toBe("Proficiency Bonus+3");
+      expect(combat("Initiative")).toBe("Initiative+2");
+      expect(combat("Speed")).toContain("40");
+      expect(combat("Speed")).toContain("climb 40 ft.");
+      expect(combat("Speed")).not.toContain("fly");
+
+      fireEvent.focus(screen.getByRole("button", { name: /^Speed 40/ }));
+      expect(screen.queryByRole("textbox", { name: /speed override/ })).not.toBeInTheDocument();
+    });
+
     it("returns to the character's own scores, overrides, saves and skills once the form ends", async () => {
       const { end } = renderPolymorphed();
       await screen.findByText(/^As Giant Ape/);
@@ -1465,6 +1486,11 @@ describe("AbilitiesSection", () => {
       );
       expect(row("Skills", "Stealth")).toContain("Stealth, expertiseDexterity+7");
       expect(screen.getByRole("button", { name: /Stealth proficiency/ })).toBeInTheDocument();
+      expect(combat("Armor Class")).toBe("Armor Class18, overridden from 13");
+      expect(combat("Proficiency Bonus")).toBe("Proficiency Bonus+2");
+      expect(combat("Initiative")).toBe("Initiative+3");
+      expect(combat("Speed")).toContain("fly 40 ft.");
+      expect(combat("Speed")).not.toContain("climb");
     });
   });
 });

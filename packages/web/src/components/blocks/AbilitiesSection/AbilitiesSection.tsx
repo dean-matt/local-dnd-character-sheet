@@ -5,8 +5,9 @@
  * grant beside them, and `Vitals` reads what play has spent from state. A number opens its
  * terms and override in a popover; an ability, a save or a skill opens its terms and the
  * catalog's rules text in a modal. While Wild Shaped or Polymorphed, the form's stat block
- * leads, and a Polymorph form's scores, saves and skills replace the character's, whose
- * overrides wait unedited. A companion a feature grants follows the character's own numbers.
+ * leads, and a Polymorph form's scores, saves, skills, armor class, proficiency bonus,
+ * initiative and speed replace the character's, whose overrides wait unedited. A companion a
+ * feature grants follows the character's own numbers.
  */
 import {
   ABILITIES,
@@ -78,7 +79,7 @@ export function AbilitiesSection({
       <WildShapeForm characterId={character.id} derived={derived} />
       <PolymorphForm characterId={character.id} />
       {asForm(<AbilityScores character={character} derived={shown} form={form?.name} />)}
-      <CombatStats characterId={character.id} definition={definition} derived={derived} />
+      {asForm(<CombatStats characterId={character.id} definition={definition} derived={shown} />)}
       <Vitals character={character} derived={derived} />
       <Defenses character={character} derived={derived} />
       <Senses derived={derived} />
