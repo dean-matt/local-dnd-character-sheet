@@ -6,7 +6,8 @@
  * terms and override in a popover; an ability, a save or a skill opens its terms and the
  * catalog's rules text in a modal. While Wild Shaped or Polymorphed, the form's stat block
  * leads, and a Polymorph form's scores, saves, skills, armor class, proficiency bonus,
- * initiative and speed replace the character's, whose overrides wait unedited. A companion a feature grants follows the character's own numbers.
+ * initiative and speed replace the character's, whose overrides wait unedited. A companion a
+ * feature grants follows the character's own numbers.
  */
 import {
   ABILITIES,

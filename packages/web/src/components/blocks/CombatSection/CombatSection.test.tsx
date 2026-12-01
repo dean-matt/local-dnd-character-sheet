@@ -1,8 +1,9 @@
 import type { CharacterStateRecord } from "@dnd/character";
-import { type Query, QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { characterKey, characterStateKey } from "../../../hooks/characterKeys.ts";
+import { monsterRowQuery } from "../../../hooks/useMonsterRow.ts";
 import { characterRecord, derivedRecord, stateRecord } from "../../../test/records.ts";
 import { renderWithClient } from "../../../test/renderWithClient.tsx";
 import { AbilitiesSection } from "../AbilitiesSection/AbilitiesSection.tsx";
@@ -53,7 +54,7 @@ describe("CombatSection", () => {
       type: "monster",
       name: "Giant Ape",
       source: "XMM",
-      edition: "one",
+      edition: "one" as const,
       json: {
         str: 23,
         dex: 14,
@@ -76,7 +77,8 @@ describe("CombatSection", () => {
       if (init?.method === "PUT") {
         const sent = JSON.parse(String(init.body));
         notations.push(sent.roll.notation);
-        return Response.json({ character, state: { ...state, state: sent.state } });
+        state = { ...state, state: sent.state };
+        return Response.json({ character, state });
       }
       if (String(url) === "/api/catalog/monster/Giant%20Ape/XMM") return Response.json(giantApe);
       if (String(url) === "/api/characters/1/state") return Response.json(state);
@@ -84,8 +86,12 @@ describe("CombatSection", () => {
     });
     const character = characterRecord("1", "Vex");
     const derived = derivedRecord(character.definition);
-    const client = new QueryClient();
+    // Seeded and never stale, so the first render already holds the form and no refetch lands
+    // over the writes below.
+    const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
     client.setQueryData(characterKey("1"), character);
+    client.setQueryData(characterStateKey("1"), state);
+    client.setQueryData(monsterRowQuery(state.state.polymorph).queryKey, giantApe);
     render(
       <QueryClientProvider client={client}>
         <CombatSection
@@ -95,20 +101,26 @@ describe("CombatSection", () => {
       </QueryClientProvider>,
     );
     const roll = async (count: number) => {
-      fireEvent.click(await screen.findByRole("button", { name: /^(Roll|Reroll) initiative$/ }));
+      fireEvent.click(screen.getByRole("button", { name: /^(Roll|Reroll) initiative$/ }));
       await waitFor(() => expect(notations).toHaveLength(count));
     };
 
-    const formRead = (query: Query) =>
-      (query.state.data as { name?: string } | undefined)?.name === "Giant Ape";
-    await waitFor(() =>
-      expect(client.getQueryCache().findAll({ predicate: formRead })).toHaveLength(1),
-    );
     await roll(1);
+    // The write invalidates the state, and a refetch landing after the edit below would bring
+    // the form back.
+    await waitFor(() =>
+      expect(client.isMutating() + client.isFetching({ queryKey: characterStateKey("1") })).toBe(0),
+    );
+    expect(screen.getByRole("button", { name: "Reroll initiative" })).toBeInTheDocument();
     act(() => {
       state = stateRecord();
       client.setQueryData(characterStateKey("1"), state);
     });
+    // The state that drops the form also drops the encounter, so the button's name changes in
+    // the same render the form leaves.
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Roll initiative" })).toBeInTheDocument(),
+    );
     await roll(2);
 
     expect(notations).toEqual(["1d20+5", "1d20+7"]);
