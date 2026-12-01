@@ -35,11 +35,11 @@ function describeSpend({ die, face, modifier, regained, amount }: AppliedSpend<D
  * Constitution modifier and hands `onChange` the spends with it added, writing nothing.
  * `state` is the state after `spends`, so the pools and the faces show them.
  * `spends` holds only those `spentState` applied. Undo hands back the spends without the
- * latest. A pool with none left, a dead character, or hit points at their maximum makes the
- * roll buttons unavailable, and `busy` makes every control unavailable. Each pool draws a
- * die face per die: a die spent in this dialog shows what it regained, a remaining die is
- * blank. The hit points a pool regained show under its row, and each spend and
- * undo is announced in full.
+ * latest. A pool with none left, a dead character, a Wild Shape form with counted hit points,
+ * or hit points at their maximum makes the roll buttons unavailable, and `busy` makes every
+ * control unavailable. Each pool draws a die face per die: a die spent in this dialog shows
+ * what it regained, a remaining die is blank. The hit points a pool regained show under its
+ * row, and each spend and undo is announced in full.
  */
 export function SpendHitDice({
   character,
@@ -61,9 +61,10 @@ export function SpendHitDice({
   const maximum = derivedValue(derived.hitPointMaximum);
   const current = state.hitPoints.current ?? maximum;
   const dead = deathSaveStatus(derived, state) === "dead";
+  const shaped = Boolean(state.wildShape?.hitPoints);
   const none = pools.every((pool) => pool.remaining < 1);
   const full = atHitPointMaximum(derived, state);
-  const unavailable = dead || none || full;
+  const unavailable = dead || shaped || none || full;
   const latest = spends.at(-1);
 
   function announce(text: string) {
@@ -170,9 +171,11 @@ export function SpendHitDice({
         <p className="text-muted text-row">
           {dead
             ? `${character.name} is dead.`
-            : none
-              ? "No hit dice remain."
-              : "Hit points are full."}
+            : shaped
+              ? "Hit dice wait until the Wild Shape ends."
+              : none
+                ? "No hit dice remain."
+                : "Hit points are full."}
         </p>
       )}
       <button

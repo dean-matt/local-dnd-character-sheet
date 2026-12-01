@@ -342,6 +342,16 @@ describe("wild shape", () => {
     const { wildShape: _, ...stored } = state;
     expect(characterStateSchema.parse(structuredClone(stored)).wildShape).toBeNull();
   });
+
+  it("stores the form's hit points, refusing 0 and a current over the maximum", () => {
+    const shaped = (current: number) => ({
+      ...state,
+      wildShape: { name: "Wolf", source: "MM", hitPoints: { current, maximum: 11 } },
+    });
+    expect(characterStateSchema.parse(structuredClone(shaped(4)))).toEqual(shaped(4));
+    expect(characterStateSchema.safeParse(shaped(0)).success).toBe(false);
+    expect(characterStateSchema.safeParse(shaped(12)).success).toBe(false);
+  });
 });
 
 describe("polymorph", () => {

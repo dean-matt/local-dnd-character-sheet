@@ -316,6 +316,17 @@ describe("describeStateChange", () => {
     expect(stateChangePhrases(shaped, state)).toEqual(["Wild Shape cleared"]);
   });
 
+  it("records a Wild Shape form's hit points apart from the form", () => {
+    const wolf = (current: number) => ({
+      name: "Wolf",
+      source: "MM",
+      hitPoints: { current, maximum: 11 },
+    });
+    expect(
+      stateChangePhrases({ ...state, wildShape: wolf(11) }, { ...state, wildShape: wolf(4) }),
+    ).toEqual(["Wild Shape hit points 11 to 4"]);
+  });
+
   it("records a polymorph form taken and ended", () => {
     const shaped: CharacterState = { ...state, polymorph: { name: "Giant Ape", source: "MM" } };
     expect(stateChangePhrases(state, shaped)).toEqual(["Polymorph set to Giant Ape"]);

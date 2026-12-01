@@ -44,8 +44,8 @@ function defended(type: string, entered: number, { amount, applied }: Damaged) {
 }
 
 /** What a notice depends on: it shows only while these stand, so an undo or a rest drops it. */
-function standing({ hitPoints }: CharacterState, status?: string) {
-  return `${hitPoints.current} ${hitPoints.temporary} ${status}`;
+function standing({ hitPoints, wildShape }: CharacterState, status?: string) {
+  return `${hitPoints.current} ${hitPoints.temporary} ${wildShape?.hitPoints?.current} ${status}`;
 }
 
 /** What a concentration prompt depends on: the hit points it followed and the spell held. */
@@ -102,8 +102,16 @@ export function HitPointChange({
     return true;
   }
 
+  /** The hit points damage or healing left, the form's where it still stands. */
+  function hitPointWords(after: CharacterState) {
+    const form = after.wildShape;
+    if (form?.hitPoints) return `${form.name}: ${form.hitPoints.current} hit points.`;
+    const dropped = state.wildShape?.hitPoints && !form && `Reverted from ${state.wildShape.name}.`;
+    return [dropped, `${after.hitPoints.current ?? maximum} hit points.`].filter(Boolean).join(" ");
+  }
+
   function writeHitPoints({ state: after }: Changed) {
-    return write(after, `${after.hitPoints.current ?? maximum} hit points.`);
+    return write(after, hitPointWords(after));
   }
 
   /**
@@ -115,7 +123,7 @@ export function HitPointChange({
     const check = after.concentration && concentrationCheck(character.definition, derived, amount);
     const text = [
       defense,
-      `${after.hitPoints.current ?? maximum} hit points.`,
+      hitPointWords(after),
       check && `DC ${check.dc} Constitution save to keep concentration.`,
       state.concentration && !after.concentration && "Concentration ended.",
       isRaging(state) && !isRaging(after) && "Rage ended.",

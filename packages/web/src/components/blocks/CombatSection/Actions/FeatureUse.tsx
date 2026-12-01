@@ -61,9 +61,18 @@ const beastShapes = (derived: CharacterDerived, feature: { name: string; source:
 
 const becoming = (beast?: BeastShape) => beast && `become ${beast.name}`;
 
-/** `state` as the beast picked, where one was. */
+/** `state` as the beast picked, where one was, at its full hit points. */
 const shapedAs = (state: CharacterState, beast?: BeastShape): CharacterState =>
-  beast ? { ...state, wildShape: { name: beast.name, source: beast.source } } : state;
+  beast
+    ? {
+        ...state,
+        wildShape: {
+          name: beast.name,
+          source: beast.source,
+          hitPoints: { current: beast.hp, maximum: beast.hp },
+        },
+      }
+    : state;
 
 /**
  * A held feature's resource and its Use control; a feature whose effect waits on an event, such

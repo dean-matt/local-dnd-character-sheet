@@ -203,6 +203,18 @@ const deathSavesSchema = z.strictObject({
   failures: z.int().min(0).max(3).default(0),
 });
 
+/**
+ * The beast a 2014 Wild Shape turned the character into, and its hit points, a pool apart from
+ * the character's own; `current` never stores 0, since a form at 0 reverts. Where hit points are
+ * absent the form's are not counted, and damage falls on the character.
+ */
+const wildShapeSchema = contentRefSchema.extend({
+  hitPoints: z
+    .strictObject({ current: z.int().min(1), maximum: z.int().min(1) })
+    .refine((pool) => pool.current <= pool.maximum, { error: "current exceeds maximum" })
+    .optional(),
+});
+
 /** The catalog's spelling in both rulesets. The list matches the name alone, so no source can smuggle in a second one. */
 const EXHAUSTION = "Exhaustion";
 
@@ -302,8 +314,8 @@ export const characterStateSchema = z.strictObject({
     .union([z.literal(6), z.literal(8), z.literal(10), z.literal(12)])
     .nullable()
     .default(null),
-  /** The beast a 2014 Wild Shape turned the character into, until they revert; null in their own form. */
-  wildShape: contentRefSchema.nullable().default(null),
+  /** Until the character reverts; null in their own form. */
+  wildShape: wildShapeSchema.nullable().default(null),
   /** The catalog monster another creature's spell, such as Polymorph, turned the character into, until it ends; null in their own form. */
   polymorph: contentRefSchema.nullable().default(null),
 });

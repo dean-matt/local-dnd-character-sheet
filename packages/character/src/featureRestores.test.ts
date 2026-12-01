@@ -245,6 +245,13 @@ describe("restoredState", () => {
     });
   });
 
+  it("heals a Wild Shape form with counted hit points, leaving the character's own", () => {
+    const wolf = { name: "Wolf", source: "MM", hitPoints: { current: 3, maximum: 11 } };
+    const { state } = restoredState(derived, { ...at(10, 0), wildShape: wolf }, heal, 5);
+    expect(state.wildShape?.hitPoints).toEqual({ current: 8, maximum: 11 });
+    expect(state.hitPoints).toEqual({ current: 10, temporary: 0 });
+  });
+
   it("keeps the higher of the old and new temporary hit points", () => {
     expect(restoredState(derived, at(10, 3), temp, 7).state).toEqual(at(10, 7));
     expect(restoredState(derived, at(10, 9), temp, 7).state).toEqual(at(10, 9));
