@@ -4,7 +4,8 @@
  * skills they are proficient in, and the skills they hold — the derived block what feats
  * grant beside them, and `Vitals` reads what play has spent from state. A number opens its
  * terms and override in a popover; an ability, a save or a skill opens its terms and the
- * catalog's rules text in a modal. While Wild Shaped or Polymorphed, the form's stat block leads.
+ * catalog's rules text in a modal. While Wild Shaped or Polymorphed, the form's stat block
+ * leads; a companion a feature grants follows the character's own numbers.
  */
 import {
   ABILITIES,
@@ -23,6 +24,7 @@ import { AddHomebrewSkill } from "./AddHomebrewSkill.tsx";
 import { editionRules, SAVE_RULES } from "./abilityRules.ts";
 import { CatalogSkills } from "./CatalogSkills.tsx";
 import { CombatStats } from "./CombatStats.tsx";
+import { Companions } from "./Companions/Companions.tsx";
 import { Defenses } from "./Defenses/Defenses.tsx";
 import { FeatGrants } from "./FeatGrants.tsx";
 import { ItemGrants } from "./ItemGrants.tsx";
@@ -130,6 +132,7 @@ export function AbilitiesSection({
         </Card>
       </div>
       <ProficiencyLegend />
+      <Companions character={character} derived={derived} />
     </div>
   );
 }

@@ -4033,6 +4033,31 @@ describe("deriveCharacter", () => {
     });
   });
 
+  describe("companions", () => {
+    it("gives the Wildfire Spirit the druid's spell attack bonus and hit points from druid level", () => {
+      const DRUID = { name: "Druid", source: "PHB" };
+      const block = deriveCharacter(
+        {
+          ...equipped,
+          edition: "classic",
+          levels: [
+            { class: DRUID, subclass: { name: "Circle of Wildfire", source: "TCE" } },
+            { class: DRUID },
+          ],
+        },
+        {
+          ...catalog,
+          hitDice: new Map([[entryKey(DRUID), 8 as const]]),
+          spellcastingAbilities: new Map([[entryKey(DRUID), "wis" as const]]),
+        },
+      );
+      const [spirit] = block.companions;
+      expect(spirit?.attackBonus).toEqual(block.spellcasting[0]?.attackBonus);
+      expect(spirit?.attackBonus?.computed).toBeGreaterThan(0);
+      expect(spirit?.creatures[0]?.hitPoints.computed).toBe(15);
+    });
+  });
+
   describe("spell slots", () => {
     const WIZARD = { name: "Wizard", source: "PHB" };
     const SORCERER = { name: "Sorcerer", source: "PHB" };

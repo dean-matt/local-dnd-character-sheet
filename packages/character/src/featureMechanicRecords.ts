@@ -1342,7 +1342,6 @@ const SAVE_DCS: FeatureMechanics[] = [
       ["Druid", "PHB", "Land", "PHB", "Nature's Sanctuary", "PHB", 14],
       ["Druid", "PHB", "Spores", "TCE", "Halo of Spores", "TCE", 2],
       ["Druid", "PHB", "Spores", "TCE", "Spreading Spores", "TCE", 10],
-      ["Druid", "PHB", "Wildfire", "TCE", "Summon Wildfire Spirit", "TCE", 2],
     ] as const
   ).map(([className, classSource, shortName, subclassSource, name, source, level]) =>
     subclassFeature([className, classSource], [shortName, subclassSource], [name, source], level, [
@@ -4198,7 +4197,6 @@ const TASHAS_CAULDRON: FeatureMechanics[] = [
       [paladin, ["Watchers", "TCE"], "Channel Divinity", 3],
       [paladin, ["Watchers", "TCE"], "Tenets of the Watchers", 3],
       [paladin, ["Watchers", "TCE"], "Vigilant Rebuke", 15],
-      [ranger, ["Beast Master", "PHB"], "Primal Companion", 3],
       [ranger, ["Fey Wanderer", "TCE"], "Fey Wanderer", 3],
       [ranger, ["Swarmkeeper", "TCE"], "Swarmkeeper", 3],
       [rogue, ["Phantom", "TCE"], "Phantom", 3],
@@ -4235,6 +4233,41 @@ const TASHAS_CAULDRON: FeatureMechanics[] = [
     ] as const
   ).map(([owner, subclass, name, level]) => tceFeature(owner, [...subclass], name, level)),
   // Subclass features that carry mechanics
+  tceFeature(artificer, ["Battle Smith", "TCE"], "Steel Defender", 3, [
+    {
+      kind: "companion",
+      creatures: [
+        {
+          ref: { name: "Steel Defender", source: "TCE" },
+          base: 2,
+          perLevel: 5,
+          ability: "int",
+          die: 8,
+          armorClass: { level: 15, bonus: 2 },
+        },
+      ],
+    },
+  ]),
+  tceFeature(druid, ["Wildfire", "TCE"], "Summon Wildfire Spirit", 2, [
+    { kind: "dc", spell: "Druid" },
+    {
+      kind: "companion",
+      creatures: [{ ref: { name: "Wildfire Spirit", source: "TCE" }, base: 5, perLevel: 5 }],
+    },
+  ]),
+  {
+    ...tceFeature(ranger, ["Beast Master", "PHB"], "Primal Companion", 3, [
+      {
+        kind: "companion",
+        creatures: [
+          { ref: { name: "Beast of the Land", source: "TCE" }, base: 5, perLevel: 5, die: 8 },
+          { ref: { name: "Beast of the Sea", source: "TCE" }, base: 5, perLevel: 5, die: 8 },
+          { ref: { name: "Beast of the Sky", source: "TCE" }, base: 4, perLevel: 4, die: 6 },
+        ],
+      },
+    ]),
+    houseRule: "optionalClassFeatures" as const,
+  },
   tceFeature(bard, ["Creation", "TCE"], "Performance of Creation", 3, [LONG_REST_USE]),
   tceFeature(bard, ["Eloquence", "TCE"], "Universal Speech", 6, [LONG_REST_USE]),
   tceFeature(cleric, ["Peace", "TCE"], "Implement of Peace", 1, [
@@ -6771,7 +6804,6 @@ const RECORDS: FeatureMechanics[] = [
       [barbarian, "Tundra", ["Storm Herald", "XGE"], "XGE", 3],
       [bard, "Mote of Potential", ["Creation", "TCE"], "TCE", 3],
       [artificer, "Eldritch Cannon", ["Artillerist", "TCE"], "TCE", 3],
-      [artificer, "Steel Defender", ["Battle Smith", "TCE"], "TCE", 3],
       [warlock, "Sanctuary Vessel", ["Genie", "TCE"], "TCE", 10],
     ] as const
   ).map(([[className, classSource], name, [shortName, subclassSource], source, level]) =>
