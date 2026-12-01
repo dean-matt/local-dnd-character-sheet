@@ -563,5 +563,42 @@ describe("FeatureUses", () => {
       expect(writes[0]?.pactSlots?.expended).toBe(0);
       expect(writes[0]?.featureUses).toEqual([{ key: BARGAIN, expended: 1 }]);
     });
+
+    it("shows the save DC its recorded mechanic sets", async () => {
+      renderFeatures(
+        {},
+        {
+          ...derived,
+          featureDcs: [
+            {
+              feature: { name: "Lucky Streak", source: "HB" },
+              label: "Lucky Streak",
+              saveDc: { computed: 14, manual: null, terms: [] },
+            },
+          ],
+        },
+        HOMEBREW,
+      );
+
+      await waitFor(() => expect(row("Lucky Streak")).toHaveTextContent("DC14"));
+      expect(row("Patron's Bargain")).not.toHaveTextContent("DC");
+    });
+
+    it("starts the effect its recorded mechanic runs", async () => {
+      const { writes } = renderFeatures(
+        {},
+        {
+          ...derived,
+          startableFeatures: [{ name: "Lucky Streak", source: "HB", endsOn: [], blockedBy: null }],
+        },
+        HOMEBREW,
+      );
+
+      fireEvent.click(await screen.findByRole("button", { name: "Start Lucky Streak" }));
+
+      await waitFor(() => expect(writes).toHaveLength(1));
+      expect(writes[0]?.activeEffects).toEqual([{ name: "Lucky Streak" }]);
+      expect(writes[0]?.featureUses).toEqual([{ key: STREAK, expended: 1 }]);
+    });
   });
 });

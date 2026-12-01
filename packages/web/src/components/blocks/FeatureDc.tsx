@@ -15,7 +15,7 @@ export function FeatureDc({
   character: CharacterRecord;
   derived: CharacterDerived | undefined;
   name: string;
-  source: string | undefined;
+  source: string;
 }) {
   const dc = derived?.featureDcs.find(
     ({ feature }) => feature.name === name && feature.source === source,
