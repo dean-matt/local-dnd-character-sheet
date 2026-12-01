@@ -520,6 +520,8 @@ const STATE_CHANGES: {
     ),
   wildShape: (before, after) =>
     one("wildShape", "Wild Shape", before.wildShape, after.wildShape, (form) => form?.name),
+  polymorph: (before, after) =>
+    one("polymorph", "Polymorph", before.polymorph, after.polymorph, (form) => form?.name),
 };
 
 const stateChanges = (before: CharacterState, after: CharacterState) =>

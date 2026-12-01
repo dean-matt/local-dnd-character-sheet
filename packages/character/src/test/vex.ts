@@ -210,6 +210,7 @@ export const state: CharacterState = {
   inspiration: false,
   bardicInspiration: null,
   wildShape: null,
+  polymorph: null,
 };
 
 export const withSkills = (skills: unknown) => ({

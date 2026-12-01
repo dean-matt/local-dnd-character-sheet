@@ -316,6 +316,12 @@ describe("describeStateChange", () => {
     expect(stateChangePhrases(shaped, state)).toEqual(["Wild Shape cleared"]);
   });
 
+  it("records a polymorph form taken and ended", () => {
+    const shaped: CharacterState = { ...state, polymorph: { name: "Giant Ape", source: "MM" } };
+    expect(stateChangePhrases(state, shaped)).toEqual(["Polymorph set to Giant Ape"]);
+    expect(stateChangePhrases(shaped, state)).toEqual(["Polymorph cleared"]);
+  });
+
   it("records a custom condition added and removed", () => {
     const marked: CharacterState = { ...state, customConditions: ["Marked"] };
     expect(describeStateChange(state, marked)).not.toBeNull();
