@@ -85,6 +85,46 @@ describe("regains", () => {
   });
 });
 
+describe("a homebrew feat or optional feature's regain", () => {
+  const FONT = { name: "Wellspring", source: "HB" };
+  const BARGAIN = { name: "Patron's Bargain", source: "HB" };
+  const held = regains({
+    ...levelsOf(SORCERER, 3),
+    feats: [{ ref: { homebrewId: "font" } }],
+    optionalFeatures: [
+      {
+        ref: { homebrewId: "bargain" },
+        featureType: "EI",
+        grantedBy: { kind: "class", ref: WARLOCK },
+      },
+    ],
+    homebrewFeatures: new Map([
+      [
+        "font",
+        {
+          ref: FONT,
+          mechanics: [{ kind: "regain", target: "pool", pool: "sorcery_points", count: 2 }],
+        },
+      ],
+      ["bargain", { ref: BARGAIN, mechanics: [{ kind: "regain", target: "pactSlots" }] }],
+    ]),
+  });
+
+  it("restores the class pool or pact slots it names, as a catalog feature's does", () => {
+    expect(held).toEqual([
+      { feature: FONT, target: "pool", pool: "sorcery_points", count: 2 },
+      { feature: BARGAIN, target: "pactSlots" },
+    ]);
+    const spent = state({
+      classResources: [{ class: SORCERER, key: "sorcery_points", maximum: 20, expended: 5 }],
+      pactSlots: { level: 5, total: 4, expended: 3 },
+    });
+    const [font, bargain] = held as [Regain, Regain];
+    expect(regainedState(sheet, spent, font)?.classResources[0]?.expended).toBe(3);
+    expect(regainedState(sheet, spent, bargain)?.pactSlots?.expended).toBe(0);
+  });
+});
+
 describe("regainedState", () => {
   it("lowers a pool's spent points by the count, never below none", () => {
     const pool = (expended: number) =>
