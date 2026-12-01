@@ -1,0 +1,78 @@
+import type { SearchHit } from "@dnd/catalog";
+import {
+  type CharacterRecord,
+  type CharacterState,
+  type ContentRef,
+  catalogRef,
+} from "@dnd/character";
+import { useEffect, useRef, useState } from "react";
+import { CatalogPicker } from "../../../CatalogPicker/CatalogPicker.tsx";
+
+const BUTTON =
+  "h-8 rounded-control border border-border bg-surface px-3 font-semibold text-row hover:bg-subtle aria-disabled:cursor-not-allowed aria-disabled:opacity-50";
+
+const homebrewRefused = (hit: SearchHit) =>
+  "source" in hit ? undefined : "A homebrew monster cannot be taken as a form";
+
+/**
+ * The catalog monster another's spell, such as Polymorph, turned the character into, with a
+ * control that ends it, or a picker over the edition's catalog monsters that sets one. `onSet`
+ * and `onEnd` each make one write, announced with the text given, and resolve whether it landed.
+ */
+export function PolymorphField({
+  edition,
+  held,
+  busy,
+  onSet,
+  onEnd,
+}: {
+  edition: CharacterRecord["edition"];
+  held: CharacterState["polymorph"];
+  busy: boolean;
+  onSet: (form: ContentRef, announced: string) => Promise<boolean>;
+  onEnd: (announced: string) => Promise<boolean>;
+}) {
+  // Where focus goes, once, after a set or an end, so an undo that changes `held` leaves it be.
+  const [focusNext, setFocusNext] = useState<"end" | "picker">();
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (focusNext === undefined || (focusNext === "end") !== (held !== null)) return;
+    root.current?.querySelector<HTMLElement>("button, [role='combobox']")?.focus();
+    setFocusNext(undefined);
+  }, [focusNext, held]);
+
+  async function set(form: ContentRef) {
+    if (!busy && (await onSet(form, `Polymorphed into ${form.name}`))) setFocusNext("end");
+  }
+
+  async function endHeld() {
+    if (!busy && held && (await onEnd(`Polymorph into ${held.name} ended`))) setFocusNext("picker");
+  }
+
+  return held ? (
+    <div ref={root} className="mt-2 flex items-center gap-2">
+      <p className="min-w-0 flex-1 text-row">
+        <span className="text-muted">Polymorphed into </span>
+        <span className="font-semibold">{held.name}</span>
+      </p>
+      <button type="button" aria-disabled={busy} onClick={endHeld} className={BUTTON}>
+        End form
+      </button>
+    </div>
+  ) : (
+    <div ref={root} className="mt-2">
+      <CatalogPicker
+        label="Polymorphed into a monster"
+        labelHidden
+        edition={edition}
+        type="monster"
+        unavailableReason={homebrewRefused}
+        onPick={(ref) => {
+          const form = catalogRef(ref);
+          if (form) set(form);
+        }}
+        placeholder="Polymorphed into…"
+      />
+    </div>
+  );
+}

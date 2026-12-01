@@ -23,6 +23,13 @@ const CONCENTRATION_SPELLS = [
   { type: "spell", id: "hb1", name: "Hexing Ward", edition: "one", level: 9 },
 ];
 
+/** The monsters `/search` answers: two catalog ones and a homebrew one. */
+const MONSTERS = [
+  { type: "monster", name: "Giant Ape", source: "MM", edition: "classic" },
+  { type: "monster", name: "Wolf", source: "MM", edition: "classic" },
+  { type: "monster", id: "hb2", name: "Bog Hag", edition: "classic" },
+];
+
 const page = (items: object[]) => ({ items, total: items.length, limit: 20, offset: 0 });
 
 function lookedUp(body: string) {
@@ -61,7 +68,8 @@ export function vex(noInstantDeath?: boolean): CharacterRecord {
  * each state write sends and answers later reads with it, as a reload would. `fail` answers
  * every write with a 500 whose error names the attempt, "Disk full, write 2". `hold` keeps
  * each write unanswered until `release`. A spell search answers Bless, Hold Person and the
- * homebrew Hexing Ward. `defenses`, `hitPointMaximum` and `rollEffects` stand in for the
+ * homebrew Hexing Ward, and a monster search the catalog Giant Ape and Wolf and the homebrew Bog
+ * Hag. `defenses`, `hitPointMaximum` and `rollEffects` stand in for the
  * derived block's.
  * Returns the writes, in order, the spell search URLs, `release`, and `reload`, which renders
  * the cards again over a fresh cache.
@@ -99,6 +107,9 @@ export function renderVitals(
         return new Response(
           JSON.stringify(page(CONCENTRATION_SPELLS.map(({ level: _, ...hit }) => hit))),
         );
+      }
+      if (url.includes("/search") && url.includes("type=monster")) {
+        return new Response(JSON.stringify(page(MONSTERS)));
       }
       if (url.includes("/search")) return new Response(JSON.stringify(CONDITIONS));
       if (url.includes("/spells/lookup")) {

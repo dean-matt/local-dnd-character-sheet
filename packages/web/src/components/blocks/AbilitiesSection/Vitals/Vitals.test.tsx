@@ -580,6 +580,56 @@ describe("Vitals", () => {
     });
   });
 
+  describe("polymorph", () => {
+    const status = () => within(screen.getByRole("region", { name: "Status Effects" }));
+    const giantApe = { name: "Giant Ape", source: "MM" };
+    const picker = () => screen.findByRole("combobox", { name: "Polymorphed into a monster" });
+
+    async function pickMonster(name: string) {
+      fireEvent.focus(await picker());
+      fireEvent.click(await screen.findByRole("option", { name: new RegExp(`^${name}`) }));
+    }
+
+    it("sets a catalog monster's form in one write, and keeps it after a reload", async () => {
+      const { writes, reload } = renderWriting({});
+      await pickMonster("Giant Ape");
+
+      await waitFor(() => expect(writes).toHaveLength(1));
+      expect(writes[0]?.polymorph).toEqual(giantApe);
+      await waitFor(() => expect(announced()).toHaveTextContent("Polymorphed into Giant Ape"));
+      await waitFor(() => expect(status().getByRole("button", { name: "End form" })).toHaveFocus());
+
+      reload();
+      expect(await screen.findByText("Polymorphed into")).toBeInTheDocument();
+      expect(status().getByText("Giant Ape")).toBeInTheDocument();
+    });
+
+    it("refuses a homebrew monster", async () => {
+      const { writes } = renderWriting({});
+      fireEvent.focus(await picker());
+      const bogHag = await screen.findByRole("option", { name: /^Bog Hag/ });
+      expect(bogHag).toHaveAttribute("aria-disabled", "true");
+      expect(bogHag).toHaveTextContent("A homebrew monster cannot be taken as a form");
+      fireEvent.click(bogHag);
+      expect(writes).toHaveLength(0);
+    });
+
+    it("ends the form in one write and changes nothing else", async () => {
+      const prone = { name: "Prone", source: "XPHB" };
+      const { writes, reload } = renderWriting({ polymorph: giantApe, conditions: [prone] });
+      fireEvent.click(await screen.findByRole("button", { name: "End form" }));
+
+      await waitFor(() => expect(writes).toHaveLength(1));
+      expect(writes[0]).toMatchObject({ polymorph: null, conditions: [prone] });
+      await waitFor(() => expect(announced()).toHaveTextContent("Polymorph into Giant Ape ended"));
+      await waitFor(async () => expect(await picker()).toHaveFocus());
+
+      reload();
+      await picker();
+      expect(status().queryByText("Polymorphed into")).toBeNull();
+    });
+  });
+
   it("reports a state the API could not answer", async () => {
     stubFetch(new Response(JSON.stringify({ error: "Character not found" }), { status: 404 }));
     renderWithClient(<Vitals character={characterRecord("1", "Vex")} derived={derived()} />);
