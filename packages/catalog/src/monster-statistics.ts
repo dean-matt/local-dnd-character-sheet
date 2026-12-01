@@ -5,7 +5,7 @@ import {
   challengeRatingValue,
   creatureProficiencyBonus,
 } from "@dnd/rules";
-import { isRecord } from "./entry-text.ts";
+import { isRecord, list } from "./entry-text.ts";
 
 type Ability = (typeof ABILITIES)[number];
 
@@ -16,9 +16,19 @@ type Speed = { walk: number } & Partial<Record<(typeof SPEED_MODES)[number], num
 /** An initiative bonus, and the Advantage or Disadvantage it rolls with, if any. */
 type Initiative = { bonus: number; mode?: "advantage" | "disadvantage" };
 
+/** One damage roll of a hit: its dice, such as `3d10`, the flat number added, and the lowercased type. */
+type Damage = { dice: string; bonus: number; type: string };
+
+/**
+ * An action that makes an attack roll: its name as printed, markup included, its to-hit
+ * bonus, and the damage a hit deals, each roll joined by "plus" its own, none for a hit
+ * that deals no plain damage.
+ */
+type MonsterAttack = { name: string; bonus: number; damage: Damage[] };
+
 /**
  * A monster's six scores, the saves and skills its stat block lists, skills by lowercased
- * name, and its armor class, proficiency bonus, initiative and speed.
+ * name, its armor class, proficiency bonus, initiative and speed, and its attacks.
  */
 export type MonsterStatistics = {
   scores: Record<Ability, number>;
@@ -28,6 +38,7 @@ export type MonsterStatistics = {
   proficiencyBonus: number;
   initiative: Initiative;
   speed: Speed;
+  attacks: MonsterAttack[];
 };
 
 /**
@@ -94,6 +105,48 @@ function speed(json: unknown): Speed | undefined {
   return { walk: 0, ...Object.fromEntries(modes) };
 }
 
+/** `3d10 + 6` as its dice and its flat number; undefined where it is not dice and numbers added. */
+function damageRoll(notation: string): { dice: string; bonus: number } | undefined {
+  const plain = notation.replace(/\s/g, "");
+  if (!/^\d*d\d+(?:[+-](?:\d*d\d+|\d+))*$/.test(plain)) return undefined;
+  const terms = plain.match(/[+-]?[^+-]+/g) ?? [];
+  const dice = terms.filter((term) => term.includes("d")).join("");
+  const bonus = terms.filter((term) => !term.includes("d")).reduce((sum, n) => sum + Number(n), 0);
+  return { dice: dice.replace(/^\+/, ""), bonus };
+}
+
+const ATTACK = /^\{@atkr? [^}]+\} \{@hit (-?\d+)\}/;
+const HIT = /^\{@h\}\d+ \(\{@damage ([^}]+)\}\) (\w+) damage/;
+const PLUS = /^ plus \d+ \(\{@damage ([^}]+)\}\) (\w+) damage/;
+
+/** The damage a hit deals and each roll "plus" adds to it; a versatile "or" and a save's damage are not a hit's. */
+function hitDamage(text: string): Damage[] {
+  const at = text.indexOf("{@h}");
+  let rest = at < 0 ? "" : text.slice(at);
+  const rolls: Damage[] = [];
+  for (let match = HIT.exec(rest); match; match = PLUS.exec(rest)) {
+    const roll = damageRoll(match[1] ?? "");
+    if (!roll) return [];
+    rolls.push({ ...roll, type: (match[2] ?? "").toLowerCase() });
+    rest = rest.slice(match[0].length);
+  }
+  return rolls;
+}
+
+/**
+ * The actions that make an attack roll with a printed bonus. One whose bonus scales with a
+ * summoner's, such as `PB + {@hit 3}`, is not read.
+ */
+function monsterAttacks(actions: unknown): MonsterAttack[] {
+  return list(actions).flatMap((action) => {
+    if (!isRecord(action) || typeof action.name !== "string") return [];
+    const text = list(action.entries)[0];
+    const attack = typeof text === "string" ? ATTACK.exec(text) : null;
+    if (!attack) return [];
+    return [{ name: action.name, bonus: Number(attack[1]), damage: hitDamage(attack.input) }];
+  });
+}
+
 /**
  * The statistics of a monster in the 5etools bestiary shape, or null where it prints a score,
  * an armor class, a challenge rating or a speed that is not a plain number. `skill.other`, a
@@ -126,5 +179,6 @@ export function monsterStatistics(json: unknown): MonsterStatistics | null {
     proficiencyBonus: creatureProficiencyBonus(rating),
     initiative,
     speed: speeds,
+    attacks: monsterAttacks(json.action),
   };
 }

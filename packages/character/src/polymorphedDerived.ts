@@ -131,3 +131,31 @@ export function polymorphedDerived(
     rollOptions: { computed: [], manual: null, terms: [] },
   };
 }
+
+/** An attack a stat block prints: its to-hit bonus and the damage rolls a hit deals. */
+type FormAttack = {
+  name: string;
+  bonus: number;
+  damage: readonly { dice: string; bonus: number; type: string }[];
+};
+
+/**
+ * The attacks of `form`, each to-hit bonus with what another creature put on the character:
+ * the attack roll modifiers state holds and exhaustion. The character's own features, feats
+ * and gear add nothing, nor does an override, which waits for the form to end.
+ */
+export function polymorphedAttacks(
+  form: { name: string; attacks: readonly FormAttack[] },
+  state: Pick<CharacterState, "exhaustion" | "temporaryModifiers">,
+  definition: Pick<CharacterDefinition, "edition" | "houseRules">,
+) {
+  const added = [
+    ...modifierTerms(state, onKind("attackRolls")),
+    ...exhaustionPenaltyTerms(state.exhaustion, exhaustionRuleset(definition)),
+  ];
+  return form.attacks.map(({ name, bonus, damage }) => ({
+    name,
+    attackBonus: computed([{ label: `${form.name}'s stat block`, value: bonus }, ...added]),
+    damage,
+  }));
+}

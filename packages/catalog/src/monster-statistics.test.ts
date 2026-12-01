@@ -9,6 +9,7 @@ const READ = {
   proficiencyBonus: 3,
   initiative: { bonus: 2 },
   speed: { walk: 40, climb: 40 },
+  attacks: [],
 };
 
 describe("monsterStatistics", () => {
@@ -60,6 +61,58 @@ describe("monsterStatistics", () => {
     ],
   ])("reads %j", (field, read) => {
     expect(monsterStatistics({ ...SCORES, ...COMBAT, ...field })).toMatchObject(read);
+  });
+
+  it("reads each attack's bonus and the damage a hit deals, in both editions' wording", () => {
+    // Giant Ape's and Giant Spider's, from the 2014 and the 2024 bestiary.
+    const action = [
+      { name: "Multiattack", entries: ["The ape makes two fist attacks."] },
+      {
+        name: "Fist",
+        entries: ["{@atk mw} {@hit 9} to hit. {@h}22 ({@damage 3d10 + 6}) bludgeoning damage."],
+      },
+      {
+        name: "Bite",
+        entries: [
+          "{@atkr m} {@hit 5}, reach 5 ft. {@h}7 ({@damage 1d8 + 3}) Piercing damage plus 7 ({@damage 2d6}) Poison damage.",
+        ],
+      },
+      {
+        name: "Web {@recharge 5}",
+        entries: ["{@atk rw} {@hit 5} to hit. {@h}The target is {@condition restrained}."],
+      },
+    ];
+    expect(monsterStatistics({ ...SCORES, ...COMBAT, action })?.attacks).toEqual([
+      { name: "Fist", bonus: 9, damage: [{ dice: "3d10", bonus: 6, type: "bludgeoning" }] },
+      {
+        name: "Bite",
+        bonus: 5,
+        damage: [
+          { dice: "1d8", bonus: 3, type: "piercing" },
+          { dice: "2d6", bonus: 0, type: "poison" },
+        ],
+      },
+      { name: "Web {@recharge 5}", bonus: 5, damage: [] },
+    ]);
+  });
+
+  it.each([
+    [
+      "a versatile alternative",
+      "{@h}4 ({@damage 1d6 + 1}) slashing damage, or 5 ({@damage 1d8 + 1}) slashing damage if used with two hands.",
+    ],
+    [
+      "a save's damage",
+      "{@h}7 ({@damage 1d8 + 3}) piercing damage, and the target takes 9 ({@damage 2d8}) poison damage on a failed save.",
+    ],
+  ])("leaves out %s", (_, hit) => {
+    const action = [{ name: "Strike", entries: [`{@atk mw} {@hit 3} to hit. ${hit}`] }];
+    expect(monsterStatistics({ ...SCORES, ...COMBAT, action })?.attacks[0]?.damage).toHaveLength(1);
+  });
+
+  it("reads no attack whose bonus a summoner's scales", () => {
+    const action = [{ name: "Bite", entries: ["{@atk mw} PB + {@hit 3} to hit."] }];
+    expect(monsterStatistics({ ...SCORES, ...COMBAT, action })?.attacks).toEqual([]);
   });
 
   it("is null where a score, armor class, rating or speed is no plain number", () => {

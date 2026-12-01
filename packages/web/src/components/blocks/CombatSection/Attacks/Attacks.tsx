@@ -4,6 +4,7 @@
  * block; a weapon's name comes off `/characters/{id}/inventory`, since the derived block keys a weapon by its entry.
  * Where an item deals extra damage by a target's alignment, the damage cell asks for the target's alignment, since an attack carries no target.
  * Damage a feature offers is taken by checkbox, and its slot or once-a-turn use is spent before the damage roll.
+ * While Polymorphed, the form's attacks stand in for every row, spell attacks included, since a form that casts carries its spellcasting in its stat block.
  */
 import { alignmentName } from "@dnd/catalog";
 import {
@@ -22,6 +23,7 @@ import {
   itemKey,
   offerSlots,
   overrideKey,
+  polymorphedAttacks,
   type SpellCastOption,
   type SpentAmmunition,
   slotSpent,
@@ -35,6 +37,7 @@ import { useAnnouncedStateWrite } from "../../../../hooks/useAnnouncedStateWrite
 import { useCharacterInventory } from "../../../../hooks/useCharacterInventory.ts";
 import { useCharacterState } from "../../../../hooks/useCharacterState.ts";
 import { useHomebrewNames } from "../../../../hooks/useHomebrewNames.ts";
+import { usePolymorphForm } from "../../../../hooks/usePolymorphForm.ts";
 import { useReplaceDefinitionAndState } from "../../../../hooks/useReplaceDefinitionAndState.ts";
 import { editInventoryEntry } from "../../../../lib/editInventoryEntry.ts";
 import { rollTerms } from "../../../../lib/rollTerms.ts";
@@ -43,6 +46,7 @@ import { Card } from "../../../Card.tsx";
 import { RollBonusButton } from "../../../RollBonusButton.tsx";
 import { RulesText } from "../../../RulesText/RulesText.tsx";
 import { RollingFor } from "../../../rollerContext.ts";
+import { AbsentValue } from "../../AbsentValue.tsx";
 import { damageText, type Landed, tradeKey } from "../../attack.ts";
 import { CastingBlockedNote } from "../../CastingBlockedNote.tsx";
 import { DerivedValue } from "../../DerivedValue.tsx";
@@ -52,15 +56,8 @@ import { AttackRoll } from "./AttackRoll.tsx";
 import { AttackRow } from "./AttackRow.tsx";
 import { AttackTrades } from "./AttackTrades.tsx";
 import { FeatureDamage } from "./FeatureDamage.tsx";
+import { FormAttacks } from "./FormAttacks.tsx";
 import { WeaponMasteryChoice } from "./WeaponMasteryChoice.tsx";
-
-/** A cell the rules leave empty, shown as a dash and spoken as "none". */
-const NONE = (
-  <>
-    <span aria-hidden="true">—</span>
-    <span className="sr-only">None</span>
-  </>
-);
 
 type Attack = CharacterDerived["attacks"][number];
 
@@ -271,6 +268,7 @@ export function Attacks({
     play.data !== undefined &&
     usedThisTurn(play.data.state, entry.source);
   const heldEffects = play.data ? conditionRollEffects(play.data.state, definition, "attack") : [];
+  const polymorphed = usePolymorphForm(character.id);
   const attackEffects = (ability: Ability) => [
     ...effectsOnRoll(rollEffects, { roll: "attack", ability }),
     ...heldEffects,
@@ -552,7 +550,7 @@ export function Attacks({
         damage={
           <>
             <AttackDamage name={name} attack={attack} overrideKey={rowKey}>
-              {damage ? `${damageText(damage)} ${damage.type ?? ""}`.trim() : NONE}
+              {damage ? `${damageText(damage)} ${damage.type ?? ""}`.trim() : <AbsentValue />}
               {critRange(attack)}
             </AttackDamage>
             {damage && rolling && (
@@ -636,96 +634,105 @@ export function Attacks({
           </tr>
         </thead>
         <tbody>
-          {weapons.map((attack) => {
-            const name = nameOf(attack.entry);
-            return strikeRow({
-              key: attack.entry,
-              name,
-              rowKey: overrideKey("attacks", attack, definition),
-              ability: attack.ability,
-              attack,
-              flanking: meleeFlanking(attack, definition),
-              beforeRoll: attack.ammunition ? () => spend(attack, name) : undefined,
-              notes: (
-                <>
-                  {attack.mastery.map((ref) => (
-                    <p key={`${ref.name}|${ref.source}`} className="text-label text-muted">
-                      Mastery: <RulesText text={`{@itemMastery ${ref.name}|${ref.source}}`} />
-                    </p>
-                  ))}
-                  {weaponNotes(
-                    attack,
-                    {
-                      name: nameOf,
-                      picked: picked[attack.entry],
-                      pick: (entry) => setPicked((now) => ({ ...now, [attack.entry]: entry })),
-                      recover: recoverer(attack),
-                    },
-                    refused[attack.entry]?.left === leftIn(attack)
-                      ? refused[attack.entry]?.message
-                      : undefined,
-                  )}
-                </>
-              ),
-            });
-          })}
-          {offHand &&
-            strikeRow({
-              key: "off-hand",
-              name: `${nameOf(offHand.entry)} (off-hand)`,
-              rowKey: "offHandAttack",
-              ability: offHand.ability,
-              attack: offHand,
-              flanking: meleeFlanking(offHand, definition),
-              notes: <p className="font-semibold text-label">Bonus action</p>,
-            })}
-          {strikeRow({
-            key: "unarmed",
-            name: "Unarmed Strike",
-            rowKey: "unarmedStrike",
-            ability: "str",
-            attack: unarmed,
-            flanking: houseRule(definition, "flanking"),
-          })}
-          {derived.spellcasting.map((caster) => {
-            const origin = displayName(caster.class, names);
-            const name = `${origin} spell attack`;
-            const spellKey = `spell:${entryKey(caster.class)}`;
-            return (
-              <AttackRow
-                key={entryKey(caster.class)}
-                name={name}
-                bonus={
-                  <DerivedValue
-                    named
-                    name={`${name} bonus`}
-                    value={caster.attackBonus}
-                    overrideKey={`${overrideKey("spellcasting", caster, definition)}.attackBonus`}
-                  />
-                }
-                damage={NONE}
-                rollAttack={
-                  <AttackRoll
-                    label={name}
-                    type="spell-attack"
-                    origin={origin}
-                    bonus={derivedValue(caster.attackBonus)}
-                    terms={rollTerms(caster.attackBonus)}
+          {polymorphed ? (
+            <FormAttacks
+              attacks={polymorphedAttacks(polymorphed.form, polymorphed.state, definition)}
+              effects={heldEffects}
+            />
+          ) : (
+            <>
+              {weapons.map((attack) => {
+                const name = nameOf(attack.entry);
+                return strikeRow({
+                  key: attack.entry,
+                  name,
+                  rowKey: overrideKey("attacks", attack, definition),
+                  ability: attack.ability,
+                  attack,
+                  flanking: meleeFlanking(attack, definition),
+                  beforeRoll: attack.ammunition ? () => spend(attack, name) : undefined,
+                  notes: (
+                    <>
+                      {attack.mastery.map((ref) => (
+                        <p key={`${ref.name}|${ref.source}`} className="text-label text-muted">
+                          Mastery: <RulesText text={`{@itemMastery ${ref.name}|${ref.source}}`} />
+                        </p>
+                      ))}
+                      {weaponNotes(
+                        attack,
+                        {
+                          name: nameOf,
+                          picked: picked[attack.entry],
+                          pick: (entry) => setPicked((now) => ({ ...now, [attack.entry]: entry })),
+                          recover: recoverer(attack),
+                        },
+                        refused[attack.entry]?.left === leftIn(attack)
+                          ? refused[attack.entry]?.message
+                          : undefined,
+                      )}
+                    </>
+                  ),
+                });
+              })}
+              {offHand &&
+                strikeRow({
+                  key: "off-hand",
+                  name: `${nameOf(offHand.entry)} (off-hand)`,
+                  rowKey: "offHandAttack",
+                  ability: offHand.ability,
+                  attack: offHand,
+                  flanking: meleeFlanking(offHand, definition),
+                  notes: <p className="font-semibold text-label">Bonus action</p>,
+                })}
+              {strikeRow({
+                key: "unarmed",
+                name: "Unarmed Strike",
+                rowKey: "unarmedStrike",
+                ability: "str",
+                attack: unarmed,
+                flanking: houseRule(definition, "flanking"),
+              })}
+              {derived.spellcasting.map((caster) => {
+                const origin = displayName(caster.class, names);
+                const name = `${origin} spell attack`;
+                const spellKey = `spell:${entryKey(caster.class)}`;
+                return (
+                  <AttackRow
+                    key={entryKey(caster.class)}
+                    name={name}
+                    bonus={
+                      <DerivedValue
+                        named
+                        name={`${name} bonus`}
+                        value={caster.attackBonus}
+                        overrideKey={`${overrideKey("spellcasting", caster, definition)}.attackBonus`}
+                      />
+                    }
+                    damage={<AbsentValue />}
+                    rollAttack={
+                      <AttackRoll
+                        label={name}
+                        type="spell-attack"
+                        origin={origin}
+                        bonus={derivedValue(caster.attackBonus)}
+                        terms={rollTerms(caster.attackBonus)}
+                        effects={attackEffects(caster.ability)}
+                        critAt={20}
+                        onRolled={(hit) => setCritical(spellKey, hit)}
+                      />
+                    }
                     effects={attackEffects(caster.ability)}
-                    critAt={20}
-                    onRolled={(hit) => setCritical(spellKey, hit)}
+                    notes={
+                      <>
+                        {crit[spellKey] && <p className="font-semibold text-label">Critical hit</p>}
+                        <CastingBlockedNote armor={derived.castingBlockedBy} />
+                      </>
+                    }
                   />
-                }
-                effects={attackEffects(caster.ability)}
-                notes={
-                  <>
-                    {crit[spellKey] && <p className="font-semibold text-label">Critical hit</p>}
-                    <CastingBlockedNote armor={derived.castingBlockedBy} />
-                  </>
-                }
-              />
-            );
-          })}
+                );
+              })}
+            </>
+          )}
         </tbody>
       </table>
       <WeaponMasteryChoice character={character} derived={derived} />

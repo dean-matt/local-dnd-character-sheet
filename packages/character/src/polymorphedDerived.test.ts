@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { characterDerivedSchema, derivedValue, polymorphedDerived } from "./index.ts";
+import {
+  characterDerivedSchema,
+  derivedValue,
+  polymorphedAttacks,
+  polymorphedDerived,
+} from "./index.ts";
 import { derivedInput, PERCEPTION, STEALTH } from "./test/vex.ts";
 
 const GIANT_APE = {
@@ -149,5 +154,48 @@ describe("polymorphedDerived", () => {
 
     expect(form.hitPointMaximum).toBe(derived.hitPointMaximum);
     expect(form.skills.map((skill) => skill.ref)).toEqual(derived.skills.map((skill) => skill.ref));
+  });
+});
+
+describe("polymorphedAttacks", () => {
+  const ape = {
+    name: "Giant Ape",
+    attacks: [
+      { name: "Fist", bonus: 9, damage: [{ dice: "3d10", bonus: 6, type: "bludgeoning" }] },
+    ],
+  };
+
+  it("reads each attack's bonus and damage off the stat block", () => {
+    expect(polymorphedAttacks(ape, calm, ruled)).toEqual([
+      {
+        name: "Fist",
+        attackBonus: {
+          computed: 9,
+          manual: null,
+          terms: [{ label: "Giant Ape's stat block", value: 9 }],
+        },
+        damage: [{ dice: "3d10", bonus: 6, type: "bludgeoning" }],
+      },
+    ]);
+  });
+
+  it("adds what another creature put on the character: attack roll modifiers and 2024 exhaustion", () => {
+    const [fist] = polymorphedAttacks(
+      ape,
+      {
+        exhaustion: 1,
+        temporaryModifiers: [
+          { name: "Bless", target: { kind: "attackRolls" }, amount: 2, endsOn: null },
+          { name: "Curse", target: { kind: "check" }, amount: -1, endsOn: null },
+        ],
+      },
+      { edition: "one", houseRules: {} },
+    );
+    expect(fist?.attackBonus.terms.map(({ label }) => label)).toEqual([
+      "Giant Ape's stat block",
+      "Bless",
+      "Exhaustion 1: -2",
+    ]);
+    expect(fist?.attackBonus.computed).toBe(9);
   });
 });

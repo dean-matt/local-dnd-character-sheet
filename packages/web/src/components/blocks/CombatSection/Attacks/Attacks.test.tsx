@@ -4,9 +4,10 @@ import {
   characterDefinitionSchema,
 } from "@dnd/character";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { characterKey } from "../../../../hooks/characterKeys.ts";
+import { characterKey, characterStateKey } from "../../../../hooks/characterKeys.ts";
+import { monsterRowQuery } from "../../../../hooks/useMonsterRow.ts";
 import { characterRecord, derivedRecord, stateRecord } from "../../../../test/records.ts";
 import { renderWithClient } from "../../../../test/renderWithClient.tsx";
 import { stubFetchByUrl } from "../../../../test/stubFetch.ts";
@@ -1473,6 +1474,163 @@ describe("Attacks", () => {
       renderAttacks({ ...derivedRecord(), attacks: [attack(0, 5)] });
       await screen.findByRole("rowheader", { name: "Longsword" });
       expect(screen.queryByRole("button", { name: /^Roll / })).toBeNull();
+    });
+  });
+
+  describe("while Polymorphed", () => {
+    // The fields the attacks and statistics read are upstream's own, at the pinned tag.
+    const COMBAT = { ac: [12], cr: "7", speed: { walk: 40 } };
+    const SCORES = { str: 23, dex: 14, con: 18, int: 7, wis: 12, cha: 7 };
+    const giantApe = {
+      type: "monster",
+      name: "Giant Ape",
+      source: "MM",
+      edition: "classic" as const,
+      json: {
+        ...SCORES,
+        ...COMBAT,
+        action: [
+          { name: "Multiattack", entries: ["The ape makes two fist attacks."] },
+          {
+            name: "Fist",
+            entries: ["{@atk mw} {@hit 9} to hit. {@h}22 ({@damage 3d10 + 6}) bludgeoning damage."],
+          },
+          {
+            name: "Rock",
+            entries: ["{@atk rw} {@hit 9} to hit. {@h}30 ({@damage 7d6 + 6}) bludgeoning damage."],
+          },
+        ],
+      },
+    };
+    const giantSpider = {
+      type: "monster",
+      name: "Giant Spider",
+      source: "XMM",
+      edition: "one" as const,
+      json: {
+        ...SCORES,
+        ...COMBAT,
+        action: [
+          {
+            name: "Bite",
+            entries: [
+              "{@atkr m} {@hit 5}, reach 5 ft. {@h}7 ({@damage 1d8 + 3}) Piercing damage plus 7 ({@damage 2d6}) Poison damage.",
+            ],
+          },
+        ],
+      },
+    };
+
+    /** Each row's name, bonus and damage, leaving out the roll controls. */
+    const listed = () =>
+      rows()
+        .slice(1)
+        .map((row) =>
+          [within(row).getByRole("rowheader"), ...within(row).getAllByRole("cell").slice(0, 2)].map(
+            (cell) => cell.textContent,
+          ),
+        );
+
+    function renderPolymorphed(
+      monster: typeof giantApe | typeof giantSpider,
+      held: Partial<CharacterState> = {},
+    ) {
+      const posts: Record<string, unknown>[] = [];
+      const writes: string[] = [];
+      const play = stateRecord();
+      const form = { name: monster.name, source: monster.source };
+      const state = { ...play, state: { ...play.state, polymorph: form, ...held } };
+      vi.stubGlobal("fetch", async (url: RequestInfo | URL, init?: RequestInit) => {
+        if (init?.method && init.method !== "GET") writes.push(`${init.method} ${url}`);
+        if (String(url) === "/api/characters/1/rolls") {
+          posts.push(JSON.parse(String(init?.body)));
+          return Response.json({ id: posts.length, characterId: "1", total: 9, dice: [] });
+        }
+        if (String(url) === "/api/characters/1/inventory") {
+          return Response.json({ items: [{ name: "Longsword" }] });
+        }
+        return Response.json(state);
+      });
+      const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
+      client.setQueryData(characterKey("1"), vex());
+      client.setQueryData(characterStateKey("1"), state);
+      client.setQueryData(monsterRowQuery(form).queryKey, monster);
+      render(
+        <QueryClientProvider client={client}>
+          <RollingFor value="1">
+            <Attacks
+              character={vex()}
+              derived={{
+                ...derivedRecord(),
+                attacks: [attack(0, 5)],
+                unarmedStrike,
+                rollEffects: {
+                  computed: [{ source: "Oathbow", mode: "advantage", roll: "attack" }],
+                  manual: null,
+                  terms: [],
+                },
+              }}
+            />
+          </RollingFor>
+        </QueryClientProvider>,
+      );
+      const endForm = () =>
+        act(() => {
+          client.setQueryData(characterStateKey("1"), play);
+        });
+      return { posts, writes, endForm };
+    }
+
+    it("lists and rolls the form's attacks in place of the character's own", async () => {
+      const { posts } = renderPolymorphed(giantApe, {
+        temporaryModifiers: [
+          { name: "Bless", target: { kind: "attackRolls" }, amount: 1, endsOn: null },
+        ],
+      });
+
+      await screen.findByRole("rowheader", { name: "Fist" });
+      expect(listed()).toEqual([
+        ["Fist", "+10", "3d10+6 bludgeoning"],
+        ["Rock", "+10", "7d6+6 bludgeoning"],
+      ]);
+      fireEvent.click(screen.getByRole("button", { name: "Roll Fist attack" }));
+      fireEvent.click(screen.getByRole("button", { name: "Roll Fist damage" }));
+
+      await waitFor(() => expect(posts).toHaveLength(2));
+      expect(posts.map((post) => [post.label, post.notation, post.type, post.origin])).toEqual([
+        ["Fist attack", "1d20+10", "attack", "Fist"],
+        ["Fist damage", "3d10+6", "damage", "Fist"],
+      ]);
+    });
+
+    it("rolls with a condition another creature put on the character, not its own features' effects", async () => {
+      renderPolymorphed(giantApe, { conditions: [{ name: "Poisoned", source: "XPHB" }] });
+
+      expect(await screen.findByRole("combobox", { name: "Fist attack mode" })).toHaveValue(
+        "disadvantage",
+      );
+    });
+
+    it("lists the character's own attacks again once a 2024 form ends, writing nothing", async () => {
+      const { posts, writes, endForm } = renderPolymorphed(giantSpider);
+
+      await screen.findByRole("rowheader", { name: "Bite" });
+      expect(listed()).toEqual([["Bite", "+5", "1d8+3 piercing plus 2d6 poison"]]);
+      fireEvent.click(screen.getByRole("button", { name: "Roll Bite damage" }));
+      await waitFor(() => expect(posts).toHaveLength(1));
+      expect(posts[0]).toMatchObject({ notation: "1d8+2d6+3" });
+
+      endForm();
+      await screen.findByRole("rowheader", { name: "Longsword" });
+      expect(listed().map(([name]) => name)).toEqual([
+        "Longsword",
+        "Unarmed Strike",
+        "Warlock spell attack",
+      ]);
+      fireEvent.click(screen.getByRole("button", { name: "Roll Longsword attack" }));
+      await waitFor(() => expect(posts).toHaveLength(2));
+      expect(posts[1]).toMatchObject({ notation: "1d20+5" });
+      expect(writes).toEqual(["POST /api/characters/1/rolls", "POST /api/characters/1/rolls"]);
     });
   });
 });

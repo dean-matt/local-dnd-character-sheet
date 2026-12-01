@@ -1,0 +1,75 @@
+import { derivedValue, type polymorphedAttacks, type RollEffectEntry } from "@dnd/character";
+import { parseTags, renderText } from "@dnd/tags";
+import { useState } from "react";
+import { rollTerms } from "../../../../lib/rollTerms.ts";
+import { RollBonusButton } from "../../../RollBonusButton.tsx";
+import { AbsentValue } from "../../AbsentValue.tsx";
+import { DerivedValue } from "../../DerivedValue.tsx";
+import { signed } from "../../signed.ts";
+import { AttackRoll } from "./AttackRoll.tsx";
+import { AttackRow } from "./AttackRow.tsx";
+
+/**
+ * A row per attack of the form a spell such as Polymorph holds the character in, read off its
+ * stat block and offering no override. `effects` are what another creature put on the
+ * character; its own features give the form none. A critical hit doubles the next damage roll.
+ */
+export function FormAttacks({
+  attacks,
+  effects,
+}: {
+  attacks: ReturnType<typeof polymorphedAttacks>;
+  effects: readonly RollEffectEntry[];
+}) {
+  const [critical, setCritical] = useState<Record<number, boolean>>({});
+  const crit = (index: number, on: boolean) => setCritical((now) => ({ ...now, [index]: on }));
+  return attacks.map(({ name: printed, attackBonus, damage }, index) => {
+    const name = renderText(parseTags(printed));
+    const bonus = damage.reduce((sum, roll) => sum + roll.bonus, 0);
+    return (
+      <AttackRow
+        // biome-ignore lint/suspicious/noArrayIndexKey: a stat block may print two actions of one name.
+        key={index}
+        name={name}
+        effects={effects}
+        bonus={<DerivedValue named name={`${name} attack bonus`} value={attackBonus} />}
+        damage={
+          damage.length === 0 ? (
+            <AbsentValue />
+          ) : (
+            damage
+              .map(
+                (roll) => `${roll.dice}${roll.bonus === 0 ? "" : signed(roll.bonus)} ${roll.type}`,
+              )
+              .join(" plus ")
+          )
+        }
+        rollAttack={
+          <AttackRoll
+            label={`${name} attack`}
+            type="attack"
+            origin={name}
+            bonus={derivedValue(attackBonus)}
+            terms={rollTerms(attackBonus)}
+            effects={effects}
+            critAt={20}
+            onRolled={(hit) => crit(index, hit)}
+          />
+        }
+        rollDamage={
+          damage.length > 0 && (
+            <RollBonusButton
+              label={`${name} damage`}
+              type="damage"
+              origin={name}
+              dice={damage.map((roll) => roll.dice).join("+")}
+              bonus={bonus}
+              critical={critical[index] ?? false}
+              onRolled={() => crit(index, false)}
+            />
+          )
+        }
+      />
+    );
+  });
+}
