@@ -12,6 +12,7 @@ import { withFeatureChoice } from "../../../../lib/featureChoices.ts";
 import { BeastDialog } from "../../../BeastDialog.tsx";
 import { Card } from "../../../Card.tsx";
 import { RulesEntries } from "../../../RulesEntries/RulesEntries.tsx";
+import { RollingCreature } from "../../../rollerContext.ts";
 import { MonsterRow } from "../MonsterRow.tsx";
 import { CompanionHitPoints } from "./CompanionHitPoints.tsx";
 
@@ -19,7 +20,7 @@ import { CompanionHitPoints } from "./CompanionHitPoints.tsx";
  * The beast a feature lets the player pick, as Ranger's Companion (PHB) does: a dialog over the
  * catalog beasts within its limits, the pick saved with the feature's choices, then the beast's
  * stat block with the proficiency bonus added and its hit points raised to the feature's minimum,
- * and its current hit points with Damage and Heal.
+ * and its current hit points with Damage and Heal. Its stat block's rolls are logged under its name.
  */
 export function BeastCompanionCard({
   character,
@@ -84,12 +85,14 @@ export function BeastCompanionCard({
                 creature={picked}
                 maximum={beastCompanionHitPoints(row.json, derivedValue(minimumHitPoints))}
               />
-              <RulesEntries
-                entries={beastCompanionEntries(row.json, {
-                  proficiencyBonus: derivedValue(derived.proficiencyBonus),
-                  minimumHitPoints: derivedValue(minimumHitPoints),
-                })}
-              />
+              <RollingCreature value={picked.name}>
+                <RulesEntries
+                  entries={beastCompanionEntries(row.json, {
+                    proficiencyBonus: derivedValue(derived.proficiencyBonus),
+                    minimumHitPoints: derivedValue(minimumHitPoints),
+                  })}
+                />
+              </RollingCreature>
             </>
           )}
         />

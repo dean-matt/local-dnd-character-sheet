@@ -10,6 +10,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { characterKey } from "../../../../hooks/characterKeys.ts";
 import { characterRecord, derivedRecord, stateRecord } from "../../../../test/records.ts";
 import { stubFetchByUrl } from "../../../../test/stubFetch.ts";
+import { RollingFor } from "../../../rollerContext.ts";
 import { Companions } from "./Companions.tsx";
 
 const derived = (value: number) => ({ computed: value, manual: null, terms: [] });
@@ -126,7 +127,9 @@ function renderCompanions(
   client.setQueryData(characterKey(character.id), character);
   render(
     <QueryClientProvider client={client}>
-      <Seeded id={character.id} block={block} />
+      <RollingFor value={character.id}>
+        <Seeded id={character.id} block={block} />
+      </RollingFor>
     </QueryClientProvider>,
   );
 }
@@ -148,6 +151,11 @@ function stubWithState(damage: CharacterState["companionDamage"]) {
 const writtenState = (fetchMock: ReturnType<typeof stubWithState>) =>
   fetchMock.mock.calls
     .filter(([url, init]) => url === "/api/characters/1/state" && init?.method === "PUT")
+    .map(([, init]) => JSON.parse(String(init?.body)));
+
+const loggedRolls = (fetchMock: ReturnType<typeof stubFetchByUrl>) =>
+  fetchMock.mock.calls
+    .filter(([url, init]) => url === "/api/characters/1/rolls" && init?.method === "POST")
     .map(([, init]) => JSON.parse(String(init?.body)));
 
 afterEach(() => {
@@ -267,6 +275,44 @@ describe("Companions", () => {
     expect(card.getByText("Armor Class").parentElement).toHaveTextContent("16 (natural armor)");
     expect(card.getByText("Skills").parentElement).toHaveTextContent("Perception +6, Stealth +7");
     expect(card.getByText("Bite").parentElement).toHaveTextContent("+7 to hit. Hit: 10 (2d4 + 5)");
+  });
+
+  it("rolls the Steel Defender's attack with the summoner's attack bonus, logged under its name", async () => {
+    const fetchMock = stubFetchByUrl(MONSTERS);
+    renderCompanions(
+      withCompanions([
+        {
+          feature: STEEL_DEFENDER,
+          attackBonus: derived(7),
+          creatures: [{ ref: { name: "Steel Defender", source: "TCE" }, hitPoints: derived(30) }],
+        },
+      ]),
+    );
+
+    const card = within(await screen.findByRole("region", { name: "Steel Defender" }));
+    fireEvent.click(await card.findByRole("button", { name: "Roll +7" }));
+
+    await waitFor(() =>
+      expect(loggedRolls(fetchMock)).toEqual([
+        expect.objectContaining({ type: "attack", origin: "Steel Defender", notation: "1d20+7" }),
+      ]),
+    );
+  });
+
+  it("rolls the companion beast's attack and damage with the proficiency bonus added, logged under its name", async () => {
+    const fetchMock = stubFetchByUrl(MONSTERS);
+    renderCompanions(withCompanions([], [rangersCompanion(20)]), ranger([WOLF]));
+
+    const card = within(screen.getByRole("region", { name: "Wolf" }));
+    fireEvent.click(await card.findByRole("button", { name: "Roll +7" }));
+    fireEvent.click(card.getByRole("button", { name: "Roll 2d4 + 5" }));
+
+    await waitFor(() =>
+      expect(loggedRolls(fetchMock)).toEqual([
+        expect.objectContaining({ type: "attack", origin: "Wolf", notation: "1d20+7" }),
+        expect.objectContaining({ type: "damage", origin: "Wolf", notation: "2d4+5" }),
+      ]),
+    );
   });
 
   it("shows the Steel Defender's stored hit points beside its maximum, and damages it", async () => {

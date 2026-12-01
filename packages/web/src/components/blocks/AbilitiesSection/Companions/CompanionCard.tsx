@@ -5,12 +5,13 @@ import { takenOption } from "../../../../lib/featureChoices.ts";
 import { Card } from "../../../Card.tsx";
 import { FeatureChoiceField } from "../../../FeatureChoiceField.tsx";
 import { RulesEntries } from "../../../RulesEntries/RulesEntries.tsx";
+import { RollingCreature } from "../../../rollerContext.ts";
 import { MonsterRow } from "../MonsterRow.tsx";
 import { CompanionHitPoints } from "./CompanionHitPoints.tsx";
 
 /**
  * One feature's creature: the picker where it offers several, then the hit points and stat block
- * of the one taken.
+ * of the one taken, whose rolls are logged under its name.
  */
 export function CompanionCard({
   character,
@@ -51,15 +52,17 @@ export function CompanionCard({
                 creature={creature.ref}
                 maximum={derivedValue(creature.hitPoints)}
               />
-              <RulesEntries
-                entries={summonEntries(row.json, {
-                  proficiencyBonus: derivedValue(derived.proficiencyBonus),
-                  attackBonus: companion.attackBonus && derivedValue(companion.attackBonus),
-                  hitPoints: derivedValue(creature.hitPoints),
-                  hitDice: creature.hitDice,
-                  armorClassBonus: creature.armorClassBonus,
-                })}
-              />
+              <RollingCreature value={creature.ref.name}>
+                <RulesEntries
+                  entries={summonEntries(row.json, {
+                    proficiencyBonus: derivedValue(derived.proficiencyBonus),
+                    attackBonus: companion.attackBonus && derivedValue(companion.attackBonus),
+                    hitPoints: derivedValue(creature.hitPoints),
+                    hitDice: creature.hitDice,
+                    armorClassBonus: creature.armorClassBonus,
+                  })}
+                />
+              </RollingCreature>
             </>
           )}
         />
