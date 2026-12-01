@@ -94,7 +94,7 @@ describe("featureCompanions", () => {
     expect(featureCompanions(ranger, SHEET)).toEqual([]);
   });
 
-  it("offers a Medium or smaller beast of rating 1/4 or lower for Ranger's Companion, with four hit points per ranger level at least", () => {
+  it("offers a Medium or smaller beast of rating 1/4 or lower for Ranger's Companion, with at least four hit points per ranger level", () => {
     const ranger = levelsOf(["Ranger", "PHB"], 5, { name: "Beast Master", source: "PHB" });
     expect(featureBeastCompanions(ranger)).toEqual([
       {

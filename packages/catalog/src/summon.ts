@@ -109,17 +109,17 @@ function raisedDamage(dice: string, bonus: number): string {
 
 /**
  * The damage a hit deals, `{@h}7 ({@damage 2d4 + 2}) piercing damage`, or a flat `{@h}1 slashing
- * damage`, and an alternative to it after `, or `. Damage the hit adds with `plus` is no damage
- * roll of the beast's own, so it stays as printed.
+ * damage`. Damage the hit adds with `plus` is no damage roll of the beast's own, so it stays as
+ * printed.
  */
-const HIT_DAMAGE = /(\{@h\}|, or )(\d+)(?: \(\{@damage ([^}|]+)\}\))?(?= [A-Za-z]+ damage)/g;
+const HIT_DAMAGE = /\{@h\}(\d+)(?: \(\{@damage ([^}|]+)\}\))?(?= [A-Za-z]+ damage)/g;
 
 function companionText(text: string, bonus: number): string {
   return text
     .replace(/\{@hit (-?\d+)/g, (_, n: string) => `{@hit ${Number(n) + bonus}`)
-    .replace(HIT_DAMAGE, (_, lead: string, average: string, dice: string | undefined) => {
+    .replace(HIT_DAMAGE, (_, average: string, dice: string | undefined) => {
       const raised = `${Number(average) + bonus}`;
-      return `${lead}${dice ? `${raised} ({@damage ${raisedDamage(dice, bonus)}})` : raised}`;
+      return `{@h}${dice ? `${raised} ({@damage ${raisedDamage(dice, bonus)}})` : raised}`;
     });
 }
 

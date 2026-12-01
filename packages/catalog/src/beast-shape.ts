@@ -1,9 +1,9 @@
-/** The beasts a Wild Shape can take, read from monster rows in the 5etools bestiary shape. */
+/** The beasts Wild Shape and Ranger's Companion offer, read from monster rows in the 5etools bestiary shape. */
 import { challengeRatingValue, SIZES, type Size } from "@dnd/rules";
 import { z } from "zod";
 import { isRecord } from "./entry-text.ts";
 
-/** A beast a druid can take the shape of, with its challenge rating as printed, `"1/4"`, and its hit points. */
+/** A beast a feature offers, with its challenge rating as printed, `"1/4"`, and its hit points. */
 const beastShapeSchema = z.strictObject({
   name: z.string().min(1),
   source: z.string().min(1),
