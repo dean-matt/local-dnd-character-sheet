@@ -256,10 +256,10 @@ const slotRecoverySchema = z.strictObject({
 });
 
 /**
- * What a use of a held class feature, subclass feature, feat or option regains: the class pool
- * `pool` (`class`'s, or for a feat or option, the first class's with that key), the pact slots,
- * or the main uses of itself or of the feature `of` names, `count` of them or, absent, all. `on`
- * regains them without a use, as rolling initiative finds none left.
+ * What a use of a held feature regains: the class pool `pool` (`class`'s, or for a feature with
+ * no class, the first class's with that key), the pact slots, or the main uses of itself or of the
+ * feature `of` names, `count` of them or, absent, all. `on` regains them without a use, as rolling
+ * initiative finds none left.
  */
 const regainSchema = z.strictObject({
   feature: contentRefSchema,

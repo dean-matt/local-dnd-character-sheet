@@ -17,10 +17,9 @@ type Sheet = Pick<
   "hitDice" | "spellSlots" | "pactSlots" | "classResources" | "limitedUses"
 >;
 
-/** The regains of each held feature but a race trait, in the order the features are held. */
+/** Each held feature's regains, in the order the features are held. */
 export function regains(definition: HoldsFeatures): Regain[] {
-  return heldFeatures(definition).flatMap(({ entry, ref, origin }) => {
-    if (origin === "race") return [];
+  return heldFeatures(definition).flatMap(({ entry, ref }) => {
     const owner =
       "className" in entry.ref
         ? { name: entry.ref.className, source: entry.ref.classSource }
@@ -38,8 +37,8 @@ export function regains(definition: HoldsFeatures): Regain[] {
 }
 
 /**
- * Where `regain`'s pool sits among the sheet's class pools: its class's, or for a feat or option,
- * the first class's that keeps a pool of that key. Pool keys name one class's resource, so two
+ * Where `regain`'s pool sits among the sheet's class pools: its class's, or for a feature with no
+ * class, the first class's that keeps a pool of that key. Pool keys name one class's resource, so two
  * classes holding the same key would take the earlier one's.
  */
 const poolIndex = (derived: Pick<CharacterDerived, "classResources">, regain: Regain) =>

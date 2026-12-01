@@ -201,7 +201,7 @@ describe("a homebrew feat or optional feature's regain", () => {
     expect(regained.state.classResources[0]?.expended).toBe(1);
   });
 
-  it("leaves out a homebrew race trait's regain", () => {
+  it("reports a homebrew race trait's regain as a feat's", () => {
     expect(
       regains({
         ...levelsOf(FIGHTER, 1),
@@ -215,7 +215,7 @@ describe("a homebrew feat or optional feature's regain", () => {
           },
         ],
       }),
-    ).toEqual([]);
+    ).toEqual([{ feature: { name: "Second Wind", source: "HB" }, target: "uses", count: 1 }]);
   });
 });
 
