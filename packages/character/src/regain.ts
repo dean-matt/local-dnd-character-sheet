@@ -17,14 +17,16 @@ type Sheet = Pick<
   "hitDice" | "spellSlots" | "pactSlots" | "classResources" | "limitedUses"
 >;
 
-/** Each held class or subclass feature's regains, in the order the features are held. */
+/** Each held feature's regains, in the order the features are held. */
 export function regains(definition: HoldsFeatures): Regain[] {
   return heldFeatures(definition).flatMap(({ entry, ref }) => {
-    if (!("className" in entry.ref)) return [];
-    const owner = { name: entry.ref.className, source: entry.ref.classSource };
+    const owner =
+      "className" in entry.ref
+        ? { name: entry.ref.className, source: entry.ref.classSource }
+        : undefined;
     return mechanicsOfKind(entry, "regain").map(({ target, pool, count, of, on }) => ({
       feature: ref,
-      class: owner,
+      ...(owner && { class: owner }),
       target,
       ...(pool && { pool }),
       ...(count && { count }),
@@ -33,6 +35,18 @@ export function regains(definition: HoldsFeatures): Regain[] {
     }));
   });
 }
+
+/**
+ * Where `regain`'s pool sits among the sheet's class pools: its class's, or for a feature with no
+ * class, the first class's that keeps a pool of that key. Pool keys name one class's resource, so two
+ * classes holding the same key would take the earlier one's.
+ */
+const poolIndex = (derived: Pick<CharacterDerived, "classResources">, regain: Regain) =>
+  derived.classResources.findIndex(
+    (pool) =>
+      pool.key === regain.pool &&
+      (!regain.class || entryKey(pool.class) === entryKey(regain.class)),
+  );
 
 /** The main uses of the feature a regain of uses names: its own, or the one of its source `of` names. */
 const mainUses = (derived: Pick<CharacterDerived, "limitedUses">, regain: Regain) =>
@@ -61,10 +75,7 @@ export function regainedState(
       : null;
   }
   if (regain.target === "pool") {
-    const index = derived.classResources.findIndex(
-      (pool) => pool.key === regain.pool && entryKey(pool.class) === entryKey(regain.class),
-    );
-    const held = sheet.classResources[index];
+    const held = sheet.classResources[poolIndex(derived, regain)];
     return held && held.expended > 0
       ? withClassResource(state, { ...held, expended: Math.max(0, held.expended - count) })
       : null;
@@ -88,14 +99,7 @@ export function initiativeRegained(
       (into, regain) => {
         const sheet = sheetState(derived, into.state);
         const held =
-          regain.target === "pool"
-            ? sheet.classResources[
-                derived.classResources.findIndex(
-                  (pool) =>
-                    pool.key === regain.pool && entryKey(pool.class) === entryKey(regain.class),
-                )
-              ]
-            : undefined;
+          regain.target === "pool" ? sheet.classResources[poolIndex(derived, regain)] : undefined;
         const main = mainUses(derived, regain);
         const none =
           regain.target === "pool"

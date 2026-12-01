@@ -85,6 +85,140 @@ describe("regains", () => {
   });
 });
 
+describe("a homebrew feat or optional feature's regain", () => {
+  const FONT = { name: "Wellspring", source: "HB" };
+  const BARGAIN = { name: "Patron's Bargain", source: "HB" };
+  const held = regains({
+    ...levelsOf(SORCERER, 3),
+    feats: [{ ref: { homebrewId: "font" } }],
+    optionalFeatures: [
+      {
+        ref: { homebrewId: "bargain" },
+        featureType: "EI",
+        grantedBy: { kind: "class", ref: WARLOCK },
+      },
+    ],
+    homebrewFeatures: new Map([
+      [
+        "font",
+        {
+          ref: FONT,
+          mechanics: [{ kind: "regain", target: "pool", pool: "sorcery_points", count: 2 }],
+        },
+      ],
+      ["bargain", { ref: BARGAIN, mechanics: [{ kind: "regain", target: "pactSlots" }] }],
+    ]),
+  });
+
+  it("restores the class pool or pact slots it names, as a catalog feature's does", () => {
+    expect(held).toEqual([
+      { feature: FONT, target: "pool", pool: "sorcery_points", count: 2 },
+      { feature: BARGAIN, target: "pactSlots" },
+    ]);
+    const spent = state({
+      classResources: [{ class: SORCERER, key: "sorcery_points", maximum: 20, expended: 5 }],
+      pactSlots: { level: 5, total: 4, expended: 3 },
+    });
+    const [font, bargain] = held as [Regain, Regain];
+    expect(regainedState(sheet, spent, font)?.classResources[0]?.expended).toBe(3);
+    expect(regainedState(sheet, spent, bargain)?.pactSlots?.expended).toBe(0);
+  });
+
+  it("restores its own uses or the uses of the option it names", () => {
+    const LUCK = { name: "Lucky Streak", source: "HB" };
+    const usesOf = (name: string, key: string) => ({
+      feature: { name, source: "HB" },
+      origin: "feat" as const,
+      level: 1,
+      key,
+      count: 3,
+      reset: "long" as const,
+    });
+    const [own, named] = regains({
+      ...levelsOf(FIGHTER, 1),
+      feats: [{ ref: { homebrewId: "luck" } }],
+      homebrewFeatures: new Map([
+        [
+          "luck",
+          {
+            ref: LUCK,
+            mechanics: [
+              { kind: "regain", target: "uses", count: 1 },
+              { kind: "regain", target: "uses", of: "Charm", count: 2 },
+            ],
+          },
+        ],
+      ]),
+    }) as [Regain, Regain];
+    const held = {
+      ...sheet,
+      limitedUses: [usesOf("Lucky Streak", "luck"), usesOf("Charm", "charm")],
+    };
+    const spent = state({
+      featureUses: [
+        { key: "luck", expended: 3 },
+        { key: "charm", expended: 3 },
+      ],
+    });
+    expect(regainedState(held, spent, own)?.featureUses).toContainEqual({
+      key: "luck",
+      expended: 2,
+    });
+    expect(regainedState(held, spent, named)?.featureUses).toContainEqual({
+      key: "charm",
+      expended: 1,
+    });
+  });
+
+  it("regains on initiative from the first class's pool of that key", () => {
+    const held = regains({
+      ...levelsOf(MONK, 3),
+      feats: [{ ref: { homebrewId: "calm" } }],
+      homebrewFeatures: new Map([
+        [
+          "calm",
+          {
+            ref: { name: "Still Mind", source: "HB" },
+            mechanics: [
+              { kind: "regain", target: "pool", pool: "ki_points", count: 2, on: "initiative" },
+            ],
+          },
+        ],
+      ]),
+    });
+    const derived = {
+      ...sheet,
+      regains: held,
+      classResources: [
+        { class: MONK, key: "ki_points", maximum: total(3), resets: "short" },
+      ] as CharacterDerived["classResources"],
+    };
+    const none = state({
+      classResources: [{ class: MONK, key: "ki_points", maximum: 3, expended: 3 }],
+    });
+    const regained = initiativeRegained(derived, none);
+    expect(regained.features).toEqual(["Still Mind"]);
+    expect(regained.state.classResources[0]?.expended).toBe(1);
+  });
+
+  it("reports a homebrew race trait's regain as a feat's", () => {
+    expect(
+      regains({
+        ...levelsOf(FIGHTER, 1),
+        homebrewGranted: [
+          {
+            origin: "race",
+            ref: { name: "Second Wind", source: "HB" },
+            levels: 1,
+            mechanics: [{ kind: "regain", target: "uses", count: 1 }],
+            usesKey: "trait|HB|Second Wind",
+          },
+        ],
+      }),
+    ).toEqual([{ feature: { name: "Second Wind", source: "HB" }, target: "uses", count: 1 }]);
+  });
+});
+
 describe("regainedState", () => {
   it("lowers a pool's spent points by the count, never below none", () => {
     const pool = (expended: number) =>

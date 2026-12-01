@@ -850,6 +850,41 @@ describe("derivedRoutes", () => {
     expect(held.speed.computed.walk).toBe(bare.speed.computed.walk + 10);
   });
 
+  it("reports the regain a homebrew feat or optional feature records, as a catalog feature's", async () => {
+    insertHomebrewFeat(opened.homebrewDb, "font", {
+      name: "Wellspring",
+      edition: "classic",
+      mechanics: [{ kind: "regain", target: "pool", pool: "sorcery_points", count: 2 }],
+    });
+    insertHomebrewOptionalFeature(opened.homebrewDb, "bargain", {
+      name: "Patron's Bargain",
+      edition: "classic",
+      featureType: ["EI"],
+      mechanics: [{ kind: "regain", target: "pactSlots" }],
+    });
+    store(
+      definitionWith({
+        feats: [{ ref: { homebrewId: "font" } }],
+        optionalFeatures: [
+          {
+            ref: { homebrewId: "bargain" },
+            featureType: "EI",
+            grantedBy: { kind: "class", ref: FIGHTER },
+          },
+        ],
+      }),
+    );
+    expect((await derived()).regains).toEqual([
+      {
+        feature: { name: "Wellspring", source: "HB" },
+        target: "pool",
+        pool: "sorcery_points",
+        count: 2,
+      },
+      { feature: { name: "Patron's Bargain", source: "HB" }, target: "pactSlots" },
+    ]);
+  });
+
   it("applies a homebrew effect on a catalog feature in place of its recorded mechanics until it is deleted", async () => {
     const alert = { name: "Alert", source: "PHB" };
     store(definitionWith());
