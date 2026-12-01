@@ -361,8 +361,8 @@ describe("Actions", () => {
       uses: { key: "feature|Druid|PHB|Wild Shape", count: 2, reset: "short" },
     };
     const BEASTS = [
-      { name: "Cat", source: "MM", cr: "0" },
-      { name: "Wolf", source: "MM", cr: "1/4" },
+      { name: "Cat", source: "MM", cr: "0", hp: 2 },
+      { name: "Wolf", source: "MM", cr: "1/4", hp: 11 },
     ];
     const LIMITS = { maxCr: 0.25, swim: false, fly: false };
 
@@ -383,7 +383,11 @@ describe("Actions", () => {
       const row = (await within(card).findByText("As Wolf")).closest("li");
       expect(screen.queryByRole("dialog")).toBeNull();
       expect(writes).toHaveLength(1);
-      expect(writes[0]?.wildShape).toEqual({ name: "Wolf", source: "MM" });
+      expect(writes[0]?.wildShape).toEqual({
+        name: "Wolf",
+        source: "MM",
+        hitPoints: { current: 11, maximum: 11 },
+      });
       expect(writes[0]?.featureUses).toEqual([
         { key: "feature|Druid|PHB|Wild Shape", expended: 1 },
       ]);

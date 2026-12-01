@@ -55,7 +55,7 @@ export function beastsRoutes(dataDir: string) {
       return facts &&
         !excluded.has(source) &&
         beastShapeAllowed({ maxCr, swim, fly }, { ...facts, cr: facts.value })
-        ? [{ name, source, cr: facts.cr }]
+        ? [{ name, source, cr: facts.cr, hp: facts.hp }]
         : [];
     });
     return c.json(beastShapesResponseSchema.parse({ items }), 200);

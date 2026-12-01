@@ -11,7 +11,7 @@ const monster = (name: string, source: string, edition: string, json: object) =>
   source,
   qualifier: "",
   edition,
-  json: JSON.stringify({ name, source, ...json }),
+  json: JSON.stringify({ name, source, hp: { average: 11 }, ...json }),
   rendered_text: name,
 });
 
@@ -24,7 +24,8 @@ const ENTITIES = [
   monster("Brown Bear", "MM", "classic", { type: { type: "beast" }, cr: "1" }),
   monster("Swarm of Rats", "MM", "classic", { type: { type: "beast", swarmSize: "T" }, cr: "1/4" }),
   monster("Imp", "MM", "classic", { type: "fiend", cr: "1" }),
-  monster("Cat", "PHB", "classic", { type: "beast", cr: "0" }),
+  monster("Cat", "PHB", "classic", { type: "beast", cr: "0", hp: { average: 2 } }),
+  monster("Traxigor", "BGDIA", "classic", { type: "beast", cr: "0", hp: undefined }),
 ];
 
 describe("beastsRoutes", () => {
@@ -52,13 +53,13 @@ describe("beastsRoutes", () => {
     const res = await routes.request("/beasts?edition=classic&maxCr=0.25&swim=false&fly=false");
     expect(await res.json()).toEqual({
       items: [
-        { name: "Cat", source: "PHB", cr: "0" },
-        { name: "Wolf", source: "MM", cr: "1/4" },
+        { name: "Cat", source: "PHB", cr: "0", hp: 2 },
+        { name: "Wolf", source: "MM", cr: "1/4", hp: 11 },
       ],
     });
   });
 
-  it("lets a swimmer and a flier in where the limits allow, and never a swarm or another type", async () => {
+  it("lets a swimmer and a flier in where the limits allow, and never a swarm, another type or a beast with no plain hit points", async () => {
     expect(await names("edition=classic&maxCr=1&swim=true&fly=true")).toEqual([
       "Brown Bear",
       "Cat",
