@@ -100,6 +100,19 @@ export function polymorphedState(
 }
 
 /**
+ * `state` with its Polymorph form ended. A 2024 form's temporary hit points vanish with it,
+ * since taking the form replaced any held; a classic form's pool goes with the form.
+ */
+export function polymorphEndedState(
+  definition: Pick<CharacterDefinition, "edition">,
+  state: CharacterState,
+): CharacterState {
+  const ended = { ...state, polymorph: null };
+  if (definition.edition !== "one" || !state.polymorph) return ended;
+  return { ...ended, hitPoints: { ...state.hitPoints, temporary: 0 } };
+}
+
+/**
  * The state after `amount` damage of `type`, by `takeDamage`, against the maximum the sheet
  * shows and under the table's `noInstantDeath`. Typed damage first meets the defenses the sheet
  * shows against it, by `adjustedDamage`; untyped damage applies as given. Returns the amount

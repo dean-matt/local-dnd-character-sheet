@@ -6,6 +6,7 @@ import {
   defaultCharacterState,
   healedState,
   hitDieSpentState,
+  polymorphEndedState,
   polymorphedState,
 } from "./index.ts";
 
@@ -234,6 +235,22 @@ describe("polymorph", () => {
     expect(damagedState(modern, defended, shaped, 13).state).toMatchObject({
       polymorph: form,
       hitPoints: { current: 17, temporary: 0 },
+    });
+  });
+
+  it("clears a 2024 form's temporary hit points when it ends, and leaves a classic character's", () => {
+    const modernShaped = polymorphedState(modern, state(12), ape, 10);
+    expect(polymorphEndedState(modern, modernShaped)).toMatchObject({
+      polymorph: null,
+      hitPoints: { current: 12, temporary: 0 },
+    });
+    const held = {
+      ...polymorphedState(unhurt, state(12), ape, 10),
+      hitPoints: { current: 12, temporary: 4 },
+    };
+    expect(polymorphEndedState(unhurt, held)).toMatchObject({
+      polymorph: null,
+      hitPoints: { current: 12, temporary: 4 },
     });
   });
 

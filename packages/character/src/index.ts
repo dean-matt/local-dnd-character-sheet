@@ -168,6 +168,7 @@ export {
   deathSaveStatus,
   healedState,
   hitDieSpentState,
+  polymorphEndedState,
   polymorphedState,
 } from "./hitPointChange.ts";
 export {

@@ -696,6 +696,20 @@ describe("Vitals", () => {
       await waitFor(() => expect(announced()).toHaveTextContent("Polymorphed into Giant Ape"));
     });
 
+    it("clears a 2024 form's temporary hit points in the write that ends it", async () => {
+      const { writes } = renderWriting({
+        polymorph: giantApe,
+        hitPoints: { current: 12, temporary: 40 },
+      });
+      fireEvent.click(await screen.findByRole("button", { name: "End form" }));
+
+      await waitFor(() => expect(writes).toHaveLength(1));
+      expect(writes[0]).toMatchObject({
+        polymorph: null,
+        hitPoints: { current: 12, temporary: 0 },
+      });
+    });
+
     it("ends the form in one write and changes nothing else", async () => {
       const prone = { name: "Prone", source: "XPHB" };
       const { writes, reload } = renderWriting({ polymorph: giantApe, conditions: [prone] });
