@@ -1,7 +1,7 @@
 import type { BeastShape } from "@dnd/catalog";
 import type { CharacterDerived, CharacterRecord, CharacterState } from "@dnd/character";
 import { useRef } from "react";
-import { WildShapeDialog } from "./WildShapeDialog.tsx";
+import { BeastDialog } from "../../../BeastDialog.tsx";
 
 const BUTTON =
   "h-6 rounded-control border border-border bg-surface px-2 font-semibold text-label hover:bg-subtle aria-disabled:cursor-not-allowed aria-disabled:opacity-50";
@@ -76,11 +76,13 @@ export function WildShapeUse({
         </>
       )}
       {open && (
-        <WildShapeDialog
+        <BeastDialog
+          title="Wild Shape"
+          confirm="Transform"
           edition={character.definition.edition}
           limits={limits}
           busy={busy}
-          error={error}
+          error={error && `Wild Shape was not used: ${error}`}
           onChoose={choose}
           onClose={close}
         />

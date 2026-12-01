@@ -1,5 +1,5 @@
 /** The beasts a Wild Shape can take, read from monster rows in the 5etools bestiary shape. */
-import { challengeRatingValue } from "@dnd/rules";
+import { challengeRatingValue, SIZES, type Size } from "@dnd/rules";
 import { z } from "zod";
 import { isRecord } from "./entry-text.ts";
 
@@ -31,10 +31,22 @@ export function monsterHitPoints(json: unknown): number | null {
   return Number.isInteger(value) && value > 0 ? value : null;
 }
 
+/** Upstream's size letters, in the order of `SIZES`. */
+const SIZE_LETTERS = ["T", "S", "M", "L", "H", "G"];
+
+/** The largest of the sizes upstream lists, so a beast `Small or Medium` counts as Medium. */
+function largestSize(size: unknown): Size | undefined {
+  const index = Math.max(
+    ...(Array.isArray(size) ? size : [size]).map((letter) => SIZE_LETTERS.indexOf(`${letter}`)),
+  );
+  return SIZES[index];
+}
+
 /**
- * What a Wild Shape reads of a monster: its rating, as printed and as a number, its hit points,
- * and whether it swims or flies. Null where it is no beast a druid can become: another type, a
- * swarm, or a beast with no plain rating or no plain hit points.
+ * What a feature that offers beasts reads of a monster, as Wild Shape does: its rating, as
+ * printed and as a number, its hit points, its size, and whether it swims or flies. Null where it
+ * is no beast to offer: another type, a swarm, or a beast with no plain rating, no plain hit
+ * points or no size.
  */
 export function beastShapeFacts(json: unknown) {
   if (!isRecord(json)) return null;
@@ -43,12 +55,14 @@ export function beastShapeFacts(json: unknown) {
   const cr = isRecord(json.cr) ? json.cr.cr : json.cr;
   if (typeof cr !== "string" || Number.isNaN(challengeRatingValue(cr))) return null;
   const hp = monsterHitPoints(json);
-  if (hp === null) return null;
+  const size = largestSize(json.size);
+  if (hp === null || size === undefined) return null;
   const speed = isRecord(json.speed) ? json.speed : {};
   return {
     cr,
     value: challengeRatingValue(cr),
     hp,
+    size,
     swim: speed.swim !== undefined,
     fly: speed.fly !== undefined,
   };

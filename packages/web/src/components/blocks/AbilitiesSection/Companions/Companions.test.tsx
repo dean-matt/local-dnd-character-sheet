@@ -25,7 +25,16 @@ const PRIMAL_COMPANION = {
   subclass: { shortName: "Beast Master", source: "PHB" },
   level: 3,
 };
+const RANGERS_COMPANION = {
+  name: "Ranger's Companion",
+  source: "PHB",
+  className: "Ranger",
+  classSource: "PHB",
+  subclass: { shortName: "Beast Master", source: "PHB" },
+  level: 3,
+};
 const LAND = { name: "Beast of the Land", source: "TCE" };
+const WOLF = { name: "Wolf", source: "MM" };
 const SKY = { name: "Beast of the Sky", source: "TCE" };
 
 // Every field but the prose is upstream's own, at the pinned tag.
@@ -48,13 +57,53 @@ const MONSTERS = {
   "/api/catalog/monster/Beast%20of%20the%20Sky/TCE": row("Beast of the Sky", {
     ac: [{ special: "13 + PB (natural armor)" }],
   }),
+  "/api/catalog/monster/Wolf/MM": {
+    ...row("Wolf", {
+      source: "MM",
+      ac: [{ ac: 13, from: ["natural armor"] }],
+      hp: { average: 11, formula: "2d8 + 2" },
+      skill: { perception: "+3", stealth: "+4" },
+      action: [
+        { name: "Bite", entries: ["{@hit 4} to hit. {@h}7 ({@damage 2d4 + 2}) piercing damage."] },
+      ],
+    }),
+    source: "MM",
+  },
+  "/api/beasts?edition=classic&maxCr=0.25&swim=true&fly=true&maxSize=medium": {
+    items: [{ ...WOLF, cr: "1/4", hp: 11 }],
+  },
 };
 
-const withCompanions = (companions: CharacterDerived["companions"]): CharacterDerived => ({
+const rangersCompanion = (minimum: number) => ({
+  feature: RANGERS_COMPANION,
+  maxCr: 0.25,
+  maxSize: "medium" as const,
+  minimumHitPoints: derived(minimum),
+});
+
+const withCompanions = (
+  companions: CharacterDerived["companions"],
+  beastCompanions: CharacterDerived["beastCompanions"] = [],
+): CharacterDerived => ({
   ...derivedRecord(),
   proficiencyBonus: derived(3),
   companions,
+  beastCompanions,
 });
+
+/** Vex as a 2014 character, with the beast Ranger's Companion took where `options` names one. */
+const ranger = (options: { name: string; source: string }[] = []): CharacterRecord => {
+  const record = characterRecord("1", "Vex");
+  return {
+    ...record,
+    edition: "classic",
+    definition: {
+      ...record.definition,
+      edition: "classic",
+      featureChoices: options.length > 0 ? [{ feature: RANGERS_COMPANION, options }] : [],
+    },
+  };
+};
 
 /** Reads the character from the cache, as the sheet does, so a write's response reaches it. */
 function Seeded({ id, block }: { id: string; block: CharacterDerived }) {
@@ -62,7 +111,10 @@ function Seeded({ id, block }: { id: string; block: CharacterDerived }) {
   return data ? <Companions character={data} derived={block} /> : null;
 }
 
-function renderCompanions(block: CharacterDerived, character = characterRecord("1", "Vex")) {
+function renderCompanions(
+  block: CharacterDerived,
+  character: CharacterRecord = characterRecord("1", "Vex"),
+) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
@@ -160,6 +212,37 @@ describe("Companions", () => {
     const card = within(screen.getByRole("region", { name: "Beast of the Land" }));
     expect((await card.findByText("Hit Points")).parentElement).toHaveTextContent("20 (3d8)");
     expect(card.getByText("Armor Class").parentElement).toHaveTextContent("16 (natural armor)");
+  });
+
+  it("offers Ranger's Companion the Medium or smaller beasts of rating 1/4 or lower, and saves the pick", async () => {
+    const fetchMock = stubFetchByUrl({ ...MONSTERS, "/api/characters/1": ranger([WOLF]) });
+    renderCompanions(withCompanions([], [rangersCompanion(12)]), ranger());
+
+    const card = within(screen.getByRole("region", { name: "Ranger's Companion" }));
+    expect(card.getByText("Choose the beast Ranger's Companion grants.")).toBeInTheDocument();
+    fireEvent.click(card.getByRole("button", { name: "Choose the Ranger's Companion beast" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    expect(dialog.getByText("Medium or smaller, CR 1/4 or lower")).toBeInTheDocument();
+    fireEvent.click(await dialog.findByRole("radio", { name: /Wolf/ }));
+    fireEvent.click(dialog.getByRole("button", { name: "Choose" }));
+
+    expect(await screen.findByRole("region", { name: "Wolf" })).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    const [, init] = fetchMock.mock.calls.find(([url]) => url === "/api/characters/1") ?? [];
+    expect(JSON.parse(String(init?.body)).featureChoices).toEqual([
+      { feature: RANGERS_COMPANION, options: [WOLF] },
+    ]);
+  });
+
+  it("shows the beast Ranger's Companion picked with the proficiency bonus added, and the higher hit points", async () => {
+    stubFetchByUrl(MONSTERS);
+    renderCompanions(withCompanions([], [rangersCompanion(20)]), ranger([WOLF]));
+
+    const card = within(screen.getByRole("region", { name: "Wolf" }));
+    expect((await card.findByText("Hit Points")).parentElement).toHaveTextContent("Hit Points 20");
+    expect(card.getByText("Armor Class").parentElement).toHaveTextContent("16 (natural armor)");
+    expect(card.getByText("Skills").parentElement).toHaveTextContent("Perception +6, Stealth +7");
+    expect(card.getByText("Bite").parentElement).toHaveTextContent("+7 to hit. Hit: 10 (2d4 + 5)");
   });
 
   it("renders nothing for a character no feature grants a creature", () => {

@@ -38,6 +38,7 @@ const ELEMENT_KEY: {
   castingBlockedBy: (name) => name,
   featureDcs: (dc) => refKey(dc.feature),
   companions: (companion) => featureKey(companion.feature),
+  beastCompanions: (companion) => featureKey(companion.feature),
   spellModifiers: (modifier) => `${modifier.source}|${modifier.on}`,
   featureRestores: (restore) => `${refKey(restore.feature)}|${restore.kind}`,
   limitedUses: (uses) => uses.key,

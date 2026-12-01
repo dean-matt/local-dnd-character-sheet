@@ -17,7 +17,7 @@ export type CompanionSheet = {
 export function featureCompanions(definition: HoldsFeatures, sheet: CompanionSheet): Companion[] {
   return heldFeatures(definition).flatMap(({ entry, levels }) => {
     const [mechanic] = mechanicsOfKind(entry, "companion");
-    if (!mechanic || !("className" in entry.ref)) return [];
+    if (!mechanic || !("creatures" in mechanic) || !("className" in entry.ref)) return [];
     return [
       {
         feature: entry.ref,
@@ -36,6 +36,26 @@ export function featureCompanions(definition: HoldsFeatures, sheet: CompanionShe
             ...(armorClass && levels >= armorClass.level && { armorClassBonus: armorClass.bonus }),
           };
         }),
+      },
+    ];
+  });
+}
+
+/** The beast each held feature lets the player pick, read from a `companion` mechanic's `beast`. */
+export function featureBeastCompanions(
+  definition: HoldsFeatures,
+): CharacterDerived["beastCompanions"] {
+  return heldFeatures(definition).flatMap(({ entry, levels }) => {
+    const [mechanic] = mechanicsOfKind(entry, "companion");
+    if (!mechanic || !("beast" in mechanic) || !("className" in entry.ref)) return [];
+    const { maxCr, maxSize, perLevel } = mechanic.beast;
+    const { total, terms } = summonHitPoints<TermReference>(0, perLevel, levels);
+    return [
+      {
+        feature: entry.ref,
+        maxCr,
+        maxSize,
+        minimumHitPoints: { computed: total, manual: null, terms },
       },
     ];
   });

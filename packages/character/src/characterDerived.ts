@@ -257,6 +257,18 @@ const companionSchema = z.strictObject({
 });
 
 /**
+ * The beast a held feature lets the player pick, as Ranger's Companion (PHB) does: any catalog
+ * beast of challenge rating `maxCr` or lower and no larger than `maxSize`, whose hit points are its
+ * own or `minimumHitPoints` at the character's level in the feature's class, whichever is higher.
+ */
+const beastCompanionSchema = z.strictObject({
+  feature: featureKeySchema,
+  maxCr: z.number().min(0),
+  maxSize: z.enum(SIZES),
+  minimumHitPoints: derivedSchema(z.int()),
+});
+
+/**
  * A held feature's trade between its class's pool keyed `pool` and spell slots: `costs` from
  * the pool for one expended slot, the first a level 1 slot's, and no slot above the last at the
  * character's level; `refund` lets a slot be expended for as many uses as its level.
@@ -535,6 +547,8 @@ export const characterDerivedSchema = z.strictObject({
   featureDcs: z.array(featureDcSchema),
   /** The creature each held feature grants, in the order the features are held. */
   companions: z.array(companionSchema),
+  /** The beast each held feature lets the player pick, in the order the features are held. */
+  beastCompanions: z.array(beastCompanionSchema),
   /** The pool and slot trades held features make, in the order the features are held. */
   featureConversions: z.array(featureConversionSchema),
   /** The slot recoveries held features make, in the order the features are held. */

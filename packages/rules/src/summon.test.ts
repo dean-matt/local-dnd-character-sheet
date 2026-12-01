@@ -17,6 +17,10 @@ describe("summonHitPoints", () => {
     expect(summonHitPoints(4, 4, 7).total).toBe(32);
   });
 
+  it("leaves out a base of 0", () => {
+    expect(summonHitPoints(0, 4, 3).terms).toEqual([{ label: "4 per class level", value: 12 }]);
+  });
+
   it("rejects a class level below 1", () => {
     expect(() => summonHitPoints(5, 5, 0)).toThrow(RangeError);
   });

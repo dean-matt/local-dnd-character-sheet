@@ -6,30 +6,35 @@ describe("beastShapeFacts", () => {
     expect(
       beastShapeFacts({
         type: "beast",
+        size: ["T"],
         cr: "1/4",
         hp: { average: 1, formula: "1d4 - 1" },
         speed: { walk: 10, fly: { number: 60 } },
       }),
-    ).toEqual({ cr: "1/4", value: 0.25, hp: 1, swim: false, fly: true });
+    ).toEqual({ cr: "1/4", value: 0.25, hp: 1, size: "tiny", swim: false, fly: true });
     expect(
       beastShapeFacts({
         type: { type: "beast" },
+        size: ["S", "M"],
         cr: { cr: "2" },
         hp: { special: "10" },
         speed: { swim: 40 },
       }),
-    ).toEqual({ cr: "2", value: 2, hp: 10, swim: true, fly: false });
+    ).toEqual({ cr: "2", value: 2, hp: 10, size: "medium", swim: true, fly: false });
   });
 
-  it("is null for another type, a swarm, or a beast with no rating or no plain hit points", () => {
+  it("is null for another type, a swarm, or a beast with no rating, no plain hit points or no size", () => {
     const hp = { average: 5 };
-    expect(beastShapeFacts({ type: "monstrosity", cr: "1", hp })).toBeNull();
-    expect(beastShapeFacts({ type: { type: "beast", swarmSize: "T" }, cr: "1/2", hp })).toBeNull();
-    expect(beastShapeFacts({ type: "beast", hp })).toBeNull();
+    expect(beastShapeFacts({ type: "beast", cr: "1", hp })).toBeNull();
+    expect(beastShapeFacts({ type: "monstrosity", size: ["M"], cr: "1", hp })).toBeNull();
     expect(
-      beastShapeFacts({ type: "beast", cr: "1", hp: { special: "5 + your level" } }),
+      beastShapeFacts({ type: { type: "beast", swarmSize: "T" }, size: ["M"], cr: "1/2", hp }),
     ).toBeNull();
-    expect(beastShapeFacts({ type: "beast", cr: "1" })).toBeNull();
+    expect(beastShapeFacts({ type: "beast", size: ["M"], hp })).toBeNull();
+    expect(
+      beastShapeFacts({ type: "beast", size: ["M"], cr: "1", hp: { special: "5 + your level" } }),
+    ).toBeNull();
+    expect(beastShapeFacts({ type: "beast", size: ["M"], cr: "1" })).toBeNull();
   });
 });
 

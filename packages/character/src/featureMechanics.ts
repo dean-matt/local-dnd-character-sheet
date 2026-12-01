@@ -3,7 +3,7 @@
  * it applies, or that it has none. A feature absent from the records is a gap, not a
  * narrative one. A kind joins the vocabulary the day something applies it.
  */
-import { SENSES } from "@dnd/rules";
+import { SENSES, SIZES } from "@dnd/rules";
 import { z } from "zod";
 import { featureKey, refKey } from "./keys.ts";
 import { abilitySchema, contentRefSchema, featureKeySchema } from "./refs.ts";
@@ -789,27 +789,41 @@ const dcMechanicSchema = z
   );
 
 /**
- * The creature the feature grants, its stat block the catalog monster `ref` names, one the player
- * picks where `creatures` names several. Its hit points are `base`, plus the modifier of `ability`
- * where named, plus `perLevel` for each level in the feature's class; its Hit Dice, where `die`
- * names a size, number one per level. `armorClass` raises its armor class by `bonus` from `level`
- * in the class, as Improved Defender raises the Steel Defender's.
+ * The creature the feature grants. Its stat block is the catalog monster `ref` names, one the
+ * player picks where `creatures` names several. Its hit points are `base`, plus the modifier of
+ * `ability` where named, plus `perLevel` for each level in the feature's class; its Hit Dice, where
+ * `die` names a size, number one per level. `armorClass` raises its armor class by `bonus` from
+ * `level` in the class, as Improved Defender raises the Steel Defender's.
+ *
+ * Where `beast` stands instead, the player picks any catalog beast within its rating and size, as
+ * Ranger's Companion (PHB) offers one, and its hit points are its own or `perLevel` for each level
+ * in the class, whichever is higher.
  */
-const companionMechanicSchema = z.strictObject({
-  kind: z.literal("companion"),
-  creatures: z
-    .array(
-      z.strictObject({
-        ref: contentRefSchema,
-        base: z.int().min(0),
-        perLevel: z.int().min(1),
-        ability: abilitySchema.optional(),
-        die: dieSizeSchema.optional(),
-        armorClass: z.strictObject({ level: z.int().min(2), bonus: z.int().min(1) }).optional(),
-      }),
-    )
-    .min(1),
-});
+const companionMechanicSchema = z.union([
+  z.strictObject({
+    kind: z.literal("companion"),
+    creatures: z
+      .array(
+        z.strictObject({
+          ref: contentRefSchema,
+          base: z.int().min(0),
+          perLevel: z.int().min(1),
+          ability: abilitySchema.optional(),
+          die: dieSizeSchema.optional(),
+          armorClass: z.strictObject({ level: z.int().min(2), bonus: z.int().min(1) }).optional(),
+        }),
+      )
+      .min(1),
+  }),
+  z.strictObject({
+    kind: z.literal("companion"),
+    beast: z.strictObject({
+      maxCr: z.number().min(0),
+      maxSize: z.enum(SIZES),
+      perLevel: z.int().min(1),
+    }),
+  }),
+]);
 
 const mechanicSchema = z.union([
   companionMechanicSchema,

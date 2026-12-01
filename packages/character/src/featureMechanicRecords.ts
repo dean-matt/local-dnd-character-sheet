@@ -4709,7 +4709,9 @@ const PLAYERS_HANDBOOK_NATURE: FeatureMechanics[] = [
   ]),
   // Ranger, Beast Master
   phbFeature(ranger, ["Beast Master", "PHB"], "Beast Master", 3),
-  phbFeature(ranger, ["Beast Master", "PHB"], "Ranger's Companion", 3),
+  phbFeature(ranger, ["Beast Master", "PHB"], "Ranger's Companion", 3, [
+    { kind: "companion", beast: { maxCr: 1 / 4, maxSize: "medium", perLevel: 4 } },
+  ]),
   phbFeature(ranger, ["Beast Master", "PHB"], "Exceptional Training", 7),
   phbFeature(ranger, ["Beast Master", "PHB"], "Bestial Fury", 11),
   phbFeature(ranger, ["Beast Master", "PHB"], "Share Spells", 15),
