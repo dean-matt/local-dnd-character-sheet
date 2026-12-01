@@ -182,8 +182,9 @@ export function deathSaveRolledState(
  * The state after spending one `die` hit die on a face of `roll`, or undefined where the
  * character is dead, already at maximum hit points, the sheet's pool for that size has none
  * left, or a Wild Shape form with counted hit points stands. The form takes the beast's Hit
- * Dice, which the sheet does not track, so the druid's own pool is not spent on it. The pool loses one die and the hit points gain the roll plus the Constitution
- * modifier the sheet shows, by `hitDieHealing` and `healedState`, in the one state.
+ * Dice, which the sheet does not track, so the druid's own pool is not spent on it. The pool
+ * loses one die and the hit points gain the roll plus the Constitution modifier the sheet
+ * shows, by `hitDieHealing` and `healedState`, in the one state.
  */
 export function hitDieSpentState(
   definition: Pick<CharacterDefinition, "edition">,
