@@ -1,13 +1,8 @@
-import { beastFormEntries, catalogRowRecordSchema } from "@dnd/catalog";
+import { beastFormEntries } from "@dnd/catalog";
 import { type CharacterDerived, derivedValue } from "@dnd/character";
-import { skipToken, useQuery } from "@tanstack/react-query";
-import { ErrorState } from "../../../ErrorState.tsx";
 import { useCharacterState } from "../../../hooks/useCharacterState.ts";
-import { LoadingState } from "../../../LoadingState.tsx";
-import { apiGet } from "../../../lib/api.ts";
-import { retryUnlessClientError } from "../../../lib/retryUnlessClientError.ts";
-import { Card } from "../../Card.tsx";
 import { RulesEntries } from "../../RulesEntries/RulesEntries.tsx";
+import { FormCard } from "./FormCard.tsx";
 
 /**
  * The beast a Wild Shaped druid is, read from its catalog row: its physical scores beside the
@@ -22,29 +17,15 @@ export function WildShapeForm({
   derived: CharacterDerived;
 }) {
   const form = useCharacterState(characterId).data?.state.wildShape ?? null;
-  const beast = useQuery({
-    queryKey: ["catalog", "monster", form?.name, form?.source],
-    queryFn: form
-      ? () =>
-          apiGet(
-            `/catalog/monster/${encodeURIComponent(form.name)}/${encodeURIComponent(form.source)}`,
-            catalogRowRecordSchema,
-          )
-      : skipToken,
-    retry: retryUnlessClientError,
-  });
-  if (!form) return null;
   const score = (ability: "int" | "wis" | "cha") => derivedValue(derived.abilityScores[ability]);
   return (
-    <Card title={`Wild Shape: ${form.name}`}>
-      {beast.isPending ? (
-        <LoadingState label={`Loading ${form.name}…`} />
-      ) : beast.isError ? (
-        <ErrorState error={beast.error} />
-      ) : (
+    <FormCard
+      form={form}
+      title={(name) => `Wild Shape: ${name}`}
+      body={(beast) => (
         <>
           <RulesEntries
-            entries={beastFormEntries(beast.data.json, {
+            entries={beastFormEntries(beast.json, {
               int: score("int"),
               wis: score("wis"),
               cha: score("cha"),
@@ -56,6 +37,6 @@ export function WildShapeForm({
           </p>
         </>
       )}
-    </Card>
+    />
   );
 }
