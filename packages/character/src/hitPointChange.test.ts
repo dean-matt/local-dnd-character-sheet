@@ -273,11 +273,9 @@ describe("hitDieSpentState", () => {
     expect(spent?.state.deathSaves).toEqual({ successes: 0, failures: 0 });
   });
 
-  it("heals a Wild Shape form, and spends nothing with the form at its maximum", () => {
-    const shaped = (current: number) => ({ ...held(null), wildShape: wolf(current).wildShape });
-    const spent = hitDieSpentState({ edition: "classic" }, con(2), shaped(3), 8, 5);
-    expect(spent?.state.wildShape?.hitPoints?.current).toBe(10);
-    expect(hitDieSpentState({ edition: "classic" }, con(2), shaped(11), 8, 5)).toBeUndefined();
+  it("spends nothing while a Wild Shape form with counted hit points stands", () => {
+    const shaped = { ...held(10), wildShape: wolf(3).wildShape };
+    expect(hitDieSpentState({ edition: "classic" }, con(2), shaped, 8, 5)).toBeUndefined();
   });
 
   it("spends nothing at maximum hit points", () => {

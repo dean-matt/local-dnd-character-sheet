@@ -138,10 +138,8 @@ export function healedState(derived: Sheet, state: CharacterState, amount: numbe
   return { state: { ...state, wildShape: { ...form, hitPoints } }, outcome: "conscious" };
 }
 
-/** Whether the hit points healing lands on, a Wild Shape form's or the character's own, stand at their maximum. */
+/** Whether the character's hit points stand at the maximum the sheet shows. */
 export function atHitPointMaximum(derived: Sheet, state: CharacterState): boolean {
-  const form = state.wildShape?.hitPoints;
-  if (form) return form.current >= form.maximum;
   const maximum = derivedValue(derived.hitPointMaximum);
   return (state.hitPoints.current ?? maximum) >= maximum;
 }
@@ -182,8 +180,9 @@ export function deathSaveRolledState(
 
 /**
  * The state after spending one `die` hit die on a face of `roll`, or undefined where the
- * character is dead, already at maximum hit points, or the sheet's pool for that size has
- * none left. The pool loses one die and the hit points gain the roll plus the Constitution
+ * character is dead, already at maximum hit points, the sheet's pool for that size has none
+ * left, or a Wild Shape form with counted hit points stands. The form takes the beast's Hit
+ * Dice, which the sheet does not track, so the druid's own pool is not spent on it. The pool loses one die and the hit points gain the roll plus the Constitution
  * modifier the sheet shows, by `hitDieHealing` and `healedState`, in the one state.
  */
 export function hitDieSpentState(
@@ -194,6 +193,7 @@ export function hitDieSpentState(
   roll: number,
 ): { state: CharacterState; regained: number; modifier: number } | undefined {
   if (deathSaveStatus(derived, state) === "dead") return undefined;
+  if (state.wildShape?.hitPoints) return undefined;
   if (atHitPointMaximum(derived, state)) return undefined;
   const held = sheetState(derived, state);
   const pool = held.hitDice.find((candidate) => candidate.die === die);

@@ -205,8 +205,8 @@ const deathSavesSchema = z.strictObject({
 
 /**
  * The beast a 2014 Wild Shape turned the character into, and its hit points, a pool apart from
- * the character's own; `current` never stores 0, since a form at 0 reverts. Hit points are absent
- * from a form taken before the sheet counted them, whose damage falls on the character.
+ * the character's own; `current` never stores 0, since a form at 0 reverts. Where hit points are
+ * absent the form's are not counted, and damage falls on the character.
  */
 const wildShapeSchema = contentRefSchema.extend({
   hitPoints: z
