@@ -2,12 +2,12 @@ import {
   adjustedDamage,
   type DamageDefense,
   deathSave,
+  formDamage,
   type HitDie,
   heal,
   hitDieHealing,
   REQUIRED_DEATH_SAVES,
   takeDamage,
-  wildShapeDamage,
 } from "@dnd/rules";
 import type { CharacterDerived } from "./characterDerived.ts";
 import { concentrationLapsed } from "./concentration.ts";
@@ -57,6 +57,62 @@ function defensesAgainst(
   ];
 }
 
+type Form = NonNullable<CharacterState["polymorph"]>;
+
+const FORMS = ["polymorph", "wildShape"] as const;
+
+/**
+ * The form whose own hit points take damage and healing, with the state field that holds it: a
+ * Polymorph form before a Wild Shape, since the spell lands on the shape the druid took.
+ * Undefined where no form's hit points are counted.
+ */
+export function countedForm(state: CharacterState) {
+  for (const key of FORMS) {
+    const form: Form | null = state[key];
+    if (form?.hitPoints) return { key, form, hitPoints: form.hitPoints };
+  }
+  return undefined;
+}
+
+const withForm = (state: CharacterState, key: (typeof FORMS)[number], form: Form | null) =>
+  key === "polymorph" ? { ...state, polymorph: form } : { ...state, wildShape: form };
+
+/**
+ * `state` with `form` taken by Polymorph or True Polymorph, where `hitPoints` are the monster's,
+ * or null where it prints no plain number. A classic character takes them as the form's own
+ * pool; a 2024 character keeps their own and gains as many temporary hit points, in place of any
+ * held.
+ */
+export function polymorphedState(
+  definition: Pick<CharacterDefinition, "edition">,
+  state: CharacterState,
+  form: Omit<Form, "hitPoints" | "grantedTemporary">,
+  hitPoints: number | null,
+): CharacterState {
+  if (hitPoints === null) return { ...state, polymorph: form };
+  if (definition.edition === "one") {
+    return {
+      ...state,
+      polymorph: { ...form, grantedTemporary: true },
+      hitPoints: { ...state.hitPoints, temporary: hitPoints },
+    };
+  }
+  return {
+    ...state,
+    polymorph: { ...form, hitPoints: { current: hitPoints, maximum: hitPoints } },
+  };
+}
+
+/**
+ * `state` with its Polymorph form ended. The temporary hit points a 2024 form granted vanish with
+ * it; a classic form's pool goes with the form.
+ */
+export function polymorphEndedState(state: CharacterState): CharacterState {
+  const ended = { ...state, polymorph: null };
+  if (!state.polymorph?.grantedTemporary) return ended;
+  return { ...ended, hitPoints: { ...state.hitPoints, temporary: 0 } };
+}
+
 /**
  * The state after `amount` damage of `type`, by `takeDamage`, against the maximum the sheet
  * shows and under the table's `noInstantDeath`. Typed damage first meets the defenses the sheet
@@ -64,8 +120,9 @@ function defensesAgainst(
  * taken and the defenses that changed it. Damage at 0 counts one death save failure, or two
  * from a `critical` hit. Damage that leaves the character at 0 ends concentration, by
  * `concentrationLapsed`, any rage, by `rageEnded`, and each effect that incapacitation ends.
- * A Wild Shape form with counted hit points takes the damage first, by `wildShapeDamage`; at 0
- * the character reverts, and the damage past the form falls on their own hit points as above.
+ * A form with counted hit points takes the damage first, by `formDamage`; at 0 it ends, and the
+ * damage past it falls on the next form, or the character's own hit points as above. A 2024
+ * Polymorph ends once the temporary hit points it granted run out; True Polymorph lasts.
  */
 export function damagedState(
   definition: Pick<CharacterDefinition, "houseRules" | "addedDefenses">,
@@ -78,21 +135,39 @@ export function damagedState(
     amount,
     type === undefined ? [] : defensesAgainst(definition, derived, type),
   );
-  const form = state.wildShape;
-  if (!form?.hitPoints) {
-    return { ...ownDamage(definition, derived, state, adjusted.amount, critical), ...adjusted };
-  }
-  const struck = wildShapeDamage(
-    { current: form.hitPoints.current, temporary: state.hitPoints.temporary },
-    adjusted.amount,
+  return { ...formsDamage(definition, derived, state, adjusted.amount, critical), ...adjusted };
+}
+
+function formsDamage(
+  definition: Pick<CharacterDefinition, "houseRules">,
+  derived: Sheet & Pick<CharacterDerived, "startableFeatures">,
+  state: CharacterState,
+  amount: number,
+  critical: boolean,
+): Changed {
+  const counted = countedForm(state);
+  if (!counted) return polymorphLapsed(ownDamage(definition, derived, state, amount, critical));
+  const { key, form } = counted;
+  const struck = formDamage(
+    { current: counted.hitPoints.current, temporary: state.hitPoints.temporary },
+    amount,
   );
   const hitPoints = { ...state.hitPoints, temporary: struck.hitPoints.temporary };
   if (struck.hitPoints.current > 0) {
-    const shaped = { ...form, hitPoints: { ...form.hitPoints, current: struck.hitPoints.current } };
-    return { state: { ...state, hitPoints, wildShape: shaped }, outcome: "conscious", ...adjusted };
+    const shaped = {
+      ...form,
+      hitPoints: { ...counted.hitPoints, current: struck.hitPoints.current },
+    };
+    return { state: withForm({ ...state, hitPoints }, key, shaped), outcome: "conscious" };
   }
-  const reverted = { ...state, hitPoints, wildShape: null };
-  return { ...ownDamage(definition, derived, reverted, struck.excess, critical), ...adjusted };
+  const reverted = withForm({ ...state, hitPoints }, key, null);
+  return formsDamage(definition, derived, reverted, struck.excess, critical);
+}
+
+function polymorphLapsed(after: Changed): Changed {
+  const form = after.state.polymorph;
+  if (!form?.grantedTemporary || form.spell || after.state.hitPoints.temporary > 0) return after;
+  return { ...after, state: { ...after.state, polymorph: null } };
 }
 
 function ownDamage(
@@ -122,20 +197,23 @@ function ownDamage(
 
 /**
  * The state after `amount` healing, by `heal`, against the maximum the sheet shows, or against
- * the maximum of a Wild Shape form with counted hit points, which takes the healing instead.
+ * the maximum of a form with counted hit points, by `countedForm`, which takes the healing instead.
  */
 export function healedState(derived: Sheet, state: CharacterState, amount: number): Changed {
-  const form = state.wildShape;
-  if (!form?.hitPoints) {
+  const counted = countedForm(state);
+  if (!counted) {
     return changed(
       state,
       heal(state.hitPoints, state.deathSaves, derivedValue(derived.hitPointMaximum), amount),
     );
   }
-  const { current, maximum } = form.hitPoints;
+  const { current, maximum } = counted.hitPoints;
   const healed = heal({ current, temporary: 0 }, NO_SAVES, maximum, amount);
   const hitPoints = { current: healed.hitPoints.current ?? maximum, maximum };
-  return { state: { ...state, wildShape: { ...form, hitPoints } }, outcome: "conscious" };
+  return {
+    state: withForm(state, counted.key, { ...counted.form, hitPoints }),
+    outcome: "conscious",
+  };
 }
 
 /** Whether the character's hit points stand at the maximum the sheet shows. */
@@ -181,8 +259,8 @@ export function deathSaveRolledState(
 /**
  * The state after spending one `die` hit die on a face of `roll`, or undefined where the
  * character is dead, already at maximum hit points, the sheet's pool for that size has none
- * left, or a Wild Shape form with counted hit points stands. The form takes the beast's Hit
- * Dice, which the sheet does not track, so the druid's own pool is not spent on it. The pool
+ * left, or a form with counted hit points stands. The form takes the monster's Hit Dice, which
+ * the sheet does not track, so the character's own pool is not spent on it. The pool
  * loses one die and the hit points gain the roll plus the Constitution modifier the sheet
  * shows, by `hitDieHealing` and `healedState`, in the one state.
  */
@@ -194,7 +272,7 @@ export function hitDieSpentState(
   roll: number,
 ): { state: CharacterState; regained: number; modifier: number } | undefined {
   if (deathSaveStatus(derived, state) === "dead") return undefined;
-  if (state.wildShape?.hitPoints) return undefined;
+  if (countedForm(state)) return undefined;
   if (atHitPointMaximum(derived, state)) return undefined;
   const held = sheetState(derived, state);
   const pool = held.hitDice.find((candidate) => candidate.die === die);

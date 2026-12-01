@@ -985,6 +985,20 @@ describe("RestMenu", () => {
       expect(dialog.queryByRole("img", { name: /^d8: rolled/ })).not.toBeInTheDocument();
     });
 
+    it("makes every die unavailable while a classic Polymorph form stands", async () => {
+      renderLive(
+        {
+          ...spent(),
+          polymorph: { name: "Giant Ape", source: "MM", hitPoints: { current: 3, maximum: 157 } },
+        },
+        { character: classic() },
+      );
+      const dialog = await openShort();
+      expect(dialog.getByText("Hit dice wait until the Polymorph ends.")).toBeInTheDocument();
+      const button = dialog.getByRole("button", { name: "Roll d8, 1 of 3 left" });
+      expect(button).toHaveAttribute("aria-disabled", "true");
+    });
+
     it("makes every die unavailable while a Wild Shape form stands", async () => {
       renderLive(
         {

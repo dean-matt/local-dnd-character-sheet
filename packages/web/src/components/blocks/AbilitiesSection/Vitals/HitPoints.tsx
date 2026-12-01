@@ -2,6 +2,7 @@ import {
   type CharacterDerived,
   type CharacterRecord,
   type CharacterState,
+  countedForm,
   derivedValue,
   hitPointMaximumUnder,
 } from "@dnd/character";
@@ -13,7 +14,7 @@ import { HitPointRing } from "./HitPointRing.tsx";
 /**
  * Current and temporary hit points over the maximum in a ring, the maximum's breakdown setting
  * temporary hit points and the reduction, and beside the ring the controls that apply damage
- * and healing. While a Wild Shape form's hit points are counted, the ring shows the form's, which
+ * and healing. While a form's hit points are counted, by `countedForm`, the ring shows the form's, which
  * damage and healing land on, and a line above names the character's own over the breakdown.
  */
 export function HitPoints({
@@ -28,7 +29,8 @@ export function HitPoints({
   const maximum = derivedValue(derived.hitPointMaximum);
   const current = state.hitPoints.current ?? maximum;
   const { temporary } = state.hitPoints;
-  const form = state.wildShape?.hitPoints && { ...state.wildShape, ...state.wildShape.hitPoints };
+  const counted = countedForm(state);
+  const form = counted && { name: counted.form.name, ...counted.hitPoints };
   const shown = form?.current ?? current;
 
   return (

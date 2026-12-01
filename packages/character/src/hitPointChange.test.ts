@@ -6,6 +6,8 @@ import {
   defaultCharacterState,
   healedState,
   hitDieSpentState,
+  polymorphEndedState,
+  polymorphedState,
 } from "./index.ts";
 
 const sheet = { hitPointMaximum: { computed: 20, manual: 30, terms: [] } };
@@ -32,6 +34,7 @@ const defended = {
 };
 
 const unhurt = {
+  edition: "classic" as const,
   houseRules: {},
   addedDefenses: {
     resistances: ["acid"],
@@ -163,6 +166,107 @@ describe("damagedState", () => {
     const after = damagedState(unhurt, defended, held, 4).state;
     expect(after.hitPoints.current).toBe(16);
     expect(after.wildShape).toEqual({ name: "Wolf", source: "MM" });
+  });
+});
+
+describe("polymorph", () => {
+  const ape = { name: "Giant Ape", source: "MM" };
+  const modern = { ...unhurt, edition: "one" as const };
+
+  it("gives a classic form the monster's hit points as its own pool", () => {
+    expect(polymorphedState(unhurt, state(20), ape, 157)).toMatchObject({
+      polymorph: { ...ape, hitPoints: { current: 157, maximum: 157 } },
+      hitPoints: { current: 20, temporary: 0 },
+    });
+  });
+
+  it("gives a 2024 character the monster's hit points as temporary ones, keeping their own", () => {
+    const held = { ...state(20), hitPoints: { current: 20, temporary: 5 } };
+    expect(polymorphedState(modern, held, ape, 157)).toMatchObject({
+      polymorph: ape,
+      hitPoints: { current: 20, temporary: 157 },
+    });
+    expect(polymorphedState(modern, held, ape, 157).polymorph).not.toHaveProperty("hitPoints");
+  });
+
+  it("counts no hit points for a monster that prints no plain number", () => {
+    expect(polymorphedState(unhurt, state(20), ape, null).polymorph).toEqual(ape);
+    expect(polymorphedState(modern, state(20), ape, null).hitPoints.temporary).toBe(0);
+  });
+
+  it("leaves a 2024 character's own temporary hit points to a form that granted none", () => {
+    const held = { ...state(20), hitPoints: { current: 20, temporary: 5 } };
+    const shaped = polymorphedState(modern, held, ape, null);
+    expect(damagedState(modern, defended, shaped, 5).state).toMatchObject({
+      polymorph: ape,
+      hitPoints: { current: 20, temporary: 0 },
+    });
+    expect(polymorphEndedState(shaped).hitPoints.temporary).toBe(5);
+  });
+
+  it("lands classic damage and healing on the form, ending it at 0 and carrying the rest over", () => {
+    const shaped = polymorphedState(unhurt, state(20), ape, 10);
+    expect(damagedState(unhurt, defended, shaped, 4).state).toMatchObject({
+      polymorph: { hitPoints: { current: 6 } },
+      hitPoints: { current: 20 },
+    });
+    const hurt = damagedState(unhurt, defended, shaped, 4).state;
+    expect(healedState(sheet, hurt, 50).state.polymorph?.hitPoints?.current).toBe(10);
+    const { state: after, outcome } = damagedState(unhurt, defended, shaped, 13);
+    expect(after).toMatchObject({ polymorph: null, hitPoints: { current: 17 } });
+    expect(outcome).toBe("conscious");
+  });
+
+  it("ends a classic form on a Wild Shape and carries the rest to the beast", () => {
+    const shaped = { ...wolf(11), polymorph: { ...ape, hitPoints: { current: 2, maximum: 10 } } };
+    expect(damagedState(unhurt, defended, shaped, 5).state).toMatchObject({
+      polymorph: null,
+      wildShape: { hitPoints: { current: 8 } },
+      hitPoints: { current: 20 },
+    });
+  });
+
+  it("ends a 2024 Polymorph when its temporary hit points run out, carrying the rest over", () => {
+    const shaped = polymorphedState(modern, state(20), ape, 10);
+    expect(damagedState(modern, defended, shaped, 4).state).toMatchObject({
+      polymorph: ape,
+      hitPoints: { current: 20, temporary: 6 },
+    });
+    expect(damagedState(modern, defended, shaped, 13).state).toMatchObject({
+      polymorph: null,
+      hitPoints: { current: 17, temporary: 0 },
+    });
+    expect(damagedState(modern, defended, shaped, 10).state.polymorph).toBeNull();
+  });
+
+  it("keeps a 2024 True Polymorph past its temporary hit points", () => {
+    const form = { ...ape, spell: "True Polymorph" as const };
+    const shaped = polymorphedState(modern, state(20), form, 10);
+    expect(damagedState(modern, defended, shaped, 13).state).toMatchObject({
+      polymorph: form,
+      hitPoints: { current: 17, temporary: 0 },
+    });
+  });
+
+  it("clears a 2024 form's temporary hit points when it ends, and leaves a classic character's", () => {
+    const modernShaped = polymorphedState(modern, state(12), ape, 10);
+    expect(polymorphEndedState(modernShaped)).toMatchObject({
+      polymorph: null,
+      hitPoints: { current: 12, temporary: 0 },
+    });
+    const held = {
+      ...polymorphedState(unhurt, state(12), ape, 10),
+      hitPoints: { current: 12, temporary: 4 },
+    };
+    expect(polymorphEndedState(held)).toMatchObject({
+      polymorph: null,
+      hitPoints: { current: 12, temporary: 4 },
+    });
+  });
+
+  it("heals a 2024 character's own hit points, leaving the temporary ones", () => {
+    const shaped = polymorphedState(modern, state(12), ape, 10);
+    expect(healedState(sheet, shaped, 5).state.hitPoints).toEqual({ current: 17, temporary: 10 });
   });
 });
 

@@ -4,6 +4,7 @@ import {
   type CharacterState,
   concentrationCheck,
   concentrationEnded,
+  countedForm,
   damagedState,
   deathSaveStatus,
   derivedValue,
@@ -44,8 +45,9 @@ function defended(type: string, entered: number, { amount, applied }: Damaged) {
 }
 
 /** What a notice depends on: it shows only while these stand, so an undo or a rest drops it. */
-function standing({ hitPoints, wildShape }: CharacterState, status?: string) {
-  return `${hitPoints.current} ${hitPoints.temporary} ${wildShape?.hitPoints?.current} ${status}`;
+function standing(state: CharacterState, status?: string) {
+  const { current, temporary } = state.hitPoints;
+  return `${current} ${temporary} ${countedForm(state)?.hitPoints.current} ${status}`;
 }
 
 /** What a concentration prompt depends on: the hit points it followed and the spell held. */
@@ -102,12 +104,17 @@ export function HitPointChange({
     return true;
   }
 
-  /** The hit points damage or healing left, the form's where it still stands. */
+  /** The forms damage ended, then the hit points it or healing left, a form's where one stands. */
   function hitPointWords(after: CharacterState) {
-    const form = after.wildShape;
-    if (form?.hitPoints) return `${form.name}: ${form.hitPoints.current} hit points.`;
-    const dropped = state.wildShape?.hitPoints && !form && `Reverted from ${state.wildShape.name}.`;
-    return [dropped, `${after.hitPoints.current ?? maximum} hit points.`].filter(Boolean).join(" ");
+    const reverted = (["polymorph", "wildShape"] as const).flatMap((key) => {
+      const was = state[key];
+      return was && !after[key] ? [`Reverted from ${was.name}.`] : [];
+    });
+    const counted = countedForm(after);
+    const left = counted
+      ? `${counted.form.name}: ${counted.hitPoints.current} hit points.`
+      : `${after.hitPoints.current ?? maximum} hit points.`;
+    return [...reverted, left].join(" ");
   }
 
   function writeHitPoints({ state: after }: Changed) {

@@ -204,15 +204,29 @@ const deathSavesSchema = z.strictObject({
 });
 
 /**
- * The beast a 2014 Wild Shape turned the character into, and its hit points, a pool apart from
- * the character's own; `current` never stores 0, since a form at 0 reverts. Where hit points are
- * absent the form's are not counted, and damage falls on the character.
+ * A 2014 form's hit points, a pool apart from the character's own; `current` never stores 0,
+ * since a form at 0 reverts. Where the pool is absent the form's are not counted, and damage
+ * falls on the character.
  */
-const wildShapeSchema = contentRefSchema.extend({
-  hitPoints: z
-    .strictObject({ current: z.int().min(1), maximum: z.int().min(1) })
-    .refine((pool) => pool.current <= pool.maximum, { error: "current exceeds maximum" })
-    .optional(),
+const formHitPointsSchema = z
+  .strictObject({ current: z.int().min(1), maximum: z.int().min(1) })
+  .refine((pool) => pool.current <= pool.maximum, { error: "current exceeds maximum" })
+  .optional();
+
+/** The beast a 2014 Wild Shape turned the character into, and its hit points. */
+const wildShapeSchema = contentRefSchema.extend({ hitPoints: formHitPointsSchema });
+
+/**
+ * The catalog monster another creature's spell turned the character into, and in the 2014 rules
+ * its hit points. `spell` is set where True Polymorph, not Polymorph, cast it: a 2024 Polymorph
+ * ends when the temporary hit points it granted run out, and True Polymorph does not.
+ * `grantedTemporary` is set where a 2024 form granted temporary hit points, which ending it
+ * clears; a monster that prints no plain number grants none.
+ */
+const polymorphSchema = contentRefSchema.extend({
+  spell: z.literal("True Polymorph").optional(),
+  hitPoints: formHitPointsSchema,
+  grantedTemporary: z.literal(true).optional(),
 });
 
 /** The catalog's spelling in both rulesets. The list matches the name alone, so no source can smuggle in a second one. */
@@ -317,7 +331,7 @@ export const characterStateSchema = z.strictObject({
   /** Until the character reverts; null in their own form. */
   wildShape: wildShapeSchema.nullable().default(null),
   /** The catalog monster another creature's spell, such as Polymorph, turned the character into, until it ends; null in their own form. */
-  polymorph: contentRefSchema.nullable().default(null),
+  polymorph: polymorphSchema.nullable().default(null),
 });
 
 /**

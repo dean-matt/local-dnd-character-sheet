@@ -87,4 +87,4 @@ export {
   weaponAttack,
 } from "./weapon.ts";
 export type { BeastShapeLimits } from "./wildShape.ts";
-export { beastShapeAllowed, beastShapeLimits, wildShapeDamage } from "./wildShape.ts";
+export { beastShapeAllowed, beastShapeLimits, formDamage } from "./wildShape.ts";

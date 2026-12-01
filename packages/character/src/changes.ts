@@ -312,6 +312,27 @@ const slotsLeft = (slot: { total: number; expended: number } | null) =>
 const names = (conditions: CharacterState["conditions"]) =>
   conditions.map((condition) => condition.name).join(", ");
 
+/** A form taken or ended, or else its counted hit points moved. */
+function formChanges(
+  key: "wildShape" | "polymorph",
+  label: string,
+  before: CharacterState,
+  after: CharacterState,
+) {
+  const was = before[key];
+  const now = after[key];
+  const ref = (form: typeof was) => form && refKey(form);
+  if (ref(was) !== ref(now)) {
+    return one(key, label, was, now, (form) => form?.name);
+  }
+  return one(
+    `${key}.hitPoints`,
+    `${label} hit points`,
+    was?.hitPoints?.current,
+    now?.hitPoints?.current,
+  );
+}
+
 /**
  * Exhaustive, so a field added to the state fails to compile until it says how it reads.
  * Null current hit points reads as the derived maximum, so it reads as "full".
@@ -518,19 +539,8 @@ const STATE_CHANGES: {
       after.bardicInspiration,
       (die) => (die === null ? undefined : `d${die}`),
     ),
-  wildShape: ({ wildShape: was }, { wildShape: now }) => {
-    const ref = (form: typeof was) => form && refKey(form);
-    if (ref(was) !== ref(now))
-      return one("wildShape", "Wild Shape", was, now, (form) => form?.name);
-    return one(
-      "wildShape.hitPoints",
-      "Wild Shape hit points",
-      was?.hitPoints?.current,
-      now?.hitPoints?.current,
-    );
-  },
-  polymorph: (before, after) =>
-    one("polymorph", "Polymorph", before.polymorph, after.polymorph, (form) => form?.name),
+  wildShape: (before, after) => formChanges("wildShape", "Wild Shape", before, after),
+  polymorph: (before, after) => formChanges("polymorph", "Polymorph", before, after),
 };
 
 const stateChanges = (before: CharacterState, after: CharacterState) =>

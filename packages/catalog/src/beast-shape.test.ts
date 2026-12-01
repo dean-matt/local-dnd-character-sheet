@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { beastShapeFacts } from "./index.ts";
+import { beastShapeFacts, monsterHitPoints } from "./index.ts";
 
 describe("beastShapeFacts", () => {
   it("reads a beast's rating and the speeds it swims or flies with", () => {
@@ -30,5 +30,20 @@ describe("beastShapeFacts", () => {
       beastShapeFacts({ type: "beast", cr: "1", hp: { special: "5 + your level" } }),
     ).toBeNull();
     expect(beastShapeFacts({ type: "beast", cr: "1" })).toBeNull();
+  });
+});
+
+describe("monsterHitPoints", () => {
+  it("reads the average, or a special that prints only a number", () => {
+    expect(monsterHitPoints({ hp: { average: 157, formula: "15d12 + 60" } })).toBe(157);
+    expect(monsterHitPoints({ hp: { special: "10" } })).toBe(10);
+  });
+
+  it("is null where no plain number is printed", () => {
+    expect(
+      monsterHitPoints({ hp: { special: "40 + 10 for each spell level above 4th" } }),
+    ).toBeNull();
+    expect(monsterHitPoints({})).toBeNull();
+    expect(monsterHitPoints(null)).toBeNull();
   });
 });

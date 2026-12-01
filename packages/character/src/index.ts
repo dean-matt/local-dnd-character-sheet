@@ -162,11 +162,14 @@ export {
 } from "./heldFeatures.ts";
 export {
   atHitPointMaximum,
+  countedForm,
   damagedState,
   deathSaveRolledState,
   deathSaveStatus,
   healedState,
   hitDieSpentState,
+  polymorphEndedState,
+  polymorphedState,
 } from "./hitPointChange.ts";
 export {
   type HomebrewFeatureEffectInput,

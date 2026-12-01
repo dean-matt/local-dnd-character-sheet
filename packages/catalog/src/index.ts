@@ -10,7 +10,7 @@ export { appliedRaceFieldsSchema } from "./applied-race-fields.ts";
 export { appliedSkillFieldsSchema } from "./applied-skill-fields.ts";
 export { appliedSpellFieldsSchema } from "./applied-spell-fields.ts";
 export type { BeastShape } from "./beast-shape.ts";
-export { beastShapeFacts, beastShapesResponseSchema } from "./beast-shape.ts";
+export { beastShapeFacts, beastShapesResponseSchema, monsterHitPoints } from "./beast-shape.ts";
 export { catalogRowRecordSchema } from "./catalog-row.ts";
 export { catalogRowEntries } from "./catalog-row-entries.ts";
 export type {
