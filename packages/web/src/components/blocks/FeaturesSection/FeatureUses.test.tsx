@@ -499,4 +499,69 @@ describe("FeatureUses", () => {
       );
     });
   });
+
+  describe("a homebrew feat or optional feature", () => {
+    const STREAK = "feat|HB|Lucky Streak";
+    const BARGAIN = "optionalFeature|HB|Patron's Bargain";
+    const HOMEBREW: CharacterFeatures = {
+      groups: [
+        {
+          origin: "feat",
+          features: [{ resolved: true, name: "Lucky Streak", level: 4, entries: [] }],
+        },
+        {
+          origin: "optionalFeature",
+          features: [{ resolved: true, name: "Patron's Bargain", featureType: "EI", entries: [] }],
+        },
+      ],
+    };
+    const derived: CharacterDerived = {
+      ...derivedRecord(),
+      pactSlots: { level: 5, total: { computed: 4, manual: null, terms: [] } },
+      limitedUses: [
+        {
+          feature: { name: "Lucky Streak", source: "HB" },
+          origin: "feat",
+          level: null,
+          key: STREAK,
+          count: 2,
+          reset: "long",
+        },
+        {
+          feature: { name: "Patron's Bargain", source: "HB" },
+          origin: "optionalFeature",
+          level: null,
+          key: BARGAIN,
+          count: 1,
+          reset: "long",
+        },
+      ],
+      regains: [{ feature: { name: "Patron's Bargain", source: "HB" }, target: "pactSlots" }],
+    };
+
+    it("shows the uses its recorded mechanic counts, and spends one", async () => {
+      const { writes } = renderFeatures({}, derived, HOMEBREW);
+      await waitFor(() => expect(row("Lucky Streak")).toHaveTextContent("2 / 2 Long rest"));
+
+      fireEvent.click(
+        within(row("Lucky Streak")).getByRole("button", { name: "Spend a use of Lucky Streak" }),
+      );
+
+      await waitFor(() => expect(row("Lucky Streak")).toHaveTextContent("1 / 2"));
+      expect(writes[0]?.featureUses).toEqual([{ key: STREAK, expended: 1 }]);
+    });
+
+    it("regains what its recorded regain names and spends the use in one write", async () => {
+      const { writes } = renderFeatures(
+        { pactSlots: { level: 5, total: 4, expended: 3 } },
+        derived,
+        HOMEBREW,
+      );
+      fireEvent.click(await screen.findByRole("button", { name: "Regain with Patron's Bargain" }));
+
+      await waitFor(() => expect(writes).toHaveLength(1));
+      expect(writes[0]?.pactSlots?.expended).toBe(0);
+      expect(writes[0]?.featureUses).toEqual([{ key: BARGAIN, expended: 1 }]);
+    });
+  });
 });

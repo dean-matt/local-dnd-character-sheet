@@ -24,7 +24,7 @@ export function RegainButton({
   derived: CharacterDerived;
   stored: CharacterState;
   name: string;
-  source: string | undefined;
+  source: string;
   uses: LimitedUses;
   expended: number;
   writing: boolean;

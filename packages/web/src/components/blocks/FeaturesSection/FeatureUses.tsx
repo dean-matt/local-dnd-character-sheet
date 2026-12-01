@@ -56,7 +56,7 @@ export function FeatureUses({
   characterId: string;
   derived: CharacterDerived | undefined;
   name: string;
-  source: string | undefined;
+  source: string;
   uses: LimitedUses;
   startsRestore?: boolean;
 }) {
@@ -68,7 +68,7 @@ export function FeatureUses({
   if (!state.isSuccess) return null;
 
   const stored = state.data.state;
-  const choice = derived && source ? restoreChoice(derived, stored, { name, source }) : null;
+  const choice = derived ? restoreChoice(derived, stored, { name, source }) : null;
   const count = chosenValue(choice, picked);
   const expended = featureUsesSpent(stored, uses.key, uses.count);
   const reset = uses.restoredBy
@@ -118,9 +118,7 @@ export function FeatureUses({
           }
           onPress={async () => {
             if (!derived) return;
-            const restored = source
-              ? restore(derived, { name, source }, stored, count)
-              : { state: stored, text: [], log: () => {} };
+            const restored = restore(derived, { name, source }, stored, count);
             const left = `${name}: ${uses.count - expended - 1} of ${uses.count} left.`;
             const text = [left, ...restored.text.map((part) => `${part}.`)].join(" ");
             const after = withFeatureUse(restored.state, uses.key, expended + 1);
