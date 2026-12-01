@@ -2,10 +2,10 @@ import type { CharacterRecord } from "@dnd/character";
 import { QueryClient, QueryClientProvider, skipToken, useQuery } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { characterKey } from "../../../hooks/characterKeys.ts";
-import { setDisabledSources } from "../../../lib/disabledSources.ts";
-import { characterRecord } from "../../../test/records.ts";
-import { stubFetch } from "../../../test/stubFetch.ts";
+import { characterKey } from "../hooks/characterKeys.ts";
+import { setDisabledSources } from "../lib/disabledSources.ts";
+import { characterRecord } from "../test/records.ts";
+import { stubFetch } from "../test/stubFetch.ts";
 import { FeatureChoiceField } from "./FeatureChoiceField.tsx";
 
 const TOTEM_SPIRIT = {
