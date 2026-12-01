@@ -139,6 +139,7 @@ export function beastCompanionEntries(
 ): Entries {
   const block = mapStrings(json, (text) => companionText(text, proficiencyBonus)) as Json;
   const skills = block.skill;
+  const hitPoints = beastCompanionHitPoints(json, minimumHitPoints);
   return monsterEntries({
     ...block,
     ...(Array.isArray(block.ac) && {
@@ -150,6 +151,6 @@ export function beastCompanionEntries(
       typeof skills === "object" &&
       skills !== null &&
       "perception" in skills && { passive: block.passive + proficiencyBonus }),
-    ...(minimumHitPoints > (monsterHitPoints(json) ?? 0) && { hp: { average: minimumHitPoints } }),
+    ...(hitPoints > (monsterHitPoints(json) ?? 0) && { hp: { average: hitPoints } }),
   });
 }

@@ -48,7 +48,7 @@ export function CompanionCard({
                 characterId={character.id}
                 derived={derived}
                 feature={companion.feature}
-                name={creature.ref.name}
+                creature={creature.ref}
                 maximum={derivedValue(creature.hitPoints)}
               />
               <RulesEntries

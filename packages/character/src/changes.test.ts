@@ -236,7 +236,13 @@ describe("describeStateChange", () => {
   it("names a companion's damage by its feature", () => {
     const hurt: CharacterState = {
       ...state,
-      companionDamage: [{ key: "Steel Defender|TCE|Artificer|TCE|Battle Smith|TCE|3", damage: 4 }],
+      companionDamage: [
+        {
+          key: "Steel Defender|TCE|Artificer|TCE|Battle Smith|TCE|3",
+          creature: { name: "Steel Defender", source: "TCE" },
+          damage: 4,
+        },
+      ],
     };
     expect(stateChangePhrases(state, hurt)).toEqual(["Steel Defender damage set to 4"]);
     expect(stateChangePhrases(hurt, state)).toEqual(["Steel Defender damage cleared"]);

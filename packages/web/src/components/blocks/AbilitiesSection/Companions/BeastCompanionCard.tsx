@@ -81,7 +81,7 @@ export function BeastCompanionCard({
                 characterId={character.id}
                 derived={derived}
                 feature={feature}
-                name={picked.name}
+                creature={picked}
                 maximum={beastCompanionHitPoints(row.json, derivedValue(minimumHitPoints))}
               />
               <RulesEntries

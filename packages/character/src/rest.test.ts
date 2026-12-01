@@ -322,6 +322,23 @@ describe("a rest and concentration", () => {
   });
 });
 
+describe("a rest and a companion's damage", () => {
+  const hurt = {
+    ...defaultCharacterState(),
+    companionDamage: [
+      { key: "defender", creature: { name: "Steel Defender", source: "TCE" }, damage: 4 },
+    ],
+  };
+
+  it("clears on a long rest and holds through a short one", () => {
+    const definition = { edition: "one" as const, houseRules: {}, inventory: [], overrides: {} };
+    expect(restedState(definition, sheet, hurt, "long").companionDamage).toEqual([]);
+    expect(restedState(definition, sheet, hurt, "short").companionDamage).toEqual(
+      hurt.companionDamage,
+    );
+  });
+});
+
 describe("a rest and a reduction to the hit point maximum", () => {
   const definition = { edition: "one" as const, houseRules: {}, inventory: [], overrides: {} };
   const reduced = (clearsOnLongRest: boolean) => ({

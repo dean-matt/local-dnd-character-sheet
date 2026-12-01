@@ -2,7 +2,8 @@ import { useState } from "react";
 import { type StateWrite, useReplaceCharacterState } from "./useReplaceCharacterState.ts";
 
 /**
- * A state write that announces `text` once it lands. `write` resolves `true` when the write
+ * A state write that announces `text` once it lands; a function is read then, so it can name
+ * what the write computed from the latest state. `write` resolves `true` when the write
  * landed and `false` when it failed or another write was still in flight; the mutation's own
  * `error` names a failure. `announced` feeds an `Announcer`, and `announce` speaks without a
  * write.
@@ -15,14 +16,14 @@ export function useAnnouncedStateWrite(id: string) {
     setAnnounced(({ count }) => ({ text, count: count + 1 }));
   }
 
-  async function write(after: StateWrite, text: string) {
+  async function write(after: StateWrite, text: string | (() => string)) {
     if (replace.writing) return false;
     try {
       await replace.mutateAsync(after);
     } catch {
       return false;
     }
-    announce(text);
+    announce(typeof text === "function" ? text() : text);
     return true;
   }
 

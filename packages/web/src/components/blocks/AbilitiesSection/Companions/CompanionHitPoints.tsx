@@ -1,5 +1,6 @@
 import {
   type CharacterDerived,
+  type ContentRef,
   companionHitPoints,
   type FeatureKey,
   featureKey,
@@ -20,13 +21,13 @@ export function CompanionHitPoints({
   characterId,
   derived,
   feature,
-  name,
+  creature,
   maximum,
 }: {
   characterId: string;
   derived: CharacterDerived;
   feature: FeatureKey;
-  name: string;
+  creature: ContentRef;
   maximum: number;
 }) {
   const state = useCharacterState(characterId);
@@ -35,8 +36,9 @@ export function CompanionHitPoints({
   const [invalid, setInvalid] = useState<string>();
   if (!state.isSuccess) return null;
 
-  const key = featureKey(feature);
-  const current = companionHitPoints(state.data.state, key, maximum);
+  const { name } = creature;
+  const companion = { key: featureKey(feature), creature };
+  const current = companionHitPoints(state.data.state, companion, maximum);
 
   async function apply(sign: 1 | -1) {
     if (replace.writing) return;
@@ -48,17 +50,16 @@ export function CompanionHitPoints({
     const keys = new Set(
       [...derived.companions, ...derived.beastCompanions].map((held) => featureKey(held.feature)),
     );
-    const next = Math.min(Math.max(current + sign * parsed.amount, 0), maximum);
+    let next = current;
     const landed = await replace.write(
-      (latest) =>
-        withCompanionHitPoints(
-          latest,
-          keys,
-          key,
-          companionHitPoints(latest, key, maximum) + sign * parsed.amount,
+      (latest) => {
+        next = Math.min(
+          Math.max(companionHitPoints(latest, companion, maximum) + sign * parsed.amount, 0),
           maximum,
-        ),
-      `${name}: ${next} hit points.`,
+        );
+        return withCompanionHitPoints(latest, keys, companion, next, maximum);
+      },
+      () => `${name}: ${next} hit points.`,
     );
     if (landed) setTyped("");
   }

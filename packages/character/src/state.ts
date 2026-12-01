@@ -83,10 +83,12 @@ const itemChargeSchema = z.strictObject({
 /**
  * The damage a feature's companion, such as the Steel Defender, has taken, keyed by the
  * feature's `featureKey`. Damage, not current hit points, so a raised maximum raises what is
- * left; the maximum is the derived block's, so a reader caps the damage at it.
+ * left; the maximum is the derived block's, so a reader caps the damage at it. `creature` is
+ * the one that took it, so a feature whose pick changes reads its new creature at full.
  */
 const companionDamageSchema = z.strictObject({
   key: z.string().min(1),
+  creature: contentRefSchema,
   damage: z.int().min(1),
 });
 
@@ -428,9 +430,20 @@ export function withItemChargesSpent(
   return { ...state, itemCharges: expended > 0 ? [...others, { id, expended }] : others };
 }
 
-/** The hit points one companion has left of `maximum`. */
-export function companionHitPoints(state: CharacterState, key: string, maximum: number): number {
-  const damage = state.companionDamage.find((companion) => companion.key === key)?.damage ?? 0;
+/** A feature's companion, by the feature's `featureKey` and the creature it grants. */
+export interface CompanionRef {
+  key: string;
+  creature: ContentRef;
+}
+
+/** The hit points one companion has left of `maximum`; damage another creature took reads as none. */
+export function companionHitPoints(
+  state: CharacterState,
+  { key, creature }: CompanionRef,
+  maximum: number,
+): number {
+  const taken = state.companionDamage.find((companion) => companion.key === key);
+  const damage = taken && refKey(taken.creature) === refKey(creature) ? taken.damage : 0;
   return Math.max(0, maximum - damage);
 }
 
@@ -442,7 +455,7 @@ export function companionHitPoints(state: CharacterState, key: string, maximum: 
 export function withCompanionHitPoints(
   state: CharacterState,
   keys: ReadonlySet<string>,
-  key: string,
+  { key, creature }: CompanionRef,
   current: number,
   maximum: number,
 ): CharacterState {
@@ -450,7 +463,10 @@ export function withCompanionHitPoints(
   const others = state.companionDamage.filter(
     (companion) => companion.key !== key && keys.has(companion.key),
   );
-  return { ...state, companionDamage: damage > 0 ? [...others, { key, damage }] : others };
+  return {
+    ...state,
+    companionDamage: damage > 0 ? [...others, { key, creature, damage }] : others,
+  };
 }
 
 /** The first piece fired of ammunition `type` and not yet recovered, or undefined where none is. */
