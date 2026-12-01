@@ -285,7 +285,7 @@ export {
   classStartingEquipmentSchema,
 } from "./starting-equipment.ts";
 export { mergeHomebrewSubrace, mergeSubrace } from "./subrace-merge.ts";
-export { summonEntries } from "./summon.ts";
+export { beastCompanionEntries, summonEntries } from "./summon.ts";
 export { toolAbility } from "./tool-ability.ts";
 export type { ToolChoice } from "./tool-choice.ts";
 export { backgroundToolChoicesSchema, classToolChoicesSchema } from "./tool-choice.ts";

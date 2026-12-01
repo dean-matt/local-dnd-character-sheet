@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { CharacterDefinition } from "./definition.ts";
-import { type CompanionSheet, featureCompanions } from "./featureCompanions.ts";
+import {
+  type CompanionSheet,
+  featureBeastCompanions,
+  featureCompanions,
+} from "./featureCompanions.ts";
 import { definition } from "./test/vex.ts";
 
 const attack = (computed: number) => ({ computed, manual: null, terms: [] });
@@ -87,6 +91,23 @@ describe("featureCompanions", () => {
 
   it("grants Primal Companion only under the optional class features house rule", () => {
     const ranger = levelsOf(["Ranger", "PHB"], 7, { name: "Beast Master", source: "PHB" });
+    expect(featureCompanions(ranger, SHEET)).toEqual([]);
+  });
+
+  it("offers a Medium or smaller beast of rating 1/4 or lower for Ranger's Companion, with at least four hit points per ranger level", () => {
+    const ranger = levelsOf(["Ranger", "PHB"], 5, { name: "Beast Master", source: "PHB" });
+    expect(featureBeastCompanions(ranger)).toEqual([
+      {
+        feature: expect.objectContaining({ name: "Ranger's Companion", className: "Ranger" }),
+        maxCr: 0.25,
+        maxSize: "medium",
+        minimumHitPoints: {
+          computed: 20,
+          manual: null,
+          terms: [{ label: "4 per class level", value: 20 }],
+        },
+      },
+    ]);
     expect(featureCompanions(ranger, SHEET)).toEqual([]);
   });
 

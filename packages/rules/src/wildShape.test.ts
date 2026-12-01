@@ -31,12 +31,28 @@ describe("beastShapeAllowed", () => {
   const limits = { maxCr: 1 / 2, swim: true, fly: false };
 
   it("allows a beast within the rating and speeds", () => {
-    expect(beastShapeAllowed(limits, { cr: 1 / 2, swim: true, fly: false })).toBe(true);
+    expect(beastShapeAllowed(limits, { cr: 1 / 2, size: "large", swim: true, fly: false })).toBe(
+      true,
+    );
   });
 
   it("refuses a higher rating or a flying speed", () => {
-    expect(beastShapeAllowed(limits, { cr: 1, swim: false, fly: false })).toBe(false);
-    expect(beastShapeAllowed(limits, { cr: 0, swim: false, fly: true })).toBe(false);
+    expect(beastShapeAllowed(limits, { cr: 1, size: "medium", swim: false, fly: false })).toBe(
+      false,
+    );
+    expect(beastShapeAllowed(limits, { cr: 0, size: "medium", swim: false, fly: true })).toBe(
+      false,
+    );
+  });
+
+  it("refuses a beast larger than the size the limits cap", () => {
+    const capped = { ...limits, maxSize: "medium" as const };
+    expect(beastShapeAllowed(capped, { cr: 0, size: "medium", swim: false, fly: false })).toBe(
+      true,
+    );
+    expect(beastShapeAllowed(capped, { cr: 0, size: "large", swim: false, fly: false })).toBe(
+      false,
+    );
   });
 });
 

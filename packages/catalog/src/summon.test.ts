@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { summonEntries } from "./index.ts";
+import { beastCompanionEntries, summonEntries } from "./index.ts";
 
 // Every field but the prose is upstream's own, at the pinned tag: the prose is WotC's.
 const STEEL_DEFENDER_TCE = {
@@ -92,5 +92,95 @@ describe("a summoned creature's stat block", () => {
   it("sums a negative number before the proficiency bonus, keeping a sign", () => {
     const block = { ...STEEL_DEFENDER_TCE, save: { dex: "-1 plus PB", con: "-4 plus PB" } };
     expect(summonEntries(block, SCALE)).toContain("{@b Saving Throws} Dex +2, Con -1");
+  });
+});
+
+// Every field but the prose is upstream's own, at the pinned tag.
+const WOLF_MM = {
+  name: "Wolf",
+  source: "MM",
+  size: ["M"],
+  type: "beast",
+  ac: [{ ac: 13, from: ["natural armor"] }],
+  hp: { average: 11, formula: "2d8 + 2" },
+  speed: { walk: 40 },
+  str: 12,
+  dex: 15,
+  con: 12,
+  int: 3,
+  wis: 12,
+  cha: 6,
+  skill: { perception: "+3", stealth: "+4" },
+  passive: 13,
+  cr: "1/4",
+  action: [
+    {
+      name: "Bite",
+      entries: [
+        "{@atk mw} {@hit 4} to hit. {@h}7 ({@damage 2d4 + 2}) piercing damage. A {@dc 11} Strength saving throw.",
+      ],
+    },
+  ],
+};
+
+const CAT_MM = {
+  name: "Cat",
+  source: "MM",
+  size: ["T"],
+  type: "beast",
+  ac: [12],
+  hp: { average: 2, formula: "1d4" },
+  save: { dex: "+4" },
+  action: [{ name: "Claws", entries: ["{@atk mw} {@hit 0} to hit. {@h}1 slashing damage."] }],
+};
+
+describe("a beast companion's stat block", () => {
+  const COMPANION = { proficiencyBonus: 3, minimumHitPoints: 12 };
+
+  it("adds the proficiency bonus to the armor class, skills and passive Perception", () => {
+    expect(beastCompanionEntries(WOLF_MM, COMPANION)).toEqual(
+      expect.arrayContaining([
+        "{@b Armor Class} 16 (natural armor)",
+        "{@b Skills} Perception +6, Stealth +7",
+        "{@b Senses} passive Perception 16",
+      ]),
+    );
+    expect(beastCompanionEntries(CAT_MM, COMPANION)).toEqual(
+      expect.arrayContaining(["{@b Armor Class} 15", "{@b Saving Throws} Dex +7"]),
+    );
+  });
+
+  it("adds it to attack and damage rolls, and to no save DC", () => {
+    expect(JSON.stringify(beastCompanionEntries(WOLF_MM, COMPANION))).toContain(
+      "{@atk mw} {@hit 7} to hit. {@h}10 ({@damage 2d4 + 5}) piercing damage. A {@dc 11} Strength",
+    );
+    expect(JSON.stringify(beastCompanionEntries(CAT_MM, COMPANION))).toContain(
+      "{@hit 3} to hit. {@h}4 slashing damage.",
+    );
+  });
+
+  it("sums the bonus into a negative modifier, and adds one to a die with none", () => {
+    const bite = (dice: string) => ({
+      ...WOLF_MM,
+      action: [{ name: "Bite", entries: [`{@h}1 ({@damage ${dice}}) piercing damage.`] }],
+    });
+    expect(JSON.stringify(beastCompanionEntries(bite("1d4 - 1"), COMPANION))).toContain(
+      "{@h}4 ({@damage 1d4 + 2}) piercing damage.",
+    );
+    expect(JSON.stringify(beastCompanionEntries(bite("1d4"), COMPANION))).toContain(
+      "{@h}4 ({@damage 1d4 + 3}) piercing damage.",
+    );
+    expect(
+      JSON.stringify(beastCompanionEntries(bite("1d4 - 2"), { ...COMPANION, proficiencyBonus: 2 })),
+    ).toContain("{@h}3 ({@damage 1d4}) piercing damage.");
+  });
+
+  it("takes the higher of its own hit points and the minimum", () => {
+    expect(beastCompanionEntries(WOLF_MM, { ...COMPANION, minimumHitPoints: 8 })).toContain(
+      "{@b Hit Points} 11 (2d8 + 2)",
+    );
+    expect(beastCompanionEntries(WOLF_MM, { ...COMPANION, minimumHitPoints: 20 })).toContain(
+      "{@b Hit Points} 20",
+    );
   });
 });

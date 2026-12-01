@@ -1,5 +1,11 @@
-/** What a 2014 Wild Shape lets a druid become: the highest challenge rating, and whether a swimming or flying beast is allowed. */
-export type BeastShapeLimits = { maxCr: number; swim: boolean; fly: boolean };
+import { SIZES, type Size } from "./carrying.ts";
+
+/**
+ * The beasts a 2014 feature allows, such as what Wild Shape lets a druid become: the highest
+ * challenge rating, whether a swimming or flying beast is allowed, and the largest size where
+ * the feature caps one, as Ranger's Companion caps it at Medium.
+ */
+export type BeastShapeLimits = { maxCr: number; swim: boolean; fly: boolean; maxSize?: Size };
 
 /**
  * The Beast Shapes table at `druidLevel`, null below 2nd level. `circleForms` reads the Circle
@@ -21,11 +27,15 @@ export function beastShapeLimits(
   return { maxCr, swim: druidLevel >= 4, fly: druidLevel >= 8 };
 }
 
-/** Whether a beast of challenge rating `cr`, swimming or flying as stated, fits `limits`. */
+/** Whether a beast of challenge rating `cr` and size `size`, swimming or flying as stated, fits `limits`. */
 export const beastShapeAllowed = (
   limits: BeastShapeLimits,
-  beast: { cr: number; swim: boolean; fly: boolean },
-) => beast.cr <= limits.maxCr && (limits.swim || !beast.swim) && (limits.fly || !beast.fly);
+  beast: { cr: number; size: Size; swim: boolean; fly: boolean },
+) =>
+  beast.cr <= limits.maxCr &&
+  (limits.swim || !beast.swim) &&
+  (limits.fly || !beast.fly) &&
+  (limits.maxSize === undefined || SIZES.indexOf(beast.size) <= SIZES.indexOf(limits.maxSize));
 
 /**
  * `amount` damage against a 2014 form with hit points of its own, such as Wild Shape's or

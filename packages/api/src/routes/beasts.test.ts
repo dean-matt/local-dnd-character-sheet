@@ -11,7 +11,7 @@ const monster = (name: string, source: string, edition: string, json: object) =>
   source,
   qualifier: "",
   edition,
-  json: JSON.stringify({ name, source, hp: { average: 11 }, ...json }),
+  json: JSON.stringify({ name, source, size: ["M"], hp: { average: 11 }, ...json }),
   rendered_text: name,
 });
 
@@ -21,7 +21,7 @@ const ENTITIES = [
   monster("Crocodile", "MM", "classic", { type: "beast", cr: "1/2", speed: { swim: 30 } }),
   monster("Giant Eagle", "MM", "classic", { type: "beast", cr: "1", speed: { fly: 80 } }),
   monster("Owl", "MM", "classic", { type: "beast", cr: "0", speed: { fly: 60 } }),
-  monster("Brown Bear", "MM", "classic", { type: { type: "beast" }, cr: "1" }),
+  monster("Brown Bear", "MM", "classic", { type: { type: "beast" }, size: ["L"], cr: "1" }),
   monster("Swarm of Rats", "MM", "classic", { type: { type: "beast", swarmSize: "T" }, cr: "1/4" }),
   monster("Imp", "MM", "classic", { type: "fiend", cr: "1" }),
   monster("Cat", "PHB", "classic", { type: "beast", cr: "0", hp: { average: 2 } }),
@@ -62,6 +62,16 @@ describe("beastsRoutes", () => {
   it("lets a swimmer and a flier in where the limits allow, and never a swarm, another type or a beast with no plain hit points", async () => {
     expect(await names("edition=classic&maxCr=1&swim=true&fly=true")).toEqual([
       "Brown Bear",
+      "Cat",
+      "Crocodile",
+      "Giant Eagle",
+      "Owl",
+      "Wolf",
+    ]);
+  });
+
+  it("leaves out a beast larger than the size named", async () => {
+    expect(await names("edition=classic&maxCr=1&swim=true&fly=true&maxSize=medium")).toEqual([
       "Cat",
       "Crocodile",
       "Giant Eagle",

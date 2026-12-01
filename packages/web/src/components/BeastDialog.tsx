@@ -1,9 +1,9 @@
 import type { BeastShape } from "@dnd/catalog";
-import type { CharacterDefinition, CharacterDerived } from "@dnd/character";
+import type { CharacterDefinition } from "@dnd/character";
 import { useId, useState } from "react";
-import { useBeastShapes } from "../../../../hooks/useBeastShapes.ts";
-import { Modal } from "../../../Modal.tsx";
-import { ModalEntry } from "../../../ModalEntry.tsx";
+import { type BeastLimits, useBeastShapes } from "../hooks/useBeastShapes.ts";
+import { Modal } from "./Modal.tsx";
+import { ModalEntry } from "./ModalEntry.tsx";
 
 const PRIMARY =
   "min-h-11 rounded-control bg-accent px-3.5 font-semibold text-row text-white hover:bg-accent-hover aria-disabled:cursor-not-allowed aria-disabled:bg-subtle aria-disabled:text-muted";
@@ -13,19 +13,23 @@ const SECONDARY =
 
 const CR_WORDS: Record<number, string> = { 0.25: "1/4", 0.5: "1/2" };
 
-/** The limits in words: `CR 1/4 or lower, no swimming or flying speed`. */
-function limitWords({ maxCr, swim, fly }: NonNullable<CharacterDerived["wildShape"]>) {
+/** The limits in words: `Medium or smaller, CR 1/4 or lower, no swimming or flying speed`. */
+function limitWords({ maxCr, swim, fly, maxSize }: BeastLimits) {
   const barred = [!swim && "swimming", !fly && "flying"].filter(Boolean).join(" or ");
-  return `CR ${CR_WORDS[maxCr] ?? maxCr} or lower${barred ? `, no ${barred} speed` : ""}`;
+  const size = maxSize && `${maxSize.charAt(0).toUpperCase()}${maxSize.slice(1)} or smaller, `;
+  return `${size || ""}CR ${CR_WORDS[maxCr] ?? maxCr} or lower${barred ? `, no ${barred} speed` : ""}`;
 }
 
 const shapeKey = (beast: BeastShape) => `${beast.name}|${beast.source}`;
 
 /**
- * The beasts a Wild Shape use can take, one picked at a time. The caller spends the use with
- * the pick and closes the dialog once it lands.
+ * The catalog beasts within `limits`, one picked at a time, as a Wild Shape use or a beast
+ * companion offers them. `confirm` names the button that takes the pick; the caller saves it and
+ * closes the dialog once it lands, and `error` says why it did not.
  */
-export function WildShapeDialog({
+export function BeastDialog({
+  title,
+  confirm,
   edition,
   limits,
   busy,
@@ -33,8 +37,10 @@ export function WildShapeDialog({
   onChoose,
   onClose,
 }: {
+  title: string;
+  confirm: string;
   edition: CharacterDefinition["edition"];
-  limits: NonNullable<CharacterDerived["wildShape"]>;
+  limits: BeastLimits;
   busy: boolean;
   error: string | undefined;
   onChoose: (beast: BeastShape) => void;
@@ -49,7 +55,7 @@ export function WildShapeDialog({
   return (
     <Modal onClose={() => !busy && onClose()} size="narrow">
       <ModalEntry
-        title="Wild Shape"
+        title={title}
         meta={limitWords(limits)}
         footer={
           <div className="flex items-center gap-2">
@@ -67,7 +73,7 @@ export function WildShapeDialog({
               onClick={() => ready && onChoose(beast)}
               className={PRIMARY}
             >
-              Transform
+              {confirm}
             </button>
           </div>
         }
@@ -103,7 +109,7 @@ export function WildShapeDialog({
         )}
         {error && (
           <p role="alert" className="text-error text-row">
-            Wild Shape was not used: {error}
+            {error}
           </p>
         )}
       </ModalEntry>

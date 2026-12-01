@@ -1,10 +1,13 @@
 /**
- * A class-summoned creature's stat block, such as the Steel Defender's, scaled to the character
- * who summons it. Upstream writes what scales as text: `13 + PB` for an armor class, `+1 plus PB`
- * for a save, `{@damage 1d8 + PB}` for damage, `{@hitYourSpellAttack}` for an attack bonus, and
- * its hit points as a sentence. Each `PB` becomes the proficiency bonus, summed into the number
- * before it; the attack bonus becomes the summoner's, and the hit points the number given.
+ * A class-granted creature's stat block scaled to the character it serves. A summoned one, such as
+ * the Steel Defender, has upstream write what scales as text: `13 + PB` for an armor class, `+1
+ * plus PB` for a save, `{@damage 1d8 + PB}` for damage, `{@hitYourSpellAttack}` for an attack
+ * bonus, and its hit points as a sentence. Each `PB` becomes the proficiency bonus, summed into
+ * the number before it; the attack bonus becomes the summoner's, and the hit points the number
+ * given. A beast companion, such as the Ranger's Companion's, is a plain beast whose numbers
+ * the proficiency bonus raises.
  */
+import { monsterHitPoints } from "./beast-shape.ts";
 import type { Entries } from "./entry.ts";
 import { monsterEntries } from "./monster.ts";
 
@@ -49,11 +52,13 @@ function scaledText(text: string, { proficiencyBonus, attackBonus }: SummonScale
     : bare.replace(/\{@hitYourSpellAttack(?:\s[^}]*)?\}/g, `{@hit ${attackBonus}}`);
 }
 
-function scaled(value: unknown, scale: SummonScale): unknown {
-  if (typeof value === "string") return scaledText(value, scale);
-  if (Array.isArray(value)) return value.map((each) => scaled(each, scale));
+function mapStrings(value: unknown, change: (text: string) => string): unknown {
+  if (typeof value === "string") return change(value);
+  if (Array.isArray(value)) return value.map((each) => mapStrings(each, change));
   if (typeof value !== "object" || value === null) return value;
-  return Object.fromEntries(Object.entries(value).map(([key, each]) => [key, scaled(each, scale)]));
+  return Object.fromEntries(
+    Object.entries(value).map(([key, each]) => [key, mapStrings(each, change)]),
+  );
 }
 
 /** Upstream's armor class is a number, `{ ac }`, or `{ special }` text that opens with one. */
@@ -69,7 +74,7 @@ function raisedArmorClass(ac: unknown, bonus: number): unknown {
 
 export function summonEntries(json: Json, scale: SummonScale): Entries {
   const { hitPoints, hitDice, armorClassBonus } = scale;
-  const block = scaled(json, scale) as Json;
+  const block = mapStrings(json, (text) => scaledText(text, scale)) as Json;
   return monsterEntries({
     ...block,
     ...(armorClassBonus &&
@@ -77,5 +82,71 @@ export function summonEntries(json: Json, scale: SummonScale): Entries {
         ac: block.ac.map((ac) => raisedArmorClass(ac, armorClassBonus)),
       }),
     hp: { average: hitPoints, ...(hitDice && { formula: hitDice }) },
+  });
+}
+
+const signed = (value: number) => (value < 0 ? `${value}` : `+${value}`);
+
+/** A printed bonus, `+4`, raised by `bonus`; text that opens with no number stays as it is. */
+const raisedBonus = (printed: unknown, bonus: number) =>
+  typeof printed === "string"
+    ? printed.replace(/^[+-]?\d+/, (n) => signed(Number(n) + bonus))
+    : printed;
+
+const raisedBonuses = (bonuses: unknown, bonus: number) =>
+  typeof bonuses === "object" && bonuses !== null
+    ? Object.fromEntries(
+        Object.entries(bonuses).map(([key, printed]) => [key, raisedBonus(printed, bonus)]),
+      )
+    : bonuses;
+
+/** A dice expression, `2d4 + 2`, with `bonus` summed into its modifier. */
+function raisedDamage(dice: string, bonus: number): string {
+  const [, roll = dice, sign, modifier] = /^(.*?)(?:\s*([+-])\s*(\d+))?$/.exec(dice) ?? [];
+  const total = (sign === "-" ? -1 : 1) * Number(modifier ?? 0) + bonus;
+  return total === 0 ? roll : `${roll} ${total < 0 ? "-" : "+"} ${Math.abs(total)}`;
+}
+
+/**
+ * The damage a hit deals, `{@h}7 ({@damage 2d4 + 2}) piercing damage`, or a flat `{@h}1 slashing
+ * damage`. Damage the hit adds with `plus` is no damage roll of the beast's own, so it stays as
+ * printed.
+ */
+const HIT_DAMAGE = /\{@h\}(\d+)(?: \(\{@damage ([^}|]+)\}\))?(?= [A-Za-z]+ damage)/g;
+
+function companionText(text: string, bonus: number): string {
+  return text
+    .replace(/\{@hit (-?\d+)/g, (_, n: string) => `{@hit ${Number(n) + bonus}`)
+    .replace(HIT_DAMAGE, (_, average: string, dice: string | undefined) => {
+      const raised = `${Number(average) + bonus}`;
+      return `{@h}${dice ? `${raised} ({@damage ${raisedDamage(dice, bonus)}})` : raised}`;
+    });
+}
+
+/**
+ * A beast companion's stat block, as Ranger's Companion (PHB) grants one: the proficiency bonus
+ * added to its armor class, attack rolls, damage rolls, the saving throws and skills it is
+ * proficient in, and so to a passive Perception that reads a Perception skill; and its hit
+ * points its own or `minimumHitPoints`, whichever is higher.
+ */
+export function beastCompanionEntries(
+  json: Json,
+  { proficiencyBonus, minimumHitPoints }: { proficiencyBonus: number; minimumHitPoints: number },
+): Entries {
+  const block = mapStrings(json, (text) => companionText(text, proficiencyBonus)) as Json;
+  const skills = block.skill;
+  const ownHitPoints = monsterHitPoints(json) ?? 0;
+  return monsterEntries({
+    ...block,
+    ...(Array.isArray(block.ac) && {
+      ac: block.ac.map((ac) => raisedArmorClass(ac, proficiencyBonus)),
+    }),
+    save: raisedBonuses(block.save, proficiencyBonus),
+    skill: raisedBonuses(skills, proficiencyBonus),
+    ...(typeof block.passive === "number" &&
+      typeof skills === "object" &&
+      skills !== null &&
+      "perception" in skills && { passive: block.passive + proficiencyBonus }),
+    ...(minimumHitPoints > ownHitPoints && { hp: { average: minimumHitPoints } }),
   });
 }
