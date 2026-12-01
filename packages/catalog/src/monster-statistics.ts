@@ -16,13 +16,16 @@ type Speed = { walk: number } & Partial<Record<(typeof SPEED_MODES)[number], num
 /** An initiative bonus, and the Advantage or Disadvantage it rolls with, if any. */
 type Initiative = { bonus: number; mode?: "advantage" | "disadvantage" };
 
-/** One damage roll of a hit: its dice, such as `3d10`, the flat number added, and the lowercased type. */
+/**
+ * One damage roll of a hit: its dice, such as `3d10`, empty where it deals a flat number, the
+ * flat number added, and the lowercased type, such as `necrotic or radiant`.
+ */
 type Damage = { dice: string; bonus: number; type: string };
 
 /**
  * An action that makes an attack roll: its name as printed, markup included, its to-hit
- * bonus, and the damage a hit deals, each roll joined by "plus" its own, none for a hit
- * that deals no plain damage.
+ * bonus, and the damage rolls of a hit, joined by "plus"; empty where the hit's wording is
+ * not read, such as a type the attacker chooses.
  */
 type MonsterAttack = { name: string; bonus: number; damage: Damage[] };
 
@@ -116,8 +119,10 @@ function damageRoll(notation: string): { dice: string; bonus: number } | undefin
 }
 
 const ATTACK = /^\{@atkr? [^}]+\} \{@hit (-?\d+)\}/;
-const HIT = /^\{@h\}\d+ \(\{@damage ([^}]+)\}\) (\w+) damage/;
-const PLUS = /^ plus \d+ \(\{@damage ([^}]+)\}\) (\w+) damage/;
+/** `7 ({@damage 2d6})`, `{@damage 2d6}` or a flat `1`, then its type, which may be a choice of two. */
+const ROLL = String.raw`(?:\d+ \(\{@damage ([^}]+)\}\)|\{@damage ([^}]+)\}|(\d+)) (\w+(?: or \w+)?) damage`;
+const HIT = new RegExp(String.raw`^\{@h\}${ROLL}`);
+const PLUS = new RegExp(`^ plus ${ROLL}`);
 
 /** The damage a hit deals and each roll "plus" adds to it; a versatile "or" and a save's damage are not a hit's. */
 function hitDamage(text: string): Damage[] {
@@ -125,9 +130,10 @@ function hitDamage(text: string): Damage[] {
   let rest = at < 0 ? "" : text.slice(at);
   const rolls: Damage[] = [];
   for (let match = HIT.exec(rest); match; match = PLUS.exec(rest)) {
-    const roll = damageRoll(match[1] ?? "");
+    const [, averaged, bare, flat, type = ""] = match;
+    const roll = flat ? { dice: "", bonus: Number(flat) } : damageRoll(averaged ?? bare ?? "");
     if (!roll) return [];
-    rolls.push({ ...roll, type: (match[2] ?? "").toLowerCase() });
+    rolls.push({ ...roll, type: type.toLowerCase() });
     rest = rest.slice(match[0].length);
   }
   return rolls;

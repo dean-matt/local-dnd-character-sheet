@@ -1603,6 +1603,53 @@ describe("Attacks", () => {
       ]);
     });
 
+    it("doubles the dice of the next damage roll of the row that scored a critical hit, once", async () => {
+      vi.spyOn(Math, "random").mockReturnValue(0.99);
+      const { posts } = renderPolymorphed(giantApe);
+      const fist = () => within(screen.getByRole("rowheader", { name: "Fist" }).closest("tr")!);
+      fireEvent.click(await screen.findByRole("button", { name: "Roll Fist attack" }));
+      expect(await fist().findByText("Critical hit")).toBeVisible();
+
+      fireEvent.click(screen.getByRole("button", { name: "Roll Rock damage" }));
+      await waitFor(() => expect(posts).toHaveLength(2));
+      fireEvent.click(screen.getByRole("button", { name: "Roll Fist damage" }));
+      await waitFor(() => expect(posts).toHaveLength(3));
+      fireEvent.click(screen.getByRole("button", { name: "Roll Fist damage" }));
+      await waitFor(() => expect(posts).toHaveLength(4));
+
+      expect(
+        posts.slice(1).map((post) => [post.label, post.critical, (post.dice as []).length]),
+      ).toEqual([
+        ["Rock damage", false, 7],
+        ["Fist damage", true, 6],
+        ["Fist damage", false, 3],
+      ]);
+      expect(fist().queryByText("Critical hit")).toBeNull();
+    });
+
+    it("lists a hit's flat damage and offers no damage roll for it", async () => {
+      const cat = {
+        ...giantApe,
+        name: "Cat",
+        json: {
+          ...SCORES,
+          ...COMBAT,
+          action: [
+            {
+              name: "Claws",
+              entries: ["{@atk mw} {@hit 0} to hit, reach 5 ft. {@h}1 slashing damage."],
+            },
+          ],
+        },
+      };
+      renderPolymorphed(cat);
+
+      await screen.findByRole("rowheader", { name: "Claws" });
+      expect(listed()).toEqual([["Claws", "+0", "1 slashing"]]);
+      expect(screen.getByRole("button", { name: "Roll Claws attack" })).toBeVisible();
+      expect(screen.queryByRole("button", { name: "Roll Claws damage" })).toBeNull();
+    });
+
     it("rolls with a condition another creature put on the character, not its own features' effects", async () => {
       renderPolymorphed(giantApe, { conditions: [{ name: "Poisoned", source: "XPHB" }] });
 

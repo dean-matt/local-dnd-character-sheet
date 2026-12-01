@@ -110,7 +110,26 @@ describe("monsterStatistics", () => {
     expect(monsterStatistics({ ...SCORES, ...COMBAT, action })?.attacks[0]?.damage).toHaveLength(1);
   });
 
-  it("reads no attack whose bonus a summoner's scales", () => {
+  it.each([
+    ["a flat number", "{@h}1 piercing damage.", { dice: "", bonus: 1, type: "piercing" }],
+    [
+      "dice with no average",
+      "{@h}{@damage 2d6} Force damage.",
+      { dice: "2d6", bonus: 0, type: "force" },
+    ],
+    [
+      "a choice of two types",
+      "{@h}10 ({@damage 3d6}) Necrotic or Radiant damage.",
+      { dice: "3d6", bonus: 0, type: "necrotic or radiant" },
+    ],
+  ])("reads a hit that deals %s", (_, hit, damage) => {
+    const action = [{ name: "Strike", entries: [`{@atk mw} {@hit 3} to hit. ${hit}`] }];
+    expect(monsterStatistics({ ...SCORES, ...COMBAT, action })?.attacks[0]?.damage).toEqual([
+      damage,
+    ]);
+  });
+
+  it("skips an attack whose bonus scales with a summoner's", () => {
     const action = [{ name: "Bite", entries: ["{@atk mw} PB + {@hit 3} to hit."] }];
     expect(monsterStatistics({ ...SCORES, ...COMBAT, action })?.attacks).toEqual([]);
   });

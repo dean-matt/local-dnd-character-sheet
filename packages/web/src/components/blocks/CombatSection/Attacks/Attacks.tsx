@@ -735,7 +735,7 @@ export function Attacks({
           )}
         </tbody>
       </table>
-      <WeaponMasteryChoice character={character} derived={derived} />
+      {!polymorphed && <WeaponMasteryChoice character={character} derived={derived} />}
       <Announcer announced={replace.announced} />
     </Card>
   );

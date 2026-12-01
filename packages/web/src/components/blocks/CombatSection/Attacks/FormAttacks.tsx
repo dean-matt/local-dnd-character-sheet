@@ -12,7 +12,8 @@ import { AttackRow } from "./AttackRow.tsx";
 /**
  * A row per attack of the form a spell such as Polymorph holds the character in, read off its
  * stat block and offering no override. `effects` are what another creature put on the
- * character; its own features give the form none. A critical hit doubles the next damage roll.
+ * character; its own features give the form none. A critical hit doubles the next damage roll's
+ * dice. A hit that deals only flat damage offers no damage roll.
  */
 export function FormAttacks({
   attacks,
@@ -26,6 +27,7 @@ export function FormAttacks({
   return attacks.map(({ name: printed, attackBonus, damage }, index) => {
     const name = renderText(parseTags(printed));
     const bonus = damage.reduce((sum, roll) => sum + roll.bonus, 0);
+    const dice = damage.flatMap((roll) => (roll.dice ? [roll.dice] : [])).join("+");
     return (
       <AttackRow
         // biome-ignore lint/suspicious/noArrayIndexKey: a stat block may print two actions of one name.
@@ -39,11 +41,13 @@ export function FormAttacks({
           ) : (
             damage
               .map(
-                (roll) => `${roll.dice}${roll.bonus === 0 ? "" : signed(roll.bonus)} ${roll.type}`,
+                (roll) =>
+                  `${roll.dice ? `${roll.dice}${roll.bonus === 0 ? "" : signed(roll.bonus)}` : roll.bonus} ${roll.type}`,
               )
               .join(" plus ")
           )
         }
+        notes={critical[index] && <p className="font-semibold text-label">Critical hit</p>}
         rollAttack={
           <AttackRoll
             label={`${name} attack`}
@@ -57,12 +61,12 @@ export function FormAttacks({
           />
         }
         rollDamage={
-          damage.length > 0 && (
+          dice && (
             <RollBonusButton
               label={`${name} damage`}
               type="damage"
               origin={name}
-              dice={damage.map((roll) => roll.dice).join("+")}
+              dice={dice}
               bonus={bonus}
               critical={critical[index] ?? false}
               onRolled={() => crit(index, false)}
