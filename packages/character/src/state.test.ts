@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   characterStateRecordSchema,
   characterStateSchema,
+  companionHitPoints,
   defaultCharacterState,
   featureUsesKey,
   featureUsesSpent,
@@ -11,6 +12,7 @@ import {
   spellSlotSchema,
   spentAmmunitionOf,
   withAmmunitionSpent,
+  withCompanionHitPoints,
   withFeatureUse,
   withItemChargesSpent,
 } from "./index.ts";
@@ -49,6 +51,7 @@ describe("default state", () => {
       classResources: [],
       featureUses: [],
       itemCharges: [],
+      companionDamage: [],
       spentAmmunition: [],
       activeEffects: [],
       temporaryModifiers: [],
@@ -420,6 +423,42 @@ describe("concentration", () => {
   it("parses a state stored before it with none held", () => {
     const { concentration: _, ...stored } = state;
     expect(characterStateSchema.parse(structuredClone(stored)).concentration).toBeNull();
+  });
+});
+
+describe("companion hit points", () => {
+  const keys = new Set(["defender", "wolf"]);
+
+  it("stores the damage left by a companion's hit points and drops a companion no longer held", () => {
+    const held = {
+      ...state,
+      companionDamage: [
+        { key: "gone", damage: 2 },
+        { key: "wolf", damage: 1 },
+      ],
+    };
+    expect(withCompanionHitPoints(held, keys, "defender", 12, 20).companionDamage).toEqual([
+      { key: "wolf", damage: 1 },
+      { key: "defender", damage: 8 },
+    ]);
+  });
+
+  it("clamps to the range 0 to the maximum, storing nothing at full", () => {
+    const hurt = withCompanionHitPoints(state, keys, "defender", -5, 20);
+    expect(hurt.companionDamage).toEqual([{ key: "defender", damage: 20 }]);
+    expect(withCompanionHitPoints(hurt, keys, "defender", 30, 20).companionDamage).toEqual([]);
+  });
+
+  it("reads what is left of the maximum, never below 0, and full where state holds no damage", () => {
+    const hurt = withCompanionHitPoints(state, keys, "defender", 5, 20);
+    expect(companionHitPoints(hurt, "defender", 25)).toBe(10);
+    expect(companionHitPoints(hurt, "defender", 10)).toBe(0);
+    expect(companionHitPoints(hurt, "wolf", 11)).toBe(11);
+  });
+
+  it("parses a state stored before it with no damage taken", () => {
+    const { companionDamage: _, ...stored } = state;
+    expect(characterStateSchema.parse(structuredClone(stored)).companionDamage).toEqual([]);
   });
 });
 

@@ -6,8 +6,12 @@ import { Card } from "../../../Card.tsx";
 import { FeatureChoiceField } from "../../../FeatureChoiceField.tsx";
 import { RulesEntries } from "../../../RulesEntries/RulesEntries.tsx";
 import { MonsterRow } from "../MonsterRow.tsx";
+import { CompanionHitPoints } from "./CompanionHitPoints.tsx";
 
-/** One feature's creature: the picker where it offers several, then the stat block of the one taken. */
+/**
+ * One feature's creature: the picker where it offers several, then the hit points and stat block
+ * of the one taken.
+ */
 export function CompanionCard({
   character,
   derived,
@@ -39,15 +43,24 @@ export function CompanionCard({
           name={creature.ref.name}
           monster={monster}
           body={(row) => (
-            <RulesEntries
-              entries={summonEntries(row.json, {
-                proficiencyBonus: derivedValue(derived.proficiencyBonus),
-                attackBonus: companion.attackBonus && derivedValue(companion.attackBonus),
-                hitPoints: derivedValue(creature.hitPoints),
-                hitDice: creature.hitDice,
-                armorClassBonus: creature.armorClassBonus,
-              })}
-            />
+            <>
+              <CompanionHitPoints
+                characterId={character.id}
+                derived={derived}
+                feature={companion.feature}
+                name={creature.ref.name}
+                maximum={derivedValue(creature.hitPoints)}
+              />
+              <RulesEntries
+                entries={summonEntries(row.json, {
+                  proficiencyBonus: derivedValue(derived.proficiencyBonus),
+                  attackBonus: companion.attackBonus && derivedValue(companion.attackBonus),
+                  hitPoints: derivedValue(creature.hitPoints),
+                  hitDice: creature.hitDice,
+                  armorClassBonus: creature.armorClassBonus,
+                })}
+              />
+            </>
           )}
         />
       ) : (

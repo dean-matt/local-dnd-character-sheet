@@ -23,7 +23,7 @@ import { Modal } from "../../../Modal.tsx";
 import { ModalEntry } from "../../../ModalEntry.tsx";
 import { Select } from "../../../Select.tsx";
 import { signed } from "../../signed.ts";
-import { BUTTON, parseAmount } from "./hitPointAmount.ts";
+import { BUTTON, parseAmount } from "../hitPointAmount.ts";
 
 type Changed = ReturnType<typeof healedState>;
 type Damaged = ReturnType<typeof damagedState>;
