@@ -365,7 +365,7 @@ describe("Vitals", () => {
       fireEvent.click(await findInStatus("button", { name: "Remove Prone" }));
       await waitFor(() => expect(writes).toHaveLength(2));
 
-      fireEvent.click(await screen.findByRole("button", { name: "Raise exhaustion" }));
+      fireEvent.click(await findInStatus("button", { name: "Raise exhaustion" }));
       await waitFor(() => expect(writes).toHaveLength(3));
       expect(writes.map((write) => [write.conditions.length, write.exhaustion])).toEqual([
         [2, 0],
@@ -389,7 +389,7 @@ describe("Vitals", () => {
 
     it("names a failed write for a condition or a step alike", async () => {
       renderWriting({ exhaustion: 1 }, { fail: true });
-      fireEvent.click(await screen.findByRole("button", { name: "Raise exhaustion" }));
+      fireEvent.click(await findInStatus("button", { name: "Raise exhaustion" }));
 
       expect(await status().findByRole("alert")).toHaveTextContent(
         "Status effects were not changed: Disk full",
@@ -601,6 +601,19 @@ describe("Vitals", () => {
 
       reload();
       expect(await screen.findByText("Polymorphed into")).toBeInTheDocument();
+      expect(status().getByText("Giant Ape")).toBeInTheDocument();
+    });
+
+    it("shows the picked form, with no picker, until its write lands", async () => {
+      const { writes, release } = renderWriting({}, { hold: true });
+      await pickMonster("Giant Ape");
+
+      expect(status().getByText("Giant Ape")).toBeInTheDocument();
+      expect(screen.queryByRole("combobox", { name: "Polymorphed into a monster" })).toBeNull();
+      release();
+
+      await waitFor(() => expect(writes).toHaveLength(1));
+      expect(writes[0]?.polymorph).toEqual(giantApe);
       expect(status().getByText("Giant Ape")).toBeInTheDocument();
     });
 

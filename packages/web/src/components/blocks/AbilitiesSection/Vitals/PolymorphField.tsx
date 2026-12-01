@@ -37,6 +37,7 @@ export function PolymorphField({
   const [focusNext, setFocusNext] = useState<"end" | "picker">();
   const root = useRef<HTMLDivElement>(null);
   const [queued, setQueued] = useState<ContentRef>();
+  const sending = useRef(false);
   useEffect(() => {
     if (focusNext === undefined || (focusNext === "end") !== (held !== null)) return;
     root.current?.querySelector<HTMLElement>("button, [role='combobox']")?.focus();
@@ -44,9 +45,11 @@ export function PolymorphField({
   }, [focusNext, held]);
 
   useEffect(() => {
-    if (busy || !queued) return;
-    setQueued(undefined);
+    if (busy || !queued || sending.current) return;
+    sending.current = true;
     onSet(queued, `Polymorphed into ${queued.name}`).then((landed) => {
+      sending.current = false;
+      setQueued(undefined);
       if (landed) setFocusNext("end");
     });
   }, [busy, queued, onSet]);
