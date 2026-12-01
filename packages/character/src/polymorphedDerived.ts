@@ -1,26 +1,41 @@
 import {
   ABILITIES,
   ABILITY_LABEL,
+  type AdvantageMode,
   abilityModifier,
   abilityModifierBreakdown,
   breakdown,
   passiveScore,
   type Term,
 } from "@dnd/rules";
-import type { CharacterDerived } from "./characterDerived.ts";
+import type { CharacterDerived, RollEffectEntry, Speed } from "./characterDerived.ts";
+import { speedWithConditions } from "./conditionSpeed.ts";
 import type { CharacterDefinition } from "./definition.ts";
 import type { TermReference } from "./derivedField.ts";
 import { exhaustionPenaltyTerms } from "./exhaustionPenalty.ts";
 import type { Ability } from "./refs.ts";
 import { exhaustionRuleset } from "./resolve.ts";
 import type { CharacterState } from "./state.ts";
-import { modifierTerms, onKind, onSave, onSkill } from "./temporaryModifiers.ts";
+import {
+  modifierTerms,
+  onKind,
+  onSave,
+  onSkill,
+  speedWithModifiers,
+} from "./temporaryModifiers.ts";
 
-/** A form's statistics as its stat block prints them: six scores, and the saves and skills it lists, skills by lowercased name. */
+/**
+ * A form's statistics as its stat block prints them: six scores, the saves and skills it
+ * lists, skills by lowercased name, and its armor class, proficiency bonus, initiative and speed.
+ */
 type FormStatistics = {
   scores: Record<Ability, number>;
   saves: Partial<Record<Ability, number>>;
   skills: Readonly<Record<string, number>>;
+  armorClass: number;
+  proficiencyBonus: number;
+  initiative: { bonus: number; mode?: AdvantageMode };
+  speed: Speed;
 };
 
 const computed = (terms: Term<TermReference>[]) => {
@@ -32,24 +47,31 @@ const perAbility = <T>(field: (ability: Ability) => T) =>
   Object.fromEntries(ABILITIES.map((ability) => [ability, field(ability)])) as Record<Ability, T>;
 
 /**
- * `derived` with the ability scores, checks, saves and skills of `form`, whose statistics a
- * spell such as Polymorph put in place of the character's own, mental scores included. A save
- * or skill the stat block lists reads that bonus, and any other the form's ability modifier.
- * What another creature put on the character still counts: exhaustion and the temporary
- * modifiers state holds. What the character's own features, feats and gear give does not, so
- * their roll effects and options go, and the override each value carries waits, unread, for
- * the form to end. Everything else in `derived` stays the character's.
+ * `derived` with the ability scores, checks, saves, skills, armor class, proficiency bonus,
+ * initiative and speed of `form`, whose statistics a spell such as Polymorph put in place of
+ * the character's own, mental scores included. A save or skill the stat block lists reads that
+ * bonus, and any other the form's ability modifier. What another creature put on the character
+ * still counts: exhaustion, Restrained and the temporary modifiers state holds. What the
+ * character's own features, feats and gear give does not, so their roll effects and options
+ * go, the gear melds and weighs nothing, and the override each value carries waits, unread,
+ * for the form to end. Everything else in `derived` stays the character's.
  */
 export function polymorphedDerived(
   derived: CharacterDerived,
   form: { name: string } & FormStatistics,
-  state: Pick<CharacterState, "exhaustion" | "temporaryModifiers">,
+  state: Pick<CharacterState, "exhaustion" | "temporaryModifiers" | "conditions">,
   definition: Pick<CharacterDefinition, "edition" | "houseRules">,
 ): CharacterDerived {
   const exhaustion = exhaustionPenaltyTerms(state.exhaustion, exhaustionRuleset(definition));
   const modifier = (ability: Ability) => abilityModifier(form.scores[ability]);
+  const statBlock = (value: number) => ({ label: `${form.name}'s stat block`, value });
   const listed = (value: number | undefined, otherwise: Term<TermReference>[]) =>
-    value === undefined ? otherwise : [{ label: `${form.name}'s stat block`, value }];
+    value === undefined ? otherwise : [statBlock(value)];
+  const modified = speedWithModifiers(form.speed, state);
+  const restrained = speedWithConditions(modified.speed, state.conditions);
+  const initiativeEffects: RollEffectEntry[] = form.initiative.mode
+    ? [{ source: form.name, mode: form.initiative.mode, roll: "initiative" }]
+    : [];
 
   return {
     ...derived,
@@ -89,7 +111,23 @@ export function polymorphedDerived(
         passive: { computed: passiveScore(breakdown(base).total, 0), manual: null, terms: [] },
       };
     }),
-    rollEffects: { computed: [], manual: null, terms: [] },
+    speed: {
+      computed: restrained.speed,
+      manual: null,
+      terms: [statBlock(form.speed.walk), ...modified.terms, ...restrained.terms],
+    },
+    proficiencyBonus: computed([statBlock(form.proficiencyBonus)]),
+    armorClass: computed([
+      statBlock(form.armorClass),
+      ...modifierTerms(state, onKind("armorClass")),
+    ]),
+    initiative: computed([
+      statBlock(form.initiative.bonus),
+      ...modifierTerms(state, onKind("check")),
+      ...exhaustion,
+    ]),
+    carriedWeight: 0,
+    rollEffects: { computed: initiativeEffects, manual: null, terms: [] },
     rollOptions: { computed: [], manual: null, terms: [] },
   };
 }

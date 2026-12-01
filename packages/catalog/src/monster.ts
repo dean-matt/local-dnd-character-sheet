@@ -6,14 +6,10 @@
  * field the monster lacks leaves its line out. Upstream's prose passes through with its `{@tag}`
  * markup, which the renderer reads.
  */
-import {
-  ABILITIES,
-  abilityModifier,
-  challengeRatingValue,
-  creatureProficiencyBonus,
-} from "@dnd/rules";
+import { ABILITIES, abilityModifier } from "@dnd/rules";
 import { type Entries, entriesSchema } from "./entry.ts";
 import { isRecord, line, list, ordinal, titled } from "./entry-text.ts";
+import { monsterInitiative } from "./monster-statistics.ts";
 
 type Json = Record<string, unknown>;
 
@@ -132,34 +128,22 @@ function armorClass(ac: unknown): string | undefined {
   );
 }
 
-/** The rating a proficiency bonus comes from: the plain one, not a lair's or a coven's. */
-function rating(cr: unknown): number {
-  const plain = text(isRecord(cr) ? cr.cr : cr);
-  return plain === undefined ? Number.NaN : challengeRatingValue(plain);
-}
-
-const ADVANTAGE: Record<string, [string, number]> = {
-  adv: ["Advantage", 5],
-  dis: ["Disadvantage", -5],
+const ROLLED: Record<string, [string, number]> = {
+  advantage: ["Advantage", 5],
+  disadvantage: ["Disadvantage", -5],
 };
 
 /**
- * A stated bonus, or the Dexterity modifier plus a multiple of the proficiency bonus,
- * with the passive score after it. Advantage adds 5 to that score, and Disadvantage takes 5.
- * Upstream omits the field where a 2024 monster's initiative is plain Dexterity, yet the
- * printed block shows the line; a 2014 block shows none.
+ * The initiative bonus with the passive score after it. Advantage adds 5 to that score, and
+ * Disadvantage takes 5. Upstream omits the field where a 2024 monster's initiative is plain
+ * Dexterity, yet the printed block shows the line; a 2014 block shows none.
  */
 function initiative(json: Json, edition: string | null | undefined): string | undefined {
-  const stated = json.initiative;
-  if (typeof stated === "number") return `${signed(stated)} (${10 + stated})`;
-  const fields = stated === undefined && edition === "one" ? {} : stated;
-  if (!isRecord(fields) || typeof json.dex !== "number") return undefined;
-  const proficiency = typeof fields.proficiency === "number" ? fields.proficiency : 0;
-  const proficient =
-    proficiency === 0 ? 0 : proficiency * creatureProficiencyBonus(rating(json.cr));
-  const bonus = abilityModifier(json.dex) + proficient;
-  if (!Number.isFinite(bonus)) return undefined;
-  const [roll, shift] = ADVANTAGE[`${fields.advantageMode}`] ?? [];
+  if (json.initiative === undefined && edition !== "one") return undefined;
+  const rolled = monsterInitiative(json);
+  if (!rolled) return undefined;
+  const { bonus, mode } = rolled;
+  const [roll, shift] = (mode && ROLLED[mode]) || [];
   return `${signed(bonus)}${roll ? ` with ${roll}` : ""} (${10 + bonus + (shift ?? 0)})`;
 }
 

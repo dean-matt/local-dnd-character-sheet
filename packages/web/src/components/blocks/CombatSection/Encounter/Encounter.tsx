@@ -11,6 +11,7 @@ import {
   initiativeRestored,
   initiativeRolled,
   netRollEffect,
+  polymorphedDerived,
   roundAdvanced,
 } from "@dnd/character";
 import { rollDice } from "@dnd/dice";
@@ -18,6 +19,7 @@ import { useEffect, useRef, useState } from "react";
 import { useAnnouncedStateWrite } from "../../../../hooks/useAnnouncedStateWrite.ts";
 import { useCharacterState } from "../../../../hooks/useCharacterState.ts";
 import { useConditionEffects } from "../../../../hooks/useConditionEffects.ts";
+import { usePolymorphForm } from "../../../../hooks/usePolymorphForm.ts";
 import { useReplaceDefinitionAndState } from "../../../../hooks/useReplaceDefinitionAndState.ts";
 import { Announcer } from "../../../Announcer.tsx";
 import { Card } from "../../../Card.tsx";
@@ -31,26 +33,20 @@ const BUTTON =
  * The Encounter card: the round of the character's encounter and the initiative rolled for it,
  * with controls that start, advance and end it. Each change is one state write, announced once
  * it lands. Rolling initiative logs the roll in the same write, so one undo takes both back,
- * and starts an encounter where none runs.
+ * and starts an encounter where none runs. While Polymorphed, initiative rolls with the form's
+ * bonus.
  */
 export function Encounter({
   character,
-  derived,
+  derived: own,
 }: {
   character: CharacterRecord;
-  derived: Pick<
-    CharacterDerived,
-    | "initiative"
-    | "limitedUses"
-    | "rollEffects"
-    | "regains"
-    | "hitDice"
-    | "spellSlots"
-    | "pactSlots"
-    | "classResources"
-    | "startableFeatures"
-  >;
+  derived: CharacterDerived;
 }) {
+  const polymorphed = usePolymorphForm(character.id);
+  const derived = polymorphed
+    ? polymorphedDerived(own, polymorphed.form, polymorphed.state, character.definition)
+    : own;
   const play = useCharacterState(character.id);
   const replace = useAnnouncedStateWrite(character.id);
   const both = useReplaceDefinitionAndState(character.id);

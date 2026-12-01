@@ -49,7 +49,7 @@ export function CatalogSkills({
   onRemoved: (name: string) => void;
   /** Effects on every ability check, such as exhaustion's. */
   checkEffects?: readonly RollEffectEntry[];
-  form?: MonsterStatistics | undefined;
+  form?: Pick<MonsterStatistics, "skills"> | undefined;
 }) {
   const write = useHeldSave(character.id, "Skill proficiency");
   // A flat number saves through its own field, which reports its own failure.
