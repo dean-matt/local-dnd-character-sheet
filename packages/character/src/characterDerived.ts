@@ -583,6 +583,10 @@ export const characterDerivedSchema = z.strictObject({
   castingBlockedBy: z.array(z.string().min(1)),
   /** Whether equipped armor is of the heavy category, which a rage cannot be entered or held in. */
   heavyArmorWorn: z.boolean(),
+  /** The beasts a held 2014 Wild Shape allows: the highest challenge rating, and whether one may swim or fly; null where none is held. */
+  wildShape: z
+    .strictObject({ maxCr: z.number().min(0), swim: z.boolean(), fly: z.boolean() })
+    .nullable(),
 });
 
 export type CharacterDerived = z.infer<typeof characterDerivedSchema>;

@@ -1,6 +1,7 @@
 import { OpenAPIHono } from "@hono/zod-openapi";
 import { backupCharactersDb, charactersDb, DATA_DIR, homebrewDb } from "./db/singleton.ts";
 import { backgroundsRoutes } from "./routes/backgrounds.ts";
+import { beastsRoutes } from "./routes/beasts.ts";
 import { catalogRoutes } from "./routes/catalog.ts";
 import { characterInventoryRoutes } from "./routes/character-inventory.ts";
 import { characterPortraitRoutes } from "./routes/character-portrait.ts";
@@ -74,6 +75,7 @@ app.route("/", itemsRoutes(DATA_DIR, homebrewDb));
 app.route("/", racesRoutes(DATA_DIR, homebrewDb));
 app.route("/", backgroundsRoutes(DATA_DIR));
 app.route("/", featsRoutes(DATA_DIR));
+app.route("/", beastsRoutes(DATA_DIR));
 app.route("/", classesRoutes(DATA_DIR, homebrewDb));
 app.route("/", searchRoutes(DATA_DIR, homebrewDb));
 app.route("/", catalogRoutes(DATA_DIR));

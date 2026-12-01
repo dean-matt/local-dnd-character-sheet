@@ -100,6 +100,7 @@ export const derivedInput = (traits: object = {}) => ({
   pendingAbilityPicks: [],
   castingBlockedBy: [],
   heavyArmorWorn: false,
+  wildShape: null,
   ...raceTraits,
   ...traits,
 });
@@ -208,6 +209,7 @@ export const state: CharacterState = {
   exhaustion: 1,
   inspiration: false,
   bardicInspiration: null,
+  wildShape: null,
 };
 
 export const withSkills = (skills: unknown) => ({

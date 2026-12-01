@@ -85,3 +85,5 @@ export {
   isTwoHanded,
   weaponAttack,
 } from "./weapon.ts";
+export type { BeastShapeLimits } from "./wildShape.ts";
+export { beastShapeAllowed, beastShapeLimits } from "./wildShape.ts";

@@ -66,6 +66,7 @@ describe("default state", () => {
       exhaustion: 0,
       inspiration: false,
       bardicInspiration: null,
+      wildShape: null,
     });
   });
 
@@ -330,6 +331,15 @@ describe("inspiration", () => {
   it("parses a state stored before it as none", () => {
     const { inspiration: _, ...stored } = state;
     expect(characterStateSchema.parse(structuredClone(stored)).inspiration).toBe(false);
+  });
+});
+
+describe("wild shape", () => {
+  it("stores a form and reads back, and a state stored before it holds none", () => {
+    const shaped = { ...state, wildShape: { name: "Wolf", source: "MM" } };
+    expect(characterStateSchema.parse(structuredClone(shaped))).toEqual(shaped);
+    const { wildShape: _, ...stored } = state;
+    expect(characterStateSchema.parse(structuredClone(stored)).wildShape).toBeNull();
   });
 });
 

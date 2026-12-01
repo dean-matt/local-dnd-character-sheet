@@ -310,6 +310,12 @@ describe("describeStateChange", () => {
     expect(stateChangePhrases(held, state)).toEqual(["Bardic Inspiration cleared"]);
   });
 
+  it("records a Wild Shape form taken and reverted", () => {
+    const shaped: CharacterState = { ...state, wildShape: { name: "Wolf", source: "MM" } };
+    expect(stateChangePhrases(state, shaped)).toEqual(["Wild Shape set to Wolf"]);
+    expect(stateChangePhrases(shaped, state)).toEqual(["Wild Shape cleared"]);
+  });
+
   it("records a custom condition added and removed", () => {
     const marked: CharacterState = { ...state, customConditions: ["Marked"] };
     expect(describeStateChange(state, marked)).not.toBeNull();
