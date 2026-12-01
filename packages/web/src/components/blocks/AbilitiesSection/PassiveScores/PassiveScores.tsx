@@ -1,6 +1,6 @@
 import { type CharacterDerived, type CharacterRecord, overrideKey } from "@dnd/character";
+import { AbsentValue } from "../../AbsentValue.tsx";
 import { DerivedValue } from "../../DerivedValue.tsx";
-import { AbsentValue } from "./AbsentValue.tsx";
 
 /** The three passive scores a table asks for, looked up by the skill's name in either edition. */
 const PASSIVE_SKILLS = ["Perception", "Insight", "Investigation"];
