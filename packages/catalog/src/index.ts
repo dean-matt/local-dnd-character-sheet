@@ -160,7 +160,7 @@ export {
   ofWantedKind,
 } from "./item-kind.ts";
 export { itemSkillGrantsSchema } from "./item-skill.ts";
-export { alignmentWords, monsterEntries } from "./monster.ts";
+export { alignmentWords, beastFormEntries, monsterEntries } from "./monster.ts";
 export type { ScoreMinimums } from "./multiclass.ts";
 export { multiclassEntrySchema, multiclassPrerequisiteSchema } from "./multiclass.ts";
 export type {
