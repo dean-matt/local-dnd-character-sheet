@@ -4,7 +4,7 @@
  * skills they are proficient in, and the skills they hold — the derived block what feats
  * grant beside them, and `Vitals` reads what play has spent from state. A number opens its
  * terms and override in a popover; an ability, a save or a skill opens its terms and the
- * catalog's rules text in a modal.
+ * catalog's rules text in a modal. While Wild Shaped, the beast's stat block leads.
  */
 import {
   ABILITIES,
@@ -31,6 +31,7 @@ import { ProficiencyLegend } from "./ProficiencyLegend.tsx";
 import { ProficiencyRow } from "./ProficiencyRow.tsx";
 import { Senses } from "./Senses.tsx";
 import { Vitals } from "./Vitals/Vitals.tsx";
+import { WildShapeForm } from "./WildShapeForm.tsx";
 
 export function AbilitiesSection({
   character,
@@ -56,6 +57,7 @@ export function AbilitiesSection({
 
   return (
     <div className="flex flex-col gap-3">
+      <WildShapeForm characterId={character.id} derived={derived} />
       <AbilityScores character={character} derived={derived} />
       <CombatStats characterId={character.id} definition={definition} derived={derived} />
       <Vitals character={character} derived={derived} />
