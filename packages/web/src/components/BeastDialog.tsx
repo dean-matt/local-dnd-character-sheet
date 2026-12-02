@@ -26,8 +26,9 @@ const shapeKey = (beast: BeastShape) => `${beast.name}|${beast.source}`;
 
 /**
  * The catalog beasts within `limits`, searched by name and one picked from the list, as a Wild
- * Shape use or a beast companion offers them. Typed text that is no pick takes nothing. `confirm` names the button that takes the pick; the
- * caller saves it and closes the dialog once it lands, and `error` says why it did not.
+ * Shape use or a beast companion offers them. Typed text that is no pick takes nothing.
+ * `confirm` names the button that takes the pick; the caller saves it and closes the dialog once
+ * it lands, and `error` says why it did not.
  */
 export function BeastDialog({
   title,

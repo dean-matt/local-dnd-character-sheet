@@ -65,6 +65,11 @@ describe("BeastDialog", () => {
     const field = await dialog.findByRole("combobox", { name: "Beast" });
 
     fireEvent.change(field, { target: { value: "Wolf" } });
+    expect(offered(dialog)).toEqual([
+      "WolfCR 1/4 · MM",
+      "WolfCR 1/4 · TftYP",
+      "Dire WolfCR 1 · MM",
+    ]);
     expect(transform(dialog)).toHaveAttribute("aria-disabled", "true");
     fireEvent.click(dialog.getByRole("option", { name: "WolfCR 1/4 · TftYP" }));
     expect(field).toHaveValue("Wolf");

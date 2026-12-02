@@ -29,8 +29,8 @@ interface ComboboxOption {
 
 /**
  * A text input with a list of suggestions under it in `Select`'s look: an editable combobox.
- * Typing narrows the list to the options holding the text, and a value that is one of them
- * offers them all. The chevron, a click on the input, or Down opens it; Up and Down move
+ * Typing narrows the list to the options holding the text, and a picked value offers them
+ * all. The chevron, a click on the input, or Down opens it; Up and Down move
  * through it, Enter or a click fills the input, and Escape or focus leaving closes it. Focus
  * stays in the input, which points at the active option.
  */
@@ -48,7 +48,7 @@ export function Combobox({ options, value, onChange, selected, ...control }: Com
     selected === undefined ? option.label === value : option.key === selected;
   const needle = value.trim().toLowerCase();
   const shown =
-    needle === "" || all.some((option) => option.label === value)
+    needle === "" || all.some(isSelected)
       ? all
       : all.filter((option) => option.label.toLowerCase().includes(needle));
   const listed = open && shown.length > 0;
