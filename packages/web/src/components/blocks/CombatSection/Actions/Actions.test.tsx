@@ -334,6 +334,7 @@ describe("Actions", () => {
     it("keeps a 2014 Wild Shape's features and locks what needs hands", async () => {
       const card = renderHeld("classic", { wildShape: { name: "Wolf", source: "MM" } });
 
+      expect(await reason(card, "Cast a Spell")).toBe("Can't cast spells in beast form");
       expect(await reason(card, "Use an Object")).toBe("Can't use hands in beast form");
       expect(await reason(card, "Two-Weapon Fighting")).toBe("Can't use hands in beast form");
       expect(within(card).getByRole("button", { name: "Attack" }).closest("li")).toHaveTextContent(

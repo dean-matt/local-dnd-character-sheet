@@ -46,6 +46,7 @@ const NEEDS = {
   "Use an Object": "hands",
   Utilize: "hands",
   "Two-Weapon Fighting": "hands",
+  "Cast a Spell": "cast",
   Magic: "cast",
   Influence: "speech",
 } as const;

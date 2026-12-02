@@ -1,4 +1,4 @@
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Lock } from "lucide-react";
 import { type ReactNode, useId, useState } from "react";
 import { AttacksLocked } from "./attacksLocked.ts";
 
@@ -36,6 +36,7 @@ export function UnavailableAttacks({
                 size={14}
                 className={open ? "rotate-90" : undefined}
               />
+              <Lock aria-hidden="true" size={12} />
               {label} ({count})
             </button>
             {open && <p className="text-label text-muted">{why}</p>}

@@ -44,7 +44,7 @@ export function AttackRow({
           <RollEffectChip roll={name} effects={effects} />
         </span>
       </td>
-      <td className={`${CELL} text-muted`}>{lock(damage)}</td>
+      <td className={`${CELL} text-muted`}>{damage}</td>
       <td className={`${CELL} px-0`}>{lock(rollAttack)}</td>
       <td className={`${CELL} px-0`}>{lock(rollDamage)}</td>
     </tr>
