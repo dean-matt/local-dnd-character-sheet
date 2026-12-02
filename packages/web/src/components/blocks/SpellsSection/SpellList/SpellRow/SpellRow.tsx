@@ -33,7 +33,7 @@ const preparedFor = (spell: SheetSpell, featureGranted: boolean) =>
  * `className` names the class the spell belongs to, where more than one casts. A spell
  * `preparable` prepares through its toggle; one a class feature grants (`featureGranted`) is
  * always prepared; any other carries a Prepared or Known mark. A
- * spell that resolved can be cast from the row, unless a form holds the character.
+ * spell that resolved can be cast from the row, unless a form rules it out.
  */
 export function SpellRow({
   spell,
@@ -128,7 +128,7 @@ export function SpellRow({
               />
             )
           )}
-          <LockedCast characterId={characterId} name={spell.name}>
+          <LockedCast characterId={characterId} spell={spell} beastSpells={derived.beastSpells}>
             <CastSpell
               characterId={characterId}
               derived={derived}

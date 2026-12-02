@@ -1,4 +1,5 @@
-import type { CharacterState } from "@dnd/character";
+import type { SheetSpell } from "@dnd/catalog";
+import type { CharacterDerived, CharacterState } from "@dnd/character";
 
 type FormKind = "polymorph" | "wildShape";
 
@@ -26,23 +27,50 @@ export function formLimits(kind: FormKind, form: string, name: string) {
   };
 }
 
+type FormState = Pick<CharacterState, "polymorph" | "wildShape">;
+type BeastSpells = CharacterDerived["beastSpells"];
+type Components = Extract<SheetSpell, { resolved: true }>["components"];
+
+const BEAST_SPELLS_EXCLUDES = {
+  classic: "Beast Spells can't provide material components",
+  one: "Beast Spells can't provide a material component with a cost or one the spell consumes",
+} as const;
+
 /**
- * Why the form `state` holds rules out casting, a Polymorph before the Wild Shape under it, in
- * either edition; null in the character's own form. A druid's Beast Spells lifts this for Wild
- * Shape at level 18, which this does not read: checking the held feature is the way out.
+ * Whether the Beast Spells of `edition` leaves out a spell needing material `components`. The
+ * 2014 feature covers druid spells alone, which a multiclass caster's other spells are not told
+ * apart from here; reading the spell's class is the way out.
  */
-export function formCastLock(state: Pick<CharacterState, "polymorph" | "wildShape">) {
+function beastSpellsExcludes(edition: NonNullable<BeastSpells>, components: Components) {
+  const m = components?.m;
+  if (m === undefined || m === false) return false;
+  if (edition === "classic") return true;
+  return typeof m === "object" && (m.cost !== undefined || (m.consume ?? false) !== false);
+}
+
+/**
+ * Why the form `state` holds rules out casting `spell`, or any spell where none is named: a
+ * Polymorph before the Wild Shape under it, in either edition; null in the character's own form.
+ * Beast Spells (`beastSpells`) lifts this for a Wild Shape, except for a spell whose material
+ * component its edition excludes.
+ */
+export function formCastLock(
+  state: FormState,
+  beastSpells: BeastSpells,
+  spell?: { components?: Components },
+) {
   if (state.polymorph) return `Can't cast spells ${formAs("polymorph")}`;
-  if (state.wildShape) return `Can't cast spells ${formAs("wildShape")}`;
-  return null;
+  if (!state.wildShape) return null;
+  if (!beastSpells) return `Can't cast spells ${formAs("wildShape")}`;
+  return spell && beastSpellsExcludes(beastSpells, spell.components)
+    ? BEAST_SPELLS_EXCLUDES[beastSpells]
+    : null;
 }
 
 /** `formCastLock` as a sentence naming the form, for the note above the spells. */
-export function formCastNote({
-  polymorph,
-  wildShape,
-}: Pick<CharacterState, "polymorph" | "wildShape">) {
+export function formCastNote({ polymorph, wildShape }: FormState, beastSpells: BeastSpells) {
   if (polymorph) return `Can't cast spells or speak while polymorphed into ${polymorph.name}.`;
+  if (wildShape && beastSpells) return `Beast Spells allows casting as ${wildShape.name}.`;
   if (wildShape) return `Can't cast spells as ${wildShape.name}.`;
   return null;
 }
