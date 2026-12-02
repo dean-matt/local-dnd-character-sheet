@@ -248,6 +248,112 @@ describe("Actions", () => {
     expect(within(row).getByRole("button", { name: /^Stunning Strike DC 14/ })).toBeInTheDocument();
   });
 
+  describe("while a form holds the character", () => {
+    const WOLF = {
+      type: "monster",
+      name: "Wolf",
+      source: "MM",
+      edition: "classic",
+      json: {
+        name: "Wolf",
+        source: "MM",
+        size: ["M"],
+        type: "beast",
+        ac: [{ ac: 13, from: ["natural armor"] }],
+        hp: { average: 11, formula: "2d8 + 2" },
+        speed: { walk: 40 },
+        str: 12,
+        dex: 15,
+        con: 12,
+        int: 3,
+        wis: 12,
+        cha: 6,
+        cr: "1/4",
+      },
+    };
+    const FEATURES = {
+      groups: [
+        {
+          origin: "class",
+          name: "Fighter",
+          features: [
+            { resolved: true, name: "Second Wind", source: "XPHB", level: 1, entries: [] },
+          ],
+        },
+      ],
+    };
+
+    function renderHeld(edition: "classic" | "one", held: Partial<CharacterState>) {
+      stubFetchByUrl({
+        "/api/characters/1/state": {
+          ...stateRecord(),
+          state: { ...stateRecord().state, ...held },
+        },
+        "/api/catalog/monster/Wolf/MM": WOLF,
+        "/api/characters/1/features": FEATURES,
+      });
+      return renderActions(edition, {
+        ...derivedRecord(),
+        turn: {
+          ...derivedRecord().turn,
+          attacks: 2,
+          bonusActions: [{ action: "Dash", features: ["Cunning Action"] }],
+        },
+      });
+    }
+
+    const reason = async (card: HTMLElement, name: string) => {
+      fireEvent.focus(
+        await within(card).findByRole("button", { name: `Why ${name} is unavailable` }),
+      );
+      return (await screen.findByRole("group", { name })).textContent;
+    };
+
+    it("locks what a Polymorph rules out with the reason, and leaves the rest available", async () => {
+      const card = renderHeld("one", { polymorph: { name: "Wolf", source: "MM" } });
+
+      expect(await reason(card, "Magic")).toBe("Can't cast spells while polymorphed");
+      expect(await reason(card, "Utilize")).toBe("Can't use hands while polymorphed");
+      expect(await reason(card, "Influence")).toBe("Can't speak while polymorphed");
+      expect(await reason(card, "Second Wind")).toBe("Polymorph replaces Vex's features");
+      // Cunning Action's Dash locks with the feature; the standard Dash stays available.
+      expect(within(card).getAllByRole("button", { name: "Why Dash is unavailable" })).toHaveLength(
+        1,
+      );
+      expect(within(card).queryByRole("button", { name: /^Use Second Wind/ })).toBeNull();
+      expect(within(card).getByRole("button", { name: "Attack" }).closest("li")).toHaveTextContent(
+        /^Attack$/,
+      );
+      for (const name of ["Attack", "Dodge", "Hide", "Opportunity Attack"]) {
+        expect(
+          within(card).queryByRole("button", { name: `Why ${name} is unavailable` }),
+        ).toBeNull();
+      }
+    });
+
+    it("keeps a 2014 Wild Shape's features and locks what needs hands", async () => {
+      const card = renderHeld("classic", { wildShape: { name: "Wolf", source: "MM" } });
+
+      expect(await reason(card, "Use an Object")).toBe("Can't use hands in beast form");
+      expect(await reason(card, "Two-Weapon Fighting")).toBe("Can't use hands in beast form");
+      expect(within(card).getByRole("button", { name: "Attack" }).closest("li")).toHaveTextContent(
+        "2 attacks",
+      );
+      for (const name of ["Second Wind", "Dash", "Hide"]) {
+        expect(
+          within(card).queryByRole("button", { name: `Why ${name} is unavailable` }),
+        ).toBeNull();
+      }
+    });
+
+    it("locks nothing in the character's own form", async () => {
+      const card = renderHeld("one", {});
+
+      await within(card).findByRole("button", { name: "Second Wind" });
+      expect(within(card).queryByRole("button", { name: /is unavailable$/ })).toBeNull();
+    });
+  });
+
   describe("Use", () => {
     const SECOND_WIND = {
       resolved: true,
