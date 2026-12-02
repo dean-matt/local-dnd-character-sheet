@@ -61,9 +61,12 @@ export function HitPoints({
             </span>
           </HitPointRing>
           {form && (
-            <div className="flex flex-wrap items-center justify-center gap-1 text-center text-muted text-row">
-              {form.name}'s hit points. Own: {current} /
-              <HitPointMaximum character={character} derived={derived} state={state} />
+            <div className="flex flex-col items-center text-center text-muted text-row">
+              <span>{form.name}'s hit points</span>
+              <span className="flex items-center gap-1 whitespace-nowrap">
+                Own: {current} /
+                <HitPointMaximum character={character} derived={derived} state={state} />
+              </span>
             </div>
           )}
         </div>
