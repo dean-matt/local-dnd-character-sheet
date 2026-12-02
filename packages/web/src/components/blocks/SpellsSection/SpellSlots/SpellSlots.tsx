@@ -6,6 +6,7 @@ import {
   overrideKey,
   sheetState,
 } from "@dnd/character";
+import { useId } from "react";
 import { ErrorState } from "../../../../ErrorState.tsx";
 import { useAnnouncedStateWrite } from "../../../../hooks/useAnnouncedStateWrite.ts";
 import { useCharacterState } from "../../../../hooks/useCharacterState.ts";
@@ -46,6 +47,7 @@ export function SpellSlots({
   const { spellSlots, pactSlots } = derived;
   const state = useCharacterState(character.id);
   const replace = useAnnouncedStateWrite(character.id);
+  const lockNote = useId();
   if (spellSlots.length === 0 && !pactSlots) return null;
   if (state.isPending) return <LoadingState label="Loading spell slots…" />;
   if (state.isError) return <ErrorState error={state.error} />;
@@ -77,6 +79,7 @@ export function SpellSlots({
               expended={held.expended}
               writing={replace.writing}
               locked={locked}
+              lockNote={lockNote}
               onExpend={(expended) => expend(held, false, label, expended)}
               overrideKey={`${overrideKey("spellSlots", slot, character.definition)}.total`}
               schema={shape.spellSlots.element.shape.total.shape.computed}
@@ -91,6 +94,7 @@ export function SpellSlots({
             expended={pactSlot.expended}
             writing={replace.writing}
             locked={locked}
+            lockNote={lockNote}
             onExpend={(expended) => expend(pactSlot, true, pactSpoken, expended)}
             overrideKey="pactSlots.total"
             schema={shape.pactSlots.unwrap().shape.total.shape.computed}
@@ -98,7 +102,9 @@ export function SpellSlots({
         )}
       </ul>
       {locked && (
-        <p className="mt-1 text-row text-secondary">Kept; none spent until the form ends.</p>
+        <p id={lockNote} className="mt-1 text-row text-secondary">
+          Kept; none spent until the form ends.
+        </p>
       )}
       {replace.error && (
         <p role="alert" className="mt-1 text-error text-row">

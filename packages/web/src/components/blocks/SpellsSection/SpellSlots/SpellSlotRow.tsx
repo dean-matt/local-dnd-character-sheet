@@ -30,6 +30,7 @@ export function SpellSlotRow({
   expended,
   writing,
   locked,
+  lockNote,
   onExpend,
   overrideKey,
   schema,
@@ -41,6 +42,8 @@ export function SpellSlotRow({
   writing: boolean;
   /** Set while a form rules out spending, which grays the pips. */
   locked: boolean;
+  /** The id of the note saying why the pips are locked. */
+  lockNote: string;
   onExpend: (expended: number) => void;
   overrideKey: string;
   schema: z.ZodType<number>;
@@ -63,6 +66,7 @@ export function SpellSlotRow({
               type="button"
               aria-label={action.name}
               aria-disabled={writing || locked}
+              aria-describedby={locked ? lockNote : undefined}
               onClick={() => !(writing || locked) && onExpend(action.to)}
               className="grid size-6 shrink-0 place-items-center aria-disabled:cursor-not-allowed"
             >

@@ -36,3 +36,13 @@ export function formCastLock(state: Pick<CharacterState, "polymorph" | "wildShap
   if (state.wildShape) return `Can't cast spells ${formAs("wildShape")}`;
   return null;
 }
+
+/** `formCastLock` as a sentence naming the form, for the note above the spells. */
+export function formCastNote({
+  polymorph,
+  wildShape,
+}: Pick<CharacterState, "polymorph" | "wildShape">) {
+  if (polymorph) return `Can't cast spells or speak while polymorphed into ${polymorph.name}.`;
+  if (wildShape) return `Can't cast spells as ${wildShape.name}.`;
+  return null;
+}
