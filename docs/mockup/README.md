@@ -152,7 +152,7 @@ says how much of the artboard the app builds today.
 | `WidgetPicker` | #819 | nothing |
 | `CustomTab` | #819 | nothing |
 | `FormView` | #1727, #1728 | all |
-| `FormViewCombat` | #1728, #1729 | the form's attacks |
+| `FormViewCombat` | #1728, #1729 | all but the Traits card |
 | `FormViewSpells` | #1730 | nothing |
 | `FormViewInventory` | #1731 | nothing |
 

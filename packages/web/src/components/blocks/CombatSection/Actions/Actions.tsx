@@ -7,12 +7,15 @@ import {
   featureActionType,
 } from "@dnd/character";
 import { useCharacterFeatures } from "../../../../hooks/useCharacterFeatures.ts";
+import { useHeldForm } from "../../../../hooks/useHeldForm.ts";
+import { formLimits } from "../../../../lib/formLimits.ts";
 import { Card } from "../../../Card.tsx";
 import { DetailTrigger } from "../../../DetailTrigger.tsx";
 import { RulesEntries } from "../../../RulesEntries/RulesEntries.tsx";
 import { FeatureDc } from "../../FeatureDc.tsx";
 import { ActionRules } from "./ActionRules.tsx";
 import { FeatureUse } from "./FeatureUse.tsx";
+import { LockedAction } from "./LockedAction.tsx";
 import { STANDARD_ACTIONS } from "./standardActions.ts";
 
 type HeldFeature = Extract<SheetFeature, { resolved: true }> & {
@@ -37,6 +40,16 @@ function heldActions(groups: FeatureGroup[]): HeldFeature[] {
   }
   return held;
 }
+
+/** Which of a form's limits rules out each standard action that needs one. */
+const NEEDS = {
+  "Use an Object": "hands",
+  Utilize: "hands",
+  "Two-Weapon Fighting": "hands",
+  "Cast a Spell": "cast",
+  Magic: "cast",
+  Influence: "speech",
+} as const;
 
 /** The limited uses of the feature named `name` in any group, where it has any. */
 function usesOfFeature(groups: FeatureGroup[], name: string) {
@@ -70,7 +83,8 @@ function attackCount({
  * held features let the character take as a bonus action, then the features the character
  * holds that take an action, grouped by the kind of action each takes. A name is a button that
  * opens the catalog's rules text for it, beside the resource it spends and a Use control. The
- * Attack action says how many attacks it allows where a feature raises it.
+ * Attack action says how many attacks it allows where a feature raises it. While a form holds
+ * the character, each action the form cannot take is dimmed and locked with the reason.
  */
 export function Actions({
   character,
@@ -83,9 +97,13 @@ export function Actions({
   const sourceOf = (name: string) =>
     [...actions, ...STANDARD_ACTIONS.classic].find((action) => action.name === name)?.source ??
     "PHB";
-  const attacks = attackCount(derived.turn);
+  const form = useHeldForm(character.id, character.definition);
+  const limits = form && formLimits(form.kind, form.form.name, character.name);
+  const attacks = limits?.features ? null : attackCount(derived.turn);
   const groups = useCharacterFeatures(character.id, derived).data?.groups ?? [];
   const held = heldActions(groups);
+  const lockOf = (name: string) =>
+    limits && name in NEEDS ? limits[NEEDS[name as keyof typeof NEEDS]] : null;
   return (
     <Card title="Actions">
       <div className="flex flex-col gap-2">
@@ -100,14 +118,16 @@ export function Actions({
               <ul className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-body">
                 {group.map(({ name, source }) => (
                   <li key={name} className="flex min-h-6 items-center">
-                    <DetailTrigger
-                      title={name}
-                      meta={type}
-                      detail={<ActionRules name={name} source={source} />}
-                      className="hover:underline"
-                    >
-                      {name}
-                    </DetailTrigger>
+                    <LockedAction name={name} reason={lockOf(name)}>
+                      <DetailTrigger
+                        title={name}
+                        meta={type}
+                        detail={<ActionRules name={name} source={source} />}
+                        className="hover:underline"
+                      >
+                        {name}
+                      </DetailTrigger>
+                    </LockedAction>
                     {name === "Attack" && attacks && (
                       <span className="ml-1.5 text-muted text-row">{attacks}</span>
                     )}
@@ -115,43 +135,51 @@ export function Actions({
                 ))}
                 {granted.map(({ action, features }) => (
                   <li key={action} className="flex min-h-6 items-center">
-                    <DetailTrigger
-                      title={action}
-                      meta={`${type} • ${features.join(", ")}`}
-                      detail={<ActionRules name={action} source={sourceOf(action)} />}
-                      className="hover:underline"
-                    >
-                      {action}
-                    </DetailTrigger>
+                    <LockedAction name={action} reason={limits?.features ?? lockOf(action)}>
+                      <DetailTrigger
+                        title={action}
+                        meta={`${type} • ${features.join(", ")}`}
+                        detail={<ActionRules name={action} source={sourceOf(action)} />}
+                        className="hover:underline"
+                      >
+                        {action}
+                      </DetailTrigger>
+                    </LockedAction>
                     <span className="ml-1.5 text-muted text-row">via {features.join(", ")}</span>
                   </li>
                 ))}
                 {features.map(({ name, source, entries, uses, group }) => (
                   <li key={`${name}|${source}`} className="flex min-h-6 items-center gap-1.5">
-                    <DetailTrigger
-                      title={name}
-                      meta={`Feature • ${type}`}
-                      detail={<RulesEntries entries={entries} />}
-                      className="hover:underline"
-                    >
-                      {name}
-                    </DetailTrigger>
-                    <FeatureDc
-                      character={character}
-                      derived={derived}
-                      name={name}
-                      source={source}
-                    />
-                    <FeatureUse
-                      character={character}
-                      derived={derived}
-                      name={name}
-                      source={source}
-                      type={type}
-                      group={group}
-                      uses={uses}
-                      usesOf={(sibling) => usesOfFeature(groups, sibling)}
-                    />
+                    <LockedAction name={name} reason={limits?.features ?? null}>
+                      <DetailTrigger
+                        title={name}
+                        meta={`Feature • ${type}`}
+                        detail={<RulesEntries entries={entries} />}
+                        className="hover:underline"
+                      >
+                        {name}
+                      </DetailTrigger>
+                    </LockedAction>
+                    {!limits?.features && (
+                      <>
+                        <FeatureDc
+                          character={character}
+                          derived={derived}
+                          name={name}
+                          source={source}
+                        />
+                        <FeatureUse
+                          character={character}
+                          derived={derived}
+                          name={name}
+                          source={source}
+                          type={type}
+                          group={group}
+                          uses={uses}
+                          usesOf={(sibling) => usesOfFeature(groups, sibling)}
+                        />
+                      </>
+                    )}
                   </li>
                 ))}
               </ul>

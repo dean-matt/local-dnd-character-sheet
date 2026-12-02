@@ -17,6 +17,7 @@ export const STANDARD_ACTIONS: Record<CharacterDefinition["edition"], readonly S
       "action",
       "PHB",
       "Attack",
+      "Cast a Spell",
       "Dash",
       "Disengage",
       "Dodge",

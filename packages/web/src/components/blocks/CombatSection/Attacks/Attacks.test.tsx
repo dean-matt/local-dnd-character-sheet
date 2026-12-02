@@ -1525,7 +1525,7 @@ describe("Attacks", () => {
     /** Each row's name, bonus and damage, leaving out the roll controls. */
     const listed = () =>
       rows()
-        .slice(1)
+        .filter((row) => within(row).queryByRole("rowheader"))
         .map((row) =>
           [within(row).getByRole("rowheader"), ...within(row).getAllByRole("cell").slice(0, 2)].map(
             (cell) => cell.textContent,
@@ -1627,6 +1627,48 @@ describe("Attacks", () => {
       expect(screen.queryByRole("rowheader", { name: "Bite" })).not.toBeInTheDocument();
     });
 
+    it("keeps the character's own attacks in a collapsed group, dimmed and locked", async () => {
+      const { posts } = renderPolymorphed(giantApe);
+      const group = await screen.findByRole("button", {
+        name: /'s attacks, unavailable while polymorphed \(3\)$/,
+      });
+
+      expect(group).toHaveAttribute("aria-expanded", "false");
+      expect(screen.queryByRole("rowheader", { name: "Longsword" })).toBeNull();
+      fireEvent.click(group);
+
+      expect(group).toHaveAttribute("aria-expanded", "true");
+      expect(screen.getByText(/^Polymorph melds .*'s gear into the form\./)).toBeVisible();
+      expect(screen.getByRole("rowheader", { name: "Longsword" }).closest("tr")).toHaveClass(
+        "opacity-50",
+      );
+      expect(screen.getByRole("button", { name: "Roll Longsword attack" })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Roll Longsword damage" })).toBeDisabled();
+      fireEvent.click(screen.getByRole("button", { name: "Roll Longsword attack" }));
+      expect(posts).toEqual([]);
+      expect(screen.getByRole("button", { name: "Roll Fist attack" })).toBeEnabled();
+    });
+
+    it("names a 2014 Wild Shape beast in the group of the druid's attacks", async () => {
+      const own = vex();
+      const classic = {
+        ...own,
+        edition: "classic" as const,
+        definition: { ...own.definition, edition: "classic" as const },
+      };
+      const shape = { name: giantSpider.name, source: giantSpider.source };
+      renderPolymorphed(giantSpider, { polymorph: null, wildShape: shape }, classic);
+
+      fireEvent.click(
+        await screen.findByRole("button", {
+          name: /'s attacks, unavailable as Giant Spider \(3\)$/,
+        }),
+      );
+      expect(
+        screen.getByText(/^Giant Spider can't wield a weapon or cast\. These return when/),
+      ).toBeVisible();
+    });
+
     it("doubles the dice of the next damage roll of the row that scored a critical hit, once", async () => {
       vi.spyOn(Math, "random").mockReturnValue(0.99);
       const { posts } = renderPolymorphed(giantApe);
@@ -1696,6 +1738,7 @@ describe("Attacks", () => {
 
       endForm();
       await screen.findByRole("rowheader", { name: "Longsword" });
+      expect(screen.queryByRole("button", { name: /unavailable/ })).toBeNull();
       expect(screen.getByRole("heading", { name: "Weapon mastery" })).toBeVisible();
       expect(listed().map(([name]) => name)).toEqual([
         "Longsword",
