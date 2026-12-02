@@ -356,7 +356,8 @@ describe("Polymorph", () => {
       },
       { character },
     );
-    expect(await screen.findByText(/As Giant Ape\. Own hit points: 12/)).toBeInTheDocument();
+    expect(await screen.findByText("Giant Ape's hit points")).toBeInTheDocument();
+    expect(screen.getByText(/^Own: 12/)).toBeInTheDocument();
     expect(ring()).toHaveAccessibleName("Giant Ape: 3 of 157 hit points");
     await apply("5", "Damage");
 
@@ -394,7 +395,8 @@ describe("Wild Shape", () => {
       hitPoints: { current: 12, temporary: 0 },
       wildShape: wolf(11),
     });
-    expect(await screen.findByText(/As Wolf\. Own hit points: 12/)).toBeInTheDocument();
+    expect(await screen.findByText("Wolf's hit points")).toBeInTheDocument();
+    expect(screen.getByText(/^Own: 12/)).toBeInTheDocument();
     expect(ring()).toHaveAccessibleName("Wolf: 11 of 11 hit points");
     await apply("4", "Damage");
 

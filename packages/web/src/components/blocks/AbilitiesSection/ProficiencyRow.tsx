@@ -13,15 +13,18 @@ import { rollTerms } from "../../../lib/rollTerms.ts";
 import { ModeRoll } from "../../ModeRoll.tsx";
 import { Popover } from "../../Popover.tsx";
 import { DerivedValue } from "../DerivedValue.tsx";
+import type { FormSource } from "../formSource.ts";
 import { RollEffectChip } from "../RollEffectChip.tsx";
 import type { Rules } from "./abilityRules.ts";
 import { DetailName } from "./DetailName/DetailName.tsx";
+import { FormMark } from "./FormMark.tsx";
 import { ProficiencyRing } from "./ProficiencyRing.tsx";
 import { PROFICIENCY_MARK, type ProficiencyLevel } from "./proficiencyMark.ts";
 
 /**
  * One row of a proficiency list: the ring a reader checks as often as the total, the name
- * and what it rolls on, then the chip and the total in a column every row shares.
+ * and what it rolls on, then the chip, the mark of a form that supplies the total, and the
+ * total in a column every row shares.
  */
 export function ProficiencyRow({
   level,
@@ -37,6 +40,7 @@ export function ProficiencyRow({
   onCycleLevel,
   homebrew = false,
   detailFooter,
+  from,
 }: {
   level: ProficiencyLevel;
   name: string;
@@ -57,6 +61,8 @@ export function ProficiencyRow({
   homebrew?: boolean;
   /** The foot of the modal the name opens, for an action on the row itself; it shows the total, which the modal's body then leaves out. */
   detailFooter?: ReactNode;
+  /** The form that supplies the modifier, marked in a column of its own before the total. */
+  from?: FormSource | undefined;
 }) {
   const roll = ability ? `${name} check` : `${name} save`;
   return (
@@ -126,8 +132,10 @@ export function ProficiencyRow({
       )}
       <span className="ms-auto flex items-center gap-2">
         <RollEffectChip roll={roll} effects={effects} />
+        {from && <FormMark form={from.form} silent />}
         <span className="flex w-7 justify-end font-semibold">
-          <DerivedValue named name={roll} value={modifier} overrideKey={overrideKey} />
+          <DerivedValue named name={roll} value={modifier} overrideKey={overrideKey} from={from} />
+          {from && <span className="sr-only">, from {from.form}</span>}
         </span>
       </span>
       <span className="flex shrink-0 justify-center empty:hidden">

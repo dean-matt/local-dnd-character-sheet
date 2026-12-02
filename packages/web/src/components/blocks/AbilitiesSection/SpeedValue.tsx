@@ -51,15 +51,18 @@ function modeOf(speed: Derived<Speed>, mode: Mode): Derived<number | undefined> 
  * Each speed shown has the encumbrance reduction and classic exhaustion applied on top of any
  * override, and the breakdown names the rule. An override is marked against the computed speed under the same
  * load. Each override field edits the speed before the load, the value the definition stores.
+ * A speed `from` a form names the character's own beneath its terms.
  */
 export function SpeedValue({
   characterId,
   definition,
   derived,
+  from,
 }: {
   characterId: string;
   definition: CharacterDefinition;
   derived: CharacterDerived;
+  from?: { form: string; own: CharacterDerived["speed"] } | undefined;
 }) {
   const save = useContext(SaveOverride);
   const speed = derived.speed;
@@ -109,6 +112,11 @@ export function SpeedValue({
             )}
             {terms.length > 0 && <TermList terms={terms} />}
             {loaded.exhaustion && <p>{loaded.exhaustion}</p>}
+            {from && (
+              <p className="text-muted">
+                Own {speedText(derivedValue(from.own))}, back when {from.form} ends.
+              </p>
+            )}
             {save !== null &&
               MODES.map((mode) => (
                 <div key={mode} className="flex items-center justify-between gap-4">

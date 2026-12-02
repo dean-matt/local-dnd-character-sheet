@@ -12,6 +12,7 @@ import { SidebarFrame } from "../SidebarFrame.tsx";
 import { CharacterHeader } from "./CharacterHeader.tsx";
 import { CharacterSidebar } from "./CharacterSidebar.tsx";
 import { Dock } from "./Dock.tsx";
+import { FormTags } from "./FormTags/FormTags.tsx";
 import { InspirationButton } from "./InspirationButton.tsx";
 import { ManagePages } from "./ManagePages/ManagePages.tsx";
 import { PrintSheet } from "./PrintSheet/PrintSheet.tsx";
@@ -76,6 +77,7 @@ export function CharacterLayout() {
               character={character.data}
               actions={
                 <>
+                  <FormTags characterId={id} />
                   <InspirationButton characterId={id} />
                   <RestMenu character={character.data} />
                   <UndoHistoryButton

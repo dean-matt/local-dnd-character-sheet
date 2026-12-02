@@ -4,9 +4,9 @@ import { useMonsterRow } from "../../../../hooks/useMonsterRow.ts";
 import { takenOption } from "../../../../lib/featureChoices.ts";
 import { Card } from "../../../Card.tsx";
 import { FeatureChoiceField } from "../../../FeatureChoiceField.tsx";
+import { MonsterRow } from "../../../MonsterRow.tsx";
 import { RulesEntries } from "../../../RulesEntries/RulesEntries.tsx";
 import { RollingCreature } from "../../../rollerContext.ts";
-import { MonsterRow } from "../MonsterRow.tsx";
 import { CompanionHitPoints } from "./CompanionHitPoints.tsx";
 
 /**

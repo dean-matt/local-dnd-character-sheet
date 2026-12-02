@@ -23,6 +23,7 @@ import {
   type FeatureResource,
   featureResource,
 } from "../../../../lib/featureResource.ts";
+import { FORM_ENDED } from "../../../../lib/formEnded.ts";
 import { choiceBlocked, chosenValue, restoreChoice } from "../../../../lib/restoreChoice.ts";
 import { Announcer } from "../../../Announcer.tsx";
 import { RestoreChoiceSelect } from "../../../RestoreChoiceSelect.tsx";
@@ -169,7 +170,7 @@ export function FeatureUse({
   async function revert() {
     const form = stored.wildShape;
     if (replace.writing || !form) return;
-    await replace.write({ ...stored, wildShape: null }, `Reverted from ${form.name}.`);
+    await replace.write(FORM_ENDED.wildShape.state(stored), FORM_ENDED.wildShape.text(form.name));
   }
 
   function closeConvert() {

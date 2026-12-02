@@ -11,9 +11,9 @@ import { useUpdateCharacterDefinition } from "../../../../hooks/useUpdateCharact
 import { withFeatureChoice } from "../../../../lib/featureChoices.ts";
 import { BeastDialog } from "../../../BeastDialog.tsx";
 import { Card } from "../../../Card.tsx";
+import { MonsterRow } from "../../../MonsterRow.tsx";
 import { RulesEntries } from "../../../RulesEntries/RulesEntries.tsx";
 import { RollingCreature } from "../../../rollerContext.ts";
-import { MonsterRow } from "../MonsterRow.tsx";
 import { CompanionHitPoints } from "./CompanionHitPoints.tsx";
 
 /**

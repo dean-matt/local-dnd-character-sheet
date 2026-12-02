@@ -1,9 +1,9 @@
 import type { catalogRowRecordSchema } from "@dnd/catalog";
 import type { ReactNode } from "react";
 import type { z } from "zod";
-import { ErrorState } from "../../../ErrorState.tsx";
-import type { useMonsterRow } from "../../../hooks/useMonsterRow.ts";
-import { LoadingState } from "../../../LoadingState.tsx";
+import { ErrorState } from "../ErrorState.tsx";
+import type { useMonsterRow } from "../hooks/useMonsterRow.ts";
+import { LoadingState } from "../LoadingState.tsx";
 
 /** What `body` makes of the monster row `name` names, once it loads. */
 export function MonsterRow({
