@@ -480,6 +480,7 @@ describe("Actions", () => {
 
       const dialog = await screen.findByRole("dialog");
       expect(dialog).toHaveTextContent("CR 1/4 or lower, no swimming or flying speed");
+      expect(within(dialog).getByRole("searchbox", { name: "Search beasts" })).toHaveFocus();
       const wolf = await within(dialog).findByRole("radio", { name: /Wolf/ });
       expect(fetches()).toContainEqual(
         expect.stringContaining("/beasts?edition=classic&maxCr=0.25&swim=false&fly=false"),

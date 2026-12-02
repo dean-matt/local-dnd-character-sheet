@@ -255,6 +255,7 @@ describe("Companions", () => {
     fireEvent.click(card.getByRole("button", { name: "Choose the Ranger's Companion beast" }));
     const dialog = within(await screen.findByRole("dialog"));
     expect(dialog.getByText("Medium or smaller, CR 1/4 or lower")).toBeInTheDocument();
+    expect(dialog.getByRole("searchbox", { name: "Search beasts" })).toHaveFocus();
     fireEvent.click(await dialog.findByRole("radio", { name: /Wolf/ }));
     fireEvent.click(dialog.getByRole("button", { name: "Choose" }));
 
