@@ -35,7 +35,8 @@ const wholeNumber = (raw: string) =>
  * A homebrew skill is listed only while the character holds it, so stepping it to none keeps
  * it; its row removes it instead. A flat one also edits its number there. `onRemoved` runs once
  * a removed skill's row is gone, since until then its modal holds the page inert. While a `form`
- * stands in for the character, a ring marks the skills its stat block lists and steps nothing.
+ * stands in for the character, a ring marks the skills its stat block lists and steps nothing,
+ * and each total is marked as the form's, naming the one in `own`, the character's own block.
  */
 export function CatalogSkills({
   character,
@@ -43,13 +44,15 @@ export function CatalogSkills({
   onRemoved,
   checkEffects = [],
   form,
+  own,
 }: {
   character: CharacterRecord;
   derived: CharacterDerived;
   onRemoved: (name: string) => void;
   /** Effects on every ability check, such as exhaustion's. */
   checkEffects?: readonly RollEffectEntry[];
-  form?: Pick<MonsterStatistics, "skills"> | undefined;
+  form?: (Pick<MonsterStatistics, "skills"> & { name: string }) | undefined;
+  own?: CharacterDerived | undefined;
 }) {
   const write = useHeldSave(character.id, "Skill proficiency");
   // A flat number saves through its own field, which reports its own failure.
@@ -106,6 +109,7 @@ export function CatalogSkills({
       {skills.map((skill) => {
         const key = refKey(skill.ref);
         const homebrew = skill.ref.source === HOMEBREW_SOURCE;
+        const ownSkill = own?.skills.find((each) => refKey(each.ref) === key);
         return (
           <ProficiencyRow
             key={key}
@@ -141,6 +145,7 @@ export function CatalogSkills({
             })}
             onCycleLevel={form ? undefined : () => cycle(skill.ref)}
             homebrew={homebrew}
+            from={form && ownSkill && { form: form.name, own: ownSkill.modifier }}
             detailFooter={
               <div className="flex flex-1 items-center gap-3">
                 {homebrew && (

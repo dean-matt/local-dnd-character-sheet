@@ -4,10 +4,10 @@
  * skills they are proficient in, and the skills they hold — the derived block what feats
  * grant beside them, and `Vitals` reads what play has spent from state. A number opens its
  * terms and override in a popover; an ability, a save or a skill opens its terms and the
- * catalog's rules text in a modal. While Wild Shaped or Polymorphed, the form's stat block
- * leads, and a Polymorph form's scores, saves, skills, armor class, proficiency bonus,
- * initiative and speed replace the character's, whose overrides wait unedited. A companion a
- * feature grants follows the character's own numbers.
+ * catalog's rules text in a modal. While Polymorphed, the form's scores, saves, skills, armor
+ * class, proficiency bonus, initiative and speed replace the character's, whose overrides wait
+ * unedited; each carries the paw that marks it the form's and names the character's own in
+ * its breakdown. A companion a feature grants follows the character's own numbers.
  */
 import {
   ABILITIES,
@@ -34,12 +34,10 @@ import { Defenses } from "./Defenses/Defenses.tsx";
 import { FeatGrants } from "./FeatGrants.tsx";
 import { ItemGrants } from "./ItemGrants.tsx";
 import { PassiveScores } from "./PassiveScores/PassiveScores.tsx";
-import { PolymorphForm } from "./PolymorphForm.tsx";
 import { ProficiencyLegend } from "./ProficiencyLegend.tsx";
 import { ProficiencyRow } from "./ProficiencyRow.tsx";
 import { Senses } from "./Senses.tsx";
 import { Vitals } from "./Vitals/Vitals.tsx";
-import { WildShapeForm } from "./WildShapeForm.tsx";
 
 export function AbilitiesSection({
   character,
@@ -76,10 +74,22 @@ export function AbilitiesSection({
 
   return (
     <div className="flex flex-col gap-3">
-      <WildShapeForm characterId={character.id} derived={derived} />
-      <PolymorphForm characterId={character.id} />
-      {asForm(<AbilityScores character={character} derived={shown} form={form?.name} />)}
-      {asForm(<CombatStats characterId={character.id} definition={definition} derived={shown} />)}
+      {asForm(
+        <AbilityScores
+          character={character}
+          derived={shown}
+          form={form?.name}
+          own={form && derived}
+        />,
+      )}
+      {asForm(
+        <CombatStats
+          characterId={character.id}
+          definition={definition}
+          derived={shown}
+          form={form && { name: form.name, own: derived }}
+        />,
+      )}
       <Vitals character={character} derived={derived} />
       <Defenses character={character} derived={derived} />
       <Senses derived={derived} />
@@ -104,6 +114,7 @@ export function AbilitiesSection({
                     ability,
                   })}
                   options={effectsOnRoll(rollOptions, { roll: "save", ability })}
+                  from={form && { form: form.name, own: derived.savingThrows[ability] }}
                 />
               ))}
               {shown.concentrationSave && (
@@ -137,6 +148,7 @@ export function AbilitiesSection({
               character={character}
               derived={shown}
               form={form}
+              own={derived}
               checkEffects={checkConditions}
               onRemoved={(name) => {
                 setAnnouncement(`Removed ${name}.`);
@@ -150,7 +162,7 @@ export function AbilitiesSection({
           </Card>
         </div>,
       )}
-      <ProficiencyLegend />
+      <ProficiencyLegend form={form?.name} />
       <Companions character={character} derived={derived} />
     </div>
   );

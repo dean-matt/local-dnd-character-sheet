@@ -256,7 +256,7 @@ describe("a flat homebrew skill on the sheet", () => {
         character={record}
         derived={flatDerived(record)}
         onRemoved={() => {}}
-        form={{ skills: {} }}
+        form={{ name: "Giant Ape", skills: {} }}
       />
     ));
 

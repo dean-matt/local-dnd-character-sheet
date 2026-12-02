@@ -5,12 +5,13 @@ import { Field } from "../Field/Field.tsx";
 import { SaveOverride } from "../overrideContext.ts";
 import { Popover } from "../Popover.tsx";
 import { DerivedBreakdown } from "./DerivedBreakdown.tsx";
+import type { FormSource } from "./formSource.ts";
 import { signed } from "./signed.ts";
 
 /**
  * A derived number, behind a popover of its terms and, on the character page, the field
  * that overrides it. With neither terms, an override nor anywhere to save one, it is the
- * bare number.
+ * bare number. A value `from` a form names the character's own beneath its terms.
  */
 export function DerivedValue({
   name,
@@ -19,6 +20,7 @@ export function DerivedValue({
   named = false,
   overrideKey,
   schema,
+  from,
 }: {
   name: string;
   value: Derived<number>;
@@ -28,6 +30,7 @@ export function DerivedValue({
   /** The definition's `overrides` key for this value; without one it offers no override. */
   overrideKey?: string;
   schema?: z.ZodType<number>;
+  from?: FormSource | undefined;
 }) {
   const save = useContext(SaveOverride);
   const field = (
@@ -35,7 +38,7 @@ export function DerivedValue({
   );
   const terms = value.terms ?? [];
   const editable = save !== null && overrideKey !== undefined;
-  if (terms.length === 0 && value.manual === null && !editable) return field;
+  if (terms.length === 0 && value.manual === null && !editable && !from) return field;
   return (
     <Popover
       trigger={field}
@@ -50,7 +53,13 @@ export function DerivedValue({
         format={format}
         overrideKey={overrideKey}
         schema={schema}
-      />
+      >
+        {from && (
+          <p className="text-muted">
+            Own {format(derivedValue(from.own))}, back when {from.form} ends.
+          </p>
+        )}
+      </DerivedBreakdown>
     </Popover>
   );
 }

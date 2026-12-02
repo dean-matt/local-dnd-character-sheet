@@ -1415,9 +1415,7 @@ describe("AbilitiesSection", () => {
       renderPolymorphed();
 
       expect(
-        await screen.findByText(
-          "As Giant Ape. The character's own scores return when the form ends.",
-        ),
+        await screen.findByText("These are Giant Ape's scores until the form ends."),
       ).toBeInTheDocument();
       expect(screen.getByRole("textbox", { name: "Strength score" })).toHaveValue("23");
       expect(screen.getByRole("textbox", { name: "Strength score" })).toHaveAttribute("readonly");
@@ -1428,14 +1426,16 @@ describe("AbilitiesSection", () => {
 
     it("shows the form's listed skills, and its ability modifier for every other save and skill", async () => {
       renderPolymorphed();
-      await screen.findByText(/^As Giant Ape/);
+      await screen.findByText(/^These are Giant Ape's scores/);
 
-      expect(row("Saving Throws", "Charisma")).toContain("Charisma-2");
-      expect(row("Saving Throws", "Constitution")).toContain("Constitution+4");
+      expect(row("Saving Throws", "Charisma")).toContain("Charisma-2, from Giant Ape");
+      expect(row("Saving Throws", "Constitution")).toContain("Constitution+4, from Giant Ape");
       expect(row("Saving Throws", "Wisdom")).not.toContain("proficient");
-      expect(row("Skills", "Perception")).toBe("Perception, proficientWisdom+4NormalAdvDis");
-      expect(row("Skills", "Stealth")).toBe("StealthDexterity+2NormalAdvDis");
-      expect(row("Skills", "Deception")).toBe("DeceptionCharisma-2NormalAdvDis");
+      expect(row("Skills", "Perception")).toBe(
+        "Perception, proficientWisdom+4, from Giant ApeNormalAdvDis",
+      );
+      expect(row("Skills", "Stealth")).toBe("StealthDexterity+2, from Giant ApeNormalAdvDis");
+      expect(row("Skills", "Deception")).toBe("DeceptionCharisma-2, from Giant ApeNormalAdvDis");
       expect(screen.queryByRole("button", { name: /Stealth proficiency/ })).not.toBeInTheDocument();
       expect(
         spoken(card("Skills").getByText("Passive Perception").parentElement as HTMLElement),
@@ -1444,7 +1444,7 @@ describe("AbilitiesSection", () => {
 
     it("rolls the form's check, save and skill bonuses", async () => {
       const { posts } = renderPolymorphed();
-      await screen.findByText(/^As Giant Ape/);
+      await screen.findByText(/^These are Giant Ape's scores/);
 
       fireEvent.click(screen.getByRole("button", { name: "Roll Strength check" }));
       fireEvent.click(screen.getByRole("button", { name: "Roll Constitution saving throw" }));
@@ -1458,11 +1458,11 @@ describe("AbilitiesSection", () => {
 
     it("shows the form's armor class, proficiency bonus, initiative and speed, and edits none", async () => {
       renderPolymorphed();
-      await screen.findByText(/^As Giant Ape/);
+      await screen.findByText(/^These are Giant Ape's scores/);
 
-      expect(combat("Armor Class")).toBe("Armor Class12");
-      expect(combat("Proficiency Bonus")).toBe("Proficiency Bonus+3");
-      expect(combat("Initiative")).toBe("Initiative+2");
+      expect(combat("Armor Class")).toBe("Armor Class12, from Giant Ape");
+      expect(combat("Proficiency Bonus")).toBe("Proficiency Bonus+3, from Giant Ape");
+      expect(combat("Initiative")).toBe("Initiative+2, from Giant Ape");
       expect(combat("Speed")).toContain("40");
       expect(combat("Speed")).toContain("climb 40 ft.");
       expect(combat("Speed")).not.toContain("fly");
@@ -1473,14 +1473,14 @@ describe("AbilitiesSection", () => {
 
     it("returns to the character's own scores, overrides, saves and skills once the form ends", async () => {
       const { end } = renderPolymorphed();
-      await screen.findByText(/^As Giant Ape/);
+      await screen.findByText(/^These are Giant Ape's scores/);
 
       act(end);
 
       await waitFor(() =>
         expect(screen.getByRole("textbox", { name: "Strength score" })).toHaveValue("15"),
       );
-      expect(screen.queryByText(/^As Giant Ape/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/^These are Giant Ape's scores/)).not.toBeInTheDocument();
       expect(row("Saving Throws", "Charisma")).toContain(
         "Charisma, proficient+9, overridden from +5",
       );
@@ -1491,6 +1491,37 @@ describe("AbilitiesSection", () => {
       expect(combat("Initiative")).toBe("Initiative+3");
       expect(combat("Speed")).toContain("fly 40 ft.");
       expect(combat("Speed")).not.toContain("climb");
+    });
+
+    it("leads with the Ability Scores, with no card for the form", async () => {
+      renderPolymorphed();
+      await screen.findByText(/^These are Giant Ape's scores/);
+
+      expect(screen.getAllByRole("region")[0]).toHaveAccessibleName("Ability Scores");
+      expect(
+        screen.queryByRole("region", { name: "Polymorphed into Giant Ape" }),
+      ).not.toBeInTheDocument();
+    });
+
+    it("names the form's value and the character's own in a save's breakdown", async () => {
+      renderPolymorphed();
+      await screen.findByText(/^These are Giant Ape's scores/);
+
+      fireEvent.focus(screen.getByRole("button", { name: /^Constitution save \+4/ }));
+
+      const breakdown = await screen.findByRole("group", { name: "Constitution save breakdown" });
+      expect(breakdown).toHaveTextContent("Constitution4");
+      expect(breakdown).toHaveTextContent("Own +2, back when Giant Ape ends.");
+    });
+
+    it("adds the form to the legend and offers the character's own scores from the note", async () => {
+      renderPolymorphed();
+      await screen.findByText(/^These are Giant Ape's scores/);
+
+      expect(screen.getByText("From Giant Ape")).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Vex's own scores" }));
+      const own = await screen.findByRole("group", { name: "Vex's own scores" });
+      expect(own).toHaveTextContent("Strength15 (-1)");
     });
   });
 });

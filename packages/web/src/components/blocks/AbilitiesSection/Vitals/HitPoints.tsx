@@ -15,7 +15,7 @@ import { HitPointRing } from "./HitPointRing.tsx";
  * Current and temporary hit points over the maximum in a ring, the maximum's breakdown setting
  * temporary hit points and the reduction, and beside the ring the controls that apply damage
  * and healing. While a form's hit points are counted, by `countedForm`, the ring shows the form's, which
- * damage and healing land on, and a line above names the character's own over the breakdown.
+ * damage and healing land on, and a line beneath the ring names the character's own over the breakdown.
  */
 export function HitPoints({
   character,
@@ -35,36 +35,38 @@ export function HitPoints({
 
   return (
     <Card title="Hit Points">
-      {form && (
-        <div className="mb-2 flex flex-wrap items-center gap-1 text-muted text-row">
-          As {form.name}. Own hit points: {current} /
-          <HitPointMaximum character={character} derived={derived} state={state} />
-        </div>
-      )}
       <div className="flex items-center gap-4">
-        <HitPointRing
-          current={shown}
-          temporary={temporary}
-          maximum={form?.maximum ?? maximum}
-          unreduced={form?.maximum ?? hitPointMaximumUnder(character.definition, derived, null)}
-          form={form?.name}
-        >
-          <span
-            aria-hidden="true"
-            title={temporary > 0 ? `${shown} plus ${temporary} temporary` : undefined}
-            className={`font-bold text-[26px] leading-none ${temporary > 0 ? "text-temporary" : ""}`}
+        <div className="flex w-28 flex-none flex-col items-center gap-1 sm:w-33">
+          <HitPointRing
+            current={shown}
+            temporary={temporary}
+            maximum={form?.maximum ?? maximum}
+            unreduced={form?.maximum ?? hitPointMaximumUnder(character.definition, derived, null)}
+            form={form?.name}
           >
-            {shown + temporary}
-          </span>
-          <span className="text-muted text-title">
-            <span aria-hidden="true">/ </span>
-            {form ? (
-              <span aria-hidden="true">{form.maximum}</span>
-            ) : (
+            <span
+              aria-hidden="true"
+              title={temporary > 0 ? `${shown} plus ${temporary} temporary` : undefined}
+              className={`font-bold text-[26px] leading-none ${temporary > 0 ? "text-temporary" : ""}`}
+            >
+              {shown + temporary}
+            </span>
+            <span className="text-muted text-title">
+              <span aria-hidden="true">/ </span>
+              {form ? (
+                <span aria-hidden="true">{form.maximum}</span>
+              ) : (
+                <HitPointMaximum character={character} derived={derived} state={state} />
+              )}
+            </span>
+          </HitPointRing>
+          {form && (
+            <div className="flex flex-wrap items-center justify-center gap-1 text-center text-muted text-row">
+              {form.name}'s hit points. Own: {current} /
               <HitPointMaximum character={character} derived={derived} state={state} />
-            )}
-          </span>
-        </HitPointRing>
+            </div>
+          )}
+        </div>
         <div className="min-w-0">
           <HitPointChange character={character} derived={derived} state={state} />
         </div>

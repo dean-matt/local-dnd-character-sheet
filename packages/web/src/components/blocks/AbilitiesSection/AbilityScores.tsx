@@ -25,6 +25,7 @@ import { DerivedBreakdown } from "../DerivedBreakdown.tsx";
 import { DerivedValue } from "../DerivedValue.tsx";
 import { signed } from "../signed.ts";
 import { ABILITY_RULES, editionRules } from "./abilityRules.ts";
+import { FormMark } from "./FormMark.tsx";
 import { StatTile } from "./StatTile.tsx";
 
 const ABILITY_LABEL_CLASS = "text-[10px] tracking-[0.06em]";
@@ -68,11 +69,14 @@ export function AbilityScores({
   character,
   derived,
   form,
+  own,
 }: {
   character: CharacterRecord;
   derived: CharacterDerived;
   /** The name of a form whose scores `derived` holds in place of the character's, which no edit reaches. */
   form?: string | undefined;
+  /** The character's own block while a `form` stands in, whose scores the note offers. */
+  own?: CharacterDerived | undefined;
 }) {
   const { definition } = character;
   const update = useUpdateCharacterDefinition(character.id);
@@ -80,9 +84,31 @@ export function AbilityScores({
   const checkExhaustion = useConditionEffects(character.id, definition, "check");
   return (
     <Card title="Ability Scores">
-      {form && (
-        <p className="mb-2 text-muted text-row">
-          As {form}. The character's own scores return when the form ends.
+      {form && own && (
+        <p className="mb-2 flex flex-wrap items-center gap-1 text-muted text-row">
+          These are {form}'s scores until the form ends.
+          <Popover
+            trigger={
+              <span className="text-accent-text underline">{character.name}'s own scores</span>
+            }
+            triggerLabel={`${character.name}'s own scores`}
+            label={`${character.name}'s own scores`}
+          >
+            <dl className="grid grid-cols-3 gap-x-3 gap-y-0.5 text-row">
+              {ABILITIES.map((ability) => (
+                <div key={ability} className="flex justify-between gap-2">
+                  <dt className="text-muted uppercase">
+                    <span aria-hidden="true">{ability}</span>
+                    <span className="sr-only">{ABILITY_LABEL[ability]}</span>
+                  </dt>
+                  <dd className="font-semibold">
+                    {derivedValue(own.abilityScores[ability])} (
+                    {signed(derivedValue(own.abilityModifiers[ability]))})
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </Popover>
         </p>
       )}
       <dl className="grid grid-cols-3 gap-2 sm:grid-cols-6">
@@ -178,12 +204,16 @@ export function AbilityScores({
                   </span>
                 </span>
               )}
-              <span className="rounded-pill bg-accent px-2 font-semibold text-label text-white [&_.text-accent-text]:text-white">
-                <DerivedValue
-                  name={`${ABILITY_LABEL[ability]} modifier`}
-                  value={derived.abilityModifiers[ability]}
-                  overrideKey={`abilityModifiers.${ability}`}
-                />
+              <span className="flex items-center gap-1">
+                <span className="rounded-pill bg-accent px-2 font-semibold text-label text-white [&_.text-accent-text]:text-white">
+                  <DerivedValue
+                    name={`${ABILITY_LABEL[ability]} modifier`}
+                    value={derived.abilityModifiers[ability]}
+                    overrideKey={`abilityModifiers.${ability}`}
+                    from={form && own ? { form, own: own.abilityModifiers[ability] } : undefined}
+                  />
+                </span>
+                {form && own && <FormMark form={form} />}
               </span>
               <span className="mt-1 font-normal">
                 <ModeRoll
