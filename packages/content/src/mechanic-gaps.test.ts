@@ -87,6 +87,15 @@ describe("mechanicGaps", () => {
   feat.run("Alert", "PHB", "classic", json({ srd: true }, "+5 to initiative"));
   feat.run("Quick", "XPHB", "one", json({ srd52: true }, "a bonus to initiative"));
   feat.run("Wary", "XGE", "classic", json({}, "a bonus to initiative"));
+  feat.run("Watchful", "XPHB", "one", json({}, "a bonus to initiative"));
+  feat.run("Flurried", "XPHB", "one", json({}, "you can expend 1 Focus Point to strike"));
+  feat.run("Centered", "XPHB", "one", json({}, "you can expend a Focus Point to steady yourself"));
+  feat.run(
+    "Stunned",
+    "XPHB",
+    "one",
+    json({ consumes: { name: "Focus Point", amount: 1 } }, "stun the target"),
+  );
   feat.run("Fortunate", "PHB", "classic", json({ srd: true }, "reroll a d20"));
   feat.run("Steady", "PHB", "classic", json({ srd: true }, "advantage on saving throws"));
   feat.run("Aimed", "PHB", "classic", json({ srd: true }, "a +1 bonus to attack rolls"));
@@ -275,7 +284,9 @@ describe("mechanicGaps", () => {
   );
 
   it("names an in-scope feature with no record under each kind its text suggests, per source", () => {
-    const { PHB: phb, XPHB: xphb, XGE: xge } = mechanicGaps(db);
+    const { classic, one } = mechanicGaps(db);
+    const { PHB: phb, XGE: xge } = classic ?? {};
+    const xphb = one?.XPHB;
     expect(phb?.defense).toEqual(["Hardy (PHB), Fighter level 3"]);
     expect(phb?.sense).toEqual(["Hardy (PHB), Fighter level 3"]);
     expect(phb?.unarmoredBase).toEqual(["Monk (PHB)"]);
@@ -296,7 +307,7 @@ describe("mechanicGaps", () => {
     expect(phb?.slotRecovery).toEqual(["Recovering (PHB)"]);
     expect(phb?.regain).toEqual(["Restoring (PHB)"]);
     expect(phb?.triggered).toEqual(["Relentlessly (PHB)"]);
-    expect(xphb?.triggered).toEqual([]);
+    expect(xphb?.triggered).toEqual(["Relentlessly (XPHB)"]);
     expect(phb?.uses).toEqual(["Surging (PHB)"]);
     expect(phb?.poolCost).toEqual(["Spender (PHB)"]);
     expect(phb?.dc).toEqual(["Frightening (PHB)"]);
@@ -312,38 +323,56 @@ describe("mechanicGaps", () => {
       "Turning (PHB)",
       "Venom (PHB)",
     ]);
-    expect(xphb?.bonus).toEqual(["Quick (XPHB)", "Relentlessly (XPHB)"]);
-    expect(xphb?.unclassified).toEqual([
-      "Boosted Wands (XPHB)",
-      "Fountain (XPHB)",
-      "Recovered (XPHB)",
-      "Restored (XPHB)",
-      "Withering (XPHB)",
-    ]);
+    expect(xphb?.bonus).toEqual(["Quick (XPHB)", "Relentlessly (XPHB)", "Watchful (XPHB)"]);
+    expect(xphb?.spellDamage).toEqual(["Boosted Wands (XPHB)"]);
+    expect(xphb?.convert).toEqual(["Fountain (XPHB)"]);
+    expect(xphb?.slotRecovery).toEqual(["Recovered (XPHB)"]);
+    expect(xphb?.regain).toEqual(["Restored (XPHB)"]);
+    expect(xphb?.dc).toEqual(["Withering (XPHB)"]);
+    expect(xphb?.poolCost).toEqual(["Centered (XPHB)", "Flurried (XPHB)", "Stunned (XPHB)"]);
+    expect(xphb?.unclassified).toEqual([]);
     expect(xge?.bonus).toEqual(["Wary (XGE)"]);
     expect(xge?.sense).toEqual([]);
   });
 
-  it("counts each source on its own", () => {
+  it("counts each source on its own, the 2024 ones apart from the classic", () => {
     const counts = countGaps(mechanicGaps(db));
-    expect(Object.keys(counts)).toEqual(["PHB", "XGE", "XPHB"]);
-    expect(counts.PHB).toMatchObject({
+    expect(Object.keys(counts.classic ?? {})).toEqual(["PHB", "XGE"]);
+    expect(Object.keys(counts.one ?? {})).toEqual(["XPHB"]);
+    expect(counts.classic?.PHB).toMatchObject({
       defense: 1,
       triggered: 1,
       turn: 2,
       spells: 2,
       unclassified: 7,
     });
-    expect(counts.XGE).toEqual({ ...zero, bonus: 1 });
-    expect(counts.XPHB).toEqual({ ...zero, bonus: 2, unclassified: 5 });
+    expect(counts.classic?.XGE).toEqual({ ...zero, bonus: 1 });
+    expect(counts.one?.XPHB).toEqual({
+      ...zero,
+      bonus: 3,
+      spellDamage: 1,
+      convert: 1,
+      slotRecovery: 1,
+      regain: 1,
+      dc: 1,
+      poolCost: 3,
+      triggered: 1,
+    });
   });
 
   it("prints the count per kind, the features beneath it, and a rise past the baseline", () => {
-    const lines = reportGaps(mechanicGaps(db), { PHB: { defense: 1 } });
-    expect(lines).toContain("  defense 1");
-    expect(lines).toContain("  sense 1 — up from 0");
-    expect(lines).toContain("    Quick (XPHB)");
-    expect(lines).toContain("XGE");
+    const lines = reportGaps(mechanicGaps(db), {
+      classic: { PHB: { defense: 1 } },
+      one: { XPHB: { bonus: 3 } },
+    });
+    expect(lines).toContain("    defense 1");
+    expect(lines).toContain("    sense 1 — up from 0");
+    expect(lines).toContain("  XGE");
+    expect(lines).toContain("    bonus 3");
+    expect(lines).toContain("      Watchful (XPHB)");
+    expect(lines).toContain("    dc 1 — up from 0");
+    expect(lines.indexOf("2024")).toBeGreaterThan(lines.indexOf("  XGE"));
+    expect(lines.indexOf("  XPHB")).toBeGreaterThan(lines.indexOf("2024"));
   });
 });
 
@@ -441,14 +470,17 @@ describe("race, subrace and background traits", () => {
 
   it("counts each trait of a race on its own, leaving out what only describes it", () => {
     const gaps = mechanicGaps(db);
-    expect(gaps.PHB?.sense).toEqual(["Shelter (PHB), Acolyte", "Sturdy (PHB), Dwarf (Mountain)"]);
-    expect(gaps.PHB?.defense).toEqual(["Sturdy (PHB), Dwarf"]);
-    expect(gaps.PHB?.unclassified).not.toContain("Languages (PHB), Dwarf");
-    expect(gaps.XPHB).toBeUndefined();
+    expect(gaps.classic?.PHB?.sense).toEqual([
+      "Shelter (PHB), Acolyte",
+      "Sturdy (PHB), Dwarf (Mountain)",
+    ]);
+    expect(gaps.classic?.PHB?.defense).toEqual(["Sturdy (PHB), Dwarf"]);
+    expect(gaps.classic?.PHB?.unclassified).not.toContain("Languages (PHB), Dwarf");
+    expect(gaps.one?.XPHB?.sense).toEqual(["Darkvision (XPHB), Elf"]);
   });
 
   it("counts a subrace's traits only where it adds or changes them", () => {
-    const labels = Object.values(mechanicGaps(db).PHB ?? {}).flat();
+    const labels = Object.values(mechanicGaps(db).classic?.PHB ?? {}).flat();
     expect(labels.filter((label) => label.endsWith("Dwarf (Hill)"))).toEqual([]);
     expect(labels).toContain("Sturdy (PHB), Dwarf (Mountain)");
     expect(labels).not.toContain("Age (PHB), Dwarf (Mountain)");
@@ -456,16 +488,20 @@ describe("race, subrace and background traits", () => {
 
   it("leaves off a trait its race records, and a trait whose uses the build counted", () => {
     const gaps = mechanicGaps(db);
-    expect(Object.values(gaps.PHB ?? {}).flat()).not.toContain("Gnome Cunning (PHB), Gnome");
-    expect(Object.values(gaps.PHB ?? {}).flat()).not.toContain(
+    expect(Object.values(gaps.classic?.PHB ?? {}).flat()).not.toContain(
+      "Gnome Cunning (PHB), Gnome",
+    );
+    expect(Object.values(gaps.classic?.PHB ?? {}).flat()).not.toContain(
       "Dwarven Toughness (PHB), Dwarf (Hill)",
     );
-    expect(Object.values(gaps.PHB ?? {}).flat()).not.toContain("Lucky (PHB), Halfling");
-    expect(gaps.MPMM?.uses).toEqual(["Wriggle (MPMM), Kobold"]);
+    expect(Object.values(gaps.classic?.PHB ?? {}).flat()).not.toContain("Lucky (PHB), Halfling");
+    expect(gaps.classic?.MPMM?.uses).toEqual(["Wriggle (MPMM), Kobold"]);
   });
 
   it("counts a trait as recorded by a feat only, not by another record of the same key", () => {
-    expect(Object.values(mechanicGaps(db).PHB ?? {}).flat()).toContain("Archery (PHB), Orc");
+    expect(Object.values(mechanicGaps(db).classic?.PHB ?? {}).flat()).toContain(
+      "Archery (PHB), Orc",
+    );
   });
 });
 
@@ -476,32 +512,60 @@ describe("the baseline", () => {
   beforeEach(() => {
     dir = mkdtempSync(join(tmpdir(), "mechanic-gaps-"));
     file = join(dir, "baseline.json");
-    writeFileSync(file, JSON.stringify({ PHB: { defense: 2, sense: 1 }, TCE: { defense: 1 } }));
+    writeFileSync(
+      file,
+      JSON.stringify({
+        classic: { PHB: { defense: 2, sense: 1 }, TCE: { defense: 1 } },
+        one: { XPHB: { dc: 1 } },
+      }),
+    );
   });
 
   afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
-  it("fails a kind whose count rose in a source, a kind or source it lacks counting from zero", () => {
-    const counts = (phb: Partial<Counts>, tce: Partial<Counts> = {}) => ({
-      PHB: { ...zero, ...phb },
-      TCE: { ...zero, defense: 1, ...tce },
+  it("fails a kind whose count rose in an edition's source, a kind or source it lacks counting from zero", () => {
+    const counts = (
+      phb: Partial<Counts>,
+      tce: Partial<Counts> = {},
+      xphb: Partial<Counts> = {},
+    ) => ({
+      classic: { PHB: { ...zero, ...phb }, TCE: { ...zero, defense: 1, ...tce } },
+      one: { XPHB: { ...zero, dc: 1, ...xphb } },
     });
-    expect(risen(counts({ defense: 3, sense: 1 }), readBaseline(file))).toEqual(["PHB defense"]);
-    expect(risen(counts({ defense: 2 }, { speed: 1 }), readBaseline(file))).toEqual(["TCE speed"]);
+    expect(risen(counts({ defense: 3, sense: 1 }), readBaseline(file))).toEqual([
+      "classic PHB defense",
+    ]);
+    expect(risen(counts({ defense: 2 }, { speed: 1 }), readBaseline(file))).toEqual([
+      "classic TCE speed",
+    ]);
+    expect(risen(counts({ defense: 1 }, {}, { dc: 2 }), readBaseline(file))).toEqual([
+      "one XPHB dc",
+    ]);
+    const base = counts({ defense: 1 });
     expect(
-      risen({ ...counts({ defense: 1 }), XGE: { ...zero, sense: 1 } }, readBaseline(file)),
-    ).toEqual(["XGE sense"]);
+      risen({ ...base, one: { ...base.one, XDMG: { ...zero, sense: 1 } } }, readBaseline(file)),
+    ).toEqual(["one XDMG sense"]);
     expect(risen(counts({ defense: 1 }), readBaseline(file))).toEqual([]);
   });
 
   it("is lowered where a count fell and none rose, and left alone otherwise", () => {
     const before = readFileSync(file, "utf8");
     const tce = { ...zero, defense: 1 };
-    expect(lowerBaseline({ PHB: { ...zero, defense: 3 }, TCE: tce }, file)).toBe(false);
+    const one = { XPHB: { ...zero, dc: 1 } };
+    expect(lowerBaseline({ classic: { PHB: { ...zero, defense: 3 }, TCE: tce }, one }, file)).toBe(
+      false,
+    );
     expect(readFileSync(file, "utf8")).toBe(before);
-    expect(lowerBaseline({ PHB: { ...zero, defense: 2, sense: 1 }, TCE: tce }, file)).toBe(false);
-    expect(lowerBaseline({ PHB: { ...zero, defense: 1, sense: 1 }, TCE: zero }, file)).toBe(true);
-    expect(readBaseline(file)).toEqual({ PHB: { ...zero, defense: 1, sense: 1 } });
+    expect(
+      lowerBaseline({ classic: { PHB: { ...zero, defense: 2, sense: 1 }, TCE: tce }, one }, file),
+    ).toBe(false);
+    expect(
+      lowerBaseline(
+        { classic: { PHB: { ...zero, defense: 1, sense: 1 }, TCE: zero }, one: { XPHB: zero } },
+        file,
+      ),
+    ).toBe(true);
+    expect(readBaseline(file)).toEqual({ classic: { PHB: { ...zero, defense: 1, sense: 1 } } });
   });
 });
 

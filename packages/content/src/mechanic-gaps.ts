@@ -1,10 +1,10 @@
 /**
- * The features in scope that record neither a mechanic nor the narrative mark, sorted by
- * the mechanic kinds their rules text suggests, and the committed count per source and kind
- * that a rise past fails. In scope is every 2014 (`classic`) class feature, subclass feature,
- * feat, optional feature, race and subrace trait and background feature, and the SRD 5.2 ones
- * of the 2024 rules; a trait is one named entry of its race, subrace or background, and a
- * subrace holds only the traits it adds or changes.
+ * The features that record neither a mechanic nor the narrative mark, sorted by the mechanic
+ * kinds their rules text suggests, and the committed count per edition, source and kind that a
+ * rise past fails. Every 2014 (`classic`) and 2024 (`one`) class feature, subclass feature,
+ * feat, optional feature, race and subrace trait and background feature is counted; a trait is
+ * one named entry of its race, subrace or background, and a subrace holds only the traits it
+ * adds or changes.
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -27,17 +27,12 @@ type Kind = Mechanic["kind"] | "poolCost" | "triggered";
  * `uses` counts only a feature whose count the build read none of and no class pool holds.
  * `active` looks for a duration on the character's own benefit, so an effect the feature lays
  * on another creature is not one.
- * `spellDamage` looks for a bonus added to a spell's damage or healing roll, in a 2014
- * (`classic`) feature, since the 2024 ones wait on their own records.
- * `convert`, `slotRecovery` and `regain` count only a 2014 (`classic`) feature, since the 2024 ones wait on their own records.
- * `triggered` looks for an effect that waits on rolling initiative or on reducing or killing a creature, in a 2014 (`classic`) feature, since the 2024 ones wait on their own records.
- * `companion` looks for a creature's stat block the feature grants, in a 2014 (`classic`)
- * feature, since the 2024 ones wait on their own records.
- * `dc` looks for a save DC the text states from the character, so a fixed one is not one, in a
- * 2014 (`classic`) feature, since the 2024 ones wait on their own records.
- * `poolCost` counts a feature that names a cost from ki, sorcery points, Channel Divinity,
- * superiority dice or psionic energy dice and neither the cost table nor its notes list, in
- * a 2014 (`classic`) feature, since the 2024 ones wait on their own records.
+ * `spellDamage` looks for a bonus added to a spell's damage or healing roll.
+ * `triggered` looks for an effect that waits on rolling initiative or on reducing or killing a creature.
+ * `companion` looks for a creature's stat block the feature grants.
+ * `dc` looks for a save DC the text states from the character, so a fixed one is not one.
+ * `poolCost` counts a feature that names a cost from ki, focus points, sorcery points, Channel
+ * Divinity, superiority dice or psionic energy dice and neither the cost table nor its notes list.
  */
 const KIND_PATTERNS: Record<Kind, RegExp> = {
   companion: /"type":"statblock"|\{@creature [^}]+\}[^."]{0,80}\bstat block\b/i,
@@ -76,7 +71,7 @@ const KIND_PATTERNS: Record<Kind, RegExp> = {
   spells:
     /"additionalSpells":|\byou (?:can|may) cast (?:the )?\{@spell [^}]+\}[^."]{0,40}\b(?:at will|once)\b|\bwithout expending a spell slot\b|\balways (?:have|has) (?!prepared)[^."]{1,80}\bprepared\b|\byou (?:learn|know) (?:the )?\{@spell [^}]+\} (?:cantrip|spell)\b|\bspells? of your choice from any\b/i,
   poolCost:
-    /"consumes":\{"name":"(?:Ki|Sorcery Point|Channel Divinity|Superiority Die|Psionic Energy Die)"|\b(?:spend|expend)s? (?:up to )?(?:\d+|one|two|three|four|five|six) (?:ki|sorcery) points?/i,
+    /"consumes":\{"name":"(?:Ki|Focus Point|Sorcery Point|Channel Divinity|Superiority Die|Psionic Energy Die)"|\b(?:spend|expend)s? (?:up to )?(?:\d+|a|one|two|three|four|five|six) (?:ki|focus|sorcery) points?/i,
   triggered:
     /\bwhen you (?:roll (?:for )?(?:\{@\w+ )?[Ii]nitiative|reduce [^."]{0,60}to 0 hit points|(?:kill|destroy) [^."]{0,60}with a spell)/i,
   uses: /\bnumber of times equal to\b|\bregain (?:all |one |any )?(?:of )?(?:its |your )?expended uses\b|\buse (?:it|this feature) (?:again|twice|three times)\b|\b(?:can't|cannot) (?:use|do so|cast)[^."]{0,40} again until\b/i,
@@ -86,9 +81,14 @@ type Bucket = Kind | "unclassified";
 const KINDS = Object.keys(KIND_PATTERNS) as Kind[];
 const BUCKETS: Bucket[] = [...KINDS, "unclassified"];
 
-type Gaps = Record<string, Record<Bucket, string[]>>;
+/** The report's sections, in print order. */
+const EDITIONS = { classic: "Classic (2014)", one: "2024" } as const;
+type Edition = keyof typeof EDITIONS;
+
+type Gaps = Partial<Record<Edition, Record<string, Record<Bucket, string[]>>>>;
 export type Counts = Record<Bucket, number>;
-export type SourceCounts = Record<string, Counts>;
+export type SourceCounts = Partial<Record<Edition, Record<string, Counts>>>;
+type Baseline = Partial<Record<Edition, Record<string, Partial<Counts>>>>;
 
 type FeatureRow = {
   name: string;
@@ -160,9 +160,6 @@ const QUERIES = [
   "SELECT name, source, edition, json, uses FROM feats",
   "SELECT name, source, edition, json, uses FROM optional_features",
 ];
-
-const inScope = (edition: string, json: string) =>
-  edition === "classic" || Boolean((JSON.parse(json) as { srd52?: unknown }).srd52);
 
 /** Entries that describe a race without granting anything the sheet applies. */
 const DESCRIPTIVE_TRAITS = new Set([
@@ -285,64 +282,73 @@ function featureUnits(db: Database.Database): Unit[] {
 }
 
 export function mechanicGaps(db: Database.Database): Gaps {
-  const rows = [...featureUnits(db), ...traitUnits(db)].filter(
-    (row) => !row.recorded && inScope(row.edition, row.json),
-  );
+  const rows = [...featureUnits(db), ...traitUnits(db)].filter((row) => !row.recorded);
   const suggests = (row: Unit, kind: Kind) =>
     KIND_PATTERNS[kind].test(row.json) &&
     (kind !== "uses" || (row.uses === null && row.poolKey === undefined)) &&
-    ((kind !== "convert" &&
-      kind !== "slotRecovery" &&
-      kind !== "regain" &&
-      kind !== "dc" &&
-      kind !== "companion" &&
-      kind !== "spellDamage" &&
-      kind !== "triggered") ||
-      row.edition === "classic") &&
-    (kind !== "poolCost" || (row.edition === "classic" && !featureCostRecorded(row)));
+    (kind !== "poolCost" || !featureCostRecorded(row));
   const matches = (row: Unit, bucket: Bucket) =>
     bucket === "unclassified" ? KINDS.every((kind) => !suggests(row, kind)) : suggests(row, bucket);
-  const sources = [...new Set(rows.map((row) => row.source))].sort();
+  const bySource = (edition: Edition) => {
+    const inEdition = rows.filter((row) => row.edition === edition);
+    const sources = [...new Set(inEdition.map((row) => row.source))].sort();
+    return Object.fromEntries(
+      sources.map((source) => [
+        source,
+        Object.fromEntries(
+          BUCKETS.map((bucket) => [
+            bucket,
+            inEdition
+              .filter((row) => row.source === source && matches(row, bucket))
+              .map((row) => row.label)
+              .sort(),
+          ]),
+        ),
+      ]),
+    ) as Record<string, Record<Bucket, string[]>>;
+  };
   return Object.fromEntries(
-    sources.map((source) => [
-      source,
-      Object.fromEntries(
-        BUCKETS.map((bucket) => [
-          bucket,
-          rows
-            .filter((row) => row.source === source && matches(row, bucket))
-            .map((row) => row.label)
-            .sort(),
-        ]),
-      ),
-    ]),
-  ) as Gaps;
+    (Object.keys(EDITIONS) as Edition[])
+      .filter((edition) => rows.some((row) => row.edition === edition))
+      .map((edition) => [edition, bySource(edition)]),
+  );
 }
 
 const BASELINE_FILE = join(import.meta.dirname, "../mechanic-gaps.json");
 
+const editionsOf = (a: object, b: object) =>
+  (Object.keys(EDITIONS) as Edition[]).filter((edition) => edition in a || edition in b);
+
+const sourcesOf = (counts: Record<string, Counts> = {}, baseline: Record<string, unknown> = {}) =>
+  [...new Set([...Object.keys(counts), ...Object.keys(baseline)])].sort();
+
 export function countGaps(gaps: Gaps): SourceCounts {
   return Object.fromEntries(
-    Object.entries(gaps).map(([source, buckets]) => [
-      source,
-      Object.fromEntries(BUCKETS.map((bucket) => [bucket, buckets[bucket].length])) as Counts,
+    Object.entries(gaps).map(([edition, sources]) => [
+      edition,
+      Object.fromEntries(
+        Object.entries(sources).map(([source, buckets]) => [
+          source,
+          Object.fromEntries(BUCKETS.map((bucket) => [bucket, buckets[bucket].length])) as Counts,
+        ]),
+      ),
     ]),
   );
 }
 
-export function readBaseline(file = BASELINE_FILE): Record<string, Partial<Counts>> {
-  return JSON.parse(readFileSync(file, "utf8")) as Record<string, Partial<Counts>>;
+export function readBaseline(file = BASELINE_FILE): Baseline {
+  return JSON.parse(readFileSync(file, "utf8")) as Baseline;
 }
 
-const sourcesOf = (counts: SourceCounts, baseline: Record<string, Partial<Counts>>) =>
-  [...new Set([...Object.keys(counts), ...Object.keys(baseline)])].sort();
-
-/** The `source bucket` pairs whose count rose past the baseline; one the baseline lacks starts at zero. */
-export function risen(counts: SourceCounts, baseline: Record<string, Partial<Counts>>): string[] {
-  return sourcesOf(counts, baseline).flatMap((source) =>
-    BUCKETS.filter(
-      (bucket) => (counts[source]?.[bucket] ?? 0) > (baseline[source]?.[bucket] ?? 0),
-    ).map((bucket) => `${source} ${bucket}`),
+/** The `edition source bucket` triples whose count rose past the baseline; one the baseline lacks starts at zero. */
+export function risen(counts: SourceCounts, baseline: Baseline): string[] {
+  return editionsOf(counts, baseline).flatMap((edition) =>
+    sourcesOf(counts[edition], baseline[edition]).flatMap((source) =>
+      BUCKETS.filter(
+        (bucket) =>
+          (counts[edition]?.[source]?.[bucket] ?? 0) > (baseline[edition]?.[source]?.[bucket] ?? 0),
+      ).map((bucket) => `${edition} ${source} ${bucket}`),
+    ),
   );
 }
 
@@ -350,30 +356,57 @@ export function risen(counts: SourceCounts, baseline: Record<string, Partial<Cou
 export function lowerBaseline(counts: SourceCounts, file = BASELINE_FILE): boolean {
   const baseline = readBaseline(file);
   if (risen(counts, baseline).length > 0) return false;
-  const same = sourcesOf(counts, baseline).every((source) =>
-    BUCKETS.every(
-      (bucket) => (counts[source]?.[bucket] ?? 0) === (baseline[source]?.[bucket] ?? 0),
+  const same = editionsOf(counts, baseline).every((edition) =>
+    sourcesOf(counts[edition], baseline[edition]).every((source) =>
+      BUCKETS.every(
+        (bucket) =>
+          (counts[edition]?.[source]?.[bucket] ?? 0) ===
+          (baseline[edition]?.[source]?.[bucket] ?? 0),
+      ),
     ),
   );
   if (same) return false;
-  const kept = Object.entries(counts).filter(([, bySource]) =>
-    BUCKETS.some((bucket) => bySource[bucket] > 0),
-  );
-  writeFileSync(file, `${JSON.stringify(Object.fromEntries(kept), null, 2)}\n`);
+  const kept: Baseline = {};
+  for (const [edition, sources] of Object.entries(counts) as [Edition, Record<string, Counts>][]) {
+    const counted = Object.entries(sources).filter(([, bySource]) =>
+      BUCKETS.some((bucket) => bySource[bucket] > 0),
+    );
+    if (counted.length > 0) kept[edition] = Object.fromEntries(counted);
+  }
+  writeFileSync(file, `${JSON.stringify(kept, null, 2)}\n`);
   return true;
 }
 
-export function reportGaps(gaps: Gaps, baseline: Record<string, Partial<Counts>>): string[] {
-  const lines = ["Features with no recorded mechanic or narrative mark, by source and kind:"];
-  for (const [source, buckets] of Object.entries(gaps)) {
-    lines.push(`${source}`);
-    for (const bucket of BUCKETS) {
-      if (buckets[bucket].length === 0) continue;
-      const was = baseline[source]?.[bucket] ?? 0;
+function sourceLines(
+  source: string,
+  buckets: Record<Bucket, string[]>,
+  baseline: Partial<Counts> = {},
+): string[] {
+  return [
+    `  ${source}`,
+    ...BUCKETS.filter((bucket) => buckets[bucket].length > 0).flatMap((bucket) => {
+      const was = baseline[bucket] ?? 0;
       const mark = buckets[bucket].length > was ? ` — up from ${was}` : "";
-      lines.push(`  ${bucket} ${buckets[bucket].length}${mark}`);
-      for (const label of buckets[bucket]) lines.push(`    ${label}`);
-    }
-  }
-  return lines;
+      return [
+        `    ${bucket} ${buckets[bucket].length}${mark}`,
+        ...buckets[bucket].map((label) => `      ${label}`),
+      ];
+    }),
+  ];
+}
+
+export function reportGaps(gaps: Gaps, baseline: Baseline): string[] {
+  return [
+    "Features with no recorded mechanic or narrative mark, by edition, source and kind:",
+    ...(Object.keys(EDITIONS) as Edition[]).flatMap((edition) => {
+      const sources = gaps[edition];
+      if (!sources) return [];
+      return [
+        EDITIONS[edition],
+        ...Object.entries(sources).flatMap(([source, buckets]) =>
+          sourceLines(source, buckets, baseline[edition]?.[source]),
+        ),
+      ];
+    }),
+  ];
 }
