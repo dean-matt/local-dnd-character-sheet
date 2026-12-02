@@ -13,8 +13,11 @@ export function FormLines({
     <>
       {from.compared && (
         <p className="text-muted">
-          Proficiency gives {format(from.compared.own)}, {from.form}'s stat block{" "}
-          {format(from.compared.form)}; the higher applies.
+          Modifier and proficiency {format(from.compared.own)}, {from.form}'s stat block{" "}
+          {format(from.compared.form)}:{" "}
+          {from.compared.form > from.compared.own
+            ? "the stat block applies."
+            : "modifier and proficiency apply."}
         </p>
       )}
       {from.own && (

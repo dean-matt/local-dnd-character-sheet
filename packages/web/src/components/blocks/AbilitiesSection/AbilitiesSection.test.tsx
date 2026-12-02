@@ -1628,19 +1628,21 @@ describe("AbilitiesSection", () => {
       expect(combat("Proficiency Bonus")).toBe("Proficiency Bonus+2");
     });
 
-    it("keeps the druid's proficiencies on the beast's scores, and names both bonuses where both are proficient", async () => {
+    it("keeps the druid's proficiencies on the beast's scores, gains the beast's, and names both bonuses", async () => {
       renderShaped();
       await screen.findByText(NOTE);
 
       expect(row("Skills", "Stealth")).toBe("Stealth, expertiseDexterity+6, from Wolf");
-      expect(row("Skills", "Perception")).toBe("PerceptionWisdom+1");
+      expect(row("Skills", "Perception")).toBe("PerceptionWisdom+3, from Wolf");
       expect(row("Saving Throws", "Charisma")).not.toContain("from Wolf");
       expect(row("Saving Throws", "Strength")).toContain("Strength+1, from Wolf");
 
       fireEvent.focus(screen.getByRole("button", { name: /^Stealth check \+6/ }));
       expect(
         await screen.findByRole("group", { name: "Stealth check breakdown" }),
-      ).toHaveTextContent("Proficiency gives +6, Wolf's stat block +4; the higher applies.");
+      ).toHaveTextContent(
+        "Modifier and proficiency +6, Wolf's stat block +4: modifier and proficiency apply.",
+      );
       expect(screen.getByText("From Wolf")).toBeInTheDocument();
     });
 

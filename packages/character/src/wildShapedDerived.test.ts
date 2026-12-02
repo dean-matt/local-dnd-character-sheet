@@ -85,11 +85,7 @@ describe("wildShapedDerived", () => {
     const shaped = wildShapedDerived(derived, WOLF, calm).derived;
 
     expect(terms(shaped.savingThrows.str)).toEqual(["Wolf's Strength 1"]);
-    expect(terms(shaped.skills[2]?.modifier ?? field())).toEqual([
-      "Wolf's Dexterity 2",
-      "Exhaustion -1",
-    ]);
-    expect(shaped.skills[2]?.passive.computed).toBe(11);
+    expect(terms(shaped.savingThrows.dex)).toEqual(["Wolf's Dexterity 2"]);
   });
 
   it("takes the beast's listed bonus where it beats the druid's, and compares both", () => {
@@ -105,18 +101,37 @@ describe("wildShapedDerived", () => {
     expect(compared.get("skills.Athletics|XPHB")).toEqual({ own: 3, form: 5 });
   });
 
-  it("keeps the druid's own bonus, and its override, where it is the higher", () => {
+  it("keeps the druid's own bonus, and compares its override, where it is the higher", () => {
     const { derived: shaped, compared } = wildShapedDerived(derived, WOLF, calm);
 
     expect(shaped.skills[1]).toBe(derived.skills[1]);
     expect(compared.get("skills.Perception|XPHB")).toEqual({ own: 5, form: 3 });
     expect(shaped.savingThrows.wis).toBe(derived.savingThrows.wis);
-    expect(compared.get("savingThrows.wis")).toEqual({ own: 5, form: 4 });
+    expect(compared.get("savingThrows.wis")).toEqual({ own: 7, form: 4 });
   });
 
-  it("ignores a listed bonus the druid holds no proficiency for", () => {
-    const { compared } = wildShapedDerived(derived, WOLF, calm);
+  it("gains the proficiency of a save or skill only the beast lists, at the druid's bonus", () => {
+    const { derived: shaped, compared } = wildShapedDerived(derived, WOLF, calm);
 
-    expect(compared.has("skills.Stealth|XPHB")).toBe(false);
+    expect(terms(shaped.skills[2]?.modifier ?? field())).toEqual([
+      "Wolf's Dexterity 2",
+      "Exhaustion -1",
+      "Proficiency 2",
+    ]);
+    expect(shaped.skills[2]?.passive.computed).toBe(13);
+    expect(compared.get("skills.Stealth|XPHB")).toEqual({ own: 4, form: 4 });
+  });
+
+  it("raises a half proficiency to a full one, and takes the stat block's bonus where higher", () => {
+    const half = characterDerivedSchema.parse({
+      ...derived,
+      skills: [skill(STEALTH, "dex", field(["Dexterity", 2], ["Proficiency", 1]))],
+    });
+    const { derived: shaped } = wildShapedDerived(half, { ...WOLF, skills: { stealth: 6 } }, calm);
+
+    expect(terms(shaped.skills[0]?.modifier ?? field())).toEqual(["Wolf's stat block 6"]);
+    expect(
+      terms(wildShapedDerived(half, WOLF, calm).derived.skills[0]?.modifier ?? field()),
+    ).toEqual(["Wolf's Dexterity 2", "Proficiency 2"]);
   });
 });

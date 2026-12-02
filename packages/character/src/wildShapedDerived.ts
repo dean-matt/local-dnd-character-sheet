@@ -11,6 +11,7 @@ import type { TermReference } from "./derivedField.ts";
 import { refKey } from "./keys.ts";
 import { computed, type FormStatistics, formArmorClass, formSpeed } from "./polymorphedDerived.ts";
 import type { Ability } from "./refs.ts";
+import { derivedValue } from "./resolve.ts";
 import type { CharacterState } from "./state.ts";
 
 type Field = CharacterDerived["savingThrows"][Ability];
@@ -24,10 +25,10 @@ export type FormComparison = { own: number; form: number };
 /**
  * `derived` under a 2014 Wild Shape into `form`: the beast's Strength, Dexterity and
  * Constitution, armor class and speed, and the druid's own mental scores, proficiency bonus,
- * features and proficiencies. Each save and skill keeps the druid's terms with the beast's
- * physical modifiers in place; where the druid is proficient and the stat block lists the same
- * save or skill higher, the beast's bonus replaces the druid's ability and proficiency terms.
- * `compared` holds both bonuses for each such save or skill, keyed `savingThrows.<ability>`
+ * features and proficiencies, and gains the beast's. Each save and skill keeps the druid's terms
+ * with the beast's physical modifiers in place; where the stat block lists it, the druid is
+ * proficient, and the stat block's bonus replaces the ability and proficiency terms where higher.
+ * `compared` holds both bonuses for each save or skill the stat block lists, keyed `savingThrows.<ability>`
  * or `skills.<ref key>`. A field the beast does not change is returned as the same object, its
  * override intact.
  *
@@ -44,8 +45,26 @@ export function wildShapedDerived(
   const physical = (ability: Ability | null): ability is Ability =>
     ability !== null && PHYSICAL.includes(ability);
   const modifier = (ability: Ability) => abilityModifier(form.scores[ability]);
+  const bonus = derivedValue(derived.proficiencyBonus);
 
-  /** `field` with the beast's modifier for `ability`, and its listed bonus where it is higher. */
+  const same = (field: Field, terms: Term<TermReference>[]) =>
+    terms.length === field.terms.length &&
+    terms.every((term, index) => term === field.terms[index]);
+
+  /** `terms` with the druid's full proficiency bonus, raising a lesser one or adding it. */
+  const proficient = (terms: Term<TermReference>[]): Term<TermReference>[] => {
+    const held = terms.find((term) => term.label === PROFICIENCY);
+    if (!held) return [...terms, { label: PROFICIENCY, value: bonus }];
+    return terms.map((term) =>
+      term === held && term.value < bonus ? { ...term, value: bonus } : term,
+    );
+  };
+
+  /**
+   * `field` with the beast's modifier for `ability`. A save or skill the stat block lists is one
+   * the druid gains proficiency in, at the druid's own bonus, and the stat block's bonus replaces
+   * the modifier and proficiency where it is higher.
+   */
   function shaped(
     field: Field,
     ability: Ability | null,
@@ -59,12 +78,15 @@ export function wildShapedDerived(
         ? { ...term, label: renamed, value: modifier(ability) }
         : term,
     );
-    const core = terms.filter(
-      (term) => term.label === PROFICIENCY || term.label === label || term.label === renamed,
-    );
-    const proficient = core.some((term) => term.label === PROFICIENCY);
-    if (listed !== undefined && proficient) {
-      const own = breakdown(core).total;
+    if (listed !== undefined) {
+      terms = proficient(terms);
+      const core = terms.filter(
+        (term) => term.label === PROFICIENCY || term.label === label || term.label === renamed,
+      );
+      const rest = breakdown(terms.filter((term) => !core.includes(term))).total;
+      // The druid's override stands for its whole bonus, so its core is what remains of it.
+      const own =
+        same(field, terms) && field.manual !== null ? field.manual - rest : breakdown(core).total;
       compared.set(key, { own, form: listed });
       if (listed > own) {
         terms = [
@@ -73,10 +95,7 @@ export function wildShapedDerived(
         ];
       }
     }
-    const unchanged =
-      terms.length === field.terms.length &&
-      terms.every((term, index) => term === field.terms[index]);
-    return unchanged ? field : computed(terms);
+    return same(field, terms) ? field : computed(terms);
   }
 
   const perAbility = <T>(field: (ability: Ability) => T) =>
