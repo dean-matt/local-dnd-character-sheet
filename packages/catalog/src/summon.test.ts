@@ -277,6 +277,17 @@ describe("a spell's summon at the level cast", () => {
     expect(at(14)).toContain("{@b Hit Points} 14");
   });
 
+  it("reads as printed with no spell level, but for the hit points given", () => {
+    const entries = spellSummonEntries(BESTIAL_SPIRIT_LAND_TCE, {
+      level: null,
+      attackBonus: null,
+      hitPoints: 35,
+    });
+    expect(entries).toContain("{@b Armor Class} 11 + the level of the spell (natural armor)");
+    expect(entries).toContain("{@b Hit Points} 35");
+    expect(JSON.stringify(entries)).toContain("summonSpellLevel");
+  });
+
   it("counts dice from the spell's level and drops the display text the lowest level prints", () => {
     expect(
       JSON.stringify(

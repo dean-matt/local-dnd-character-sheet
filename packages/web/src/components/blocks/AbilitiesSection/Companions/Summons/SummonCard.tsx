@@ -1,4 +1,4 @@
-import { monsterEntries, spellSummonEntries } from "@dnd/catalog";
+import { spellSummonEntries } from "@dnd/catalog";
 import {
   type CharacterDerived,
   type CharacterRecord,
@@ -79,15 +79,12 @@ export function SummonCard({
             />
             <RollingCreature value={name}>
               <RulesEntries
-                entries={
-                  spell
-                    ? spellSummonEntries(row.json, {
-                        level: spell.level,
-                        attackBonus: summonAttackBonus(derived, origin),
-                        hitPoints: summon.hitPoints.maximum,
-                      })
-                    : monsterEntries(row.json, row.edition)
-                }
+                entries={spellSummonEntries(row.json, {
+                  level: spell?.level ?? null,
+                  attackBonus: spell ? summonAttackBonus(derived, origin) : null,
+                  hitPoints: summon.hitPoints.maximum,
+                  edition: row.edition,
+                })}
               />
             </RollingCreature>
           </>

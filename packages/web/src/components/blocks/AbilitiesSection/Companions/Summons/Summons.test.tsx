@@ -216,13 +216,20 @@ describe("Summons", () => {
     );
   });
 
-  it("shows a spell's stat block added with no spell as printed", async () => {
-    stub([{ id: "a", creature: LAND, hitPoints: { current: 30, maximum: 30 } }]);
+  it("shows a stat block added with no spell as printed, at the hit points typed", async () => {
+    stub([
+      { id: "a", creature: LAND, hitPoints: { current: 35, maximum: 35 } },
+      { id: "b", creature: WOLF, hitPoints: { current: 15, maximum: 15 } },
+    ]);
     renderSummons();
 
-    const card = within(await screen.findByRole("region", { name: LAND.name }));
-    expect(await card.findByText(/11 \+ the level of the spell/)).toBeInTheDocument();
-    expect(card.queryByText(/^11 \(natural armor\)/)).not.toBeInTheDocument();
+    const land = within(await screen.findByRole("region", { name: LAND.name }));
+    expect(await land.findByText(/11 \+ the level of the spell/)).toBeInTheDocument();
+    expect(land.queryByText(/^11 \(natural armor\)/)).not.toBeInTheDocument();
+    expect(land.queryByText(/for each spell level/)).not.toBeInTheDocument();
+    const wolf = within(screen.getByRole("region", { name: WOLF.name }));
+    expect(await wolf.findByText(/^15$/)).toBeInTheDocument();
+    expect(wolf.queryByText(/2d8 \+ 2/)).not.toBeInTheDocument();
   });
 
   it("dismisses one creature in one write, leaving the other", async () => {

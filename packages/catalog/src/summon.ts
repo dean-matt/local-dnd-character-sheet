@@ -139,7 +139,8 @@ const spellLevelArmorClass = (text: string, level: number) =>
  * A spell's summon, such as the Bestial Spirit Summon Beast calls, at the level it was cast: each
  * roll that names the spell's level summed, the armor class and `hitPoints` for that level, Hit
  * Dice where the hit points name a die per level, and the caster's spell attack bonus on each
- * attack where `attackBonus` is not null. A stat block that names no spell level reads as printed.
+ * attack where `attackBonus` is not null. A stat block that names no spell level, or one with a
+ * null `level` because no spell summoned it, reads as printed but for `hitPoints`.
  */
 export function spellSummonEntries(
   json: Json,
@@ -147,35 +148,50 @@ export function spellSummonEntries(
     level,
     attackBonus,
     hitPoints,
-  }: { level: number; attackBonus: number | null; hitPoints: number },
+    edition,
+  }: {
+    level: number | null;
+    attackBonus: number | null;
+    hitPoints: number;
+    edition?: string | null;
+  },
 ): Entries {
   const block = mapStrings(json, (text) => {
-    const rolled = text.replace(
-      SPELL_LEVEL_ROLL,
-      (_, tag: string, notation: string) => `{@${tag} ${spellLevelNotation(notation, level)}}`,
-    );
+    const rolled =
+      level === null
+        ? text
+        : text.replace(
+            SPELL_LEVEL_ROLL,
+            (_, tag: string, notation: string) =>
+              `{@${tag} ${spellLevelNotation(notation, level)}}`,
+          );
     return attackBonus === null
       ? rolled
       : rolled.replace(/\{@hitYourSpellAttack(?:\s[^}]*)?\}/g, `{@hit ${attackBonus}}`);
   }) as Json;
   const hp = isRecord(json.hp) ? json.hp : {};
   const die = typeof hp.special === "string" ? /\[d(\d+)s\]/.exec(hp.special)?.[1] : undefined;
-  const formula = die
-    ? `${level}d${die}`
-    : hp.average === hitPoints && typeof hp.formula === "string"
-      ? hp.formula
-      : undefined;
-  return monsterEntries({
-    ...block,
-    ...(Array.isArray(block.ac) && {
-      ac: block.ac.map((ac) =>
-        isRecord(ac) && typeof ac.special === "string"
-          ? { ...ac, special: spellLevelArmorClass(ac.special, level) }
-          : ac,
-      ),
-    }),
-    hp: { average: hitPoints, ...(formula && { formula }) },
-  });
+  const formula =
+    die && level !== null
+      ? `${level}d${die}`
+      : hp.average === hitPoints && typeof hp.formula === "string"
+        ? hp.formula
+        : undefined;
+  return monsterEntries(
+    {
+      ...block,
+      ...(level !== null &&
+        Array.isArray(block.ac) && {
+          ac: block.ac.map((ac) =>
+            isRecord(ac) && typeof ac.special === "string"
+              ? { ...ac, special: spellLevelArmorClass(ac.special, level) }
+              : ac,
+          ),
+        }),
+      hp: { average: hitPoints, ...(formula && { formula }) },
+    },
+    edition,
+  );
 }
 
 const signed = (value: number) => (value < 0 ? `${value}` : `+${value}`);
