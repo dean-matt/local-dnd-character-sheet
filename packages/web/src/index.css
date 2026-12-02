@@ -240,6 +240,15 @@ dialog::backdrop {
   }
 }
 
+/*
+ * The last place `anchoredListStyle` tries, where neither side of the control holds its
+ * minimum height: below again, shrunk to fit, so it still stops at the viewport's edge.
+ */
+@position-try --anchored-list-cramped {
+  position-area: bottom span-right;
+  min-height: 0;
+}
+
 @layer components {
   /*
    * The box a text control draws. A text or number input and a select's button both take it,

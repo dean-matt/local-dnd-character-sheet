@@ -91,8 +91,7 @@ export function HomebrewSkillPicker({
             aria-label="Homebrew skills"
             onMouseDown={(event) => event.preventDefault()}
             hidden={!listShown}
-            // Below the field unless it does not fit there, rather than wherever has more room.
-            style={{ ...anchoredListStyle(anchor), positionTryOrder: "normal" }}
+            style={anchoredListStyle(anchor)}
             className={`${ANCHORED_LIST_CLASSES} overflow-y-auto rounded-card border border-border bg-surface p-1 shadow-popover`}
           >
             {shown.length === 0 && (

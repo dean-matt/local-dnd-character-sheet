@@ -26,18 +26,22 @@ export const ANCHORED_LIST_CLASSES = `${ANCHORED_CLASSES} mt-1 text-ink`;
 
 /**
  * Places a list drawn in the top layer under the control named `anchor`, at least as wide as
- * it. The list opens on whichever side of the control has more room, and its height stops
- * at the viewport's edge, so it never runs off the screen.
+ * it. The list opens below the control and flips above only where the room below is shorter
+ * than 10rem, or than the list's content where that is shorter. Where neither side holds that
+ * much, it opens below and shrinks. Its height stops at the viewport's edge, so it never runs
+ * off the screen.
  */
 export function anchoredListStyle(anchor: string): CSSProperties {
   return {
     positionAnchor: anchor,
     positionArea: "bottom span-right",
-    positionTryFallbacks: "flip-block",
-    positionTryOrder: "most-height",
+    positionTryFallbacks: "flip-block, --anchored-list-cramped",
     positionVisibility: "anchors-visible",
     width: "anchor-size(width)",
     minWidth: "anchor-size(width)",
+    // A list cramped below overflows its area by this floor, which is what makes the browser
+    // try the flipped position; without it the list would shrink to fit instead.
+    minHeight: "calc-size(max-content, min(size, 10rem))",
     maxHeight: "min(20rem, 100% - 0.5rem)",
   };
 }
