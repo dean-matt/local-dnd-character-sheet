@@ -1,7 +1,9 @@
 import type { BeastShape } from "@dnd/catalog";
 import type { CharacterDefinition } from "@dnd/character";
-import { useId, useRef, useState } from "react";
+import { useState } from "react";
 import { type BeastLimits, useBeastShapes } from "../hooks/useBeastShapes.ts";
+import { Combobox } from "./Combobox.tsx";
+import { FormField } from "./FormField.tsx";
 import { Modal } from "./Modal.tsx";
 import { ModalEntry } from "./ModalEntry.tsx";
 
@@ -23,8 +25,8 @@ function limitWords({ maxCr, swim, fly, maxSize }: BeastLimits) {
 const shapeKey = (beast: BeastShape) => `${beast.name}|${beast.source}`;
 
 /**
- * The catalog beasts within `limits`, searched by name and one picked at a time, as a Wild Shape
- * use or a beast companion offers them. `confirm` names the button that takes the pick; the
+ * The catalog beasts within `limits`, searched by name and one picked from the list, as a Wild
+ * Shape use or a beast companion offers them. Typed text that is no pick takes nothing. `confirm` names the button that takes the pick; the
  * caller saves it and closes the dialog once it lands, and `error` says why it did not.
  */
 export function BeastDialog({
@@ -46,20 +48,17 @@ export function BeastDialog({
   onChoose: (beast: BeastShape) => void;
   onClose: () => void;
 }) {
-  const id = useId();
   const beasts = useBeastShapes(edition, limits);
-  const search = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
-  const [picked, setPicked] = useState<string>();
-  const needle = query.trim().toLocaleLowerCase();
-  const shown = beasts.data?.items.filter((each) => each.name.toLocaleLowerCase().includes(needle));
-  // A pick the search hides is not taken, so Confirm never acts on a beast out of view.
-  const beast = shown?.find((each) => shapeKey(each) === picked);
+  const [picked, setPicked] = useState<string | null>(null);
+  const items = beasts.data?.items ?? [];
+  const beast = items.find((each) => shapeKey(each) === picked);
   const ready = beast !== undefined && !busy;
-  const noMatch = shown?.length === 0 && beasts.data?.items.length !== 0;
+  const needle = query.trim().toLowerCase();
+  const noMatch = needle !== "" && !items.some((each) => each.name.toLowerCase().includes(needle));
 
   return (
-    <Modal onClose={() => !busy && onClose()} size="narrow" initialFocus={search}>
+    <Modal onClose={() => !busy && onClose()} size="narrow">
       <ModalEntry
         title={title}
         meta={limitWords(limits)}
@@ -84,48 +83,37 @@ export function BeastDialog({
           </div>
         }
       >
-        <input
-          ref={search}
-          type="search"
-          autoComplete="off"
-          aria-label="Search beasts"
-          placeholder="Search beasts…"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          className="w-full rounded-control border border-border bg-surface px-3 py-2 text-body"
-        />
-        {/* Rendered even while empty: a live region added with its text is often not announced. */}
-        <p role="status" className="text-muted text-row empty:sr-only">
-          {noMatch ? `No beast matches “${query.trim()}”.` : ""}
-        </p>
         {beasts.isPending ? (
           <p className="text-muted text-row">Loading beasts…</p>
         ) : beasts.isError ? (
           <p role="alert" className="text-error text-row">
             The beasts could not be loaded: {beasts.error.message}
           </p>
-        ) : beasts.data.items.length === 0 ? (
+        ) : items.length === 0 ? (
           <p className="text-muted text-row">No beast in the catalog fits these limits.</p>
-        ) : noMatch ? null : (
-          <fieldset className="flex max-h-80 flex-col gap-1 overflow-y-auto">
-            <legend className="mb-1 font-semibold text-label text-muted uppercase tracking-label">
-              Beast
-            </legend>
-            {shown?.map((each) => (
-              <label key={shapeKey(each)} className="flex items-center gap-2 text-row">
-                <input
-                  type="radio"
-                  name={`${id}-beast`}
-                  checked={picked === shapeKey(each)}
-                  onChange={() => setPicked(shapeKey(each))}
-                />
-                <span>
-                  {each.name} <span className="text-muted">CR {each.cr}</span>{" "}
-                  <span className="text-muted text-label">{each.source}</span>
-                </span>
-              </label>
-            ))}
-          </fieldset>
+        ) : (
+          <FormField
+            label="Beast"
+            status={noMatch ? `No beast matches “${query.trim()}”.` : undefined}
+          >
+            {(control) => (
+              <Combobox
+                {...control}
+                placeholder="Search beasts…"
+                options={items.map((each) => ({
+                  key: shapeKey(each),
+                  label: each.name,
+                  detail: `CR ${each.cr} · ${each.source}`,
+                }))}
+                value={query}
+                selected={picked}
+                onChange={(next, option) => {
+                  setQuery(next);
+                  setPicked(option?.key ?? null);
+                }}
+              />
+            )}
+          </FormField>
         )}
         {error && (
           <p role="alert" className="text-error text-row">

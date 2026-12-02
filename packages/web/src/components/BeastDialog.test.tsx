@@ -12,6 +12,7 @@ function renderDialog(onChoose = vi.fn()) {
       items: [
         { name: "Cat", source: "MM", cr: "0", hp: 2 },
         { name: "Wolf", source: "MM", cr: "1/4", hp: 11 },
+        { name: "Wolf", source: "TftYP", cr: "1/4", hp: 13 },
         { name: "Dire Wolf", source: "MM", cr: "1", hp: 37 },
       ],
     },
@@ -34,48 +35,70 @@ function renderDialog(onChoose = vi.fn()) {
   return within(screen.getByRole("dialog"));
 }
 
-const beastNames = (dialog: ReturnType<typeof within>) =>
-  dialog.queryAllByRole("radio").map((radio: HTMLElement) => radio.closest("label")?.textContent);
+type Dialog = ReturnType<typeof renderDialog>;
+
+const offered = (dialog: Dialog) =>
+  dialog.queryAllByRole("option").map((option: HTMLElement) => option.textContent);
+
+const transform = (dialog: Dialog) => dialog.getByRole("button", { name: "Transform" });
 
 describe("BeastDialog", () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it("opens on the search, which narrows the beasts to names containing it in any case", async () => {
+  it("narrows the list under the field to names containing the text in any case", async () => {
     const dialog = renderDialog();
-    const search = dialog.getByRole("searchbox", { name: "Search beasts" });
-    expect(search).toHaveFocus();
-    await dialog.findByRole("radio", { name: /Cat/ });
+    const field = await dialog.findByRole("combobox", { name: "Beast" });
 
-    fireEvent.change(search, { target: { value: " wOLF " } });
+    fireEvent.change(field, { target: { value: " wOLF " } });
 
-    expect(beastNames(dialog)).toEqual(["Wolf CR 1/4 MM", "Dire Wolf CR 1 MM"]);
+    expect(offered(dialog)).toEqual([
+      "WolfCR 1/4 · MM",
+      "WolfCR 1/4 · TftYP",
+      "Dire WolfCR 1 · MM",
+    ]);
     expect(dialog.getByRole("status")).toBeEmptyDOMElement();
   });
 
-  it("says when no beast matches, and takes no pick the search hides", async () => {
+  it("takes only a beast picked from the list, told apart by its source", async () => {
     const onChoose = vi.fn();
     const dialog = renderDialog(onChoose);
-    fireEvent.click(await dialog.findByRole("radio", { name: /Cat/ }));
+    const field = await dialog.findByRole("combobox", { name: "Beast" });
 
-    fireEvent.change(dialog.getByRole("searchbox"), { target: { value: "owlbear" } });
+    fireEvent.change(field, { target: { value: "Wolf" } });
+    expect(transform(dialog)).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(dialog.getByRole("option", { name: "WolfCR 1/4 · TftYP" }));
+    expect(field).toHaveValue("Wolf");
+    fireEvent.click(transform(dialog));
+
+    expect(onChoose).toHaveBeenCalledWith(
+      expect.objectContaining({ name: "Wolf", source: "TftYP" }),
+    );
+  });
+
+  it("says when no beast matches, and drops the pick once the text is edited", async () => {
+    const onChoose = vi.fn();
+    const dialog = renderDialog(onChoose);
+    const field = await dialog.findByRole("combobox", { name: "Beast" });
+    fireEvent.click(field);
+    fireEvent.click(dialog.getByRole("option", { name: "CatCR 0 · MM" }));
+
+    fireEvent.change(field, { target: { value: "owlbear" } });
 
     expect(dialog.getByRole("status")).toHaveTextContent("No beast matches “owlbear”.");
-    expect(dialog.queryAllByRole("radio")).toEqual([]);
-    const transform = dialog.getByRole("button", { name: "Transform" });
-    expect(transform).toHaveAttribute("aria-disabled", "true");
-    fireEvent.click(transform);
+    expect(offered(dialog)).toEqual([]);
+    expect(transform(dialog)).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(transform(dialog));
     expect(onChoose).not.toHaveBeenCalled();
   });
 
-  it("shows every beast again once the search is cleared", async () => {
+  it("offers every beast again once the text is cleared", async () => {
     const dialog = renderDialog();
-    await dialog.findByRole("radio", { name: /Cat/ });
-    const search = dialog.getByRole("searchbox");
-    fireEvent.change(search, { target: { value: "owlbear" } });
+    const field = await dialog.findByRole("combobox", { name: "Beast" });
+    fireEvent.change(field, { target: { value: "owlbear" } });
 
-    fireEvent.change(search, { target: { value: "" } });
+    fireEvent.change(field, { target: { value: "" } });
 
-    expect(beastNames(dialog)).toEqual(["Cat CR 0 MM", "Wolf CR 1/4 MM", "Dire Wolf CR 1 MM"]);
+    expect(offered(dialog)).toHaveLength(4);
     expect(dialog.getByRole("status")).toBeEmptyDOMElement();
   });
 });

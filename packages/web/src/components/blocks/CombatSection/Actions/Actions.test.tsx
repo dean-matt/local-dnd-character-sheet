@@ -480,12 +480,11 @@ describe("Actions", () => {
 
       const dialog = await screen.findByRole("dialog");
       expect(dialog).toHaveTextContent("CR 1/4 or lower, no swimming or flying speed");
-      expect(within(dialog).getByRole("searchbox", { name: "Search beasts" })).toHaveFocus();
-      const wolf = await within(dialog).findByRole("radio", { name: /Wolf/ });
+      fireEvent.click(await within(dialog).findByRole("combobox", { name: "Beast" }));
       expect(fetches()).toContainEqual(
         expect.stringContaining("/beasts?edition=classic&maxCr=0.25&swim=false&fly=false"),
       );
-      fireEvent.click(wolf);
+      fireEvent.click(within(dialog).getByRole("option", { name: /^Wolf/ }));
       fireEvent.click(within(dialog).getByRole("button", { name: "Transform" }));
 
       const row = (await within(card).findByText("As Wolf")).closest("li");
@@ -522,7 +521,8 @@ describe("Actions", () => {
       const { card } = renderUse(WILD_SHAPE, { wildShape: LIMITS, failWrites: true });
       fireEvent.click(await within(card).findByRole("button", { name: "Use Wild Shape" }));
       const dialog = await screen.findByRole("dialog");
-      fireEvent.click(await within(dialog).findByRole("radio", { name: /Wolf/ }));
+      fireEvent.click(await within(dialog).findByRole("combobox", { name: "Beast" }));
+      fireEvent.click(within(dialog).getByRole("option", { name: /^Wolf/ }));
       fireEvent.click(within(dialog).getByRole("button", { name: "Transform" }));
 
       const alert = await within(dialog).findByRole("alert");

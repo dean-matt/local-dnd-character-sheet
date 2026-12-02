@@ -9,10 +9,23 @@ export type ComboboxProps = Pick<
   "id" | "aria-invalid" | "aria-describedby" | "placeholder"
 > & {
   /** The values the list offers; any other typed value is kept as it is. */
-  options: readonly string[];
+  options: readonly (string | ComboboxOption)[];
   value: string;
-  onChange: (next: string) => void;
+  /** `option` is the one picked from the list, and is absent while the user types. */
+  onChange: (next: string, option?: ComboboxOption) => void;
+  /**
+   * The key of the option picked, or null for none, where typed text matching a label is no
+   * pick or labels repeat. Left out, the option whose label is `value` is the pick.
+   */
+  selected?: string | null;
 };
+
+/** An option told apart by `key` where labels repeat; `detail` follows the label, muted. */
+interface ComboboxOption {
+  key: string;
+  label: string;
+  detail?: string;
+}
 
 /**
  * A text input with a list of suggestions under it in `Select`'s look: an editable combobox.
@@ -21,18 +34,23 @@ export type ComboboxProps = Pick<
  * through it, Enter or a click fills the input, and Escape or focus leaving closes it. Focus
  * stays in the input, which points at the active option.
  */
-export function Combobox({ options, value, onChange, ...control }: ComboboxProps) {
+export function Combobox({ options, value, onChange, selected, ...control }: ComboboxProps) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
   const input = useRef<HTMLInputElement>(null);
   const panel = useRef<HTMLElement>(null);
   const id = useId();
   const anchor = anchorName(id);
+  const all = options.map((option) =>
+    typeof option === "string" ? { key: option, label: option } : option,
+  );
+  const isSelected = (option: ComboboxOption) =>
+    selected === undefined ? option.label === value : option.key === selected;
   const needle = value.trim().toLowerCase();
   const shown =
-    needle === "" || options.includes(value)
-      ? options
-      : options.filter((option) => option.toLowerCase().includes(needle));
+    needle === "" || all.some((option) => option.label === value)
+      ? all
+      : all.filter((option) => option.label.toLowerCase().includes(needle));
   const listed = open && shown.length > 0;
   useTopLayer(panel, listed);
   const optionId = (index: number) => `${id}-option-${index}`;
@@ -42,10 +60,10 @@ export function Combobox({ options, value, onChange, ...control }: ComboboxProps
       document.getElementById(`${id}-option-${active}`)?.scrollIntoView?.({ block: "nearest" });
   }, [listed, active, id]);
 
-  function pick(option: string) {
+  function pick(option: ComboboxOption) {
     setOpen(false);
     input.current?.focus();
-    if (option !== value) onChange(option);
+    if (!isSelected(option)) onChange(option.label, option);
   }
 
   function onKeyDown(event: KeyboardEvent) {
@@ -54,7 +72,7 @@ export function Combobox({ options, value, onChange, ...control }: ComboboxProps
       const last = shown.length - 1;
       if (!open) {
         setOpen(true);
-        setActive(Math.max(shown.indexOf(value), 0));
+        setActive(Math.max(shown.findIndex(isSelected), 0));
       } else
         setActive(event.key === "ArrowDown" ? Math.min(active + 1, last) : Math.max(active - 1, 0));
     } else if (event.key === "Enter" && listed && shown[active] !== undefined) {
@@ -123,11 +141,11 @@ export function Combobox({ options, value, onChange, ...control }: ComboboxProps
           {shown.map((option, index) => (
             // biome-ignore lint/a11y/useKeyWithClickEvents: the input handles the keys, pointing at this option.
             <div
-              key={option}
+              key={option.key}
               id={optionId(index)}
               role="option"
               tabIndex={-1}
-              aria-selected={option === value}
+              aria-selected={isSelected(option)}
               onClick={() => pick(option)}
               onMouseEnter={() => setActive(index)}
               className={`flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-row text-ink ${index === active ? "bg-subtle" : ""}`}
@@ -135,9 +153,12 @@ export function Combobox({ options, value, onChange, ...control }: ComboboxProps
               <Check
                 size={14}
                 aria-hidden
-                className={`shrink-0 text-accent-text ${option === value ? "" : "invisible"}`}
+                className={`shrink-0 text-accent-text ${isSelected(option) ? "" : "invisible"}`}
               />
-              {option}
+              {option.label}
+              {option.detail && (
+                <span className="ml-auto pl-2 text-label text-muted">{option.detail}</span>
+              )}
             </div>
           ))}
         </div>

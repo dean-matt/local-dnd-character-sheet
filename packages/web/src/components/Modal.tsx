@@ -1,14 +1,5 @@
 import { ChevronLeft } from "lucide-react";
-import {
-  Fragment,
-  type ReactNode,
-  type RefObject,
-  useEffect,
-  useId,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { Fragment, type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
 import { InModal } from "./inModalContext.ts";
 import { SaveToasts } from "./SaveToasts.tsx";
 
@@ -28,7 +19,6 @@ const SIZE = { narrow: "w-sm", default: "w-3xl", wide: "h-[min(35.5rem,80%)] w-6
 export function Modal({
   onClose,
   size,
-  initialFocus,
   children,
 }: {
   onClose: () => void;
@@ -39,8 +29,6 @@ export function Modal({
    * empty.
    */
   size?: "narrow" | "wide";
-  /** Takes focus on open in place of Close, for a dialog whose first act is typing. */
-  initialFocus?: RefObject<HTMLElement | null>;
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -72,8 +60,8 @@ export function Modal({
     else dialog.setAttribute("open", "");
     // showModal focuses the back button, first in reading order as it is on screen; the
     // dialog opens on Close instead.
-    (initialFocus?.current ?? close.current)?.focus();
-  }, [initialFocus]);
+    close.current?.focus();
+  }, []);
 
   const shown = trail.at(-1);
   return (
