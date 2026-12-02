@@ -242,7 +242,7 @@ export {
   VALUE_BLOCK_FIELDS,
   type ValueBlockField,
 } from "./pages.ts";
-export { polymorphedAttacks, polymorphedDerived } from "./polymorphedDerived.ts";
+export { formAttacks, polymorphedDerived } from "./polymorphedDerived.ts";
 export { isRaging, RAGES, rageBlockedBy, rageEnded, rageStarted } from "./rage.ts";
 export {
   type CatalogKind,
@@ -341,3 +341,4 @@ export {
   usedThisTurn,
 } from "./turn.ts";
 export { WILD_SHAPE } from "./wildShape.ts";
+export { type FormComparison, wildShapedDerived } from "./wildShapedDerived.ts";

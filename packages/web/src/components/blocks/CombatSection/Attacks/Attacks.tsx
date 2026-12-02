@@ -19,11 +19,11 @@ import {
   entryKey,
   featureDamageDice,
   featuresUsed,
+  formAttacks,
   houseRule,
   itemKey,
   offerSlots,
   overrideKey,
-  polymorphedAttacks,
   type SpellCastOption,
   type SpentAmmunition,
   slotSpent,
@@ -636,7 +636,7 @@ export function Attacks({
         <tbody>
           {polymorphed ? (
             <FormAttacks
-              attacks={polymorphedAttacks(polymorphed.form, polymorphed.state, definition)}
+              attacks={formAttacks(polymorphed.form, polymorphed.state, definition)}
               effects={heldEffects}
             />
           ) : (

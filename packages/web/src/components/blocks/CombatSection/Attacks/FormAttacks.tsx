@@ -1,4 +1,4 @@
-import { derivedValue, type polymorphedAttacks, type RollEffectEntry } from "@dnd/character";
+import { derivedValue, type formAttacks, type RollEffectEntry } from "@dnd/character";
 import { parseTags, renderText } from "@dnd/tags";
 import { useState } from "react";
 import { rollTerms } from "../../../../lib/rollTerms.ts";
@@ -19,7 +19,7 @@ export function FormAttacks({
   attacks,
   effects,
 }: {
-  attacks: ReturnType<typeof polymorphedAttacks>;
+  attacks: ReturnType<typeof formAttacks>;
   effects: readonly RollEffectEntry[];
 }) {
   const [critical, setCritical] = useState<Record<number, boolean>>({});

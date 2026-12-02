@@ -1,10 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  characterDerivedSchema,
-  derivedValue,
-  polymorphedAttacks,
-  polymorphedDerived,
-} from "./index.ts";
+import { characterDerivedSchema, derivedValue, formAttacks, polymorphedDerived } from "./index.ts";
 import { derivedInput, PERCEPTION, STEALTH } from "./test/vex.ts";
 
 const GIANT_APE = {
@@ -157,7 +152,7 @@ describe("polymorphedDerived", () => {
   });
 });
 
-describe("polymorphedAttacks", () => {
+describe("formAttacks", () => {
   const ape = {
     name: "Giant Ape",
     attacks: [
@@ -166,7 +161,7 @@ describe("polymorphedAttacks", () => {
   };
 
   it("reads each attack's bonus and damage off the stat block", () => {
-    expect(polymorphedAttacks(ape, calm, ruled)).toEqual([
+    expect(formAttacks(ape, calm, ruled)).toEqual([
       {
         name: "Fist",
         attackBonus: {
@@ -180,7 +175,7 @@ describe("polymorphedAttacks", () => {
   });
 
   it("adds what another creature put on the character: attack roll modifiers and 2024 exhaustion", () => {
-    const [fist] = polymorphedAttacks(
+    const [fist] = formAttacks(
       ape,
       {
         exhaustion: 1,
