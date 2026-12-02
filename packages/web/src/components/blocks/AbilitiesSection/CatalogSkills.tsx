@@ -16,6 +16,7 @@ import { useEffect, useState } from "react";
 import { useHeldSave } from "../../../hooks/useHeldSave.ts";
 import { useUpdateCharacterDefinition } from "../../../hooks/useUpdateCharacterDefinition.ts";
 import { Field } from "../../Field/Field.tsx";
+import type { FormSource } from "../formSource.ts";
 import { signed } from "../signed.ts";
 import { ProficiencyRow } from "./ProficiencyRow.tsx";
 import { nextLevel } from "./proficiencyMark.ts";
@@ -36,7 +37,7 @@ const wholeNumber = (raw: string) =>
  * it; its row removes it instead. A flat one also edits its number there. `onRemoved` runs once
  * a removed skill's row is gone, since until then its modal holds the page inert. While a `form`
  * stands in for the character, a ring marks the skills its stat block lists and steps nothing,
- * and each total is marked as the form's, naming the one in `own`, the character's own block.
+ * and `source` names each total's part in the form's numbers.
  */
 export function CatalogSkills({
   character,
@@ -44,7 +45,7 @@ export function CatalogSkills({
   onRemoved,
   checkEffects = [],
   form,
-  own,
+  source,
 }: {
   character: CharacterRecord;
   derived: CharacterDerived;
@@ -52,7 +53,7 @@ export function CatalogSkills({
   /** Effects on every ability check, such as exhaustion's. */
   checkEffects?: readonly RollEffectEntry[];
   form?: (Pick<MonsterStatistics, "skills"> & { name: string }) | undefined;
-  own?: CharacterDerived | undefined;
+  source?: ((skill: CharacterDerived["skills"][number]) => FormSource | undefined) | undefined;
 }) {
   const write = useHeldSave(character.id, "Skill proficiency");
   // A flat number saves through its own field, which reports its own failure.
@@ -109,7 +110,6 @@ export function CatalogSkills({
       {skills.map((skill) => {
         const key = refKey(skill.ref);
         const homebrew = skill.ref.source === HOMEBREW_SOURCE;
-        const ownSkill = own?.skills.find((each) => refKey(each.ref) === key);
         return (
           <ProficiencyRow
             key={key}
@@ -145,7 +145,7 @@ export function CatalogSkills({
             })}
             onCycleLevel={form ? undefined : () => cycle(skill.ref)}
             homebrew={homebrew}
-            from={form && ownSkill && { form: form.name, own: ownSkill.modifier }}
+            from={source?.(skill)}
             detailFooter={
               <div className="flex flex-1 items-center gap-3">
                 {homebrew && (

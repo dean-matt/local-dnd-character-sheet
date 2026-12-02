@@ -13,11 +13,11 @@ import { rollTerms } from "../../../lib/rollTerms.ts";
 import { ModeRoll } from "../../ModeRoll.tsx";
 import { Popover } from "../../Popover.tsx";
 import { DerivedValue } from "../DerivedValue.tsx";
+import { FormMark } from "../FormMark.tsx";
 import type { FormSource } from "../formSource.ts";
 import { RollEffectChip } from "../RollEffectChip.tsx";
 import type { Rules } from "./abilityRules.ts";
 import { DetailName } from "./DetailName/DetailName.tsx";
-import { FormMark } from "./FormMark.tsx";
 import { ProficiencyRing } from "./ProficiencyRing.tsx";
 import { PROFICIENCY_MARK, type ProficiencyLevel } from "./proficiencyMark.ts";
 
@@ -132,10 +132,10 @@ export function ProficiencyRow({
       )}
       <span className="ms-auto flex items-center gap-2">
         <RollEffectChip roll={roll} effects={effects} />
-        {from && <FormMark form={from.form} silent />}
+        {from?.own && <FormMark form={from.form} silent />}
         <span className="flex w-7 justify-end font-semibold">
           <DerivedValue named name={roll} value={modifier} overrideKey={overrideKey} from={from} />
-          {from && <span className="sr-only">, from {from.form}</span>}
+          {from?.own && <span className="sr-only">, from {from.form}</span>}
         </span>
       </span>
       <span className="flex shrink-0 justify-center empty:hidden">

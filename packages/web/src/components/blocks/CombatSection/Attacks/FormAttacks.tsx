@@ -1,25 +1,28 @@
-import { derivedValue, type polymorphedAttacks, type RollEffectEntry } from "@dnd/character";
+import { derivedValue, type formAttacks, type RollEffectEntry } from "@dnd/character";
 import { parseTags, renderText } from "@dnd/tags";
 import { useState } from "react";
 import { rollTerms } from "../../../../lib/rollTerms.ts";
 import { RollBonusButton } from "../../../RollBonusButton.tsx";
 import { AbsentValue } from "../../AbsentValue.tsx";
 import { DerivedValue } from "../../DerivedValue.tsx";
+import { FormMark } from "../../FormMark.tsx";
 import { signed } from "../../signed.ts";
 import { AttackRoll } from "./AttackRoll.tsx";
 import { AttackRow } from "./AttackRow.tsx";
 
 /**
- * A row per attack of the form a spell such as Polymorph holds the character in, read off its
- * stat block and offering no override. `effects` are what another creature put on the
+ * A row per attack of the `form` a Polymorph or Wild Shape holds the character in, read off its
+ * stat block, marked as the form's and offering no override. `effects` are what another creature put on the
  * character; its own features give the form none. A critical hit doubles the next damage roll's
  * dice. A hit that deals only flat damage offers no damage roll.
  */
 export function FormAttacks({
+  form,
   attacks,
   effects,
 }: {
-  attacks: ReturnType<typeof polymorphedAttacks>;
+  form: string;
+  attacks: ReturnType<typeof formAttacks>;
   effects: readonly RollEffectEntry[];
 }) {
   const [critical, setCritical] = useState<Record<number, boolean>>({});
@@ -34,7 +37,12 @@ export function FormAttacks({
         key={index}
         name={name}
         effects={effects}
-        bonus={<DerivedValue named name={`${name} attack bonus`} value={attackBonus} />}
+        bonus={
+          <span className="inline-flex items-center gap-1">
+            <DerivedValue named name={`${name} attack bonus`} value={attackBonus} />
+            <FormMark form={form} />
+          </span>
+        }
         damage={
           damage.length === 0 ? (
             <AbsentValue />

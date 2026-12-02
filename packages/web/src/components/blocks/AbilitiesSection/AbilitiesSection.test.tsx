@@ -1527,4 +1527,137 @@ describe("AbilitiesSection", () => {
       expect(own).toHaveTextContent("Strength15 (-1)");
     });
   });
+
+  describe("while Wild Shaped", () => {
+    // Every field the cards read is upstream's own, at the pinned tag.
+    const WOLF = {
+      type: "monster",
+      name: "Wolf",
+      source: "MM",
+      edition: "classic",
+      json: {
+        name: "Wolf",
+        source: "MM",
+        size: ["M"],
+        type: "beast",
+        ac: [{ ac: 13, from: ["natural armor"] }],
+        hp: { average: 11, formula: "2d8 + 2" },
+        speed: { walk: 40 },
+        str: 12,
+        dex: 15,
+        con: 12,
+        int: 3,
+        wis: 12,
+        cha: 6,
+        skill: { perception: "+3", stealth: "+4" },
+        cr: "1/4",
+      },
+    };
+
+    /** Vex, under the 2014 rules, Wild Shaped into a Wolf, with a Wisdom override stored. */
+    function renderShaped() {
+      stubRules([]);
+      const base = globalThis.fetch;
+      let state: CharacterStateRecord = {
+        ...stateRecord(),
+        state: { ...stateRecord().state, wildShape: { name: "Wolf", source: "MM" } },
+      };
+      const answers: Record<string, () => Response> = {
+        "/api/characters/1/state": () => Response.json(state),
+        "/api/catalog/monster/Wolf/MM": () => Response.json(WOLF),
+      };
+      vi.stubGlobal(
+        "fetch",
+        async (url: RequestInfo | URL, init?: RequestInit) =>
+          answers[String(url)]?.() ?? base(url, init),
+      );
+      const own = warlock();
+      const record = {
+        ...own,
+        edition: "classic" as const,
+        definition: { ...own.definition, edition: "classic" as const },
+      };
+      const derived = derivedFor(record);
+      const client = new QueryClient();
+      render(
+        <QueryClientProvider client={client}>
+          <AbilitiesSection
+            character={record}
+            derived={{
+              ...derived,
+              abilityScores: {
+                ...derived.abilityScores,
+                wis: { ...derived.abilityScores.wis, manual: 18 },
+                str: { ...derived.abilityScores.str, manual: 15 },
+              },
+            }}
+          />
+        </QueryClientProvider>,
+      );
+      const end = () => {
+        state = stateRecord();
+        client.setQueryData(characterStateKey("1"), state);
+      };
+      return { end };
+    }
+
+    const NOTE = "Strength, Dexterity and Constitution are Wolf's until the form ends.";
+    const row = (region: string, name: string) =>
+      spoken(card(region).getByText(name).closest("li") as HTMLElement);
+    const combat = (name: string) => spoken(tile("Combat", name));
+
+    it("shows the beast's physical scores and keeps the druid's mental ones, editable", async () => {
+      renderShaped();
+
+      expect(await screen.findByText(NOTE)).toBeInTheDocument();
+      expect(screen.getByRole("textbox", { name: "Strength score" })).toHaveValue("12");
+      expect(screen.getByRole("textbox", { name: "Strength score" })).toHaveAttribute("readonly");
+      expect(spoken(tile("Ability Scores", "Dexterity"))).toContain("+2, from Wolf");
+      expect(screen.getByRole("textbox", { name: "Wisdom score" })).toHaveValue("18");
+      expect(spoken(tile("Ability Scores", "Wisdom"))).not.toContain("from Wolf");
+    });
+
+    it("shows the beast's armor class, speed and initiative, and the druid's proficiency bonus", async () => {
+      renderShaped();
+      await screen.findByText(NOTE);
+
+      expect(combat("Armor Class")).toBe("Armor Class13, from Wolf");
+      expect(combat("Initiative")).toBe("Initiative+2, from Wolf");
+      expect(combat("Speed")).toContain("40");
+      expect(combat("Speed")).toContain("from Wolf");
+      expect(combat("Proficiency Bonus")).toBe("Proficiency Bonus+2");
+    });
+
+    it("keeps the druid's proficiencies on the beast's scores, gains the beast's, and names both bonuses", async () => {
+      renderShaped();
+      await screen.findByText(NOTE);
+
+      expect(row("Skills", "Stealth")).toBe("Stealth, expertiseDexterity+6, from Wolf");
+      expect(row("Skills", "Perception")).toBe("PerceptionWisdom+3, from Wolf");
+      expect(row("Saving Throws", "Charisma")).not.toContain("from Wolf");
+      expect(row("Saving Throws", "Strength")).toContain("Strength+1, from Wolf");
+
+      fireEvent.focus(screen.getByRole("button", { name: /^Stealth check \+6/ }));
+      expect(
+        await screen.findByRole("group", { name: "Stealth check breakdown" }),
+      ).toHaveTextContent(
+        "Modifier and proficiency +6, Wolf's stat block +4: modifier and proficiency apply.",
+      );
+      expect(screen.getByText("From Wolf")).toBeInTheDocument();
+    });
+
+    it("returns to the druid's own numbers and overrides once the form ends", async () => {
+      const { end } = renderShaped();
+      await screen.findByText(NOTE);
+
+      act(end);
+
+      await waitFor(() =>
+        expect(screen.getByRole("textbox", { name: "Strength score" })).toHaveValue("15"),
+      );
+      expect(screen.queryByText(NOTE)).not.toBeInTheDocument();
+      expect(screen.queryByText(/from Wolf/)).not.toBeInTheDocument();
+      expect(screen.getByRole("textbox", { name: "Wisdom score" })).toHaveValue("18");
+    });
+  });
 });

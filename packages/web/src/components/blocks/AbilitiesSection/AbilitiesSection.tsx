@@ -4,10 +4,11 @@
  * skills they are proficient in, and the skills they hold — the derived block what feats
  * grant beside them, and `Vitals` reads what play has spent from state. A number opens its
  * terms and override in a popover; an ability, a save or a skill opens its terms and the
- * catalog's rules text in a modal. While Polymorphed, the form's scores, saves, skills, armor
- * class, proficiency bonus, initiative and speed replace the character's, whose overrides wait
- * unedited; each carries the paw that marks it the form's and names the character's own in
- * its breakdown. A companion a feature grants follows the character's own numbers.
+ * catalog's rules text in a modal. While Polymorphed or Wild Shaped, the numbers the form
+ * supplies, by `formShown`, replace the character's, whose overrides wait unedited; each carries
+ * the paw that marks it the form's and names the character's own in its breakdown, and a save
+ * or skill whose bonus Wild Shape compared names both. A companion a feature grants follows the
+ * character's own numbers.
  */
 import {
   ABILITIES,
@@ -16,14 +17,16 @@ import {
   type CharacterRecord,
   derivedValue,
   effectsOnRoll,
-  polymorphedDerived,
+  refKey,
 } from "@dnd/character";
 import { type ReactNode, useRef, useState } from "react";
 import { EmptyState } from "../../../EmptyState.tsx";
 import { useConditionEffects } from "../../../hooks/useConditionEffects.ts";
-import { usePolymorphForm } from "../../../hooks/usePolymorphForm.ts";
+import { useHeldForm } from "../../../hooks/useHeldForm.ts";
+import { formShown } from "../../../lib/formShown.ts";
 import { Card } from "../../Card.tsx";
 import { SaveOverride } from "../../overrideContext.ts";
+import type { FormSource } from "../formSource.ts";
 import { AbilityScores } from "./AbilityScores.tsx";
 import { AddHomebrewSkill } from "./AddHomebrewSkill.tsx";
 import { editionRules, SAVE_RULES } from "./abilityRules.ts";
@@ -51,20 +54,33 @@ export function AbilitiesSection({
   const ruled = character?.definition ?? { edition: "classic" as const, houseRules: {} };
   const saveConditions = useConditionEffects(character?.id ?? "", ruled, "save");
   const checkConditions = useConditionEffects(character?.id ?? "", ruled, "check");
-  const polymorphed = usePolymorphForm(character?.id ?? "");
+  const held = useHeldForm(character?.id ?? "", character?.definition);
   if (!character || !derived) return <EmptyState>Abilities isn't available yet.</EmptyState>;
   const { definition } = character;
 
-  const form = polymorphed?.form;
-  const shown = polymorphed
-    ? polymorphedDerived(derived, polymorphed.form, polymorphed.state, definition)
-    : derived;
-  // A form's numbers are none of the character's, so no override of them saves.
+  const form = held?.form;
+  const polymorph = held?.kind === "polymorph" ? held.form : undefined;
+  const { shown, compared } = formShown(derived, held, definition);
+  // A Polymorph form's numbers are none of the character's, so no override of them saves.
   const asForm = (card: ReactNode) =>
-    form ? <SaveOverride.Provider value={null}>{card}</SaveOverride.Provider> : card;
+    polymorph ? <SaveOverride.Provider value={null}>{card}</SaveOverride.Provider> : card;
+  /** The form's part in a value: supplying it, where it differs from the own, or comparing it. */
+  const source = (
+    value: CharacterDerived["initiative"],
+    own: CharacterDerived["initiative"] | undefined,
+    key: string,
+  ): FormSource | undefined => {
+    const both = compared.get(key);
+    if (!form || (value === own && !both)) return undefined;
+    return {
+      form: form.name,
+      ...(own && value !== own && { own }),
+      ...(both && { compared: both }),
+    };
+  };
 
-  const saveProficient = form
-    ? new Set(Object.keys(form.saves))
+  const saveProficient = polymorph
+    ? new Set(Object.keys(polymorph.saves))
     : new Set<string>([
         ...definition.proficiencies.savingThrows,
         ...derivedValue(derived.featGrants).savingThrows.map(({ name }) => name),
@@ -114,7 +130,11 @@ export function AbilitiesSection({
                     ability,
                   })}
                   options={effectsOnRoll(rollOptions, { roll: "save", ability })}
-                  from={form && { form: form.name, own: derived.savingThrows[ability] }}
+                  from={source(
+                    shown.savingThrows[ability],
+                    derived.savingThrows[ability],
+                    `savingThrows.${ability}`,
+                  )}
                 />
               ))}
               {shown.concentrationSave && (
@@ -123,6 +143,11 @@ export function AbilitiesSection({
                   name="Concentration"
                   modifier={shown.concentrationSave}
                   overrideKey="concentrationSave"
+                  from={source(
+                    shown.concentrationSave,
+                    derived.concentrationSave ?? undefined,
+                    "concentrationSave",
+                  )}
                   title="Concentration saving throw"
                   rules={undefined}
                   effects={effectsOnRoll([...rollEffects, ...saveConditions], {
@@ -147,8 +172,14 @@ export function AbilitiesSection({
             <CatalogSkills
               character={character}
               derived={shown}
-              form={form}
-              own={derived}
+              form={polymorph}
+              source={(skill) =>
+                source(
+                  skill.modifier,
+                  derived.skills.find((each) => refKey(each.ref) === refKey(skill.ref))?.modifier,
+                  `skills.${refKey(skill.ref)}`,
+                )
+              }
               checkEffects={checkConditions}
               onRemoved={(name) => {
                 setAnnouncement(`Removed ${name}.`);

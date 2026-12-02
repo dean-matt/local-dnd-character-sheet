@@ -15,6 +15,7 @@ import { useId } from "react";
 import { z } from "zod";
 import { useConditionEffects } from "../../../hooks/useConditionEffects.ts";
 import { useUpdateCharacterDefinition } from "../../../hooks/useUpdateCharacterDefinition.ts";
+import { listed } from "../../../lib/listed.ts";
 import { rollTerms } from "../../../lib/rollTerms.ts";
 import { Card } from "../../Card.tsx";
 import { Field } from "../../Field/Field.tsx";
@@ -23,9 +24,9 @@ import { ModeRoll } from "../../ModeRoll.tsx";
 import { Popover } from "../../Popover.tsx";
 import { DerivedBreakdown } from "../DerivedBreakdown.tsx";
 import { DerivedValue } from "../DerivedValue.tsx";
+import { FormMark } from "../FormMark.tsx";
 import { signed } from "../signed.ts";
 import { ABILITY_RULES, editionRules } from "./abilityRules.ts";
-import { FormMark } from "./FormMark.tsx";
 import { StatTile } from "./StatTile.tsx";
 
 const ABILITY_LABEL_CLASS = "text-[10px] tracking-[0.06em]";
@@ -73,20 +74,38 @@ export function AbilityScores({
 }: {
   character: CharacterRecord;
   derived: CharacterDerived;
-  /** The name of a form whose scores `derived` holds in place of the character's, which no edit reaches. */
+  /** The name of a form whose scores `derived` may hold in place of the character's, which no edit reaches. */
   form?: string | undefined;
-  /** The character's own block while a `form` stands in, whose scores the note offers. */
+  /** The character's own block while a `form` stands in: a score that differs from it is the form's, and the note offers it. */
   own?: CharacterDerived | undefined;
 }) {
   const { definition } = character;
   const update = useUpdateCharacterDefinition(character.id);
   const reasonId = useId();
   const checkExhaustion = useConditionEffects(character.id, definition, "check");
+  // A score the form supplies is a different object from the character's own.
+  const formed =
+    form && own
+      ? ABILITIES.filter((ability) => derived.abilityScores[ability] !== own.abilityScores[ability])
+      : [];
+  const sourceOf = (ability: Ability) =>
+    form && own && formed.includes(ability)
+      ? { form, own: own.abilityModifiers[ability] }
+      : undefined;
+  // A form's score is none of the character's, so no override of it saves.
+  const scoreKey = (ability: Ability) =>
+    sourceOf(ability) ? undefined : `abilityScores.${ability}`;
+  const lockOf = (ability: Ability) =>
+    sourceOf(ability)
+      ? `set by ${form}`
+      : lockReason(definition, derived.abilityScores[ability], ability);
   return (
     <Card title="Ability Scores">
-      {form && own && (
+      {form && own && formed.length > 0 && (
         <p className="mb-2 flex flex-wrap items-center gap-1 text-muted text-row">
-          These are {form}'s scores until the form ends.
+          {formed.length === ABILITIES.length
+            ? `These are ${form}'s scores until the form ends.`
+            : `${listed(formed.map((ability) => ABILITY_LABEL[ability]))} are ${form}'s until the form ends.`}
           <Popover
             trigger={
               <span className="text-accent-text underline">{character.name}'s own scores</span>
@@ -116,9 +135,9 @@ export function AbilityScores({
           const { terms } = derived.abilityScores[ability];
           const score = derivedValue(derived.abilityScores[ability]);
           const raised = score - definition.abilityScores[ability];
-          const locked = form
-            ? `set by ${form}`
-            : lockReason(definition, derived.abilityScores[ability], ability);
+          const from = sourceOf(ability);
+          const supplied = from !== undefined;
+          const locked = lockOf(ability);
           const increases = terms
             .slice(1)
             .map((term) => `${signed(term.value)} ${term.label.toLowerCase()}`);
@@ -144,7 +163,7 @@ export function AbilityScores({
                       label="Score override"
                       value={{ ...derived.abilityScores[ability], terms: [] }}
                       format={String}
-                      overrideKey={`abilityScores.${ability}`}
+                      overrideKey={scoreKey(ability)}
                     />
                     {derived.abilityScores[ability].manual !== null && (
                       <p className="mt-1 text-muted">
@@ -191,7 +210,7 @@ export function AbilityScores({
                     className={`${SCORE_BOX} border-dashed bg-subtle text-muted`}
                   />
                   <span id={`${reasonId}-${ability}`} className="sr-only">
-                    {form ? locked : `${locked}; change it with Score override in the details`}
+                    {supplied ? locked : `${locked}; change it with Score override in the details`}
                   </span>
                   <span className="-translate-y-1/2 absolute top-1/2 left-full ml-0.5 font-normal text-muted">
                     <Popover
@@ -210,10 +229,14 @@ export function AbilityScores({
                     name={`${ABILITY_LABEL[ability]} modifier`}
                     value={derived.abilityModifiers[ability]}
                     overrideKey={`abilityModifiers.${ability}`}
-                    from={form && own ? { form, own: own.abilityModifiers[ability] } : undefined}
+                    from={
+                      supplied && form && own
+                        ? { form, own: own.abilityModifiers[ability] }
+                        : undefined
+                    }
                   />
                 </span>
-                {form && own && <FormMark form={form} />}
+                {from && <FormMark form={from.form} />}
               </span>
               <span className="mt-1 font-normal">
                 <ModeRoll

@@ -19,6 +19,7 @@ import {
   type Mechanic,
 } from "@dnd/character";
 import { candidateAt } from "./improvementFeats.ts";
+import { listed } from "./listed.ts";
 import {
   isPrerequisiteField,
   meetsPrerequisite,
@@ -91,9 +92,6 @@ export function lostGrantors(before: CharacterDefinition, after: CharacterDefini
   ]);
   return (by: Grantor | undefined) => by !== undefined && lost.has(grantor(by));
 }
-
-const listed = (words: string[]) =>
-  words.length < 3 ? words.join(" and ") : `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`;
 
 type Refusal = (
   before: CharacterDefinition,

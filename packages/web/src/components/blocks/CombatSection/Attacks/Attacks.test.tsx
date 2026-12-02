@@ -1,10 +1,11 @@
 import {
   type CharacterDerived,
+  type CharacterRecord,
   type CharacterState,
   characterDefinitionSchema,
 } from "@dnd/character";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { characterKey, characterStateKey } from "../../../../hooks/characterKeys.ts";
 import { monsterRowQuery } from "../../../../hooks/useMonsterRow.ts";
@@ -1534,6 +1535,7 @@ describe("Attacks", () => {
     function renderPolymorphed(
       monster: typeof giantApe | typeof giantSpider,
       held: Partial<CharacterState> = {},
+      character: CharacterRecord = vex(),
     ) {
       const posts: Record<string, unknown>[] = [];
       const writes: string[] = [];
@@ -1552,14 +1554,14 @@ describe("Attacks", () => {
         return Response.json(state);
       });
       const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
-      client.setQueryData(characterKey("1"), vex());
+      client.setQueryData(characterKey("1"), character);
       client.setQueryData(characterStateKey("1"), state);
       client.setQueryData(monsterRowQuery(form).queryKey, monster);
       render(
         <QueryClientProvider client={client}>
           <RollingFor value="1">
             <Attacks
-              character={vex()}
+              character={character}
               derived={{
                 ...derivedRecord(),
                 attacks: [attack(0, 5)],
@@ -1591,8 +1593,8 @@ describe("Attacks", () => {
 
       await screen.findByRole("rowheader", { name: "Fist" });
       expect(listed()).toEqual([
-        ["Fist", "+10", "3d10+6 bludgeoning"],
-        ["Rock", "+10", "7d6+6 bludgeoning"],
+        ["Fist", "+10, from Giant Ape", "3d10+6 bludgeoning"],
+        ["Rock", "+10, from Giant Ape", "7d6+6 bludgeoning"],
       ]);
       fireEvent.click(screen.getByRole("button", { name: "Roll Fist attack" }));
       fireEvent.click(screen.getByRole("button", { name: "Roll Fist damage" }));
@@ -1602,6 +1604,27 @@ describe("Attacks", () => {
         ["Fist attack", "1d20+10", "attack", "Fist"],
         ["Fist damage", "3d10+6", "damage", "Fist"],
       ]);
+    });
+
+    it("lists a 2014 Wild Shape beast's attacks in place of the druid's own, and not a 2024 one's", async () => {
+      const own = vex();
+      const classic = {
+        ...own,
+        edition: "classic" as const,
+        definition: { ...own.definition, edition: "classic" as const },
+      };
+      const shape = { name: giantSpider.name, source: giantSpider.source };
+      renderPolymorphed(giantSpider, { polymorph: null, wildShape: shape }, classic);
+
+      await screen.findByRole("rowheader", { name: "Bite" });
+      expect(listed()).toEqual([
+        ["Bite", "+5, from Giant Spider", "1d8+3 piercing plus 2d6 poison"],
+      ]);
+      cleanup();
+
+      renderPolymorphed(giantSpider, { polymorph: null, wildShape: shape });
+      await screen.findByRole("rowheader", { name: "Longsword" });
+      expect(screen.queryByRole("rowheader", { name: "Bite" })).not.toBeInTheDocument();
     });
 
     it("doubles the dice of the next damage roll of the row that scored a critical hit, once", async () => {
@@ -1646,7 +1669,7 @@ describe("Attacks", () => {
       renderPolymorphed(cat);
 
       await screen.findByRole("rowheader", { name: "Claws" });
-      expect(listed()).toEqual([["Claws", "+0", "1 slashing"]]);
+      expect(listed()).toEqual([["Claws", "+0, from Cat", "1 slashing"]]);
       expect(screen.getByRole("button", { name: "Roll Claws attack" })).toBeVisible();
       expect(screen.queryByRole("button", { name: "Roll Claws damage" })).toBeNull();
     });
@@ -1664,7 +1687,9 @@ describe("Attacks", () => {
 
       await screen.findByRole("rowheader", { name: "Bite" });
       expect(screen.queryByRole("heading", { name: "Weapon mastery" })).toBeNull();
-      expect(listed()).toEqual([["Bite", "+5", "1d8+3 piercing plus 2d6 poison"]]);
+      expect(listed()).toEqual([
+        ["Bite", "+5, from Giant Spider", "1d8+3 piercing plus 2d6 poison"],
+      ]);
       fireEvent.click(screen.getByRole("button", { name: "Roll Bite damage" }));
       await waitFor(() => expect(posts).toHaveLength(1));
       expect(posts[0]).toMatchObject({ notation: "1d8+2d6+3" });

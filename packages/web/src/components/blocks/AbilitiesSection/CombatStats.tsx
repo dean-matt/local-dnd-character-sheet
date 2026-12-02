@@ -8,8 +8,8 @@ import {
 import { useConditionEffects } from "../../../hooks/useConditionEffects.ts";
 import { Card } from "../../Card.tsx";
 import { DerivedValue } from "../DerivedValue.tsx";
+import { FormMark } from "../FormMark.tsx";
 import { RollEffectChip } from "../RollEffectChip.tsx";
-import { FormMark } from "./FormMark.tsx";
 import { SpeedValue } from "./SpeedValue.tsx";
 import { StatTile } from "./StatTile.tsx";
 
@@ -24,12 +24,19 @@ export function CombatStats({
   characterId: string;
   definition: CharacterDefinition;
   derived: CharacterDerived;
-  /** A form whose numbers `derived` holds, with the character's own block they stand in for. */
+  /** A form whose numbers `derived` may hold, with the character's own block; a number that differs from its own is the form's. */
   form?: { name: string; own: CharacterDerived } | undefined;
 }) {
-  const from = (field: "proficiencyBonus" | "armorClass" | "initiative") =>
-    form && { form: form.name, own: form.own[field] };
-  const mark = form && <FormMark form={form.name} />;
+  const supplied = (field: "proficiencyBonus" | "armorClass" | "initiative" | "speed") =>
+    form && derived[field] !== form.own[field] ? form : undefined;
+  const from = (field: "proficiencyBonus" | "armorClass" | "initiative") => {
+    const by = supplied(field);
+    return by && { form: by.name, own: by.own[field] };
+  };
+  const mark = (field: "proficiencyBonus" | "armorClass" | "initiative" | "speed") => {
+    const by = supplied(field);
+    return by && <FormMark form={by.name} />;
+  };
   const conditions = useConditionEffects(characterId, definition, "initiative");
   const initiative = effectsOnRoll([...derivedValue(derived.rollEffects), ...conditions], {
     roll: "initiative",
@@ -47,7 +54,7 @@ export function CombatStats({
               schema={characterDerivedSchema.shape.proficiencyBonus.shape.computed}
               from={from("proficiencyBonus")}
             />
-            {mark}
+            {mark("proficiencyBonus")}
           </span>
         </StatTile>
         <StatTile label="AC" name="Armor Class" labelClassName={COMBAT_LABEL_CLASS}>
@@ -60,7 +67,7 @@ export function CombatStats({
               overrideKey="armorClass"
               from={from("armorClass")}
             />
-            {mark}
+            {mark("armorClass")}
           </span>
         </StatTile>
         <StatTile label="Init." name="Initiative" labelClassName={COMBAT_LABEL_CLASS}>
@@ -72,7 +79,7 @@ export function CombatStats({
               overrideKey="initiative"
               from={from("initiative")}
             />
-            {mark}
+            {mark("initiative")}
           </span>
           <RollEffectChip roll="Initiative" effects={initiative} />
         </StatTile>
@@ -82,9 +89,9 @@ export function CombatStats({
               characterId={characterId}
               definition={definition}
               derived={derived}
-              from={form && { form: form.name, own: form.own.speed }}
+              from={supplied("speed") && form && { form: form.name, own: form.own.speed }}
             />
-            {mark}
+            {mark("speed")}
           </span>
         </StatTile>
       </dl>

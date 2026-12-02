@@ -4,6 +4,7 @@ import { useHomebrewNames } from "../../../hooks/useHomebrewNames.ts";
 import { useUpdateCharacterDefinition } from "../../../hooks/useUpdateCharacterDefinition.ts";
 import type { LevelHistoryRow } from "../../../lib/levelHistory.ts";
 import { withoutLevelsFrom } from "../../../lib/levelRemoval.ts";
+import { listed } from "../../../lib/listed.ts";
 import { Modal } from "../../Modal.tsx";
 import { ModalEntry } from "../../ModalEntry.tsx";
 
@@ -37,8 +38,7 @@ export function LevelRemoval({
   const from = first.level;
   const last = from + rows.length - 1;
   const many = rows.length > 1;
-  const listed = rows.map((row) => named(row, homebrewNames));
-  const names = many ? `${listed.slice(0, -1).join(", ")} and ${listed.at(-1)}` : listed[0];
+  const names = listed(rows.map((row) => named(row, homebrewNames)));
   const entered = rows.some((row) => row.classLevel === 1);
 
   function remove() {
