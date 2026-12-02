@@ -31,6 +31,7 @@ import {
   spentAmmunitionOf,
   usedThisTurn,
   withAmmunitionSpent,
+  withGearMerged,
 } from "@dnd/character";
 import { type ComponentProps, type ReactNode, useContext, useState } from "react";
 import { useAnnouncedStateWrite } from "../../../../hooks/useAnnouncedStateWrite.ts";
@@ -277,7 +278,13 @@ export function Attacks({
   ];
   const unarmed = derived.unarmedStrike;
   const offHand = derived.offHandAttack;
-  const weapons = derived.attacks.filter((attack) => definition.inventory[attack.entry]?.equipped);
+  // A held form lists the merged weapons in its locked group; a 2024 Wild Shape, which holds
+  // none, drops them.
+  const wielded =
+    play.data && !held
+      ? withGearMerged(definition.inventory, play.data.state)
+      : definition.inventory;
+  const weapons = derived.attacks.filter((attack) => wielded[attack.entry]?.equipped);
   const nameOf = (entry: number): string => {
     const ref = definition.inventory[entry]?.ref;
     return inventory.data?.items[entry]?.name ?? (ref ? displayName(ref, names) : "Weapon");

@@ -7,6 +7,7 @@ import { useIsMutating, useMutation, useQueryClient } from "@tanstack/react-quer
 import { apiMutate } from "../lib/api.ts";
 import {
   characterDerivedKey,
+  characterSpellsKey,
   characterStateKey,
   characterStateWriteKey,
   characterUndoKey,
@@ -19,7 +20,8 @@ export type StateWrite = CharacterState | ((latest: CharacterState) => Character
 
 /**
  * Replaces a character's whole state in one write, which the server records as an undo
- * entry, so a landed write refetches the undo log. The cache takes the response only once
+ * entry, so a landed write refetches the undo log. It refetches the derived block and the spells
+ * too, which read the state. The cache takes the response only once
  * the write lands, so a failure leaves the sheet showing what the server still holds and a
  * view renders the mutation's own `error`.
  *
@@ -51,6 +53,7 @@ export function useReplaceCharacterState(id: string) {
       queryClient.setQueryData(characterStateKey(id), record);
       queryClient.invalidateQueries({ queryKey: characterUndoKey(id) });
       queryClient.invalidateQueries({ queryKey: characterDerivedKey(id) });
+      queryClient.invalidateQueries({ queryKey: characterSpellsKey(id) });
     },
   });
   const writing =

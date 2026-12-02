@@ -91,6 +91,7 @@ import { entryKey, itemKey, refKey } from "./keys.ts";
 import { carriedWeight, containerOverflows } from "./load.ts";
 import { martialArts } from "./martialArts.ts";
 import { hitPointMaximumUnder, reducedMaximum, reducedOverride } from "./maximumReduction.ts";
+import { withGearMerged } from "./mergedGear.ts";
 import { effectBlockedBy } from "./ongoingEffects.ts";
 import { applyOverrides } from "./overrides.ts";
 import { rageBenefits, rageDamageTerms } from "./rage.ts";
@@ -1143,13 +1144,13 @@ function pactSlots(casters: readonly CastingClass[]): CharacterDerived["pactSlot
  * holds, assembled from the definition and the catalog facts the caller resolved for
  * it, with the definition's `overrides` folded into each `manual`. A held reduction to the hit
  * point maximum lowers its override as well as its computed total. Every number reads the
- * proficiencies together with what feats grant.
+ * proficiencies together with what feats grant, and none reads gear merged into a form.
  */
 export function deriveCharacter(
   input: CharacterDefinition,
   catalog: CharacterCatalog,
   state: Pick<CharacterState, "activeEffects" | "hitPointMaximumReduction" | "temporaryModifiers"> &
-    Partial<Pick<CharacterState, "conditions" | "exhaustion">> = {
+    Partial<Pick<CharacterState, "conditions" | "exhaustion" | "polymorph" | "wildShape">> = {
     activeEffects: [],
     hitPointMaximumReduction: null,
     temporaryModifiers: [],
@@ -1159,6 +1160,7 @@ export function deriveCharacter(
   const started = new Set(state.activeEffects.map(({ name }) => name));
   const stored = {
     ...input,
+    inventory: withGearMerged(input.inventory, state),
     started,
     homebrewFeatures: catalog.homebrewFeatures,
     homebrewGranted: catalog.homebrewGranted,

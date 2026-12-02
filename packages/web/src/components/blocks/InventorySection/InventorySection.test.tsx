@@ -7,8 +7,8 @@ import {
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { characterKey } from "../../../hooks/characterKeys.ts";
-import { characterRecord, derivedRecord } from "../../../test/records.ts";
+import { characterKey, characterStateKey } from "../../../hooks/characterKeys.ts";
+import { characterRecord, derivedRecord, stateRecord } from "../../../test/records.ts";
 import { saveToasts } from "../../../test/saveToasts.ts";
 import { stubFetch, stubFetchByUrl } from "../../../test/stubFetch.ts";
 import { SaveToasts } from "../../SaveToasts.tsx";
@@ -468,6 +468,111 @@ describe("InventorySection", () => {
     expect(card("Carrying").getByText("Encumbrance").nextSibling).toHaveTextContent(
       "Heavily encumbered",
     );
+  });
+
+  describe("gear merged into a form", () => {
+    const WOLF = { name: "Wolf", source: "MM", hitPoints: { current: 11, maximum: 11 } };
+    /** The cloak worn as well as attuned, so a Wild Shape merges it beside the longsword. */
+    const worn = {
+      items: INVENTORY.items.map((item) =>
+        item.name === "Cloak of Protection" ? { ...item, equipped: true } : item,
+      ),
+    } as CharacterInventory;
+
+    function renderInForm(held: Record<string, unknown>) {
+      const inForm = { ...stateRecord(), state: { ...stateRecord().state, ...held } };
+      const fetchMock = stubFetchByUrl({
+        "/api/characters/1/inventory": worn,
+        "/api/characters/1/state": inForm,
+      });
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      const character = vex();
+      client.setQueryData(characterKey(character.id), character);
+      render(
+        <QueryClientProvider client={client}>
+          <InventorySection character={character} derived={load()} />
+        </QueryClientProvider>,
+      );
+      return { fetchMock, client, inForm };
+    }
+
+    const merged = (name: string) => within(row(name)).queryByText("Merged into Wolf");
+
+    it("marks each equipped item merged while Wild Shaped, and every item while Polymorphed", async () => {
+      renderInForm({ wildShape: WOLF });
+      await waitFor(() => expect(merged("+1 Longsword")).toBeVisible());
+      expect(merged("Cloak of Protection")).toBeVisible();
+      expect(merged("Ring of Warmth")).toBeNull();
+      expect(merged("Arrow")).toBeNull();
+      cleanup();
+
+      renderInForm({ polymorph: WOLF });
+      await waitFor(() => expect(merged("Ring of Warmth")).toBeVisible());
+      for (const name of ["+1 Longsword", "Cloak of Protection", "Arrow"]) {
+        expect(merged(name)).toBeVisible();
+      }
+      const net = screen.getByText(/^Net, as/).closest("li") as HTMLElement;
+      expect(within(net).getByText("Merged into Wolf")).toBeVisible();
+    });
+
+    it("names a locked control by the state it holds", async () => {
+      renderInForm({ polymorph: WOLF });
+      expect(
+        await screen.findByRole("button", { name: "Stowed, Arrow, merged into Wolf" }),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: "Equipped, +1 Longsword, merged into Wolf" }),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: "Attuned, Cloak of Protection, merged into Wolf" }),
+      ).toBeInTheDocument();
+    });
+
+    it("locks a merged item's equip and attunement, stating why, and writes nothing", async () => {
+      const { fetchMock } = renderInForm({ wildShape: WOLF });
+      const equip = await screen.findByRole("button", {
+        name: "Equipped, Cloak of Protection, merged into Wolf",
+      });
+      const attune = screen.getByRole("button", {
+        name: "Attuned, Cloak of Protection, merged into Wolf",
+      });
+      expect(screen.queryByRole("button", { name: "Equipped, Cloak of Protection" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Attuned, Cloak of Protection" })).toBeNull();
+
+      fireEvent.focus(equip);
+      expect(await screen.findByRole("group", { name: "Merged into Wolf" })).toHaveTextContent(
+        "Merged gear can't be equipped, stowed or attuned until the form ends.",
+      );
+      fireEvent.click(attune);
+      expect(fetchMock.mock.calls.some(([, init]) => init?.method === "PUT")).toBe(false);
+      expect(screen.getByRole("button", { name: "Equipped, Arrow" })).toBeEnabled();
+    });
+
+    it("notes on the Attunement card that attuned items have no effect while merged", async () => {
+      renderInForm({ polymorph: WOLF });
+      expect(
+        await card("Attunement").findByText("Attuned items have no effect while merged."),
+      ).toBeVisible();
+    });
+
+    it("restores every item's controls once the form ends", async () => {
+      const { client, inForm } = renderInForm({ wildShape: WOLF });
+      await screen.findByRole("button", {
+        name: "Equipped, Cloak of Protection, merged into Wolf",
+      });
+
+      client.setQueryData(characterStateKey("1"), {
+        ...inForm,
+        state: { ...inForm.state, wildShape: null },
+      });
+
+      expect(
+        await screen.findByRole("button", { name: "Equipped, Cloak of Protection" }),
+      ).toHaveAttribute("aria-pressed", "true");
+      expect(screen.getByRole("button", { name: "Attuned, Cloak of Protection" })).toBeEnabled();
+      expect(screen.queryByText("Merged into Wolf")).toBeNull();
+      expect(screen.queryByText("Attuned items have no effect while merged.")).toBeNull();
+    });
   });
 
   describe("a coin", () => {

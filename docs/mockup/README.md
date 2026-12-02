@@ -152,7 +152,7 @@ says how much of the artboard the app builds today.
 | `CustomTab` | #819 | nothing |
 | `FormView` | #1727, #1728 | all |
 | `FormViewCombat` | #1728, #1729 | all but the Traits card |
-| `FormViewInventory` | #1731 | nothing |
+| `FormViewInventory` | #1731, #1741 | all but the page note, the lost-effect suffixes and the dimmed attacks; its lock on gear that is not merged is dropped |
 
 ## Changing a mockup
 

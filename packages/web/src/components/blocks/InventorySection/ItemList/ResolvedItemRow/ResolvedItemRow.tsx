@@ -9,12 +9,12 @@ import { RulesEntries } from "../../../../RulesEntries/RulesEntries.tsx";
 import { Tag } from "../../../../Tag.tsx";
 import type { Attack, Grip } from "../../../attack.ts";
 import { pounds } from "../../pounds.ts";
-import { AttackChips } from "./AttackChips/AttackChips.tsx";
 import { AttuneToggle } from "./AttuneToggle.tsx";
 import { EquipToggle } from "./EquipToggle.tsx";
 import { GripToggle } from "./GripToggle.tsx";
 import { ItemTypeChips } from "./ItemTypeChips.tsx";
 import { itemPrice } from "./itemPrice.ts";
+import { RowActions } from "./RowActions.tsx";
 
 type ResolvedItem = Extract<SheetItem, { resolved: true }>;
 
@@ -23,7 +23,8 @@ type ResolvedItem = Extract<SheetItem, { resolved: true }>;
  * charges, `use` the control that spends a consumable, `placement` the one that picks a container,
  * and `picks` the controls for what the wearer chooses on the item.
  * `busy` marks the row's toggles and Remove disabled while the list drops clicks.
- * `equipRequires` names the proficiency the table requires before the item equips.
+ * `equipRequires` names the proficiency the table requires before the item equips. `merged` names
+ * the form the item merged into, which locks its equip and attunement.
  */
 export function ResolvedItemRow({
   item,
@@ -35,6 +36,7 @@ export function ResolvedItemRow({
   picks,
   busy,
   equipRequires,
+  merged,
   onGrip,
   onEquip,
   onAttune,
@@ -49,6 +51,7 @@ export function ResolvedItemRow({
   picks: ReactNode;
   busy: boolean;
   equipRequires?: string;
+  merged: string | null;
   onGrip: (grip: Grip) => void;
   onEquip: (equipped: boolean) => void;
   onAttune: (attuned: boolean) => void;
@@ -78,21 +81,33 @@ export function ResolvedItemRow({
       price={cost?.text}
       priceNote={cost?.note}
       preview={item.overridden ?? firstLine(item.entries)}
-      actions={attack && <AttackChips name={item.name} attack={attack} />}
+      actions={<RowActions name={item.name} attack={attack} merged={merged} />}
       controls={
         <>
           {attack?.grip && (
             <GripToggle name={item.name} grip={attack.grip} onChange={onGrip} busy={busy} />
           )}
           {(item.requiresAttunement || item.attuned) && (
-            <AttuneToggle name={item.name} attuned={item.attuned} onChange={onAttune} busy={busy} />
+            <AttuneToggle
+              name={item.name}
+              attuned={item.attuned}
+              merged={merged}
+              onChange={onAttune}
+              busy={busy}
+            />
           )}
           {quantity}
           {charges}
           {use}
           {placement}
           {picks}
-          <EquipToggle item={item} requires={equipRequires} onChange={onEquip} busy={busy} />
+          <EquipToggle
+            item={item}
+            requires={equipRequires}
+            merged={merged}
+            onChange={onEquip}
+            busy={busy}
+          />
         </>
       }
       detail={{

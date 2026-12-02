@@ -2627,6 +2627,22 @@ describe("deriveCharacter", () => {
       expect(bare.concentrationSave).toBeNull();
     });
 
+    it("drops a ring merged into a form, and restores it once the form ends", () => {
+      const WOLF = { name: "Wolf", source: "MM" };
+      const inventory = [worn(RING, { equipped: true, attuned: true })];
+      const inForm = (held: Partial<CharacterState>) =>
+        deriveCharacter({ ...definition, inventory }, itemCatalog, {
+          ...defaultCharacterState(),
+          ...held,
+        });
+      for (const held of [{ wildShape: WOLF }, { polymorph: WOLF }]) {
+        const block = inForm(held);
+        expect(block.armorClass).toEqual(bare.armorClass);
+        expect(block.savingThrows).toEqual(bare.savingThrows);
+      }
+      expect(inForm({}).armorClass.computed).toBe(bare.armorClass.computed + 1);
+    });
+
     it("keeps a manual override beside the computed value", () => {
       const block = deriveCharacter(
         {

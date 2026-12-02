@@ -2,9 +2,13 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { CharacterSpells, HomebrewSpellInput } from "@dnd/catalog";
-import { type CharacterDefinition, characterDefinitionSchema } from "@dnd/character";
+import {
+  type CharacterDefinition,
+  characterDefinitionSchema,
+  defaultCharacterState,
+} from "@dnd/character";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { insertCharacter } from "../db/queries/characters.ts";
+import { insertCharacter, updateCharacterState } from "../db/queries/characters.ts";
 import { type ItemFixtureRow, publishSpellLists } from "../db/queries/contentFixture.ts";
 import { insertHomebrewSpell, updateHomebrewSpell } from "../db/queries/homebrew.ts";
 import {
@@ -1151,6 +1155,19 @@ describe("characterSpellsRoutes", () => {
     it("drops it once the item is unequipped", async () => {
       store(withSpells([], [held("Ring of Shielding", { equipped: false })]));
       expect(await spells()).toEqual([]);
+    });
+
+    it("drops it while the item is merged into a form, and lists it once the form ends", async () => {
+      store(withSpells([], [held("Ring of Shielding", { equipped: true })]));
+      const form = {
+        ...defaultCharacterState(),
+        wildShape: { name: "Wolf", source: "MM", hitPoints: { current: 11, maximum: 11 } },
+      };
+      updateCharacterState(opened.charactersDb, "1", form);
+      expect(await spells()).toEqual([]);
+
+      updateCharacterState(opened.charactersDb, "1", { ...form, wildShape: null });
+      expect((await spells()).map(({ fromItem }) => fromItem)).toEqual(["Ring of Shielding"]);
     });
 
     it("waits for attunement where the item requires it", async () => {
