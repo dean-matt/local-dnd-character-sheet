@@ -15,6 +15,7 @@ import { MonsterRow } from "../../../MonsterRow.tsx";
 import { RulesEntries } from "../../../RulesEntries/RulesEntries.tsx";
 import { RollingCreature } from "../../../rollerContext.ts";
 import { CompanionHitPoints } from "./CompanionHitPoints.tsx";
+import { featureHitPoints } from "./featureHitPoints.ts";
 
 /**
  * The beast a feature lets the player pick, as Ranger's Companion (PHB) does: a dialog over the
@@ -80,10 +81,12 @@ export function BeastCompanionCard({
             <>
               <CompanionHitPoints
                 characterId={character.id}
-                derived={derived}
-                feature={feature}
-                creature={picked}
-                maximum={beastCompanionHitPoints(row.json, derivedValue(minimumHitPoints))}
+                {...featureHitPoints(
+                  derived,
+                  feature,
+                  picked,
+                  beastCompanionHitPoints(row.json, derivedValue(minimumHitPoints)),
+                )}
               />
               <RollingCreature value={picked.name}>
                 <RulesEntries

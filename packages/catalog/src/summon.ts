@@ -5,10 +5,14 @@
  * bonus, and its hit points as a sentence. Each `PB` becomes the proficiency bonus, summed into
  * the number before it; the attack bonus becomes the summoner's, and the hit points the number
  * given. A beast companion, such as the Ranger's Companion's, is a plain beast whose numbers
- * the proficiency bonus raises.
+ * the proficiency bonus raises. A spell's summon, such as Summon Beast's Bestial Spirit, writes
+ * what scales with the level cast: `summonSpellLevel` in a roll, and the armor class and hit points
+ * as text.
  */
+import { z } from "zod";
 import { monsterHitPoints } from "./beast-shape.ts";
 import type { Entries } from "./entry.ts";
+import { isRecord } from "./entry-text.ts";
 import { monsterEntries } from "./monster.ts";
 
 type Json = Record<string, unknown>;
@@ -83,6 +87,111 @@ export function summonEntries(json: Json, scale: SummonScale): Entries {
       }),
     hp: { average: hitPoints, ...(hitDice && { formula: hitDice }) },
   });
+}
+
+/** A catalog monster a spell summons, as `GET /summons` lists them. */
+export const summonsResponseSchema = z.strictObject({
+  items: z.array(z.strictObject({ name: z.string().min(1), source: z.string().min(1) })),
+});
+
+/**
+ * Hit points a spell's summon prints for the level cast: `40 + 10 for each spell level above 4th`,
+ * `5 + 10 per spell level`, or a plain number. Null where it prints none of these, such as the
+ * `20 (Air only) or 30 (Land and Water only)` of a stat block whose versions each print one.
+ */
+export function spellSummonHitPoints(json: Json, level: number): number | null {
+  const hp = isRecord(json.hp) ? json.hp.special : undefined;
+  if (typeof hp !== "string") return monsterHitPoints(json);
+  const above = /^(\d+) \+ (\d+) for each spell level above (\d+)/.exec(hp);
+  if (above) return Number(above[1]) + Number(above[2]) * Math.max(level - Number(above[3]), 0);
+  const per = /^(\d+) \+ (\d+) per spell level/.exec(hp);
+  if (per) return Number(per[1]) + Number(per[2]) * level;
+  return monsterHitPoints(json);
+}
+
+/** `1d8 + 4 + summonSpellLevel` at level 3 reads `1d8 + 7`; `(summonSpellLevel - 3)d6` at 5, `2d6`. */
+function spellLevelNotation(notation: string, level: number): string {
+  return notation
+    .replace(/\(\s*summonSpellLevel\s*-\s*(\d+)\s*\)/g, (_, n: string) => `${level - Number(n)}`)
+    .replace(/summonSpellLevel/g, `${level}`)
+    .replace(/(\d*d\d+)((?:\s*\+\s*\d+)+)$/, (_, dice: string, sum: string) => {
+      const total = [...sum.matchAll(/\d+/g)].reduce((all, [n]) => all + Number(n), 0);
+      return `${dice} + ${total}`;
+    });
+}
+
+/** A roll that names the spell's level, with its display text, which prints the lowest level's, dropped. */
+const SPELL_LEVEL_ROLL = /\{@(damage|dice) ([^}|]*summonSpellLevel[^}|]*)(?:\|[^}]*)?\}/g;
+
+/** An armor class of `11 + the spell's level` or `10 + 1 per spell level`, summed at `level`. */
+const spellLevelArmorClass = (text: string, level: number) =>
+  text
+    .replace(
+      /^(\d+) \+ (?:the level of the spell|the spell's level)/,
+      (_, base: string) => `${Number(base) + level}`,
+    )
+    .replace(
+      /^(\d+) \+ (\d+) per spell level/,
+      (_, base: string, per: string) => `${Number(base) + Number(per) * level}`,
+    );
+
+/**
+ * A spell's summon, such as the Bestial Spirit Summon Beast calls, at the level it was cast: each
+ * roll that names the spell's level summed, the armor class and `hitPoints` for that level, Hit
+ * Dice where the hit points name a die per level, and the caster's spell attack bonus on each
+ * attack where `attackBonus` is not null. A stat block that names no spell level, or one with a
+ * null `level` because no spell summoned it, reads as printed but for `hitPoints`.
+ */
+export function spellSummonEntries(
+  json: Json,
+  {
+    level,
+    attackBonus,
+    hitPoints,
+    edition,
+  }: {
+    level: number | null;
+    attackBonus: number | null;
+    hitPoints: number;
+    edition?: string | null;
+  },
+): Entries {
+  const block = mapStrings(json, (text) => {
+    const rolled =
+      level === null
+        ? text
+        : text.replace(
+            SPELL_LEVEL_ROLL,
+            (_, tag: string, notation: string) =>
+              `{@${tag} ${spellLevelNotation(notation, level)}}`,
+          );
+    return attackBonus === null
+      ? rolled
+      : rolled.replace(/\{@hitYourSpellAttack(?:\s[^}]*)?\}/g, `{@hit ${attackBonus}}`);
+  }) as Json;
+  const hp = isRecord(json.hp) ? json.hp : {};
+  const die = typeof hp.special === "string" ? /\[d(\d+)s\]/.exec(hp.special)?.[1] : undefined;
+  const formula =
+    die && level !== null
+      ? `${level}d${die}`
+      : hp.average === hitPoints && typeof hp.formula === "string"
+        ? hp.formula
+        : undefined;
+  return monsterEntries(
+    {
+      ...block,
+      ...(level !== null &&
+        Array.isArray(block.ac) && {
+          ac: block.ac.map((ac) =>
+            isRecord(ac) && typeof ac.special === "string"
+              ? { ...ac, special: spellLevelArmorClass(ac.special, level) }
+              : ac,
+          ),
+        }),
+      hp: { average: hitPoints, ...(formula && { formula }) },
+    },
+    edition,
+  );
 }
 
 const signed = (value: number) => (value < 0 ? `${value}` : `+${value}`);

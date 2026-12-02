@@ -93,6 +93,25 @@ const companionDamageSchema = z.strictObject({
 });
 
 /**
+ * A creature a spell summoned, or any catalog monster the player added, such as a familiar or a
+ * conjured wolf, until the player dismisses it. `id` tells two of the same creature apart. `spell`
+ * is the spell that summoned it and the level it was cast at, which a stat block that scales with
+ * the spell reads. The hit point maximum is fixed when it is added, since a cast level never
+ * changes; `current` never exceeds it.
+ */
+const summonSchema = z
+  .strictObject({
+    id: z.string().min(1),
+    creature: contentRefSchema,
+    name: z.string().trim().min(1).optional(),
+    spell: z.strictObject({ ref: contentRefSchema, level: z.int().min(0).max(9) }).optional(),
+    hitPoints: z.strictObject({ current: z.int().min(0), maximum: z.int().min(1) }),
+  })
+  .refine((summon) => summon.hitPoints.current <= summon.hitPoints.maximum, {
+    error: "current exceeds maximum",
+  });
+
+/**
  * Pieces of one kind of ammunition fired and not yet recovered. `type` is the ammunition uid
  * the weapon fires, and `ref` and `variant` name the item the piece came from, so a recovery
  * can add it back where no stack of it remains.
@@ -314,6 +333,12 @@ export const characterStateSchema = z.strictObject({
       error: "the same companion is listed twice",
     })
     .default([]),
+  summons: z
+    .array(summonSchema)
+    .refine((summons) => isUnique(summons, (summon) => summon.id), {
+      error: "the same summoned creature is listed twice",
+    })
+    .default([]),
   spentAmmunition: z
     .array(spentAmmunitionSchema)
     .refine((spent) => isUnique(spent, spentAmmunitionKey), {
@@ -387,6 +412,47 @@ export type CharacterState = z.infer<typeof characterStateSchema>;
 export type SpentAmmunition = z.infer<typeof spentAmmunitionSchema>;
 
 export type Concentration = z.infer<typeof concentrationSchema>;
+
+export type Summon = z.infer<typeof summonSchema>;
+
+/** The name a summoned creature goes by: the one the player gave it, or its stat block's. */
+export const summonName = (summon: Pick<Summon, "name" | "creature">) =>
+  summon.name ?? summon.creature.name;
+
+/** The state with `summon` added after the creatures already summoned. */
+export const withSummon = (state: CharacterState, summon: Summon): CharacterState => ({
+  ...state,
+  summons: [...state.summons, summon],
+});
+
+/** The state without the summoned creature `id`. */
+export const withoutSummon = (state: CharacterState, id: string): CharacterState => ({
+  ...state,
+  summons: state.summons.filter((summon) => summon.id !== id),
+});
+
+/**
+ * The state with the summoned creature `id` at `current` hit points, clamped to 0 and its
+ * maximum; a creature no longer summoned changes nothing.
+ */
+export const withSummonHitPoints = (
+  state: CharacterState,
+  id: string,
+  current: number,
+): CharacterState => ({
+  ...state,
+  summons: state.summons.map((summon) =>
+    summon.id === id
+      ? {
+          ...summon,
+          hitPoints: {
+            ...summon.hitPoints,
+            current: Math.min(Math.max(current, 0), summon.hitPoints.maximum),
+          },
+        }
+      : summon,
+  ),
+});
 
 export type HitPointMaximumReduction = z.infer<typeof hitPointMaximumReductionSchema>;
 

@@ -248,6 +248,25 @@ describe("describeStateChange", () => {
     expect(stateChangePhrases(hurt, state)).toEqual(["Steel Defender damage cleared"]);
   });
 
+  it("names a summoned creature by its name, added, hurt and dismissed", () => {
+    const wolf = {
+      id: "a",
+      creature: { name: "Wolf", source: "MM" },
+      name: "Grey",
+      hitPoints: { current: 11, maximum: 11 },
+    };
+    const summoned: CharacterState = { ...state, summons: [wolf] };
+    const hurt: CharacterState = {
+      ...state,
+      summons: [{ ...wolf, hitPoints: { current: 4, maximum: 11 } }],
+    };
+    expect(stateChangePhrases(state, summoned)).toEqual(["Grey set to 11 of 11 hit points"]);
+    expect(stateChangePhrases(summoned, hurt)).toEqual([
+      "Grey 11 of 11 hit points to 4 of 11 hit points",
+    ]);
+    expect(stateChangePhrases(hurt, state)).toEqual(["Grey cleared"]);
+  });
+
   it("names ammunition fired by what is spent", () => {
     const fired: CharacterState = {
       ...state,
