@@ -8,6 +8,7 @@ import { MonsterRow } from "../../../MonsterRow.tsx";
 import { RulesEntries } from "../../../RulesEntries/RulesEntries.tsx";
 import { RollingCreature } from "../../../rollerContext.ts";
 import { CompanionHitPoints } from "./CompanionHitPoints.tsx";
+import { featureHitPoints } from "./featureHitPoints.ts";
 
 /**
  * One feature's creature: the picker where it offers several, then the hit points and stat block
@@ -47,10 +48,12 @@ export function CompanionCard({
             <>
               <CompanionHitPoints
                 characterId={character.id}
-                derived={derived}
-                feature={companion.feature}
-                creature={creature.ref}
-                maximum={derivedValue(creature.hitPoints)}
+                {...featureHitPoints(
+                  derived,
+                  companion.feature,
+                  creature.ref,
+                  derivedValue(creature.hitPoints),
+                )}
               />
               <RollingCreature value={creature.ref.name}>
                 <RulesEntries

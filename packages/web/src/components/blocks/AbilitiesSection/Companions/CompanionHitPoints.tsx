@@ -1,11 +1,4 @@
-import {
-  type CharacterDerived,
-  type ContentRef,
-  companionHitPoints,
-  type FeatureKey,
-  featureKey,
-  withCompanionHitPoints,
-} from "@dnd/character";
+import type { CharacterState } from "@dnd/character";
 import { useState } from "react";
 import { useAnnouncedStateWrite } from "../../../../hooks/useAnnouncedStateWrite.ts";
 import { useCharacterState } from "../../../../hooks/useCharacterState.ts";
@@ -15,20 +8,21 @@ import { BUTTON, parseAmount } from "../hitPointAmount.ts";
 
 /**
  * A companion's current hit points beside its maximum, with an amount and Damage and Heal, each
- * one state write announced once it lands. Nothing shows until state loads.
+ * one state write announced once it lands. `read` takes its current hit points from a state, and
+ * `write` puts `next`, already within 0 and the maximum, in one. Nothing shows until state loads.
  */
 export function CompanionHitPoints({
   characterId,
-  derived,
-  feature,
-  creature,
+  name,
   maximum,
+  read,
+  write,
 }: {
   characterId: string;
-  derived: CharacterDerived;
-  feature: FeatureKey;
-  creature: ContentRef;
+  name: string;
   maximum: number;
+  read: (state: CharacterState) => number;
+  write: (state: CharacterState, next: number) => CharacterState;
 }) {
   const state = useCharacterState(characterId);
   const replace = useAnnouncedStateWrite(characterId);
@@ -36,9 +30,7 @@ export function CompanionHitPoints({
   const [invalid, setInvalid] = useState<string>();
   if (!state.isSuccess) return null;
 
-  const { name } = creature;
-  const companion = { key: featureKey(feature), creature };
-  const current = companionHitPoints(state.data.state, companion, maximum);
+  const current = read(state.data.state);
 
   async function apply(sign: 1 | -1) {
     if (replace.writing) return;
@@ -47,17 +39,11 @@ export function CompanionHitPoints({
       setInvalid(parsed.error);
       return;
     }
-    const keys = new Set(
-      [...derived.companions, ...derived.beastCompanions].map((held) => featureKey(held.feature)),
-    );
     let next = current;
     const landed = await replace.write(
       (latest) => {
-        next = Math.min(
-          Math.max(companionHitPoints(latest, companion, maximum) + sign * parsed.amount, 0),
-          maximum,
-        );
-        return withCompanionHitPoints(latest, keys, companion, next, maximum);
+        next = Math.min(Math.max(read(latest) + sign * parsed.amount, 0), maximum);
+        return write(latest, next);
       },
       () => `${name}: ${next} hit points.`,
     );
