@@ -1,5 +1,6 @@
 {
   "XPHB": {
+    "companion": 0,
     "dc": 0,
     "active": 0,
     "heal": 0,
@@ -18,6 +19,8 @@
     "attack": 0,
     "extraDamage": 0,
     "spellDamage": 0,
+    "criticalDice": 0,
+    "damageDice": 0,
     "martialArts": 0,
     "pool": 0,
     "convert": 0,
@@ -28,6 +31,6 @@
     "poolCost": 0,
     "triggered": 0,
     "uses": 0,
-    "unclassified": 261
+    "unclassified": 260
   }
 }
