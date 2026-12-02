@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { beastCompanionEntries, beastCompanionHitPoints, summonEntries } from "./index.ts";
+import {
+  beastCompanionEntries,
+  beastCompanionHitPoints,
+  spellSummonEntries,
+  spellSummonHitPoints,
+  summonEntries,
+} from "./index.ts";
 
 // Every field but the prose is upstream's own, at the pinned tag: the prose is WotC's.
 const STEEL_DEFENDER_TCE = {
@@ -184,5 +190,90 @@ describe("a beast companion's stat block", () => {
     );
     expect(beastCompanionHitPoints(WOLF_MM, 8)).toBe(11);
     expect(beastCompanionHitPoints(WOLF_MM, 20)).toBe(20);
+  });
+});
+
+// Every field but the prose is upstream's own, at the pinned tag.
+const BESTIAL_SPIRIT_LAND_TCE = {
+  name: "Bestial Spirit (Land)",
+  source: "TCE",
+  summonedBySpell: "Summon Beast|TCE",
+  summonedBySpellLevel: 2,
+  ac: [{ special: "11 + the level of the spell (natural armor)" }],
+  hp: { special: "30 + 5 for each spell level above 2nd" },
+  action: [
+    {
+      name: "Maul",
+      entries: [
+        "{@atk mw} {@hitYourSpellAttack} to hit. {@h}{@damage 1d8 + 4 + summonSpellLevel} piercing damage.",
+      ],
+    },
+  ],
+};
+
+const OTHERWORLDLY_STEED_XPHB = {
+  name: "Otherworldly Steed",
+  source: "XPHB",
+  ac: [{ special: "10 + 1 per spell level" }],
+  hp: {
+    special:
+      "5 + 10 per spell level (the steed has a number of Hit Dice [d10s] equal to the spell's level)",
+  },
+  bonus: [{ name: "Healing Touch", entries: ["{@dice 2d8 + summonSpellLevel}."] }],
+};
+
+const ANIMATED_OBJECT_XPHB = {
+  name: "Animated Object",
+  source: "XPHB",
+  action: [{ name: "Slam", entries: ["{@damage (summonSpellLevel - 3)d6 + 3|2d6 + 3}."] }],
+};
+
+describe("a spell's summon at the level cast", () => {
+  it("reads hit points for each level above the spell's, or per level, or as printed", () => {
+    expect(spellSummonHitPoints(BESTIAL_SPIRIT_LAND_TCE, 2)).toBe(30);
+    expect(spellSummonHitPoints(BESTIAL_SPIRIT_LAND_TCE, 4)).toBe(40);
+    expect(spellSummonHitPoints(OTHERWORLDLY_STEED_XPHB, 3)).toBe(35);
+    expect(spellSummonHitPoints({ hp: { average: 11, formula: "2d8 + 2" } }, 1)).toBe(11);
+  });
+
+  it("reads no hit points where the stat block prints one figure per version", () => {
+    const base = {
+      hp: {
+        special: "20 (Air only) or 30 (Land and Water only) + 5 for each spell level above 2nd",
+      },
+    };
+    expect(spellSummonHitPoints(base, 3)).toBeNull();
+  });
+
+  it("sums the spell's level into its armor class and rolls, and puts the caster's attack bonus on its attacks", () => {
+    const entries = spellSummonEntries(BESTIAL_SPIRIT_LAND_TCE, {
+      level: 4,
+      attackBonus: 7,
+      hitPoints: 40,
+    });
+    expect(entries).toContain("{@b Armor Class} 15 (natural armor)");
+    expect(entries).toContain("{@b Hit Points} 40");
+    expect(JSON.stringify(entries)).toContain(
+      "{@atk mw} {@hit 7} to hit. {@h}{@damage 1d8 + 8} piercing damage.",
+    );
+  });
+
+  it("reads armor class per spell level and Hit Dice from the die the hit points name", () => {
+    const entries = spellSummonEntries(OTHERWORLDLY_STEED_XPHB, {
+      level: 3,
+      attackBonus: null,
+      hitPoints: 35,
+    });
+    expect(entries).toContain("{@b Armor Class} 13");
+    expect(entries).toContain("{@b Hit Points} 35 (3d10)");
+    expect(JSON.stringify(entries)).toContain("{@dice 2d8 + 3}.");
+  });
+
+  it("counts dice from the spell's level and drops the display text the lowest level prints", () => {
+    expect(
+      JSON.stringify(
+        spellSummonEntries(ANIMATED_OBJECT_XPHB, { level: 6, attackBonus: 5, hitPoints: 60 }),
+      ),
+    ).toContain("{@damage 3d6 + 3}.");
   });
 });

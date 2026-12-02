@@ -37,6 +37,7 @@ import { refsRoutes } from "./routes/refs.ts";
 import { rollsRoutes } from "./routes/rolls.ts";
 import { searchRoutes } from "./routes/search.ts";
 import { spellsRoutes } from "./routes/spells.ts";
+import { summonsRoutes } from "./routes/summons.ts";
 
 export const app = new OpenAPIHono();
 
@@ -76,6 +77,7 @@ app.route("/", racesRoutes(DATA_DIR, homebrewDb));
 app.route("/", backgroundsRoutes(DATA_DIR));
 app.route("/", featsRoutes(DATA_DIR));
 app.route("/", beastsRoutes(DATA_DIR));
+app.route("/", summonsRoutes(DATA_DIR));
 app.route("/", classesRoutes(DATA_DIR, homebrewDb));
 app.route("/", searchRoutes(DATA_DIR, homebrewDb));
 app.route("/", catalogRoutes(DATA_DIR));
