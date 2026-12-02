@@ -158,10 +158,14 @@ describe("SpellsSection", () => {
   describe("in a form", () => {
     const WOLF = { name: "Wolf", source: "MM", hitPoints: { current: 11, maximum: 11 } };
 
+    const DRUID = { name: "Druid", source: "PHB" };
+
+    /** Vex in the form `held`; `druid` makes Vex a druid, whose spells 2014 Beast Spells covers. */
     function renderInForm(
       held: Record<string, unknown>,
       beastSpells: CharacterDerived["beastSpells"] = null,
       spells: CharacterSpells = SPELLS,
+      { druid = false, houseRules = {} }: { druid?: boolean; houseRules?: object } = {},
     ) {
       const inForm = { ...stateRecord(), state: { ...stateRecord().state, ...held } };
       const fetchMock = stubFetchByUrl({
@@ -169,12 +173,19 @@ describe("SpellsSection", () => {
         "/api/characters/1/state": inForm,
       });
       const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      const base = characterRecord("1", "Vex");
+      const character = {
+        ...base,
+        definition: {
+          ...base.definition,
+          houseRules,
+          ...(druid && { levels: [{ class: DRUID }] }),
+        },
+      };
+      const derived = druid ? derivedRecord(character.definition, DRUID) : derivedRecord();
       render(
         <QueryClientProvider client={client}>
-          <SpellsSection
-            character={characterRecord("1", "Vex")}
-            derived={{ ...derivedRecord(), beastSpells }}
-          />
+          <SpellsSection character={character} derived={{ ...derived, beastSpells }} />
         </QueryClientProvider>,
       );
       return { client, inForm, fetchMock };
@@ -267,7 +278,7 @@ describe("SpellsSection", () => {
       });
 
       it("locks a 2014 spell with any material component, saying why", async () => {
-        renderInForm({ wildShape: WOLF }, "classic");
+        renderInForm({ wildShape: WOLF }, "classic", SPELLS, { druid: true });
         const locked = await screen.findByRole("button", {
           name: "Cast Hex, Beast Spells can't provide material components",
         });
@@ -276,6 +287,23 @@ describe("SpellsSection", () => {
           "Beast Spells can't provide material components",
         );
         expect(screen.getByRole("button", { name: "Cast Eldritch Blast" })).toBeVisible();
+      });
+
+      it("locks a 2014 spell of a class other than the druid's", async () => {
+        renderInForm({ wildShape: WOLF }, "classic");
+        expect(
+          await screen.findByRole("button", {
+            name: "Cast Eldritch Blast, Beast Spells covers only druid spells",
+          }),
+        ).toBeVisible();
+      });
+
+      it("leaves a material component unlocked where the house rule waives it", async () => {
+        renderInForm({ wildShape: WOLF }, "classic", SPELLS, {
+          druid: true,
+          houseRules: { waiveMaterialComponents: true },
+        });
+        expect(await screen.findByRole("button", { name: "Cast Hex" })).toBeVisible();
       });
 
       it("locks a 2024 spell whose material component has a cost or is consumed", async () => {

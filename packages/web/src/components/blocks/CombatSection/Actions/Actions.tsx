@@ -98,7 +98,7 @@ export function Actions({
     [...actions, ...STANDARD_ACTIONS.classic].find((action) => action.name === name)?.source ??
     "PHB";
   const form = useHeldForm(character.id, character.definition);
-  const limits = form && formLimits(form.kind, form.form.name, character.name);
+  const limits = form && formLimits(form.kind, form.form.name, character.name, derived.beastSpells);
   const attacks = limits?.features ? null : attackCount(derived.turn);
   const groups = useCharacterFeatures(character.id, derived).data?.groups ?? [];
   const held = heldActions(groups);

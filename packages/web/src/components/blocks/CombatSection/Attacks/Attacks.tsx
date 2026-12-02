@@ -41,7 +41,7 @@ import { useHeldForm } from "../../../../hooks/useHeldForm.ts";
 import { useHomebrewNames } from "../../../../hooks/useHomebrewNames.ts";
 import { useReplaceDefinitionAndState } from "../../../../hooks/useReplaceDefinitionAndState.ts";
 import { editInventoryEntry } from "../../../../lib/editInventoryEntry.ts";
-import { formLimits } from "../../../../lib/formLimits.ts";
+import { beastSpellsCovers, formLimits } from "../../../../lib/formLimits.ts";
 import { rollTerms } from "../../../../lib/rollTerms.ts";
 import { Announcer } from "../../../Announcer.tsx";
 import { Card } from "../../../Card.tsx";
@@ -613,8 +613,11 @@ export function Attacks({
     );
   }
 
-  const limits = held && formLimits(held.kind, held.form.name, character.name);
-  const own = [
+  const limits = held && formLimits(held.kind, held.form.name, character.name, derived.beastSpells);
+  // A Wild Shape with Beast Spells keeps the spell attacks of each class the feature reaches.
+  const castsInForm = (caster: CharacterDerived["spellcasting"][number]) =>
+    held?.kind === "wildShape" && beastSpellsCovers(derived.beastSpells, caster.class);
+  const strikes = [
     ...weapons.map((attack) => {
       const name = nameOf(attack.entry);
       return strikeRow({
@@ -666,46 +669,49 @@ export function Attacks({
       attack: unarmed,
       flanking: houseRule(definition, "flanking"),
     }),
-    ...derived.spellcasting.map((caster) => {
-      const origin = displayName(caster.class, names);
-      const name = `${origin} spell attack`;
-      const spellKey = `spell:${entryKey(caster.class)}`;
-      return (
-        <AttackRow
-          key={entryKey(caster.class)}
-          name={name}
-          bonus={
-            <DerivedValue
-              named
-              name={`${name} bonus`}
-              value={caster.attackBonus}
-              overrideKey={`${overrideKey("spellcasting", caster, definition)}.attackBonus`}
-            />
-          }
-          damage={<AbsentValue />}
-          rollAttack={
-            <AttackRoll
-              label={name}
-              type="spell-attack"
-              origin={origin}
-              bonus={derivedValue(caster.attackBonus)}
-              terms={rollTerms(caster.attackBonus)}
-              effects={attackEffects(caster.ability)}
-              critAt={20}
-              onRolled={(hit) => setCritical(spellKey, hit)}
-            />
-          }
-          effects={attackEffects(caster.ability)}
-          notes={
-            <>
-              {crit[spellKey] && <p className="font-semibold text-label">Critical hit</p>}
-              <CastingBlockedNote armor={derived.castingBlockedBy} />
-            </>
-          }
-        />
-      );
-    }),
-  ].filter(Boolean);
+  ];
+  const spellAttacks = derived.spellcasting.map((caster) => {
+    const origin = displayName(caster.class, names);
+    const name = `${origin} spell attack`;
+    const spellKey = `spell:${entryKey(caster.class)}`;
+    return (
+      <AttackRow
+        key={entryKey(caster.class)}
+        name={name}
+        bonus={
+          <DerivedValue
+            named
+            name={`${name} bonus`}
+            value={caster.attackBonus}
+            overrideKey={`${overrideKey("spellcasting", caster, definition)}.attackBonus`}
+          />
+        }
+        damage={<AbsentValue />}
+        rollAttack={
+          <AttackRoll
+            label={name}
+            type="spell-attack"
+            origin={origin}
+            bonus={derivedValue(caster.attackBonus)}
+            terms={rollTerms(caster.attackBonus)}
+            effects={attackEffects(caster.ability)}
+            critAt={20}
+            onRolled={(hit) => setCritical(spellKey, hit)}
+          />
+        }
+        effects={attackEffects(caster.ability)}
+        notes={
+          <>
+            {crit[spellKey] && <p className="font-semibold text-label">Critical hit</p>}
+            <CastingBlockedNote armor={derived.castingBlockedBy} />
+          </>
+        }
+      />
+    );
+  });
+  const keptInForm = derived.spellcasting.map(castsInForm);
+  const formSpellAttacks = spellAttacks.filter((_, i) => keptInForm[i]);
+  const own = [...strikes, ...spellAttacks.filter((_, i) => !keptInForm[i])].filter(Boolean);
 
   return (
     <Card title="Attacks & Spellcasting">
@@ -738,11 +744,14 @@ export function Attacks({
         </thead>
         <tbody>
           {held ? (
-            <FormAttacks
-              form={held.form.name}
-              attacks={formAttacks(held.form, held.state, definition)}
-              effects={heldEffects}
-            />
+            <>
+              <FormAttacks
+                form={held.form.name}
+                attacks={formAttacks(held.form, held.state, definition)}
+                effects={heldEffects}
+              />
+              {formSpellAttacks}
+            </>
           ) : (
             own
           )}

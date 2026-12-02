@@ -283,7 +283,11 @@ describe("Actions", () => {
       ],
     };
 
-    function renderHeld(edition: "classic" | "one", held: Partial<CharacterState>) {
+    function renderHeld(
+      edition: "classic" | "one",
+      held: Partial<CharacterState>,
+      beastSpells: CharacterDerived["beastSpells"] = null,
+    ) {
       stubFetchByUrl({
         "/api/characters/1/state": {
           ...stateRecord(),
@@ -299,6 +303,7 @@ describe("Actions", () => {
           attacks: 2,
           bonusActions: [{ action: "Dash", features: ["Cunning Action"] }],
         },
+        beastSpells,
       });
     }
 
@@ -345,6 +350,15 @@ describe("Actions", () => {
           within(card).queryByRole("button", { name: `Why ${name} is unavailable` }),
         ).toBeNull();
       }
+    });
+
+    it("leaves Cast a Spell available to a 2014 Wild Shape with Beast Spells", async () => {
+      const card = renderHeld("classic", { wildShape: { name: "Wolf", source: "MM" } }, "classic");
+
+      expect(await reason(card, "Use an Object")).toBe("Can't use hands in beast form");
+      expect(
+        within(card).queryByRole("button", { name: "Why Cast a Spell is unavailable" }),
+      ).toBeNull();
     });
 
     it("locks nothing in the character's own form", async () => {

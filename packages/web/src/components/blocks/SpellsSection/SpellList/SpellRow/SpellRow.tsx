@@ -1,5 +1,5 @@
 import type { SheetSpell } from "@dnd/catalog";
-import type { CharacterDerived } from "@dnd/character";
+import type { CharacterDerived, EntryRef } from "@dnd/character";
 import { renamedAt } from "../../../../../lib/renamed.ts";
 import { firstLine } from "../../../../../lib/rulesProse.ts";
 import {
@@ -30,7 +30,8 @@ const preparedFor = (spell: SheetSpell, featureGranted: boolean) =>
 
 /**
  * `index` is the spell's place in the definition, which names its field in the report.
- * `className` names the class the spell belongs to, where more than one casts. A spell
+ * `className` names the class the spell belongs to, where more than one casts, and `caster` is
+ * that class whether or not more than one does. A spell
  * `preparable` prepares through its toggle; one a class feature grants (`featureGranted`) is
  * always prepared; any other carries a Prepared or Known mark. A
  * spell that resolved can be cast from the row, unless a form rules it out.
@@ -43,6 +44,7 @@ export function SpellRow({
   characterLevel,
   waiveComponents,
   className,
+  caster,
   preparable,
   featureGranted,
   busy,
@@ -56,6 +58,7 @@ export function SpellRow({
   characterLevel: number;
   waiveComponents: boolean;
   className: string | undefined;
+  caster: EntryRef | undefined;
   preparable: boolean;
   featureGranted: boolean;
   busy: boolean;
@@ -128,7 +131,12 @@ export function SpellRow({
               />
             )
           )}
-          <LockedCast characterId={characterId} spell={spell} beastSpells={derived.beastSpells}>
+          <LockedCast
+            characterId={characterId}
+            name={spell.name}
+            spell={{ caster, components: spell.components, waiveMaterials: waiveComponents }}
+            beastSpells={derived.beastSpells}
+          >
             <CastSpell
               characterId={characterId}
               derived={derived}

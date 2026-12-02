@@ -4636,7 +4636,7 @@ const PLAYERS_HANDBOOK_DIVINE: FeatureMechanics[] = [
  * feature that works on a companion or another creature, grants a reaction, a choice among
  * options or a movement rule, or turns on terrain or an enemy type, is the narrative mark.
  * Wild Shape's uses show 2 at level 20, where Archdruid makes them unlimited. The 2024 Druid
- * holds the subclass rows at level 3, and its Beast Spells, which the Spells page reads.
+ * holds the subclass rows at level 3, and its Beast Spells.
  */
 const PLAYERS_HANDBOOK_NATURE: FeatureMechanics[] = [
   // Druid
@@ -4647,9 +4647,8 @@ const PLAYERS_HANDBOOK_NATURE: FeatureMechanics[] = [
   ...[6, 10, 14].map((level) => phbClassFeature(druid, "Druid Circle feature", level)),
   phbClassFeature(druid, "Wild Shape", 2, [{ kind: "uses", count: 2, reset: "short" }]),
   ...[4, 8].map((level) => phbClassFeature(druid, "Wild Shape Improvement", level)),
-  ...(["PHB", "XPHB"] as const).map((source) =>
-    narrative({ name: "Beast Spells", source, className: "Druid", classSource: source, level: 18 }),
-  ),
+  phbClassFeature(druid, "Beast Spells", 18),
+  bookClassFeature("XPHB")(druid24, "Beast Spells", 18),
   phbClassFeature(druid, "Timeless Body", 18),
   phbClassFeature(druid, "Archdruid", 20),
   // Druid, Land
