@@ -29,6 +29,8 @@ export function SpellSlotRow({
   total,
   expended,
   writing,
+  locked,
+  lockNote,
   onExpend,
   overrideKey,
   schema,
@@ -38,11 +40,17 @@ export function SpellSlotRow({
   total: Derived<number>;
   expended: number;
   writing: boolean;
+  /** Set while a form rules out spending, which grays the pips. */
+  locked: boolean;
+  /** The id of the note saying why the pips are locked. */
+  lockNote: string;
   onExpend: (expended: number) => void;
   overrideKey: string;
   schema: z.ZodType<number>;
 }) {
   const count = derivedValue(total);
+  const ring = locked ? "border-muted" : "border-accent";
+  const fill = locked ? "bg-muted" : "bg-accent";
   return (
     <li className="flex items-center gap-1.5">
       <span aria-hidden="true" className="min-w-14 shrink-0 whitespace-nowrap text-xs">
@@ -57,12 +65,13 @@ export function SpellSlotRow({
               key={index}
               type="button"
               aria-label={action.name}
-              aria-disabled={writing}
-              onClick={() => !writing && onExpend(action.to)}
+              aria-disabled={writing || locked}
+              aria-describedby={locked ? lockNote : undefined}
+              onClick={() => !(writing || locked) && onExpend(action.to)}
               className="grid size-6 shrink-0 place-items-center aria-disabled:cursor-not-allowed"
             >
               <span
-                className={`size-[19px] rounded-full border-[1.5px] border-accent ${index < expended ? "bg-accent forced-colors:bg-[Highlight]" : ""}`}
+                className={`size-[19px] rounded-full border-[1.5px] ${ring} ${index < expended ? `${fill} forced-colors:bg-[Highlight]` : ""}`}
               />
             </button>
           );

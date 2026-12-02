@@ -6,10 +6,12 @@ import {
   overrideKey,
   sheetState,
 } from "@dnd/character";
+import { useId } from "react";
 import { ErrorState } from "../../../../ErrorState.tsx";
 import { useAnnouncedStateWrite } from "../../../../hooks/useAnnouncedStateWrite.ts";
 import { useCharacterState } from "../../../../hooks/useCharacterState.ts";
 import { LoadingState } from "../../../../LoadingState.tsx";
+import { formCastLock } from "../../../../lib/formLimits.ts";
 import { levelLabel, ORDINAL } from "../../../../lib/spellLevel.ts";
 import { Announcer } from "../../../Announcer.tsx";
 import { Card } from "../../../Card.tsx";
@@ -32,7 +34,8 @@ function expendedState(state: CharacterState, slot: Slot, pact: boolean): Charac
 /**
  * The Spell Slots card: a row per slot level and one for pact slots, each pip filled while
  * its slot is expended. Expended counts are read against the totals the card shows, as a
- * rest reads them. Each spend or restore is one state write, announced once it lands.
+ * rest reads them. Each spend or restore is one state write, announced once it lands. While a
+ * form holds the character, the pips keep their counts, grayed, and take no clicks.
  */
 export function SpellSlots({
   character,
@@ -44,6 +47,7 @@ export function SpellSlots({
   const { spellSlots, pactSlots } = derived;
   const state = useCharacterState(character.id);
   const replace = useAnnouncedStateWrite(character.id);
+  const lockNote = useId();
   if (spellSlots.length === 0 && !pactSlots) return null;
   if (state.isPending) return <LoadingState label="Loading spell slots…" />;
   if (state.isError) return <ErrorState error={state.error} />;
@@ -51,6 +55,7 @@ export function SpellSlots({
   const stored = state.data.state;
   const sheet = sheetState(derived, stored);
   const pactSlot = sheet.pactSlots;
+  const locked = formCastLock(stored) !== null;
   const pactSpoken = pactSlots && `Pact Magic, ${levelLabel(pactSlots.level)}`;
 
   function expend(slot: Slot, pact: boolean, spoken: string, expended: number) {
@@ -73,6 +78,8 @@ export function SpellSlots({
               total={slot.total}
               expended={held.expended}
               writing={replace.writing}
+              locked={locked}
+              lockNote={lockNote}
               onExpend={(expended) => expend(held, false, label, expended)}
               overrideKey={`${overrideKey("spellSlots", slot, character.definition)}.total`}
               schema={shape.spellSlots.element.shape.total.shape.computed}
@@ -86,12 +93,19 @@ export function SpellSlots({
             total={pactSlots.total}
             expended={pactSlot.expended}
             writing={replace.writing}
+            locked={locked}
+            lockNote={lockNote}
             onExpend={(expended) => expend(pactSlot, true, pactSpoken, expended)}
             overrideKey="pactSlots.total"
             schema={shape.pactSlots.unwrap().shape.total.shape.computed}
           />
         )}
       </ul>
+      {locked && (
+        <p id={lockNote} className="mt-1 text-row text-secondary">
+          Kept; none spent until the form ends.
+        </p>
+      )}
       {replace.error && (
         <p role="alert" className="mt-1 text-error text-row">
           Spell slots were not changed: {replace.error.message}

@@ -19,6 +19,7 @@ import { RollingSpell } from "../../../../rollerContext.ts";
 import { Tag } from "../../../../Tag.tsx";
 import { AlwaysPrepared } from "./AlwaysPrepared.tsx";
 import { CastSpell } from "./CastSpell.tsx";
+import { LockedCast } from "./LockedCast.tsx";
 import { PreparedToggle } from "./PreparedToggle.tsx";
 import { SpellDamageChips } from "./SpellDamageChips.tsx";
 import { SpellFact } from "./SpellFact.tsx";
@@ -32,7 +33,7 @@ const preparedFor = (spell: SheetSpell, featureGranted: boolean) =>
  * `className` names the class the spell belongs to, where more than one casts. A spell
  * `preparable` prepares through its toggle; one a class feature grants (`featureGranted`) is
  * always prepared; any other carries a Prepared or Known mark. A
- * spell that resolved can be cast from the row.
+ * spell that resolved can be cast from the row, unless a form holds the character.
  */
 export function SpellRow({
   spell,
@@ -127,13 +128,15 @@ export function SpellRow({
               />
             )
           )}
-          <CastSpell
-            characterId={characterId}
-            derived={derived}
-            characterLevel={characterLevel}
-            waiveComponents={waiveComponents}
-            spell={spell}
-          />
+          <LockedCast characterId={characterId} name={spell.name}>
+            <CastSpell
+              characterId={characterId}
+              derived={derived}
+              characterLevel={characterLevel}
+              waiveComponents={waiveComponents}
+              spell={spell}
+            />
+          </LockedCast>
         </>
       }
       detail={{

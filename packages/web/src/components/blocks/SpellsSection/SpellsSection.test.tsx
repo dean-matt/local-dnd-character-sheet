@@ -3,6 +3,7 @@ import type { CharacterDerived, CharacterReferences } from "@dnd/character";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { characterStateKey } from "../../../hooks/characterKeys.ts";
 import { characterRecord, derivedRecord, stateRecord } from "../../../test/records.ts";
 import { stubFetch, stubFetchByUrl } from "../../../test/stubFetch.ts";
 import { SpellsSection } from "./SpellsSection.tsx";
@@ -152,6 +153,80 @@ describe("SpellsSection", () => {
     ).toBeInTheDocument();
     await screen.findByText("Hex");
     for (const control of screen.getAllByRole("button")) expect(control).toBeEnabled();
+  });
+
+  describe("in a form", () => {
+    const WOLF = { name: "Wolf", source: "MM", hitPoints: { current: 11, maximum: 11 } };
+
+    function renderInForm(held: Record<string, unknown>) {
+      const inForm = { ...stateRecord(), state: { ...stateRecord().state, ...held } };
+      stubFetchByUrl({
+        "/api/characters/1/spells": SPELLS,
+        "/api/characters/1/state": inForm,
+      });
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      render(
+        <QueryClientProvider client={client}>
+          <SpellsSection character={characterRecord("1", "Vex")} derived={derivedRecord()} />
+        </QueryClientProvider>,
+      );
+      return { client, inForm };
+    }
+
+    it("notes the form rules out casting while concentration continues", async () => {
+      renderInForm({
+        wildShape: WOLF,
+        concentration: { spell: { name: "Faerie Fire", source: "PHB" }, level: 1 },
+      });
+      expect(
+        await screen.findByText(
+          "Can't cast spells as Wolf. Concentration on Faerie Fire continues.",
+        ),
+      ).toBeInTheDocument();
+      cleanup();
+
+      renderInForm({ polymorph: WOLF });
+      expect(
+        await screen.findByText(
+          "Can't cast spells or speak while polymorphed into Wolf. Concentration continues.",
+        ),
+      ).toBeInTheDocument();
+    });
+
+    it("locks every spell's Cast with the reason, and keeps the numbers and list readable", async () => {
+      renderInForm({ polymorph: WOLF });
+
+      const locked = await screen.findByRole("button", {
+        name: "Cast Hex, Can't cast spells while polymorphed",
+      });
+      expect(
+        screen.getByRole("button", {
+          name: "Cast Eldritch Blast, Can't cast spells while polymorphed",
+        }),
+      ).toBeVisible();
+      expect(screen.queryByRole("button", { name: /^Cast \w+( \w+)?$/ })).toBeNull();
+      fireEvent.focus(locked);
+      expect((await screen.findByRole("group", { name: "Cast Hex" })).textContent).toBe(
+        "Can't cast spells while polymorphed",
+      );
+      expect(card("Warlock · Charisma").getByText("Spell Save DC").nextSibling).toHaveTextContent(
+        "13",
+      );
+      expect(card("Known Spells").getByText("Eldritch Blast")).toBeVisible();
+    });
+
+    it("restores casting once the form ends", async () => {
+      const { client, inForm } = renderInForm({ wildShape: WOLF });
+      await screen.findByRole("button", { name: "Cast Hex, Can't cast spells in beast form" });
+
+      client.setQueryData(characterStateKey("1"), {
+        ...inForm,
+        state: { ...inForm.state, wildShape: null },
+      });
+
+      expect(await screen.findByRole("button", { name: "Cast Hex" })).toBeEnabled();
+      expect(screen.queryByText(/Concentration continues/)).toBeNull();
+    });
   });
 
   it("shows no raging note while calm", async () => {

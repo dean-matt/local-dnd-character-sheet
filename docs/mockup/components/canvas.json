@@ -37,10 +37,9 @@
 
     "FormView.dc.html": { "x": 0, "y": 10085, "w": 1280, "h": 1290, "title": "Wild Shape and Polymorph — Stats page, pending", "is_interactive": true },
     "FormViewCombat.dc.html": { "x": 1360, "y": 10085, "w": 1280, "h": 900, "title": "Wild Shape and Polymorph — Combat page, pending", "is_interactive": true },
-    "FormViewSpells.dc.html": { "x": 2720, "y": 10085, "w": 1280, "h": 980, "title": "Wild Shape and Polymorph — Spells page, pending", "is_interactive": true },
     "FormViewInventory.dc.html": { "x": 4080, "y": 10085, "w": 1280, "h": 860, "title": "Wild Shape and Polymorph — Inventory page, pending", "is_interactive": true }
   },
-  "order": ["Abilities.dc.html", "Saves.dc.html", "Skills.dc.html", "Combat.dc.html", "Attacks.dc.html", "Status.dc.html", "Weapons.dc.html", "WeaponsFilter.dc.html", "Armor.dc.html", "ArmorFilter.dc.html", "Gear.dc.html", "GearFilter.dc.html", "SpellList.dc.html", "SpellListFilter.dc.html", "ClassFeatures.dc.html", "ClassFeaturesFilter.dc.html", "RaceFeatures.dc.html", "RaceFeaturesFilter.dc.html", "ChosenFeatures.dc.html", "ChosenFeaturesFilter.dc.html", "CharacterHeader.dc.html", "WidgetPicker.dc.html", "CustomTab.dc.html", "FormView.dc.html", "FormViewCombat.dc.html", "FormViewSpells.dc.html", "FormViewInventory.dc.html"],
+  "order": ["Abilities.dc.html", "Saves.dc.html", "Skills.dc.html", "Combat.dc.html", "Attacks.dc.html", "Status.dc.html", "Weapons.dc.html", "WeaponsFilter.dc.html", "Armor.dc.html", "ArmorFilter.dc.html", "Gear.dc.html", "GearFilter.dc.html", "SpellList.dc.html", "SpellListFilter.dc.html", "ClassFeatures.dc.html", "ClassFeaturesFilter.dc.html", "RaceFeatures.dc.html", "RaceFeaturesFilter.dc.html", "ChosenFeatures.dc.html", "ChosenFeaturesFilter.dc.html", "CharacterHeader.dc.html", "WidgetPicker.dc.html", "CustomTab.dc.html", "FormView.dc.html", "FormViewCombat.dc.html", "FormViewInventory.dc.html"],
   "notes": {},
   "designSystems": []
 }

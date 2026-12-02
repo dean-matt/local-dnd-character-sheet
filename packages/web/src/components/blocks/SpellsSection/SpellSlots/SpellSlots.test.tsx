@@ -19,6 +19,7 @@ const derived: CharacterDerived = {
 /**
  * Renders the card over a stand-in API that keeps each state write and answers later reads
  * with it. `fail` answers every write with a 500; `hold` keeps writes unanswered until `release`.
+ * `store` changes what later reads answer, as an edit made elsewhere would.
  */
 function renderSlots(state: Partial<CharacterState>, { fail = false, hold = false } = {}) {
   let stored = { ...stateRecord(), state: { ...stateRecord().state, ...state } };
@@ -44,6 +45,9 @@ function renderSlots(state: Partial<CharacterState>, { fail = false, hold = fals
   return {
     writes,
     release: () => release(),
+    store(change: Partial<CharacterState>) {
+      stored = { ...stored, state: { ...stored.state, ...change } };
+    },
     reload() {
       view.unmount();
       render();
@@ -58,7 +62,9 @@ const pips = (spoken: string) =>
   row(spoken)
     .getAllByRole("button")
     .filter((button) => /^(Expend|Restore) /.test(button.getAttribute("aria-label") ?? ""))
-    .map((pip) => (pip.firstElementChild?.classList.contains("bg-accent") ? "x" : "o"))
+    .map((pip) =>
+      /\bbg-(accent|muted)\b/.test(pip.firstElementChild?.className ?? "") ? "x" : "o",
+    )
     .join("");
 /**
  * The last pip of that name. Pip n and the last expended pip n + 1 both leave n expended,
@@ -180,5 +186,31 @@ describe("SpellSlots", () => {
     );
     expect(pips("1st Level")).toBe("xooo");
     expect(announced().textContent).toBe("");
+  });
+
+  it("keeps the counts in a form, spends none, and spends again once it ends", async () => {
+    const { writes, store, reload } = renderSlots({
+      spellSlots: [{ level: 1, total: 4, expended: 1 }],
+      polymorph: { name: "Wolf", source: "MM", hitPoints: { current: 11, maximum: 11 } },
+    });
+    await screen.findByRole("region", { name: "Spell Slots" });
+
+    expect(pips("1st Level")).toBe("xooo");
+    expect(card().getByText("Kept; none spent until the form ends.")).toBeVisible();
+    expect(row("1st Level").getAllByRole("button")[0]?.firstElementChild).toHaveClass(
+      "border-muted",
+    );
+    const spend = pip("Expend 1st Level slots 2 to 4");
+    expect(spend).toHaveAttribute("aria-disabled", "true");
+    expect(spend).toHaveAccessibleDescription("Kept; none spent until the form ends.");
+    fireEvent.click(spend);
+
+    store({ polymorph: null });
+    reload();
+    await screen.findByRole("region", { name: "Spell Slots" });
+    fireEvent.click(pip("Expend 1st Level slot 2"));
+
+    await waitFor(() => expect(pips("1st Level")).toBe("xxoo"));
+    expect(writes.map((write) => write.spellSlots[0]?.expended)).toEqual([2]);
   });
 });
