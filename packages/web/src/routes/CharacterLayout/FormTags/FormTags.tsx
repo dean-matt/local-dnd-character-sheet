@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { Announcer } from "../../../components/Announcer.tsx";
 import { useAnnouncedStateWrite } from "../../../hooks/useAnnouncedStateWrite.ts";
 import { useCharacterState } from "../../../hooks/useCharacterState.ts";
@@ -16,11 +16,15 @@ export function FormTags({ characterId }: { characterId: string }) {
   const state = useCharacterState(characterId).data?.state;
   const replace = useAnnouncedStateWrite(characterId);
   const anchor = useRef<HTMLSpanElement>(null);
+  // The write is shared, so its error belongs only to the tag whose end failed.
+  const [failed, setFailed] = useState<keyof typeof FORM_ENDED>();
 
   async function end(kind: keyof typeof FORM_ENDED, name: string) {
     if (replace.writing) return false;
     const ended = FORM_ENDED[kind];
+    setFailed(undefined);
     const landed = await replace.write(ended.state, ended.text(name));
+    if (!landed) setFailed(kind);
     if (landed) {
       setTimeout(() => {
         const header = anchor.current?.closest("[data-header-actions]");
@@ -40,7 +44,7 @@ export function FormTags({ characterId }: { characterId: string }) {
             characterId={characterId}
             held={held}
             busy={replace.writing}
-            error={replace.error?.message}
+            error={failed === held.kind ? replace.error?.message : undefined}
             onEnd={() => end(held.kind, held.form.name)}
           />
         ))}

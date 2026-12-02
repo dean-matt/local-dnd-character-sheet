@@ -62,7 +62,7 @@ const ape = { name: "Giant Ape", source: "MM" };
 const badger = { name: "Giant Badger", source: "MM" };
 
 /** The tags in a header's actions beside a later control, with a server that keeps what is written. */
-function renderTags(forms: { polymorph?: typeof ape; wildShape?: typeof badger }) {
+function renderTags(forms: { polymorph?: typeof ape; wildShape?: typeof badger }, refuse = false) {
   const record = stateRecord();
   let state = {
     ...record,
@@ -77,6 +77,9 @@ function renderTags(forms: { polymorph?: typeof ape; wildShape?: typeof badger }
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     if (url === "/api/characters/1/state") {
+      if (init?.method === "PUT" && refuse) {
+        return Response.json({ error: "the server refused it" }, { status: 500 });
+      }
       if (init?.method === "PUT") state = { ...state, state: JSON.parse(String(init.body)) };
       return Response.json(state);
     }
@@ -148,6 +151,19 @@ describe("FormTags", () => {
     const puts = fetchMock.mock.calls.filter(([, init]) => init?.method === "PUT");
     expect(puts).toHaveLength(1);
     expect(JSON.parse(String(puts[0]?.[1]?.body))).toEqual({ ...state.state, polymorph: null });
+  });
+
+  it("names a failed end only in the dialog of the form that did not end", async () => {
+    renderTags({ polymorph: ape, wildShape: badger }, true);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Polymorphed into Giant Ape" }));
+    fireEvent.click(screen.getByRole("button", { name: "End form" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/^The form did not end/);
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Wild Shape: Giant Badger" }));
+    await screen.findByRole("dialog", { name: "Wild Shape: Giant Badger" });
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("shows nothing and reads no monster while the character holds no form", async () => {
