@@ -2,9 +2,9 @@ import type { CharacterDerived, CharacterState, Summon } from "@dnd/character";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { characterRecord, derivedRecord, stateRecord } from "../../../../test/records.ts";
-import { stubFetchByUrl } from "../../../../test/stubFetch.ts";
-import { RollingFor } from "../../../rollerContext.ts";
+import { characterRecord, derivedRecord, stateRecord } from "../../../../../test/records.ts";
+import { stubFetchByUrl } from "../../../../../test/stubFetch.ts";
+import { RollingFor } from "../../../../rollerContext.ts";
 import { Summons } from "./Summons.tsx";
 
 const derived = (value: number) => ({ computed: value, manual: null, terms: [] });
@@ -214,6 +214,15 @@ describe("Summons", () => {
         expect.objectContaining({ type: "damage", origin: "Rex", notation: "1d8+8" }),
       ]),
     );
+  });
+
+  it("shows a spell's stat block added with no spell as printed", async () => {
+    stub([{ id: "a", creature: LAND, hitPoints: { current: 30, maximum: 30 } }]);
+    renderSummons();
+
+    const card = within(await screen.findByRole("region", { name: LAND.name }));
+    expect(await card.findByText(/11 \+ the level of the spell/)).toBeInTheDocument();
+    expect(card.queryByText(/^11 \(natural armor\)/)).not.toBeInTheDocument();
   });
 
   it("dismisses one creature in one write, leaving the other", async () => {

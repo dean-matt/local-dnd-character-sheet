@@ -7,10 +7,10 @@ import {
   withSummon,
 } from "@dnd/character";
 import { useRef, useState } from "react";
-import { useAnnouncedStateWrite } from "../../../../hooks/useAnnouncedStateWrite.ts";
-import { useCharacterState } from "../../../../hooks/useCharacterState.ts";
-import { Announcer } from "../../../Announcer.tsx";
-import { Card } from "../../../Card.tsx";
+import { useAnnouncedStateWrite } from "../../../../../hooks/useAnnouncedStateWrite.ts";
+import { useCharacterState } from "../../../../../hooks/useCharacterState.ts";
+import { Announcer } from "../../../../Announcer.tsx";
+import { Card } from "../../../../Card.tsx";
 import { SummonCard } from "./SummonCard.tsx";
 import { SummonDialog } from "./SummonDialog.tsx";
 

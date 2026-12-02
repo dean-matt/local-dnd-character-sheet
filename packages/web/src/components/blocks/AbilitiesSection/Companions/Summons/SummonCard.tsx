@@ -1,4 +1,4 @@
-import { spellSummonEntries } from "@dnd/catalog";
+import { monsterEntries, spellSummonEntries } from "@dnd/catalog";
 import {
   type CharacterDerived,
   type CharacterRecord,
@@ -6,19 +6,22 @@ import {
   summonName,
   withSummonHitPoints,
 } from "@dnd/character";
-import { useCharacterSpells } from "../../../../hooks/useCharacterSpells.ts";
-import { useMonsterRow } from "../../../../hooks/useMonsterRow.ts";
-import { summonAttackBonus } from "../../../../lib/summonAttackBonus.ts";
-import { Card } from "../../../Card.tsx";
-import { MonsterRow } from "../../../MonsterRow.tsx";
-import { RulesEntries } from "../../../RulesEntries/RulesEntries.tsx";
-import { RollingCreature } from "../../../rollerContext.ts";
-import { CompanionHitPoints } from "./CompanionHitPoints.tsx";
+import { useCharacterSpells } from "../../../../../hooks/useCharacterSpells.ts";
+import { useMonsterRow } from "../../../../../hooks/useMonsterRow.ts";
+import { Card } from "../../../../Card.tsx";
+import { MonsterRow } from "../../../../MonsterRow.tsx";
+import { RulesEntries } from "../../../../RulesEntries/RulesEntries.tsx";
+import { RollingCreature } from "../../../../rollerContext.ts";
+import { CompanionHitPoints } from "../CompanionHitPoints.tsx";
+import { summonAttackBonus } from "./summonAttackBonus.ts";
 
 const ACTION =
   "font-semibold text-label hover:underline aria-disabled:cursor-not-allowed aria-disabled:opacity-50";
 
-/** One summoned creature: its hit points with Damage and Heal, and its stat block at the level cast. */
+/**
+ * One summoned creature: its hit points with Damage and Heal, and its stat block at the level
+ * cast, or as printed where no spell summoned it.
+ */
 export function SummonCard({
   character,
   derived,
@@ -76,11 +79,15 @@ export function SummonCard({
             />
             <RollingCreature value={name}>
               <RulesEntries
-                entries={spellSummonEntries(row.json, {
-                  level: spell?.level ?? 0,
-                  attackBonus: summonAttackBonus(derived, origin),
-                  hitPoints: summon.hitPoints.maximum,
-                })}
+                entries={
+                  spell
+                    ? spellSummonEntries(row.json, {
+                        level: spell.level,
+                        attackBonus: summonAttackBonus(derived, origin),
+                        hitPoints: summon.hitPoints.maximum,
+                      })
+                    : monsterEntries(row.json, row.edition)
+                }
               />
             </RollingCreature>
           </>

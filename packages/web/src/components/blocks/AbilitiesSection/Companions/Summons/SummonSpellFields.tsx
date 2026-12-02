@@ -1,7 +1,7 @@
 import type { ContentRef } from "@dnd/character";
-import { formKey, type SummonSpell } from "../../../../lib/summonForms.ts";
-import { FormField } from "../../../FormField.tsx";
-import { Select } from "../../../Select.tsx";
+import { FormField } from "../../../../FormField.tsx";
+import { Select } from "../../../../Select.tsx";
+import { formKey, type SummonSpell } from "./summonForms.ts";
 
 /** The summoning spell, the level it is cast at, and the creature it summons. */
 export function SummonSpellFields({

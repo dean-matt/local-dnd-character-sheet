@@ -5,7 +5,7 @@
  */
 import type { CharacterFeatures, RefQuery, SheetSpell } from "@dnd/catalog";
 import type { ContentRef } from "@dnd/character";
-import { refsIn } from "./rulesRefs.ts";
+import { refsIn } from "../../../../../lib/rulesRefs.ts";
 
 const FIND_FAMILIAR = "Find Familiar";
 const PACT_OF_THE_CHAIN = "Pact of the Chain";

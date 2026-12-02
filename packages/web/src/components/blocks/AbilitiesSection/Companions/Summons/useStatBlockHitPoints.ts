@@ -1,6 +1,6 @@
 import { monsterHitPoints, spellSummonHitPoints } from "@dnd/catalog";
 import type { ContentRef } from "@dnd/character";
-import { useMonsterRow } from "./useMonsterRow.ts";
+import { useMonsterRow } from "../../../../../hooks/useMonsterRow.ts";
 
 /**
  * A catalog monster's hit points at the spell `level` that summons it, or as printed where no

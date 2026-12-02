@@ -269,6 +269,14 @@ describe("a spell's summon at the level cast", () => {
     expect(JSON.stringify(entries)).toContain("{@dice 2d8 + 3}.");
   });
 
+  it("keeps a printed Hit Dice formula only while the hit points are the printed ones", () => {
+    const wolf = { hp: { average: 11, formula: "2d8 + 2" } };
+    const at = (hitPoints: number) =>
+      spellSummonEntries(wolf, { level: 1, attackBonus: null, hitPoints });
+    expect(at(11)).toContain("{@b Hit Points} 11 (2d8 + 2)");
+    expect(at(14)).toContain("{@b Hit Points} 14");
+  });
+
   it("counts dice from the spell's level and drops the display text the lowest level prints", () => {
     expect(
       JSON.stringify(

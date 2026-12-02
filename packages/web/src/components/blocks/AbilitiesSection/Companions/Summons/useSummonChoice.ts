@@ -1,7 +1,7 @@
 import type { ContentRef } from "@dnd/character";
 import { useState } from "react";
-import { formKey, summonSpells } from "../lib/summonForms.ts";
-import { useCharacterSpells } from "./useCharacterSpells.ts";
+import { useCharacterSpells } from "../../../../../hooks/useCharacterSpells.ts";
+import { formKey, summonSpells } from "./summonForms.ts";
 import { useSummonForms } from "./useSummonForms.ts";
 
 /**

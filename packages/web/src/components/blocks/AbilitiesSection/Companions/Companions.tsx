@@ -1,7 +1,7 @@
 import { type CharacterDerived, type CharacterRecord, featureKey } from "@dnd/character";
 import { BeastCompanionCard } from "./BeastCompanionCard.tsx";
 import { CompanionCard } from "./CompanionCard.tsx";
-import { Summons } from "./Summons.tsx";
+import { Summons } from "./Summons/Summons.tsx";
 
 /**
  * The creature each held feature grants, such as the Steel Defender, its stat block scaled to the

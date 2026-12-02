@@ -158,8 +158,13 @@ export function spellSummonEntries(
       ? rolled
       : rolled.replace(/\{@hitYourSpellAttack(?:\s[^}]*)?\}/g, `{@hit ${attackBonus}}`);
   }) as Json;
-  const special = isRecord(json.hp) ? json.hp.special : undefined;
-  const die = typeof special === "string" ? /\[d(\d+)s\]/.exec(special)?.[1] : undefined;
+  const hp = isRecord(json.hp) ? json.hp : {};
+  const die = typeof hp.special === "string" ? /\[d(\d+)s\]/.exec(hp.special)?.[1] : undefined;
+  const formula = die
+    ? `${level}d${die}`
+    : hp.average === hitPoints && typeof hp.formula === "string"
+      ? hp.formula
+      : undefined;
   return monsterEntries({
     ...block,
     ...(Array.isArray(block.ac) && {
@@ -169,7 +174,7 @@ export function spellSummonEntries(
           : ac,
       ),
     }),
-    hp: { average: hitPoints, ...(die && { formula: `${level}d${die}` }) },
+    hp: { average: hitPoints, ...(formula && { formula }) },
   });
 }
 
