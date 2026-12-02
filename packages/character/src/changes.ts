@@ -9,7 +9,7 @@ import { resourceLabel } from "./classResources.ts";
 import type { CharacterDefinition } from "./definition.ts";
 import { classResourceKey, itemKey, refKey } from "./keys.ts";
 import type { Ability, EntryRef } from "./refs.ts";
-import { type CharacterState, modifierKey, TURN_MARKS } from "./state.ts";
+import { type CharacterState, modifierKey, summonName, TURN_MARKS } from "./state.ts";
 import { TURN_LABELS } from "./turn.ts";
 
 /** Newest kept per character; the insert that passes it prunes the oldest. */
@@ -441,6 +441,19 @@ const STATE_CHANGES: {
       (at) => `${at.slice(0, at.indexOf("|"))} damage`,
       (taken) => String(taken.damage),
     ),
+  summons: (before, after) => {
+    const named = new Map(
+      [...before.summons, ...after.summons].map((summon) => [summon.id, summonName(summon)]),
+    );
+    return keyed(
+      "summons",
+      before.summons,
+      after.summons,
+      (summon) => summon.id,
+      (id) => named.get(id) ?? id,
+      ({ hitPoints }) => `${left(hitPoints.current, hitPoints.maximum)} hit points`,
+    );
+  },
   spentAmmunition: (before, after) =>
     keyed(
       "spentAmmunition",

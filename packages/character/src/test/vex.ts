@@ -204,6 +204,7 @@ export const state: CharacterState = {
   featureUses: [{ key: "feat|PHB|Lucky", expended: 1 }],
   itemCharges: [],
   companionDamage: [],
+  summons: [],
   spentAmmunition: [],
   activeEffects: [],
   concentration: { spell: { name: "Hex", source: "PHB" }, level: 2 },

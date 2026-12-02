@@ -309,8 +309,10 @@ export {
   modifierKey,
   resourceSchema,
   type SpentAmmunition,
+  type Summon,
   spellSlotSchema,
   spentAmmunitionOf,
+  summonName,
   type TemporaryModifier,
   TURN_MARKS,
   temporaryModifierSchema,
@@ -318,6 +320,9 @@ export {
   withCompanionHitPoints,
   withFeatureUse,
   withItemChargesSpent,
+  withoutSummon,
+  withSummon,
+  withSummonHitPoints,
 } from "./state.ts";
 export {
   classLevelLabel,

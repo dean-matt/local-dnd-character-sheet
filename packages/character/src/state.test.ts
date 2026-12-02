@@ -15,6 +15,9 @@ import {
   withCompanionHitPoints,
   withFeatureUse,
   withItemChargesSpent,
+  withoutSummon,
+  withSummon,
+  withSummonHitPoints,
 } from "./index.ts";
 import { state } from "./test/vex.ts";
 
@@ -52,6 +55,7 @@ describe("default state", () => {
       featureUses: [],
       itemCharges: [],
       companionDamage: [],
+      summons: [],
       spentAmmunition: [],
       activeEffects: [],
       temporaryModifiers: [],
@@ -534,5 +538,44 @@ describe("spent ammunition", () => {
   it("parses a state stored before it with none spent", () => {
     const { spentAmmunition: _, ...stored } = state;
     expect(characterStateSchema.parse(structuredClone(stored)).spentAmmunition).toEqual([]);
+  });
+});
+
+describe("summoned creatures", () => {
+  const bat = {
+    id: "a",
+    creature: { name: "Bat", source: "MM" },
+    spell: { ref: { name: "Find Familiar", source: "PHB" }, level: 1 },
+    hitPoints: { current: 1, maximum: 1 },
+  };
+  const wolf = {
+    id: "b",
+    creature: { name: "Wolf", source: "MM" },
+    name: "Grey",
+    hitPoints: { current: 11, maximum: 11 },
+  };
+
+  it("adds one after those already summoned and dismisses one by its id", () => {
+    const both = withSummon(withSummon(state, bat), wolf);
+    expect(both.summons).toEqual([bat, wolf]);
+    expect(withoutSummon(both, "a").summons).toEqual([wolf]);
+  });
+
+  it("clamps hit points to the range 0 to the maximum and leaves another creature be", () => {
+    const both = withSummon(withSummon(state, bat), wolf);
+    expect(withSummonHitPoints(both, "b", -4).summons[1]?.hitPoints.current).toBe(0);
+    expect(withSummonHitPoints(both, "b", 40).summons[1]?.hitPoints.current).toBe(11);
+    expect(withSummonHitPoints(both, "b", 5).summons[0]).toEqual(bat);
+  });
+
+  it("refuses hit points past the maximum and the same id twice", () => {
+    const over = { ...wolf, hitPoints: { current: 12, maximum: 11 } };
+    expect(characterStateSchema.safeParse({ ...state, summons: [over] }).success).toBe(false);
+    expect(characterStateSchema.safeParse({ ...state, summons: [wolf, wolf] }).success).toBe(false);
+  });
+
+  it("parses a state stored before it with no creature summoned", () => {
+    const { summons: _, ...stored } = state;
+    expect(characterStateSchema.parse(structuredClone(stored)).summons).toEqual([]);
   });
 });
