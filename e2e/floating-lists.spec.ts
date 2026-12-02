@@ -116,6 +116,7 @@ test("a list with too little room on either side of the field opens below it and
   await expect(list.getByRole("option")).toHaveCount(20);
   const at = await box(input);
   expect(at.y).toBeLessThan(160);
+  expect(280 - at.y - at.height).toBeLessThan(160);
   expect((await box(list)).y).toBeGreaterThanOrEqual(at.y + at.height);
   await expectInsideViewport(page, list);
 });
