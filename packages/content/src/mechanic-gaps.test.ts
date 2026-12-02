@@ -89,6 +89,13 @@ describe("mechanicGaps", () => {
   feat.run("Wary", "XGE", "classic", json({}, "a bonus to initiative"));
   feat.run("Watchful", "XPHB", "one", json({}, "a bonus to initiative"));
   feat.run("Flurried", "XPHB", "one", json({}, "you can expend 1 Focus Point to strike"));
+  feat.run("Centered", "XPHB", "one", json({}, "you can expend a Focus Point to steady yourself"));
+  feat.run(
+    "Stunned",
+    "XPHB",
+    "one",
+    json({ consumes: { name: "Focus Point", amount: 1 } }, "stun the target"),
+  );
   feat.run("Fortunate", "PHB", "classic", json({ srd: true }, "reroll a d20"));
   feat.run("Steady", "PHB", "classic", json({ srd: true }, "advantage on saving throws"));
   feat.run("Aimed", "PHB", "classic", json({ srd: true }, "a +1 bonus to attack rolls"));
@@ -322,7 +329,7 @@ describe("mechanicGaps", () => {
     expect(xphb?.slotRecovery).toEqual(["Recovered (XPHB)"]);
     expect(xphb?.regain).toEqual(["Restored (XPHB)"]);
     expect(xphb?.dc).toEqual(["Withering (XPHB)"]);
-    expect(xphb?.poolCost).toEqual(["Flurried (XPHB)"]);
+    expect(xphb?.poolCost).toEqual(["Centered (XPHB)", "Flurried (XPHB)", "Stunned (XPHB)"]);
     expect(xphb?.unclassified).toEqual([]);
     expect(xge?.bonus).toEqual(["Wary (XGE)"]);
     expect(xge?.sense).toEqual([]);
@@ -348,7 +355,7 @@ describe("mechanicGaps", () => {
       slotRecovery: 1,
       regain: 1,
       dc: 1,
-      poolCost: 1,
+      poolCost: 3,
       triggered: 1,
     });
   });
