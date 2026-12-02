@@ -1,6 +1,6 @@
 import type { Attack } from "../../../attack.ts";
+import { MergedNote } from "../MergedNote.tsx";
 import { AttackChips } from "./AttackChips/AttackChips.tsx";
-import { MergedNote } from "./MergedNote.tsx";
 
 /** An item row's attack chips, after the note naming the form `merged` the item merged into. */
 export function RowActions({

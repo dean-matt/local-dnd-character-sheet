@@ -314,6 +314,7 @@ export function ItemList({
                   index={index}
                   characterId={character.id}
                   busy={busy}
+                  merged={mergedFor(item)}
                   onRemove={() => edit(index, () => null)}
                 />
               ),

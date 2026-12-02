@@ -511,6 +511,21 @@ describe("InventorySection", () => {
       for (const name of ["+1 Longsword", "Cloak of Protection", "Arrow"]) {
         expect(merged(name)).toBeVisible();
       }
+      const net = screen.getByText(/^Net, as/).closest("li") as HTMLElement;
+      expect(within(net).getByText("Merged into Wolf")).toBeVisible();
+    });
+
+    it("names a locked control by the state it holds", async () => {
+      renderInForm({ polymorph: WOLF });
+      expect(
+        await screen.findByRole("button", { name: "Stowed, Arrow, merged into Wolf" }),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: "Equipped, +1 Longsword, merged into Wolf" }),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: "Attuned, Cloak of Protection, merged into Wolf" }),
+      ).toBeInTheDocument();
     });
 
     it("locks a merged item's equip and attunement, stating why, and writes nothing", async () => {
@@ -526,7 +541,7 @@ describe("InventorySection", () => {
 
       fireEvent.focus(equip);
       expect(await screen.findByRole("group", { name: "Merged into Wolf" })).toHaveTextContent(
-        "Gear can't change hands until the form ends.",
+        "Merged gear can't be equipped, stowed or attuned until the form ends.",
       );
       fireEvent.click(attune);
       expect(fetchMock.mock.calls.some(([, init]) => init?.method === "PUT")).toBe(false);

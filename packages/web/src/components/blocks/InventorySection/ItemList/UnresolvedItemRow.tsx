@@ -5,22 +5,25 @@ import { ListRow } from "../../../ListRow/ListRow.tsx";
 import { NotFoundTag } from "../../../NotFoundTag.tsx";
 import { RemoveButton } from "../../../RemoveButton.tsx";
 import { ItemMarks } from "./ItemMarks.tsx";
+import { MergedNote } from "./MergedNote.tsx";
 
 /**
  * `index` is the item's place in the definition, which names its field in the report. `busy`
- * marks Remove disabled while the list drops clicks.
+ * marks Remove disabled while the list drops clicks. `merged` names the form the item merged into.
  */
 export function UnresolvedItemRow({
   item,
   index,
   characterId,
   busy,
+  merged,
   onRemove,
 }: {
   item: Extract<SheetItem, { resolved: false }>;
   index: number;
   characterId: string;
   busy: boolean;
+  merged: string | null;
   onRemove: () => void;
 }) {
   const variant = item.variant
@@ -40,6 +43,7 @@ export function UnresolvedItemRow({
           />
         </>
       }
+      actions={merged ? <MergedNote form={merged} /> : undefined}
       remove={<RemoveButton name={item.name} onRemove={onRemove} busy={busy} />}
     />
   );

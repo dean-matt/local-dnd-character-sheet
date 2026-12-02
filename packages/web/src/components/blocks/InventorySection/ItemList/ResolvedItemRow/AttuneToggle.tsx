@@ -19,7 +19,7 @@ export function AttuneToggle({
   const text = attuned ? "Attuned" : "Attune";
   if (merged) {
     return (
-      <MergedLock label={`Attuned, ${name}`} form={merged}>
+      <MergedLock label={`${attuned ? "Attuned" : "Not attuned"}, ${name}`} form={merged}>
         <span className={look}>{text}</span>
       </MergedLock>
     );

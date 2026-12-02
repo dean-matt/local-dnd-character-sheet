@@ -38,7 +38,7 @@ export function EquipToggle({
     : "border-border bg-surface text-muted";
   if (merged) {
     return (
-      <MergedLock label={`Equipped, ${item.name}`} form={merged}>
+      <MergedLock label={`${item.equipped ? "Equipped" : "Stowed"}, ${item.name}`} form={merged}>
         <span className={`${BOX} ${look}`}>
           <Icon aria-hidden="true" size={12} />
         </span>
