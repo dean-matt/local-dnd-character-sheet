@@ -12,6 +12,7 @@ import { useCharacterSpells } from "../../../hooks/useCharacterSpells.ts";
 import { LoadingState } from "../../../LoadingState.tsx";
 import { CastingBlockedNote } from "../CastingBlockedNote.tsx";
 import { CasterNumbers } from "./CasterNumbers.tsx";
+import { FormNote } from "./FormNote.tsx";
 import { OwedSpellPicks } from "./OwedSpellPicks.tsx";
 import { RagingNote } from "./RagingNote.tsx";
 import { SpellList } from "./SpellList/SpellList.tsx";
@@ -42,6 +43,7 @@ export function SpellsSection({
   return (
     <div className="flex flex-col gap-3">
       <CastingBlockedNote armor={derived.castingBlockedBy} />
+      <FormNote id={character.id} />
       <RagingNote id={character.id} />
       <div className="grid items-start gap-3 sm:grid-cols-2">
         <CasterNumbers character={character} derived={derived} />

@@ -1,3 +1,9 @@
+import type { CharacterState } from "@dnd/character";
+
+type FormKind = "polymorph" | "wildShape";
+
+const formAs = (kind: FormKind) => (kind === "polymorph" ? "while polymorphed" : "in beast form");
+
 /**
  * What a held form rules out, worded for the character `name` in the form `form`. Polymorph
  * replaces the character's features as well as its statistics; a 2014 Wild Shape keeps the
@@ -5,9 +11,9 @@
  * Shape is limited to what the beast can do, taken here as no hands at all, so a beast with them
  * still locks those actions. Reading hands off the stat block is the way out.
  */
-export function formLimits(kind: "polymorph" | "wildShape", form: string, name: string) {
+export function formLimits(kind: FormKind, form: string, name: string) {
   const polymorph = kind === "polymorph";
-  const as = polymorph ? "while polymorphed" : "in beast form";
+  const as = formAs(kind);
   return {
     unavailable: polymorph ? "unavailable while polymorphed" : `unavailable as ${form}`,
     attacks: polymorph
@@ -18,4 +24,15 @@ export function formLimits(kind: "polymorph" | "wildShape", form: string, name: 
     speech: `Can't speak ${as}`,
     features: polymorph ? `Polymorph replaces ${name}'s features` : null,
   };
+}
+
+/**
+ * Why the form `state` holds rules out casting, a Polymorph before the Wild Shape under it, in
+ * either edition; null in the character's own form. A druid's Beast Spells lifts this for Wild
+ * Shape at level 18, which this does not read: checking the held feature is the way out.
+ */
+export function formCastLock(state: Pick<CharacterState, "polymorph" | "wildShape">) {
+  if (state.polymorph) return `Can't cast spells ${formAs("polymorph")}`;
+  if (state.wildShape) return `Can't cast spells ${formAs("wildShape")}`;
+  return null;
 }
