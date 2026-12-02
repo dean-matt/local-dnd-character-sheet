@@ -1680,10 +1680,12 @@ describe("Attacks", () => {
         definition: { ...own.definition, edition: "classic" as const },
       };
       const shape = { name: giantSpider.name, source: giantSpider.source };
-      const druid = derivedRecord(classic.definition, { name: "Druid", source: "PHB" });
       renderPolymorphed(giantSpider, { polymorph: null, wildShape: shape }, classic, {
         beastSpells: "classic",
-        spellcasting: [...derivedRecord().spellcasting, ...druid.spellcasting],
+        spellcasting: derivedRecord().spellcasting.flatMap((warlock) => [
+          warlock,
+          { ...warlock, class: { name: "Druid", source: "PHB" } },
+        ]),
       });
 
       expect(await screen.findByRole("rowheader", { name: /^Druid spell attack/ })).toBeVisible();
