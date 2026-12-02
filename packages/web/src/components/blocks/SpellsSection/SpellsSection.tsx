@@ -43,7 +43,7 @@ export function SpellsSection({
   return (
     <div className="flex flex-col gap-3">
       <CastingBlockedNote armor={derived.castingBlockedBy} />
-      <FormNote id={character.id} />
+      <FormNote id={character.id} beastSpells={derived.beastSpells} />
       <RagingNote id={character.id} />
       <div className="grid items-start gap-3 sm:grid-cols-2">
         <CasterNumbers character={character} derived={derived} />

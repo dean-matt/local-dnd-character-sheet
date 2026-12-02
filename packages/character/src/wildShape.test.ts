@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { CharacterDefinition } from "./definition.ts";
 import { definition } from "./test/vex.ts";
-import { wildShapeLimits } from "./wildShape.ts";
+import { beastSpells, wildShapeLimits } from "./wildShape.ts";
 
 const MOON = { name: "Circle of the Moon", source: "PHB" };
 
@@ -28,5 +28,17 @@ describe("wildShapeLimits", () => {
   it("allows nothing before Wild Shape, or for a 2024 druid", () => {
     expect(wildShapeLimits(druid(1))).toBeNull();
     expect(wildShapeLimits(druid(4, "XPHB"))).toBeNull();
+  });
+});
+
+describe("beastSpells", () => {
+  it("reads the edition of the Beast Spells a level 18 druid holds", () => {
+    expect(beastSpells(druid(18))).toBe("classic");
+    expect(beastSpells(druid(18, "XPHB"))).toBe("one");
+  });
+
+  it("holds none below level 18", () => {
+    expect(beastSpells(druid(17))).toBeNull();
+    expect(beastSpells(druid(17, "XPHB"))).toBeNull();
   });
 });

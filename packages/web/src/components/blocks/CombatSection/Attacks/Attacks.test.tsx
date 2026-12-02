@@ -1536,6 +1536,7 @@ describe("Attacks", () => {
       monster: typeof giantApe | typeof giantSpider,
       held: Partial<CharacterState> = {},
       character: CharacterRecord = vex(),
+      derived: Partial<CharacterDerived> = {},
     ) {
       const posts: Record<string, unknown>[] = [];
       const writes: string[] = [];
@@ -1572,6 +1573,7 @@ describe("Attacks", () => {
                   manual: null,
                   terms: [],
                 },
+                ...derived,
               }}
             />
           </RollingFor>
@@ -1668,6 +1670,36 @@ describe("Attacks", () => {
       expect(
         screen.getByText(/^Giant Spider can't wield a weapon or cast\. These return when/),
       ).toBeVisible();
+    });
+
+    it("keeps the spell attack of a class Beast Spells reaches out of the locked group", async () => {
+      const own = vex();
+      const classic = {
+        ...own,
+        edition: "classic" as const,
+        definition: { ...own.definition, edition: "classic" as const },
+      };
+      const shape = { name: giantSpider.name, source: giantSpider.source };
+      renderPolymorphed(giantSpider, { polymorph: null, wildShape: shape }, classic, {
+        beastSpells: "classic",
+        spellcasting: derivedRecord().spellcasting.flatMap((warlock) => [
+          warlock,
+          { ...warlock, class: { name: "Druid", source: "PHB" } },
+        ]),
+      });
+
+      expect(await screen.findByRole("rowheader", { name: /^Druid spell attack/ })).toBeVisible();
+      fireEvent.click(
+        screen.getByRole("button", { name: /'s attacks, unavailable as Giant Spider \(3\)$/ }),
+      );
+      expect(
+        screen.getByText(
+          /^Giant Spider can't wield a weapon or cast what Beast Spells leaves out\. These return/,
+        ),
+      ).toBeVisible();
+      expect(
+        screen.getByRole("rowheader", { name: /^Warlock spell attack/ }).closest("tr"),
+      ).toHaveClass("opacity-50");
     });
 
     it("doubles the dice of the next damage roll of the row that scored a critical hit, once", async () => {

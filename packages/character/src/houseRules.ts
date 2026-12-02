@@ -75,7 +75,8 @@ const houseRulesObject = z
     everyHitDieOnLongRest: z.boolean().optional(),
     /**
      * Material components are waived: the Cast dialog no longer names a consumed, costly
-     * one. Absent, it does, as both rulesets print.
+     * one, and Beast Spells keeps no spell from a Wild Shape for one. Absent, both do, as
+     * both rulesets print.
      */
     waiveMaterialComponents: z.boolean().optional(),
     /**

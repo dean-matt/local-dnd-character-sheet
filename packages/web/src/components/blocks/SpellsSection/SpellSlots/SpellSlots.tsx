@@ -55,7 +55,7 @@ export function SpellSlots({
   const stored = state.data.state;
   const sheet = sheetState(derived, stored);
   const pactSlot = sheet.pactSlots;
-  const locked = formCastLock(stored) !== null;
+  const locked = formCastLock(stored, derived.beastSpells) !== null;
   const pactSpoken = pactSlots && `Pact Magic, ${levelLabel(pactSlots.level)}`;
 
   function expend(slot: Slot, pact: boolean, spoken: string, expended: number) {

@@ -199,6 +199,7 @@ export function SpellList({
                     characterLevel={character.definition.levels.length}
                     waiveComponents={houseRule(character.definition, "waiveMaterialComponents")}
                     className={classOf(spell)}
+                    caster={spellCaster(spell, casters)?.class}
                     preparable={preparable(spell, index)}
                     featureGranted={featureGranted.has(index)}
                     busy={busy}

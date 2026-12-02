@@ -112,7 +112,7 @@ import {
   withModifiers,
 } from "./temporaryModifiers.ts";
 import { speedWithUnarmoredMovement } from "./unarmoredMovement.ts";
-import { wildShapeLimits } from "./wildShape.ts";
+import { beastSpells, wildShapeLimits } from "./wildShape.ts";
 
 /**
  * The hit point maximum for a stored character.
@@ -1431,6 +1431,7 @@ export function deriveCharacter(
     castingBlockedBy: unproficientArmorWorn(definition, catalog),
     heavyArmorWorn,
     wildShape: wildShapeLimits(definition),
+    beastSpells: beastSpells(definition),
   };
   const modifiers = applyOverrides(block, stored).abilityModifiers;
   const folded = applyOverrides(

@@ -1,7 +1,7 @@
 import type { CharacterSpells } from "@dnd/catalog";
 import type { CharacterDerived, CharacterReferences } from "@dnd/character";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { characterStateKey } from "../../../hooks/characterKeys.ts";
 import { characterRecord, derivedRecord, stateRecord } from "../../../test/records.ts";
@@ -158,20 +158,45 @@ describe("SpellsSection", () => {
   describe("in a form", () => {
     const WOLF = { name: "Wolf", source: "MM", hitPoints: { current: 11, maximum: 11 } };
 
-    function renderInForm(held: Record<string, unknown>) {
+    const DRUID = { name: "Druid", source: "PHB" };
+
+    /** Vex in the form `held`; `druid` makes Vex a druid, whose spells 2014 Beast Spells covers. */
+    function renderInForm(
+      held: Record<string, unknown>,
+      beastSpells: CharacterDerived["beastSpells"] = null,
+      spells: CharacterSpells = SPELLS,
+      { druid = false, houseRules = {} }: { druid?: boolean; houseRules?: object } = {},
+    ) {
       const inForm = { ...stateRecord(), state: { ...stateRecord().state, ...held } };
-      stubFetchByUrl({
-        "/api/characters/1/spells": SPELLS,
+      const fetchMock = stubFetchByUrl({
+        "/api/characters/1/spells": spells,
         "/api/characters/1/state": inForm,
       });
       const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      const base = characterRecord("1", "Vex");
+      const character = {
+        ...base,
+        definition: {
+          ...base.definition,
+          houseRules,
+          ...(druid && { levels: [{ class: DRUID }] }),
+        },
+      };
+      const derived = druid ? derivedRecord(character.definition, DRUID) : derivedRecord();
       render(
         <QueryClientProvider client={client}>
-          <SpellsSection character={characterRecord("1", "Vex")} derived={derivedRecord()} />
+          <SpellsSection character={character} derived={{ ...derived, beastSpells }} />
         </QueryClientProvider>,
       );
-      return { client, inForm };
+      return { client, inForm, fetchMock };
     }
+
+    type Resolved = Extract<CharacterSpells["spells"][number], { resolved: true }>;
+    const material = (name: string, m: NonNullable<Resolved["components"]>["m"]): Resolved => ({
+      ...(SPELLS.spells[0] as Resolved),
+      name,
+      components: { v: true, s: true, m },
+    });
 
     it("notes the form rules out casting while concentration continues", async () => {
       renderInForm({
@@ -226,6 +251,87 @@ describe("SpellsSection", () => {
 
       expect(await screen.findByRole("button", { name: "Cast Hex" })).toBeEnabled();
       expect(screen.queryByText(/Concentration continues/)).toBeNull();
+    });
+    describe("under Beast Spells", () => {
+      it("notes the druid casts in the form", async () => {
+        renderInForm({ wildShape: WOLF }, "classic");
+        expect(
+          await screen.findByText("Beast Spells allows casting as Wolf. Concentration continues."),
+        ).toBeInTheDocument();
+      });
+
+      it("casts a permitted spell, spending a slot", async () => {
+        const { fetchMock } = renderInForm({ wildShape: WOLF }, "one");
+        const cast = await screen.findByRole("button", { name: "Cast Hex" });
+        await waitFor(() => expect(cast).not.toHaveAttribute("aria-disabled"));
+        fireEvent.click(cast);
+        fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cast" }));
+
+        await waitFor(() =>
+          expect(fetchMock).toHaveBeenCalledWith(
+            "/api/characters/1/state",
+            expect.objectContaining({ method: "PUT" }),
+          ),
+        );
+        const put = fetchMock.mock.calls.find(([, init]) => init?.method === "PUT");
+        expect(JSON.parse(String(put?.[1]?.body)).pactSlots).toMatchObject({ expended: 1 });
+      });
+
+      it("locks a 2014 spell with any material component, saying why", async () => {
+        renderInForm({ wildShape: WOLF }, "classic", SPELLS, { druid: true });
+        const locked = await screen.findByRole("button", {
+          name: "Cast Hex, Beast Spells can't provide material components",
+        });
+        fireEvent.focus(locked);
+        expect((await screen.findByRole("group", { name: "Cast Hex" })).textContent).toBe(
+          "Beast Spells can't provide material components",
+        );
+        expect(screen.getByRole("button", { name: "Cast Eldritch Blast" })).toBeVisible();
+      });
+
+      it("locks a 2014 spell of a class other than the druid's", async () => {
+        renderInForm({ wildShape: WOLF }, "classic");
+        expect(
+          await screen.findByRole("button", {
+            name: "Cast Eldritch Blast, Beast Spells covers only druid spells",
+          }),
+        ).toBeVisible();
+      });
+
+      it("leaves a material component unlocked where the house rule waives it", async () => {
+        renderInForm({ wildShape: WOLF }, "classic", SPELLS, {
+          druid: true,
+          houseRules: { waiveMaterialComponents: true },
+        });
+        expect(await screen.findByRole("button", { name: "Cast Hex" })).toBeVisible();
+      });
+
+      it("locks a 2024 spell whose material component has a cost or is consumed", async () => {
+        const why =
+          "Beast Spells can't provide a material component with a cost or one the spell consumes";
+        renderInForm({ wildShape: WOLF }, "one", {
+          spells: [
+            ...SPELLS.spells,
+            material("Identify", { text: "a pearl worth 100+ GP", cost: 10000 }),
+            material("Goodberry", { text: "a sprig of mistletoe", consume: true }),
+          ],
+        });
+
+        const identify = await screen.findByRole("button", { name: `Cast Identify, ${why}` });
+        expect(screen.getByRole("button", { name: `Cast Goodberry, ${why}` })).toBeVisible();
+        expect(screen.getByRole("button", { name: "Cast Hex" })).toBeVisible();
+        fireEvent.focus(identify);
+        expect((await screen.findByRole("group", { name: "Cast Identify" })).textContent).toBe(why);
+      });
+
+      it("still locks everything while polymorphed", async () => {
+        renderInForm({ polymorph: WOLF, wildShape: WOLF }, "one");
+        expect(
+          await screen.findByRole("button", {
+            name: "Cast Hex, Can't cast spells while polymorphed",
+          }),
+        ).toBeVisible();
+      });
     });
   });
 

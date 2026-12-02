@@ -1,4 +1,4 @@
-import { type BeastShapeLimits, beastShapeLimits } from "@dnd/rules";
+import { type BeastShapeLimits, beastShapeLimits, type Edition } from "@dnd/rules";
 import { type HoldsFeatures, heldFeatures } from "./heldFeatures.ts";
 import { refKey } from "./keys.ts";
 import type { ContentRef } from "./refs.ts";
@@ -19,4 +19,16 @@ export function wildShapeLimits(definition: HoldsFeatures): BeastShapeLimits | n
     ({ ref, origin }) => origin === "subclass" && refKey(ref) === refKey(CIRCLE_FORMS),
   );
   return beastShapeLimits(wildShape.levels, circleForms);
+}
+
+/**
+ * The edition of the Beast Spells the druid holds, which sets the spells a Wild Shape leaves
+ * castable; null where none is held.
+ */
+export function beastSpells(definition: HoldsFeatures): Edition | null {
+  const held = heldFeatures(definition).find(
+    ({ ref, origin }) => origin === "class" && ref.name === "Beast Spells",
+  );
+  if (!held) return null;
+  return held.ref.source === "XPHB" ? "one" : "classic";
 }

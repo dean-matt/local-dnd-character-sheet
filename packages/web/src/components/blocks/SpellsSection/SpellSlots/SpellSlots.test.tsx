@@ -19,9 +19,13 @@ const derived: CharacterDerived = {
 /**
  * Renders the card over a stand-in API that keeps each state write and answers later reads
  * with it. `fail` answers every write with a 500; `hold` keeps writes unanswered until `release`.
- * `store` changes what later reads answer, as an edit made elsewhere would.
+ * `store` changes what later reads answer, as an edit made elsewhere would. `beastSpells` is the
+ * derived block's.
  */
-function renderSlots(state: Partial<CharacterState>, { fail = false, hold = false } = {}) {
+function renderSlots(
+  state: Partial<CharacterState>,
+  { fail = false, hold = false, beastSpells = null as CharacterDerived["beastSpells"] } = {},
+) {
   let stored = { ...stateRecord(), state: { ...stateRecord().state, ...state } };
   const writes: CharacterState[] = [];
   let release = () => {};
@@ -40,7 +44,9 @@ function renderSlots(state: Partial<CharacterState>, { fail = false, hold = fals
     }),
   );
   const render = () =>
-    renderWithClient(<SpellSlots character={characterRecord("1", "Vex")} derived={derived} />);
+    renderWithClient(
+      <SpellSlots character={characterRecord("1", "Vex")} derived={{ ...derived, beastSpells }} />,
+    );
   const view = render();
   return {
     writes,
@@ -208,6 +214,23 @@ describe("SpellSlots", () => {
     store({ polymorph: null });
     reload();
     await screen.findByRole("region", { name: "Spell Slots" });
+    fireEvent.click(pip("Expend 1st Level slot 2"));
+
+    await waitFor(() => expect(pips("1st Level")).toBe("xxoo"));
+    expect(writes.map((write) => write.spellSlots[0]?.expended)).toEqual([2]);
+  });
+
+  it("spends slots in a Wild Shape under Beast Spells", async () => {
+    const { writes } = renderSlots(
+      {
+        spellSlots: [{ level: 1, total: 4, expended: 1 }],
+        wildShape: { name: "Wolf", source: "MM", hitPoints: { current: 11, maximum: 11 } },
+      },
+      { beastSpells: "classic" },
+    );
+    await screen.findByRole("region", { name: "Spell Slots" });
+
+    expect(card().queryByText("Kept; none spent until the form ends.")).toBeNull();
     fireEvent.click(pip("Expend 1st Level slot 2"));
 
     await waitFor(() => expect(pips("1st Level")).toBe("xxoo"));
