@@ -103,6 +103,7 @@ export const derivedInput = (traits: object = {}) => ({
   castingBlockedBy: [],
   heavyArmorWorn: false,
   wildShape: null,
+  beastSpells: null,
   ...raceTraits,
   ...traits,
 });

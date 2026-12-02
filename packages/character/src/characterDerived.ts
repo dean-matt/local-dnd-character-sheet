@@ -17,7 +17,13 @@ import {
   USES_PARTS,
   USES_RESTORED_BY,
 } from "./featureMechanics.ts";
-import { abilitySchema, contentRefSchema, entryRefSchema, featureKeySchema } from "./refs.ts";
+import {
+  abilitySchema,
+  contentRefSchema,
+  editionSchema,
+  entryRefSchema,
+  featureKeySchema,
+} from "./refs.ts";
 
 /**
  * Feet per round, by movement mode. Every race grants a walking speed, so `walk` is
@@ -627,6 +633,8 @@ export const characterDerivedSchema = z.strictObject({
   wildShape: z
     .strictObject({ maxCr: z.number().min(0), swim: z.boolean(), fly: z.boolean() })
     .nullable(),
+  /** The edition of the held Beast Spells, which lets a Wild Shaped druid cast; null where none is held. */
+  beastSpells: editionSchema.nullable(),
 });
 
 export type CharacterDerived = z.infer<typeof characterDerivedSchema>;
