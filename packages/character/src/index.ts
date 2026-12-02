@@ -205,6 +205,7 @@ export {
   maximumBeforeReduction,
   maximumReducedState,
 } from "./maximumReduction.ts";
+export { mergedInto } from "./mergedGear.ts";
 export {
   effectDurations,
   effectEnded,

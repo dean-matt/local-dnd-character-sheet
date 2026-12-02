@@ -4,8 +4,9 @@ import {
   characterDerivedSchema,
   derivedValue,
 } from "@dnd/character";
-import { TriangleAlert } from "lucide-react";
+import { Lock, TriangleAlert } from "lucide-react";
 import { useCharacterInventory } from "../../../hooks/useCharacterInventory.ts";
+import { useCharacterState } from "../../../hooks/useCharacterState.ts";
 import { Card } from "../../Card.tsx";
 import { Popover } from "../../Popover.tsx";
 import { DerivedValue } from "../DerivedValue.tsx";
@@ -17,7 +18,8 @@ const names = new Intl.ListFormat("en", { style: "long", type: "conjunction" });
  * Attuning is never refused for the count: past the limit the Attuned count turns to
  * the error color with a mark that opens the attuned items, so a table that allows more
  * or a player mid-swap is not blocked. The warning stays inside the row, so the card
- * keeps its height beside the others on the shared row.
+ * keeps its height beside the others on the shared row. While a form holds the character, a note
+ * says attuned items have no effect while merged.
  */
 export function AttunementCard({
   character,
@@ -27,6 +29,8 @@ export function AttunementCard({
   derived: CharacterDerived;
 }) {
   const inventory = useCharacterInventory(character.id);
+  const stored = useCharacterState(character.id).data?.state;
+  const inForm = Boolean(stored?.polymorph || stored?.wildShape);
   const used = character.definition.inventory.filter((entry) => entry.attuned).length;
   const limit = derivedValue(derived.attunementSlots);
   const attuned = (inventory.data?.items ?? []).filter((item) => item.attuned);
@@ -61,6 +65,12 @@ export function AttunementCard({
             schema={characterDerivedSchema.shape.attunementSlots.shape.computed}
           />
         </LabeledValue>
+        {inForm && (
+          <p className="mt-1 inline-flex items-center gap-1 text-label text-secondary">
+            <Lock aria-hidden="true" size={11} />
+            Attuned items have no effect while merged.
+          </p>
+        )}
         {/* Kept mounted while empty: a live region added with its text is often not announced. */}
         <span role="status" className="sr-only">
           {over ? warning : null}

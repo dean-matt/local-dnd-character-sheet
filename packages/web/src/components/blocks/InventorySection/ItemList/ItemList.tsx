@@ -6,6 +6,7 @@ import {
   effectsEndedBy,
   houseRule,
   isRaging,
+  mergedInto,
   rageEnded,
 } from "@dnd/character";
 import { useState } from "react";
@@ -103,6 +104,8 @@ export function ItemList({
   useSaveToast("Effects", ending?.failure, ending && (() => endEffects(ending.category)), ending);
   const { settled, hold, writing } = useRowWrites(characterInventoryKey(character.id));
   const busy = writing || inventory.isFetching;
+  const mergedFor = (item: { equipped: boolean }) =>
+    state.data ? mergedInto(state.data.state, item) : null;
   const drawn = character.definition.inventory;
   const edit = (index: number, change: EntryChange) => {
     const entry = drawn[index];
@@ -289,6 +292,7 @@ export function ItemList({
                   picks={picksFor(index, item)}
                   busy={busy}
                   equipRequires={equipRequires(index)}
+                  merged={mergedFor(item)}
                   onGrip={(grip) => edit(index, (entry) => ({ ...entry, grip }))}
                   onEquip={(equipped) => {
                     edit(index, (entry) => ({
