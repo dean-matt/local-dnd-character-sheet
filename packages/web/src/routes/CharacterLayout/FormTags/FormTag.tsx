@@ -1,9 +1,7 @@
 import { PawPrint } from "lucide-react";
 import { useRef, useState } from "react";
-import { Announcer } from "../../../components/Announcer.tsx";
 import { Modal } from "../../../components/Modal.tsx";
 import { ModalEntry } from "../../../components/ModalEntry.tsx";
-import { useAnnouncedStateWrite } from "../../../hooks/useAnnouncedStateWrite.ts";
 import { FormStatBlock } from "./FormStatBlock.tsx";
 import type { Held } from "./heldForms.ts";
 
@@ -11,10 +9,22 @@ const BUTTON =
   "h-8 rounded-control border border-border bg-surface px-3 font-semibold text-row hover:bg-subtle aria-disabled:cursor-not-allowed aria-disabled:opacity-50";
 
 /** The header tag naming one `held` form, which opens its stat block with End form beneath. */
-export function FormTag({ characterId, held }: { characterId: string; held: Held }) {
+export function FormTag({
+  characterId,
+  held,
+  busy,
+  error,
+  onEnd,
+}: {
+  characterId: string;
+  held: Held;
+  busy: boolean;
+  error: string | undefined;
+  /** Ends the form in one write, resolving whether it landed. */
+  onEnd: () => Promise<boolean>;
+}) {
   const [open, setOpen] = useState(false);
   const opener = useRef<HTMLButtonElement>(null);
-  const replace = useAnnouncedStateWrite(characterId);
 
   function close() {
     setOpen(false);
@@ -22,8 +32,7 @@ export function FormTag({ characterId, held }: { characterId: string; held: Held
   }
 
   async function end() {
-    if (replace.writing) return;
-    if (await replace.write(held.end, held.ended)) setOpen(false);
+    if (await onEnd()) setOpen(false);
   }
 
   return (
@@ -43,26 +52,20 @@ export function FormTag({ characterId, held }: { characterId: string; held: Held
           <ModalEntry
             title={held.title}
             footer={
-              <button
-                type="button"
-                aria-disabled={replace.writing}
-                onClick={end}
-                className={BUTTON}
-              >
+              <button type="button" aria-disabled={busy} onClick={end} className={BUTTON}>
                 End form
               </button>
             }
           >
             <FormStatBlock characterId={characterId} held={held} />
-            {replace.error && (
+            {error && (
               <p role="alert" className="text-error text-row">
-                The form did not end: {replace.error.message}
+                The form did not end: {error}
               </p>
             )}
           </ModalEntry>
         </Modal>
       )}
-      <Announcer announced={replace.announced} />
     </>
   );
 }

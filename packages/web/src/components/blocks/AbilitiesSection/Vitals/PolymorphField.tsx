@@ -1,6 +1,7 @@
 import type { SearchHit } from "@dnd/catalog";
 import { type CharacterRecord, type CharacterState, catalogRef } from "@dnd/character";
 import { useEffect, useRef, useState } from "react";
+import { FORM_ENDED } from "../../../../lib/formEnded.ts";
 import { CatalogPicker } from "../../../CatalogPicker/CatalogPicker.tsx";
 
 const BUTTON =
@@ -57,7 +58,8 @@ export function PolymorphField({
   }, [busy, queued, onSet]);
 
   async function endHeld() {
-    if (!busy && held && (await onEnd(`Polymorph into ${held.name} ended`))) setFocusNext("picker");
+    if (!busy && held && (await onEnd(FORM_ENDED.polymorph.text(held.name))))
+      setFocusNext("picker");
   }
 
   const shown = held ?? queued;

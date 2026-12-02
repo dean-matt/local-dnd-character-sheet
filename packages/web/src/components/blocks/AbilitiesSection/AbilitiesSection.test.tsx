@@ -1469,6 +1469,9 @@ describe("AbilitiesSection", () => {
 
       fireEvent.focus(screen.getByRole("button", { name: /^Speed 40/ }));
       expect(screen.queryByRole("textbox", { name: /speed override/ })).not.toBeInTheDocument();
+      expect(await screen.findByRole("group", { name: "Speed breakdown" })).toHaveTextContent(
+        "Own 30 ft., fly 40 ft., back when Giant Ape ends.",
+      );
     });
 
     it("returns to the character's own scores, overrides, saves and skills once the form ends", async () => {
