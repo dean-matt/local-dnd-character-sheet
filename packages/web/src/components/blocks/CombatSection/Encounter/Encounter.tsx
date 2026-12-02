@@ -11,7 +11,6 @@ import {
   initiativeRestored,
   initiativeRolled,
   netRollEffect,
-  polymorphedDerived,
   roundAdvanced,
 } from "@dnd/character";
 import { rollDice } from "@dnd/dice";
@@ -19,8 +18,9 @@ import { useEffect, useRef, useState } from "react";
 import { useAnnouncedStateWrite } from "../../../../hooks/useAnnouncedStateWrite.ts";
 import { useCharacterState } from "../../../../hooks/useCharacterState.ts";
 import { useConditionEffects } from "../../../../hooks/useConditionEffects.ts";
-import { usePolymorphForm } from "../../../../hooks/usePolymorphForm.ts";
+import { useHeldForm } from "../../../../hooks/useHeldForm.ts";
 import { useReplaceDefinitionAndState } from "../../../../hooks/useReplaceDefinitionAndState.ts";
+import { formShown } from "../../../../lib/formShown.ts";
 import { Announcer } from "../../../Announcer.tsx";
 import { Card } from "../../../Card.tsx";
 import { EmptyNote } from "../../../EmptyNote.tsx";
@@ -43,10 +43,8 @@ export function Encounter({
   character: CharacterRecord;
   derived: CharacterDerived;
 }) {
-  const polymorphed = usePolymorphForm(character.id);
-  const derived = polymorphed
-    ? polymorphedDerived(own, polymorphed.form, polymorphed.state, character.definition)
-    : own;
+  const held = useHeldForm(character.id, character.definition);
+  const derived = formShown(own, held, character.definition).shown;
   const play = useCharacterState(character.id);
   const replace = useAnnouncedStateWrite(character.id);
   const both = useReplaceDefinitionAndState(character.id);

@@ -5,13 +5,15 @@ import { Field } from "../Field/Field.tsx";
 import { SaveOverride } from "../overrideContext.ts";
 import { Popover } from "../Popover.tsx";
 import { DerivedBreakdown } from "./DerivedBreakdown.tsx";
+import { FormLines } from "./FormLines.tsx";
 import type { FormSource } from "./formSource.ts";
 import { signed } from "./signed.ts";
 
 /**
  * A derived number, behind a popover of its terms and, on the character page, the field
  * that overrides it. With neither terms, an override nor anywhere to save one, it is the
- * bare number. A value `from` a form names the character's own beneath its terms.
+ * bare number. A value `from` a form names, beneath its terms, the character's own and any
+ * bonuses Wild Shape compared, and offers no override.
  */
 export function DerivedValue({
   name,
@@ -37,7 +39,8 @@ export function DerivedValue({
     <Field mode="read" label={named ? "" : name} labelHidden value={value} format={format} />
   );
   const terms = value.terms ?? [];
-  const editable = save !== null && overrideKey !== undefined;
+  // A value a form supplies is none of the character's, so no override of it saves.
+  const editable = save !== null && overrideKey !== undefined && !from?.own;
   if (terms.length === 0 && value.manual === null && !editable && !from) return field;
   return (
     <Popover
@@ -51,14 +54,10 @@ export function DerivedValue({
         name={name}
         value={value}
         format={format}
-        overrideKey={overrideKey}
+        overrideKey={from?.own ? undefined : overrideKey}
         schema={schema}
       >
-        {from && (
-          <p className="text-muted">
-            Own {format(derivedValue(from.own))}, back when {from.form} ends.
-          </p>
-        )}
+        {from && <FormLines from={from} format={format} />}
       </DerivedBreakdown>
     </Popover>
   );

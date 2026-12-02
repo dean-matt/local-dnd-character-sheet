@@ -151,8 +151,8 @@ says how much of the artboard the app builds today.
 | `CharacterHeader` | #227, #241, #281, #391, #394, #395, #396, #452, #674 | the settings gear, the portrait upload and the Rest menu, the rest read-only |
 | `WidgetPicker` | #819 | nothing |
 | `CustomTab` | #819 | nothing |
-| `FormView` | #1727, #1728 | the header tag, the paws, the legend, the own scores and hit points, for Polymorph |
-| `FormViewCombat` | #1729 | nothing |
+| `FormView` | #1727, #1728 | all |
+| `FormViewCombat` | #1728, #1729 | the form's attacks |
 | `FormViewSpells` | #1730 | nothing |
 | `FormViewInventory` | #1731 | nothing |
 

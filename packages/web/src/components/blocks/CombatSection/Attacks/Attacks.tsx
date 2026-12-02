@@ -36,8 +36,8 @@ import { type ComponentProps, type ReactNode, useContext, useState } from "react
 import { useAnnouncedStateWrite } from "../../../../hooks/useAnnouncedStateWrite.ts";
 import { useCharacterInventory } from "../../../../hooks/useCharacterInventory.ts";
 import { useCharacterState } from "../../../../hooks/useCharacterState.ts";
+import { useHeldForm } from "../../../../hooks/useHeldForm.ts";
 import { useHomebrewNames } from "../../../../hooks/useHomebrewNames.ts";
-import { usePolymorphForm } from "../../../../hooks/usePolymorphForm.ts";
 import { useReplaceDefinitionAndState } from "../../../../hooks/useReplaceDefinitionAndState.ts";
 import { editInventoryEntry } from "../../../../lib/editInventoryEntry.ts";
 import { rollTerms } from "../../../../lib/rollTerms.ts";
@@ -268,7 +268,7 @@ export function Attacks({
     play.data !== undefined &&
     usedThisTurn(play.data.state, entry.source);
   const heldEffects = play.data ? conditionRollEffects(play.data.state, definition, "attack") : [];
-  const polymorphed = usePolymorphForm(character.id);
+  const held = useHeldForm(character.id, definition);
   const attackEffects = (ability: Ability) => [
     ...effectsOnRoll(rollEffects, { roll: "attack", ability }),
     ...heldEffects,
@@ -634,9 +634,10 @@ export function Attacks({
           </tr>
         </thead>
         <tbody>
-          {polymorphed ? (
+          {held ? (
             <FormAttacks
-              attacks={formAttacks(polymorphed.form, polymorphed.state, definition)}
+              form={held.form.name}
+              attacks={formAttacks(held.form, held.state, definition)}
               effects={heldEffects}
             />
           ) : (
@@ -735,7 +736,7 @@ export function Attacks({
           )}
         </tbody>
       </table>
-      {!polymorphed && <WeaponMasteryChoice character={character} derived={derived} />}
+      {!held && <WeaponMasteryChoice character={character} derived={derived} />}
       <Announcer announced={replace.announced} />
     </Card>
   );
