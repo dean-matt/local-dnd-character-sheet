@@ -85,6 +85,7 @@ export {
 export {
   classResourcePools,
   poolReset,
+  regainsOneOnShortRest,
   resourceLabel,
   withClassResource,
 } from "./classResources.ts";

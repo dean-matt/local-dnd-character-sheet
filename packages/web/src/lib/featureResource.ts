@@ -11,6 +11,7 @@ import {
   RAGES,
   rageBlockedBy,
   rageStarted,
+  regainsOneOnShortRest,
   sheetState,
   withClassResource,
   withFeatureUse,
@@ -42,6 +43,20 @@ type Price = Pick<FeatureCost, "min" | "max">;
 
 type Pool = CharacterDerived["classResources"][number];
 
+type Edition = "classic" | "one";
+
+/**
+ * The rest that restores a class pool, as the sheet labels it: a 2024 pool that regains one
+ * use on a short rest says so beside its full recovery.
+ */
+export function poolRest(pool: Pick<Pool, "key" | "resets">, edition: Edition) {
+  const trigger = pool.resets === undefined ? poolReset(pool.key, edition) : pool.resets;
+  if (pool.resets === undefined && regainsOneOnShortRest(pool.key, edition)) {
+    return "1 on a short rest, all on a long rest";
+  }
+  return trigger ? REST[trigger] : undefined;
+}
+
 /** The most a use can spend: the cost's own top where it has one, never more than is left. */
 const mostSpent = (cost: Price, left: number | null) => {
   const top = cost.max === undefined ? cost.min : cost.max;
@@ -54,15 +69,14 @@ const shortBy = (min: number, left: number | null) =>
 function poolResource(
   derived: CharacterDerived,
   stored: CharacterState,
-  edition: "classic" | "one",
+  edition: Edition,
   pool: Pool,
   cost: FeatureCost,
 ): FeatureResource | null {
   const held = sheetState(derived, stored).classResources[derived.classResources.indexOf(pool)];
   if (!held) return null;
-  const trigger = pool.resets === undefined ? poolReset(pool.key, edition) : pool.resets;
   const total = held.maximum;
-  const rest = trigger ? REST[trigger] : undefined;
+  const rest = poolRest(pool, edition);
   const left = total === null ? null : total - held.expended;
   const range = { min: cost.min, max: mostSpent(cost, left) };
   if (pool.key === RAGES && pool.resets === undefined) {
@@ -108,7 +122,7 @@ const ONE_USE: Price = { min: 1 };
 export function featureResource(
   derived: CharacterDerived,
   stored: CharacterState,
-  edition: "classic" | "one",
+  edition: Edition,
   feature: { name: string; source: string; uses: LimitedUses | undefined },
   group: Pick<FeatureGroup, "class">,
   usesOf: (name: string) => LimitedUses | undefined = () => undefined,

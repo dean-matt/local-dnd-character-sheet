@@ -83,6 +83,14 @@ describe("ClassResources", () => {
     expect(count("Focus points", "Monk")).toBe("3 / 4");
   });
 
+  it("names the rest that restores each pool, and the one use a 2024 short rest returns", async () => {
+    renderPools({});
+    await screen.findByRole("region", { name: "Class Resources" });
+
+    expect(item("Focus points", "Monk")).toHaveTextContent(/Short rest$/);
+    expect(item("Rages", "Barbarian")).toHaveTextContent(/1 on a short rest, all on a long rest$/);
+  });
+
   it("names the die size of a pool of dice", async () => {
     const FIGHTER = { name: "Fighter", source: "PHB" };
     renderPools(
@@ -98,7 +106,9 @@ describe("ClassResources", () => {
     );
     await screen.findByRole("region", { name: "Class Resources" });
 
-    expect(item("Superiority dice (d10)", "Fighter")).toHaveTextContent(/Fighter5 \/ .*maximum5$/);
+    expect(item("Superiority dice (d10)", "Fighter")).toHaveTextContent(
+      /Fighter5 \/ .*maximum5 Short rest$/,
+    );
   });
 
   it("shows no card for a character with no pools", () => {

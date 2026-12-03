@@ -160,6 +160,17 @@ describe("featureResource", () => {
     expect(wind?.spend(stored)).toBe(stored);
   });
 
+  it.each([
+    ["one", "1 on a short rest, all on a long rest"],
+    ["classic", "Short rest"],
+  ] as const)("says what each rest restores of a %s Second Wind pool", (edition, rest) => {
+    const derived = derivedWith([pool("second_wind", FIGHTER, 2)]);
+    const resource = featureResource(derived, defaultCharacterState(), edition, SECOND_WIND, {
+      class: FIGHTER,
+    });
+    expect(resource?.rest).toBe(rest);
+  });
+
   it("prefers the pool of the class the feature came from", () => {
     const derived = derivedWith([pool("second_wind", MONK, 5), pool("second_wind", FIGHTER, 2)]);
     const resource = featureResource(derived, defaultCharacterState(), "one", SECOND_WIND, {
