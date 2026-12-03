@@ -15,6 +15,7 @@ import {
   effectRoundsLeft,
   effectRunning,
   effectStarted,
+  VEX,
 } from "./ongoingEffects.ts";
 import type { Ability } from "./refs.ts";
 import { definition, state } from "./test/vex.ts";
@@ -178,6 +179,14 @@ describe("an effect with a duration in rounds", () => {
     const later = { ...outside, encounter: { round: 500, initiative: null } };
     expect(effectRoundsLeft(later, "Bladesong", 10)).toBeNull();
     expect(roundAdvanced(later, durations).activeEffects).toEqual([{ name: "Bladesong" }]);
+  });
+
+  it("ends Vex once the round after the character's next has begun", () => {
+    const vexed = effectStarted(fighting, VEX);
+    const next = roundAdvanced(vexed, effectDurations("one", []));
+    expect(next.activeEffects).toEqual([{ name: VEX, round: 3 }]);
+    expect(roundAdvanced(next, effectDurations("one", [])).activeEffects).toEqual([]);
+    expect(encounterEnded(vexed).activeEffects).toEqual([]);
   });
 
   it("forgets the rounds when the encounter ends, so a later encounter starts clean", () => {

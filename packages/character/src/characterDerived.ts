@@ -360,6 +360,12 @@ const attackSchema = z.strictObject({
   grip: z.strictObject({ held: z.enum(GRIPS), twoHandedBlocked: z.boolean() }).nullable(),
   /** The mastery properties the character may use with this weapon: empty unless its kind is among the chosen. */
   mastery: z.array(contentRefSchema),
+  /** Graze's damage on a miss: the attack's ability modifier. Null without Graze or where that is not positive. */
+  graze: z.int().min(1).nullable(),
+  /** The Constitution save Topple sets: 8, the attack's ability modifier and proficiency. Null without Topple. */
+  toppleDc: derivedSchema(z.int()).nullable(),
+  /** The damage modifier of Cleave's second attack, which leaves out a positive ability modifier. Null without Cleave or on a ranged weapon. */
+  cleaveModifier: derivedSchema(z.int()).nullable(),
   /** Feet, null for a weapon that states no range. */
   range: z.strictObject({ normal: z.int().min(0), long: z.int().min(0) }).nullable(),
   /** The ammunition a weapon fires, as the lowercase uid it names, and the carried loose one-piece stacks of it, each by inventory index with its quantity. Null for a weapon that fires none. */
@@ -507,7 +513,12 @@ export const characterDerivedSchema = z.strictObject({
    */
   attacks: z.array(attackSchema),
   /** The bonus-action attack with a second equipped light melee weapon, whose damage leaves out a positive ability modifier; null while fewer than two are equipped. */
-  offHandAttack: attackSchema.nullable(),
+  offHandAttack: attackSchema
+    .extend({
+      /** Whether either light weapon of the pair has Nick, which makes this attack part of the Attack action. */
+      nick: z.boolean(),
+    })
+    .nullable(),
   /** The attack every character can make, with no weapon: Strength plus proficiency, and 1 plus Strength bludgeoning. */
   unarmedStrike: z.strictObject({
     extraDamage: extraDamageSchema,

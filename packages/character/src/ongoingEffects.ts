@@ -9,6 +9,12 @@ type Effects = Pick<CharacterState, "activeEffects"> & Partial<Pick<CharacterSta
 /** The name a rage goes by in the state's `activeEffects`. */
 export const RAGE = "Rage";
 
+/**
+ * The name Vex's advantage goes by in the state's `activeEffects`, from the marked hit until the
+ * next attack roll that takes it.
+ */
+export const VEX = "Vex";
+
 /** An effect that ends once this many rounds of an encounter have passed since it started. */
 export type EffectDuration = { name: string; rounds: number };
 
@@ -16,12 +22,17 @@ export type EffectDuration = { name: string; rounds: number };
  * The durations of the running-effect names, a rage's by the edition: a 2014 rage lasts 1
  * minute, and a 2024 one holds for up to 10 minutes of being kept up each turn, which the sheet
  * does not track. A feature with no duration in rounds is left out.
+ *
+ * Vex lasts to the end of the character's next turn. The sheet counts rounds, not turns, so it
+ * ends as the round after next begins, standing through the turns that follow the character's
+ * next one; tracking turn order is the way out.
  */
 export const effectDurations = (
   edition: CharacterDefinition["edition"],
   startable: readonly { name: string; rounds?: number }[],
 ): EffectDuration[] => [
   { name: RAGE, rounds: edition === "classic" ? 10 : 100 },
+  { name: VEX, rounds: 2 },
   ...startable.flatMap(({ name, rounds }) => (rounds === undefined ? [] : [{ name, rounds }])),
 ];
 

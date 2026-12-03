@@ -5,6 +5,7 @@
  * Where an item deals extra damage by a target's alignment, the damage cell asks for the target's alignment, since an attack carries no target.
  * Damage a feature offers is taken by checkbox, and its slot or once-a-turn use is spent before the damage roll.
  * While Polymorphed, the form's attacks stand in for every row, spell attacks included, since a form that casts carries its spellcasting in its stat block.
+ * A weapon with Cleave adds a row for its second attack, and Nick moves the off-hand attack into the Attack action; each is spent once a turn as it is rolled.
  */
 import { alignmentName } from "@dnd/catalog";
 import {
@@ -15,6 +16,9 @@ import {
   conditionRollEffects,
   derivedValue,
   displayName,
+  effectEnded,
+  effectRunning,
+  effectStarted,
   effectsOnRoll,
   entryKey,
   featureDamageDice,
@@ -30,6 +34,7 @@ import {
   spellCastOptions,
   spentAmmunitionOf,
   usedThisTurn,
+  VEX,
   withAmmunitionSpent,
   withGearMerged,
 } from "@dnd/character";
@@ -39,6 +44,7 @@ import { useCharacterInventory } from "../../../../hooks/useCharacterInventory.t
 import { useCharacterState } from "../../../../hooks/useCharacterState.ts";
 import { useHeldForm } from "../../../../hooks/useHeldForm.ts";
 import { useHomebrewNames } from "../../../../hooks/useHomebrewNames.ts";
+import type { StateWrite } from "../../../../hooks/useReplaceCharacterState.ts";
 import { useReplaceDefinitionAndState } from "../../../../hooks/useReplaceDefinitionAndState.ts";
 import { editInventoryEntry } from "../../../../lib/editInventoryEntry.ts";
 import { beastSpellsCovers, formLimits } from "../../../../lib/formLimits.ts";
@@ -60,6 +66,7 @@ import { AttackTrades } from "./AttackTrades.tsx";
 import { FeatureDamage } from "./FeatureDamage.tsx";
 import { FormAttacks } from "./FormAttacks.tsx";
 import { UnavailableAttacks } from "./UnavailableAttacks.tsx";
+import { WeaponMastery } from "./WeaponMastery.tsx";
 import { WeaponMasteryChoice } from "./WeaponMasteryChoice.tsx";
 
 type Attack = CharacterDerived["attacks"][number];
@@ -174,6 +181,67 @@ function tradedAttack(field: Attack["attackBonus"], taken: Attack["options"]) {
   };
 }
 
+/** The override key of `field` under `key`, absent where the row overrides nothing. */
+const fieldKey = (key: string | undefined, field: string) => key && `${key}.${field}`;
+
+/** The target's alignment, asked where an item deals extra damage by it, each option naming that damage. */
+function alignmentPicker(
+  extras: NonNullable<Attack["extraDamage"]>,
+  alignments: readonly string[],
+  chosen: string,
+  pick: (code: string) => void,
+) {
+  return (
+    <label className="flex items-center gap-1 text-label">
+      Target alignment
+      <select
+        value={chosen}
+        onChange={(event) => pick(event.target.value)}
+        className="min-h-6 min-w-0 rounded-control border border-border bg-surface"
+      >
+        <option value="">Other</option>
+        {alignments.map((code) => (
+          <option key={code} value={code}>
+            {alignmentName(code)} (
+            {extras
+              .filter(({ targetAlignment }) => targetAlignment === code)
+              .map(({ dice, type }) => `+${dice} ${type}`)
+              .join(", ")}
+            )
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+/**
+ * The writes that take a waiting Vex, absent while none waits, and that mark a hit with Vex. Each
+ * calls `fresh` first, since a new or a taken Vex leaves no row's choice standing.
+ */
+function vexWrites(
+  state: CharacterState | undefined,
+  write: (after: StateWrite, text: string) => Promise<boolean>,
+  fresh: () => void,
+) {
+  return {
+    take:
+      state && effectRunning(state, VEX)
+        ? () => {
+            fresh();
+            void write((latest) => effectEnded(latest, VEX), "Vex taken");
+          }
+        : undefined,
+    mark: () => {
+      fresh();
+      void write(
+        (latest) => effectStarted(effectEnded(latest, VEX), VEX),
+        "Vex: advantage on the next attack against that creature",
+      );
+    },
+  };
+}
+
 type SlotPick = { slot?: SpellCastOption; versus: boolean };
 const NO_SMITE: SlotPick = { versus: false };
 
@@ -266,10 +334,31 @@ export function Attacks({
         ({ left }) => left !== null && left > 0,
       )
     : [];
+  const used = (feature: string) =>
+    play.data !== undefined && usedThisTurn(play.data.state, feature);
   const usedNow = (entry: Attack["featureDamage"][number]) =>
-    entry.offer?.oncePerTurn === true &&
-    play.data !== undefined &&
-    usedThisTurn(play.data.state, entry.source);
+    entry.offer?.oncePerTurn === true && used(entry.source);
+  const [unvexed, setUnvexed] = useState<Record<string, boolean>>({});
+  const vexes = vexWrites(play.data?.state, replace.write, () => setUnvexed({}));
+  const markVex = rolling ? vexes.mark : undefined;
+  /** What a row's attack roll applies of a waiting Vex: absent where none waits or the player unticked it. */
+  const vexOf = (rowKey: string) => (unvexed[rowKey] ? undefined : vexes.take);
+  /**
+   * The checkbox that applies a waiting Vex to a row's attack roll, ticked to start, since the
+   * sheet cannot tell which creature the attack aims at.
+   */
+  const vexBox = (rowKey: string) =>
+    rolling &&
+    vexes.take && (
+      <label className="flex items-center gap-1 text-label">
+        <input
+          type="checkbox"
+          checked={!unvexed[rowKey]}
+          onChange={(event) => setUnvexed((now) => ({ ...now, [rowKey]: !event.target.checked }))}
+        />
+        {VEX}
+      </label>
+    );
   const heldEffects = play.data ? conditionRollEffects(play.data.state, definition, "attack") : [];
   const held = useHeldForm(character.id, definition);
   const attackEffects = (ability: Ability) => [
@@ -426,6 +515,18 @@ export function Attacks({
     );
   }
 
+  /** Records a once-a-turn weapon mastery used before its roll; false, with the reason spoken, where it is used already. */
+  async function spendOnce(feature: string) {
+    const latest = play.data?.state;
+    if (!latest) return false;
+    if (usedThisTurn(latest, feature)) {
+      replace.announce(`${feature} is already used this turn`);
+      return false;
+    }
+    const after = featuresUsed(latest, [feature]);
+    return after === latest || replace.write(after, `Used ${feature} this turn`);
+  }
+
   /** Writes what the damage features taken on a row cost; false, with the reason spoken, where it could not. */
   async function spendFeatures(
     taken: Attack["featureDamage"],
@@ -444,12 +545,14 @@ export function Attacks({
   /**
    * One weapon-shaped row: the bonus, the attack and damage rolls, and the critical-hit flag
    * and the feature trades the two share. A trade taken stays taken until a damage roll is
-   * logged, so a miss carries it to the next attack; so does feature damage taken.
+   * logged, so a miss carries it to the next attack; so does feature damage taken. `overrideKey`
+   * is the derived field the row's numbers override, absent where they override none.
    */
   function strikeRow({
     key,
     name,
     rowKey,
+    overrideKey,
     ability,
     attack,
     flanking,
@@ -459,6 +562,7 @@ export function Attacks({
     key: string | number;
     name: string;
     rowKey: string;
+    overrideKey: string | undefined;
     ability: Ability;
     attack: Pick<
       Attack,
@@ -497,7 +601,7 @@ export function Attacks({
             named
             name={`${name} attack bonus`}
             value={attack.attackBonus}
-            overrideKey={`${rowKey}.attackBonus`}
+            overrideKey={fieldKey(overrideKey, "attackBonus")}
           />
         }
         rollAttack={
@@ -514,6 +618,7 @@ export function Attacks({
             )}
             flanking={flanking}
             riders={ridersOf(taken)}
+            vex={vexOf(rowKey)}
             onRolled={(hit, logged, rolled) => {
               setCritical(rowKey, hit);
               if (!logged) return;
@@ -558,7 +663,7 @@ export function Attacks({
         }
         damage={
           <>
-            <AttackDamage name={name} attack={attack} overrideKey={rowKey}>
+            <AttackDamage name={name} attack={attack} overrideKey={overrideKey}>
               {damage ? `${damageText(damage)} ${damage.type ?? ""}`.trim() : <AbsentValue />}
               {critRange(attack)}
             </AttackDamage>
@@ -572,6 +677,7 @@ export function Attacks({
                 Critical hit
               </label>
             )}
+            {vexBox(rowKey)}
             {damage && rolling && <AttackTrades options={options} taken={taken} take={take} />}
             {damage && rolling && (
               <AttackAfterRoll
@@ -583,30 +689,12 @@ export function Attacks({
               />
             )}
             {featureCell(rowKey, attack, pickFor)}
-            {damage && rolling && alignments.length > 0 && (
-              <label className="flex items-center gap-1 text-label">
-                Target alignment
-                <select
-                  value={chosen}
-                  onChange={(event) =>
-                    setTarget((now) => ({ ...now, [rowKey]: event.target.value }))
-                  }
-                  className="min-h-6 min-w-0 rounded-control border border-border bg-surface"
-                >
-                  <option value="">Other</option>
-                  {alignments.map((code) => (
-                    <option key={code} value={code}>
-                      {alignmentName(code)} (
-                      {extras
-                        .filter(({ targetAlignment }) => targetAlignment === code)
-                        .map(({ dice, type }) => `+${dice} ${type}`)
-                        .join(", ")}
-                      )
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
+            {damage &&
+              rolling &&
+              alignments.length > 0 &&
+              alignmentPicker(extras, alignments, chosen, (code) =>
+                setTarget((now) => ({ ...now, [rowKey]: code })),
+              )}
           </>
         }
       />
@@ -617,24 +705,23 @@ export function Attacks({
   // A Wild Shape with Beast Spells keeps the spell attacks of each class the feature reaches.
   const castsInForm = (caster: CharacterDerived["spellcasting"][number]) =>
     held?.kind === "wildShape" && beastSpellsCovers(derived.beastSpells, caster.class);
+  const nickNow = offHand?.nick === true && !used("Nick");
   const strikes = [
-    ...weapons.map((attack) => {
+    ...weapons.flatMap((attack) => {
       const name = nameOf(attack.entry);
-      return strikeRow({
+      const rowKey = overrideKey("attacks", attack, definition);
+      const row = strikeRow({
         key: attack.entry,
         name,
-        rowKey: overrideKey("attacks", attack, definition),
+        rowKey,
+        overrideKey: rowKey,
         ability: attack.ability,
         attack,
         flanking: meleeFlanking(attack, definition),
         beforeRoll: attack.ammunition ? () => spend(attack, name) : undefined,
         notes: (
           <>
-            {attack.mastery.map((ref) => (
-              <p key={`${ref.name}|${ref.source}`} className="text-label text-muted">
-                Mastery: <RulesText text={`{@itemMastery ${ref.name}|${ref.source}}`} />
-              </p>
-            ))}
+            <WeaponMastery name={name} attack={attack} used={used} markVex={markVex} />
             {weaponNotes(
               attack,
               {
@@ -650,21 +737,50 @@ export function Attacks({
           </>
         ),
       });
+      const { cleaveModifier, damage } = attack;
+      if (!rolling || !cleaveModifier || !damage) return [row];
+      return [
+        row,
+        strikeRow({
+          key: `${attack.entry}-cleave`,
+          name: `${name} (Cleave)`,
+          rowKey: `${rowKey}.cleave`,
+          overrideKey: undefined,
+          ability: attack.ability,
+          attack: { ...attack, damage: { ...damage, modifier: cleaveModifier } },
+          flanking: meleeFlanking(attack, definition),
+          beforeRoll: () => spendOnce("Cleave"),
+          notes: (
+            <p className="font-semibold text-label">
+              {used("Cleave")
+                ? "Used this turn"
+                : "A second creature within 5 feet of the first, once a turn"}
+            </p>
+          ),
+        }),
+      ];
     }),
     offHand &&
       strikeRow({
         key: "off-hand",
         name: `${nameOf(offHand.entry)} (off-hand)`,
         rowKey: "offHandAttack",
+        overrideKey: "offHandAttack",
         ability: offHand.ability,
         attack: offHand,
         flanking: meleeFlanking(offHand, definition),
-        notes: <p className="font-semibold text-label">Bonus action</p>,
+        beforeRoll: nickNow ? () => spendOnce("Nick") : undefined,
+        notes: (
+          <p className="font-semibold text-label">
+            {nickNow ? "Part of the Attack action with Nick, once a turn" : "Bonus action"}
+          </p>
+        ),
       }),
     strikeRow({
       key: "unarmed",
       name: "Unarmed Strike",
       rowKey: "unarmedStrike",
+      overrideKey: "unarmedStrike",
       ability: "str",
       attack: unarmed,
       flanking: houseRule(definition, "flanking"),
@@ -686,7 +802,12 @@ export function Attacks({
             overrideKey={`${overrideKey("spellcasting", caster, definition)}.attackBonus`}
           />
         }
-        damage={<AbsentValue />}
+        damage={
+          <>
+            <AbsentValue />
+            {vexBox(spellKey)}
+          </>
+        }
         rollAttack={
           <AttackRoll
             label={name}
@@ -696,6 +817,7 @@ export function Attacks({
             terms={rollTerms(caster.attackBonus)}
             effects={attackEffects(caster.ability)}
             critAt={20}
+            vex={vexOf(spellKey)}
             onRolled={(hit) => setCritical(spellKey, hit)}
           />
         }

@@ -41,6 +41,9 @@ const attack = (entry: number, bonus: number): CharacterDerived["attacks"][numbe
   },
   grip: null,
   mastery: [],
+  graze: null,
+  toppleDc: null,
+  cleaveModifier: null,
   range: null,
   ammunition: null,
   reload: null,
@@ -100,6 +103,7 @@ describe("Attacks", () => {
   describe("the off-hand attack", () => {
     const offHand: CharacterDerived["offHandAttack"] = {
       ...attack(1, 2),
+      nick: false,
       damage: {
         dice: "1d4",
         type: "piercing",
@@ -427,6 +431,7 @@ describe("Attacks", () => {
     it("rolls the off-hand attack and damage, each labelled and from its origin", async () => {
       const offHandAttack: CharacterDerived["offHandAttack"] = {
         ...attack(1, 2),
+        nick: false,
         damage: {
           dice: "1d4",
           type: "piercing",
