@@ -10,6 +10,7 @@ import {
   type CharacterDefinition,
   type CharacterDerived,
   type CharacterState,
+  classResourceKey,
   derivedValue,
   featureUsesSpent,
   type HitDie,
@@ -19,6 +20,7 @@ import {
   itemChargesSpent,
   type RestLength,
   type RollRecord,
+  resourceLabel,
   restedState,
   sheetState,
 } from "@dnd/character";
@@ -152,6 +154,18 @@ function restChanges(
           },
         ]
       : []),
+    ...before.classResources.flatMap((pool, index) =>
+      pool.maximum === null
+        ? []
+        : [
+            {
+              key: `pool:${classResourceKey(pool)}`,
+              label: resourceLabel(pool.key),
+              before: `${pool.maximum - pool.expended}/${pool.maximum}`,
+              after: `${pool.maximum - (after.classResources[index]?.expended ?? pool.expended)}/${pool.maximum}`,
+            },
+          ],
+    ),
     ...before.resources.map((resource, index) => ({
       key: `resource${index}`,
       label: resource.name,
