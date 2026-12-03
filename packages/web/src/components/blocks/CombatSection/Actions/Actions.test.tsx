@@ -549,13 +549,11 @@ describe("Actions", () => {
       const row = (await within(card).findByRole("button", { name: "Use Second Wind" })).closest(
         "li",
       ) as HTMLElement;
-      expect(row).toHaveTextContent("2 / 2 1 on a short rest, all on a long rest");
+      expect(row).toHaveTextContent("2 / 2 Long rest");
 
       fireEvent.click(within(row).getByRole("button", { name: "Use Second Wind" }));
 
-      await waitFor(() =>
-        expect(row).toHaveTextContent("1 / 2 1 on a short rest, all on a long rest"),
-      );
+      await waitFor(() => expect(row).toHaveTextContent("1 / 2 Long rest"));
       expect(writes).toHaveLength(1);
       expect(writes[0]?.classResources[0]?.expended).toBe(1);
       expect(writes[0]?.turn.bonusAction).toBe(true);

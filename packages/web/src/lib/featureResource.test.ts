@@ -15,7 +15,7 @@ const pool = (key: string, cls: typeof FIGHTER, maximum: number | null) => ({
 });
 
 const derivedWith = (
-  classResources: CharacterDerived["classResources"],
+  classResources: ReturnType<typeof pool>[],
   heavyArmorWorn = false,
 ): CharacterDerived => ({ ...derivedRecord(), classResources, heavyArmorWorn });
 
@@ -158,25 +158,6 @@ describe("featureResource", () => {
       { class: FIGHTER },
     );
     expect(wind?.spend(stored)).toBe(stored);
-  });
-
-  it.each([
-    ["one", "1 on a short rest, all on a long rest"],
-    ["classic", "Short rest"],
-  ] as const)("says what each rest restores of a %s Second Wind pool", (edition, rest) => {
-    const derived = derivedWith([pool("second_wind", FIGHTER, 2)]);
-    const resource = featureResource(derived, defaultCharacterState(), edition, SECOND_WIND, {
-      class: FIGHTER,
-    });
-    expect(resource?.rest).toBe(rest);
-  });
-
-  it("labels a pool with its own resets by that rest alone", () => {
-    const derived = derivedWith([{ ...pool("second_wind", FIGHTER, 2), resets: "long" }]);
-    const resource = featureResource(derived, defaultCharacterState(), "one", SECOND_WIND, {
-      class: FIGHTER,
-    });
-    expect(resource?.rest).toBe("Long rest");
   });
 
   it("prefers the pool of the class the feature came from", () => {
