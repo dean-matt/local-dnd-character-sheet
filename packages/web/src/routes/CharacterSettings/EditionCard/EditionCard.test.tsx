@@ -158,7 +158,7 @@ describe("EditionCard", () => {
       raceName: "Elf",
       raceSource: "PHB",
       edition: "classic",
-      json: { name: "High", source: "PHB" },
+      json: { name: "High", source: "PHB", ability: [{ int: 1 }] },
     };
     const sent = stubApi(record, {
       counterpart: phb,
@@ -184,6 +184,7 @@ describe("EditionCard", () => {
       edition: "classic",
       race: phb("Elf"),
       subrace: phb("High"),
+      abilityIncreases: [{ ability: "int", amount: 1, grantedBy: "race" }],
     });
   });
 

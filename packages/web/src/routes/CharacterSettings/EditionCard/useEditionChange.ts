@@ -55,8 +55,8 @@ export const otherEdition = (edition: Edition): Edition =>
 
 /**
  * `definition` under `edition`, its class features moved once both editions' class rows are
- * read, and the new rows, read with the `subrace` the player took where one is. The rows the first pass names are the ones the second keeps, since a feature changes
- * no pick.
+ * read. The rows the first pass names are the ones the second keeps, since a feature changes
+ * no pick. The new rows are read with the `subrace` the player took, where one is.
  */
 function useMoved(
   definition: CharacterDefinition,
