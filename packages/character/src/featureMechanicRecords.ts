@@ -4268,6 +4268,30 @@ const TASHAS_CAULDRON: FeatureMechanics[] = [
     ]),
     houseRule: "optionalClassFeatures" as const,
   },
+  subclassFeature(ranger24, ["Beast Master", "XPHB"], ["Primal Companion", "XPHB"], 3, [
+    {
+      kind: "companion",
+      creatures: [
+        { ref: { name: "Beast of the Land", source: "XPHB" }, base: 5, perLevel: 5, die: 8 },
+        { ref: { name: "Beast of the Sea", source: "XPHB" }, base: 5, perLevel: 5, die: 8 },
+        { ref: { name: "Beast of the Sky", source: "XPHB" }, base: 4, perLevel: 4, die: 6 },
+      ],
+    },
+  ]),
+  subclassFeature(["Artificer", "EFA"], ["Battle Smith", "EFA"], ["Steel Defender", "EFA"], 3, [
+    {
+      kind: "companion",
+      creatures: [{ ref: { name: "Steel Defender", source: "EFA" }, base: 5, perLevel: 5, die: 8 }],
+    },
+  ]),
+  subclassFeature(["Artificer", "EFA"], ["Reanimator", "RHW"], ["Reanimated Companion", "RHW"], 3, [
+    {
+      kind: "companion",
+      creatures: [
+        { ref: { name: "Reanimated Companion", source: "RHW" }, base: 5, perLevel: 5, die: 8 },
+      ],
+    },
+  ]),
   tceFeature(bard, ["Creation", "TCE"], "Performance of Creation", 3, [LONG_REST_USE]),
   tceFeature(bard, ["Eloquence", "TCE"], "Universal Speech", 6, [LONG_REST_USE]),
   tceFeature(cleric, ["Peace", "TCE"], "Implement of Peace", 1, [

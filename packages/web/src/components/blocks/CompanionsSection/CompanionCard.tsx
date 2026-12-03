@@ -12,7 +12,7 @@ import { featureHitPoints } from "./featureHitPoints.ts";
 
 /**
  * One feature's creature: the picker where it offers several, then the hit points and stat block
- * of the one taken, whose rolls are logged under its name.
+ * of the one taken, scaled by the character's modifiers, whose rolls are logged under its name.
  */
 export function CompanionCard({
   character,
@@ -63,6 +63,7 @@ export function CompanionCard({
                     hitPoints: derivedValue(creature.hitPoints),
                     hitDice: creature.hitDice,
                     armorClassBonus: creature.armorClassBonus,
+                    abilityModifier: (ability) => derivedValue(derived.abilityModifiers[ability]),
                   })}
                 />
               </RollingCreature>

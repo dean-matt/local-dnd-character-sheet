@@ -4,11 +4,14 @@
  * plus PB` for a save, `{@damage 1d8 + PB}` for damage, `{@hitYourSpellAttack}` for an attack
  * bonus, and its hit points as a sentence. Each `PB` becomes the proficiency bonus, summed into
  * the number before it; the attack bonus becomes the summoner's, and the hit points the number
- * given. A beast companion, such as the Ranger's Companion's, is a plain beast whose numbers
+ * given. A 2024 one, such as the Primal Companion's beast, writes `13 plus your Wisdom modifier`
+ * and `{@damage 1d8 + 2} plus your Wisdom modifier`, each summed with the summoner's modifier,
+ * and a trait that adds the proficiency bonus to its checks and saves. A beast companion, such as the Ranger's Companion's, is a plain beast whose numbers
  * the proficiency bonus raises. A spell's summon, such as Summon Beast's Bestial Spirit, writes
  * what scales with the level cast: `summonSpellLevel` in a roll, and the armor class and hit points
  * as text.
  */
+import { ABILITIES, abilityModifier } from "@dnd/rules";
 import { z } from "zod";
 import { monsterHitPoints } from "./beast-shape.ts";
 import type { Entries } from "./entry.ts";
@@ -16,10 +19,12 @@ import { isRecord } from "./entry-text.ts";
 import { monsterEntries } from "./monster.ts";
 
 type Json = Record<string, unknown>;
+type Ability = (typeof ABILITIES)[number];
 
 /**
- * What the summoner brings: a null `attackBonus` leaves upstream's own words for it, and
- * `armorClassBonus` raises each armor class the block prints.
+ * What the summoner brings: a null `attackBonus` leaves upstream's own words for it,
+ * `armorClassBonus` raises each armor class the block prints, and `abilityModifier` fills each
+ * `your Wisdom modifier` the block names.
  */
 export type SummonScale = {
   proficiencyBonus: number;
@@ -27,7 +32,56 @@ export type SummonScale = {
   hitPoints: number;
   hitDice?: string;
   armorClassBonus?: number;
+  abilityModifier?: (ability: Ability) => number;
 };
+
+const ABILITY_NAMES: Record<string, Ability> = {
+  Strength: "str",
+  Dexterity: "dex",
+  Constitution: "con",
+  Intelligence: "int",
+  Wisdom: "wis",
+  Charisma: "cha",
+};
+const YOUR_MODIFIER = String.raw`\s*(?:\+|plus)\s*your (${Object.keys(ABILITY_NAMES).join("|")}) modifier`;
+/** `{@damage 1d8 + 2} plus your Wisdom modifier`: a roll the summoner's modifier adds to. */
+const ROLL_WITH_MODIFIER = new RegExp(String.raw`\{@(damage|dice) ([^}|]+)\}${YOUR_MODIFIER}`, "g");
+/** `13 plus your Wisdom modifier`, from the first number not preceded by a digit or `d`. */
+const NUMBER_WITH_MODIFIER = new RegExp(String.raw`(?<![\dd])(\d+)${YOUR_MODIFIER}`, "g");
+
+function withModifiers(text: string, abilityModifier: (ability: Ability) => number): string {
+  const modifier = (name: string) => abilityModifier(ABILITY_NAMES[name] as Ability);
+  return text
+    .replace(
+      ROLL_WITH_MODIFIER,
+      (_, tag: string, dice: string, name: string) =>
+        `{@${tag} ${raisedDamage(dice, modifier(name))}}`,
+    )
+    .replace(NUMBER_WITH_MODIFIER, (_, n: string, name: string) => `${Number(n) + modifier(name)}`);
+}
+
+/** A trait such as Primal Bond: `Add your Proficiency Bonus to any ability check or saving throw`. */
+const CHECKS_AND_SAVES = /Proficiency Bonus\}? to any ability check or saving throw/;
+
+/**
+ * Where a trait adds the proficiency bonus to every check and save, each save it then makes,
+ * and a passive Perception raised by it.
+ */
+function bondedChecksAndSaves(json: Json, proficiencyBonus: number): Json {
+  if (!Array.isArray(json.trait) || !CHECKS_AND_SAVES.test(JSON.stringify(json.trait))) return {};
+  const save = Object.fromEntries(
+    ABILITIES.flatMap((ability) => {
+      const score = json[ability];
+      return typeof score === "number"
+        ? [[ability, signed(abilityModifier(score) + proficiencyBonus)]]
+        : [];
+    }),
+  );
+  return {
+    save,
+    ...(typeof json.passive === "number" && { passive: json.passive + proficiencyBonus }),
+  };
+}
 
 /** `(PB × 2)` reads as `PB × 2`, so the patterns below need no parentheses. */
 const BRACKETED_PB = /\(\s*(PB(?:\s*×\s*\d+)?)\s*\)/g;
@@ -77,10 +131,14 @@ function raisedArmorClass(ac: unknown, bonus: number): unknown {
 }
 
 export function summonEntries(json: Json, scale: SummonScale): Entries {
-  const { hitPoints, hitDice, armorClassBonus } = scale;
-  const block = mapStrings(json, (text) => scaledText(text, scale)) as Json;
+  const { hitPoints, hitDice, armorClassBonus, abilityModifier, proficiencyBonus } = scale;
+  const block = mapStrings(json, (text) => {
+    const scaled = scaledText(text, scale);
+    return abilityModifier ? withModifiers(scaled, abilityModifier) : scaled;
+  }) as Json;
   return monsterEntries({
     ...block,
+    ...bondedChecksAndSaves(json, proficiencyBonus),
     ...(armorClassBonus &&
       Array.isArray(block.ac) && {
         ac: block.ac.map((ac) => raisedArmorClass(ac, armorClassBonus)),

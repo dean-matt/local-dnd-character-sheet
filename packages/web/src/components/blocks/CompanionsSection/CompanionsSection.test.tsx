@@ -273,6 +273,79 @@ describe("CompanionsSection", () => {
     expect(card.getByText("Armor Class").parentElement).toHaveTextContent("16 (natural armor)");
   });
 
+  it("shows the 2024 Primal Companion's beast under Feature Companions with the ranger's Wisdom, and rolls under its name", async () => {
+    const feature = {
+      ...PRIMAL_COMPANION,
+      source: "XPHB",
+      classSource: "XPHB",
+      subclass: { shortName: "Beast Master", source: "XPHB" },
+    };
+    const land = { name: "Beast of the Land", source: "XPHB" };
+    const fetchMock = stubFetchByUrl({
+      ...MONSTERS,
+      "/api/catalog/monster/Beast%20of%20the%20Land/XPHB": {
+        ...row("Beast of the Land", {
+          source: "XPHB",
+          ac: [{ special: "13 plus your Wisdom modifier" }],
+          str: 14,
+          dex: 14,
+          con: 15,
+          int: 8,
+          wis: 14,
+          cha: 11,
+          trait: [
+            {
+              name: "Primal Bond",
+              entries: ["Add your Proficiency Bonus to any ability check or saving throw."],
+            },
+          ],
+          action: [
+            {
+              name: "Beast's Strike",
+              entries: [
+                "{@atkr m} {@hitYourSpellAttack Bonus equals your spell attack modifier}, reach 5 ft. {@h}{@damage 1d8 + 2} plus your Wisdom modifier Slashing damage.",
+              ],
+            },
+          ],
+        }),
+        source: "XPHB",
+        edition: "one",
+      },
+    });
+    const block = withCompanions([
+      {
+        feature,
+        attackBonus: derived(5),
+        creatures: [{ ref: land, hitPoints: derived(20), hitDice: "3d8" }],
+      },
+    ]);
+    renderCompanions(
+      { ...block, abilityModifiers: { ...block.abilityModifiers, wis: derived(3) } },
+      characterRecord("1", "Vex"),
+    );
+
+    const granted = await screen.findByRole("region", { name: "Feature Companions" });
+    const card = within(within(granted).getByRole("region", { name: "Beast of the Land" }));
+    expect((await card.findByText("Hit Points")).parentElement).toHaveTextContent("20 (3d8)");
+    expect(card.getByText("Armor Class").parentElement).toHaveTextContent("Armor Class 16");
+    expect(card.getByText("Saving Throws").parentElement).toHaveTextContent(
+      "Str +5, Dex +5, Con +5, Int +2, Wis +5, Cha +3",
+    );
+    fireEvent.click(card.getByRole("button", { name: "Roll +5" }));
+    fireEvent.click(card.getByRole("button", { name: "Roll 1d8 + 5" }));
+
+    await waitFor(() =>
+      expect(loggedRolls(fetchMock)).toEqual([
+        expect.objectContaining({
+          type: "attack",
+          origin: "Beast of the Land",
+          notation: "1d20+5",
+        }),
+        expect.objectContaining({ type: "damage", origin: "Beast of the Land", notation: "1d8+5" }),
+      ]),
+    );
+  });
+
   it("offers Ranger's Companion the Medium or smaller beasts of rating 1/4 or lower, and saves the pick", async () => {
     const fetchMock = stubFetchByUrl({ ...MONSTERS, "/api/characters/1": ranger([WOLF]) });
     renderCompanions(withCompanions([], [rangersCompanion(12)]), ranger());
