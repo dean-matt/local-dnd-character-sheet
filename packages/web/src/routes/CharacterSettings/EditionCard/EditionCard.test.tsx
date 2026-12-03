@@ -350,4 +350,67 @@ describe("EditionCard", () => {
       weaponMasteries: [xphb("Longsword")],
     });
   });
+
+  it("waits on the removal of a weapon mastered past a limit a class change lowered", async () => {
+    const base = recordIn("classic", phb);
+    const mystic = { name: "Mystic", source: "UATheMysticClass" };
+    const record = {
+      ...base,
+      definition: { ...base.definition, levels: [{ class: mystic }, { class: mystic, rolled: 7 }] },
+    };
+    const hit = (type: string, ref: { name: string; source: string }, extra: object = {}) => ({
+      type,
+      ...ref,
+      edition: "one",
+      ...extra,
+    });
+    const fighter = {
+      level: 2,
+      resources: [{ resourceKey: "weapon_mastery", value: "1" }],
+      spellSlots: [],
+      optionalFeatures: [],
+      features: [],
+    };
+    stubApi(record, {
+      counterpart: (name) => (name === "Mystic" ? null : xphb(name)),
+      reads: [
+        ["/classes/Fighter/XPHB/at/2", fighter],
+        ["type=class", { items: [hit("class", xphb("Fighter"))], total: 1, limit: 20, offset: 0 }],
+        [
+          "type=item",
+          {
+            items: [
+              hit("item", xphb("Longsword"), {
+                item: { kinds: ["melee"], rarity: null, category: "martial", mastery: true },
+              }),
+            ],
+            total: 1,
+            limit: 20,
+            offset: 0,
+          },
+        ],
+      ],
+    });
+    renderCard(record);
+
+    fireEvent.click(screen.getByRole("button", { name: "Change to the 2024 rules" }));
+    const dialog = within(screen.getByRole("dialog"));
+    fireEvent.click(await dialog.findByRole("button", { name: "Replace Mystic" }));
+    fireEvent.focus(dialog.getByRole("combobox", { name: /^Replace Mystic/ }));
+    fireEvent.click(await screen.findByRole("option", { name: /Fighter/ }));
+    fireEvent.focus(await dialog.findByRole("combobox", { name: "Choose a weapon to master" }));
+    fireEvent.click(await screen.findByRole("option", { name: /Longsword/ }));
+    await dialog.findByText("Weapon Mastery: 1 of 1 chosen");
+
+    fireEvent.click(dialog.getByRole("button", { name: "Choose again for Class: Mystic" }));
+    expect(await dialog.findByRole("status")).toHaveTextContent("Over the limit: remove 1");
+    await waitFor(() =>
+      expect(dialog.getByText("2 choices are left to make.")).toBeInTheDocument(),
+    );
+    fireEvent.click(dialog.getByRole("button", { name: "Remove Longsword from Weapon Mastery" }));
+    await waitFor(() =>
+      expect(dialog.getByText("One choice is left to make.")).toBeInTheDocument(),
+    );
+    expect(dialog.queryByText(/Weapon Mastery:/)).not.toBeInTheDocument();
+  });
 });

@@ -1,14 +1,13 @@
-import { type CharacterDefinition, entryKey, featureKey, refKey } from "@dnd/character";
+import { type CharacterDefinition, entryKey, featureKey } from "@dnd/character";
 import { useId } from "react";
-import { useDisabledSources } from "../../../hooks/useDisabledSources.ts";
 import { useHomebrewNames } from "../../../hooks/useHomebrewNames.ts";
-import { shownOptions } from "../../../lib/featureChoices.ts";
 import { grantTitle } from "../../../lib/improvementGrants.ts";
 import { subclassLabel, subclassRef } from "../../../lib/subclassItems.ts";
+import { FeatureOfferingField } from "../../FeatureOfferingField.tsx";
+import { FeaturePicksField } from "../../FeaturePicksField.tsx";
 import { FormField } from "../../FormField.tsx";
 import { ImprovementField } from "../../ImprovementField.tsx";
 import { Select } from "../../Select.tsx";
-import { LevelUpFeaturePicks } from "./LevelUpFeaturePicks.tsx";
 import { LevelUpOptions } from "./LevelUpOptions.tsx";
 import { LevelUpSpells } from "./LevelUpSpells.tsx";
 import type { useLevelUpPlan } from "./useLevelUpPlan.ts";
@@ -30,7 +29,6 @@ export interface LevelUpPicksProps {
 export function LevelUpPicks({ characterId, edition, plan }: LevelUpPicksProps) {
   const names = useHomebrewNames();
   const improvementId = useId();
-  const disabled = useDisabledSources();
   const { target, level, grant, candidate } = plan;
   return (
     <>
@@ -68,34 +66,23 @@ export function LevelUpPicks({ characterId, edition, plan }: LevelUpPicksProps) 
           />
         </section>
       )}
-      {plan.offerings.map((offering) => {
-        const option = plan.chosen(offering);
-        return (
-          <FormField key={featureKey(offering.feature)} label={offering.feature.name}>
-            {(control) => (
-              <Select
-                {...control}
-                options={shownOptions(offering.options, option, disabled).map((each) => ({
-                  value: refKey(each),
-                  label: each.name,
-                }))}
-                value={option ? refKey(option) : UNCHOSEN}
-                onChange={(value) => {
-                  const each = offering.options.find((one) => refKey(one) === value);
-                  if (each) plan.choose(offering, each);
-                }}
-              />
-            )}
-          </FormField>
-        );
-      })}
+      {plan.offerings.map((offering) => (
+        <FeatureOfferingField
+          key={featureKey(offering.feature)}
+          offering={offering}
+          taken={plan.chosen(offering)}
+          onChoose={(option) => plan.choose(offering, option)}
+        />
+      ))}
       {plan.pickings.map((picking) => (
-        <LevelUpFeaturePicks
+        <FeaturePicksField
           key={featureKey(picking.feature)}
           characterId={characterId}
           edition={edition}
           picking={picking}
-          plan={plan}
+          choices={plan.featureChoices}
+          proficiencies={plan.proficiencies}
+          onChange={plan.pick}
         />
       ))}
       <LevelUpOptions plan={plan} />

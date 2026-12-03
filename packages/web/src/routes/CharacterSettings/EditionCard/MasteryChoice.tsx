@@ -10,13 +10,22 @@ export interface MasteryChoiceProps {
   onChange: (masteries: ContentRef[]) => void;
 }
 
-/** The weapons a 2024 class's Weapon Mastery masters, as many as the classes allow. */
+/**
+ * The weapons a 2024 class's Weapon Mastery masters, as many as the classes allow. A pick past
+ * the limit, left where a class change in the dialog lowered it, is reported for removal.
+ */
 export function MasteryChoice({ limit, value, onChange }: MasteryChoiceProps) {
+  if (limit === 0 && value.length === 0) return null;
   return (
     <section className="flex flex-col gap-1.5">
       <h3 className="font-semibold text-row">
         Weapon Mastery: {value.length} of {limit} chosen
       </h3>
+      {value.length > limit && (
+        <p role="status" className="text-error text-row">
+          Over the limit: remove {value.length - limit} to match what the classes allow.
+        </p>
+      )}
       {value.length > 0 && (
         <ul className="flex flex-wrap gap-1.5">
           {value.map((kind) => (

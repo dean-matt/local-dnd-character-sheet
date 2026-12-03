@@ -145,7 +145,8 @@ function originIncreases(
  * needs the player before it can be saved: each pick with no counterpart, a subrace the new
  * race requires, increases the new race or background leaves to place, the feat a new
  * background, race or subrace offers a choice of, each choice the new class and subclass
- * features ask for, and on a move to 2024 the weapons Weapon Mastery masters; `outstanding`
+ * features ask for, and on a move to 2024 the weapons Weapon Mastery masters, no more than it
+ * allows; `outstanding`
  * counts them. `planned` is the definition to save, `undefined` until every row it reads has
  * loaded.
  */
@@ -223,7 +224,8 @@ export function useEditionChange(
       Number(subraceNeeded) +
       Number(background.needed) +
       Number(race.needed) +
-      (read ? unmade(chosenFeatures, asks) + Math.max(0, limit - masteries.length) : 0),
+      // A pick past the limit, left by a class change in this dialog, waits on its removal.
+      (read ? unmade(chosenFeatures, asks) + Math.abs(limit - masteries.length) : 0),
     failed: failed || before.failed || after.failed || names.isError || granted.failed,
   };
 }

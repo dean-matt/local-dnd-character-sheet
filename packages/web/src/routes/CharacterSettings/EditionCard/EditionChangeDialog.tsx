@@ -203,13 +203,11 @@ export function EditionChangeDialog({
               }
             />
           )}
-          {plan.masteryLimit > 0 && (
-            <MasteryChoice
-              limit={plan.masteryLimit}
-              value={decisions.masteries}
-              onChange={(masteries) => setDecisions((current) => ({ ...current, masteries }))}
-            />
-          )}
+          <MasteryChoice
+            limit={plan.masteryLimit}
+            value={decisions.masteries}
+            onChange={(masteries) => setDecisions((current) => ({ ...current, masteries }))}
+          />
 
           <ChosenPicks
             picks={plan.picks}
