@@ -2,11 +2,7 @@ import { type CharacterDefinition, entryKey } from "@dnd/character";
 import { useEffect } from "react";
 import { useFormContext } from "react-hook-form";
 import { ChoicePills } from "../../components/ChoicePills.tsx";
-import {
-  heldFromBackground,
-  withBackgroundPick,
-  withFeatBlock,
-} from "../../lib/backgroundFeats.ts";
+import { heldFromBackground, withBackgroundPick, withFeatBlock } from "../../lib/originFeats.ts";
 import { searchHitKey } from "../../lib/searchHitKey.ts";
 import { setRefValue } from "../../lib/setRefValue.ts";
 import { sharedNameLabel } from "../../lib/sharedNameLabel.ts";

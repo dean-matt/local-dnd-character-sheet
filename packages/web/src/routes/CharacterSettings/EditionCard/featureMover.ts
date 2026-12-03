@@ -1,72 +1,62 @@
-import type { CharacterDefinition, FeatureMover } from "@dnd/character";
-import { z } from "zod";
-
-const classRowSchema = z.object({
-  name: z.string(),
-  source: z.string(),
-  classFeatures: z.array(z.union([z.string(), z.object({ classFeature: z.string() })])).optional(),
-});
-
-type Feature = { name: string; source: string; level: number };
-
-/** A class row's features, from its `name|class|classSource|level|source` uids. */
-function featuresOf(json: unknown): Feature[] {
-  const row = classRowSchema.safeParse(json).data;
-  return (row?.classFeatures ?? []).map((each) => {
-    const [name = "", , classSource = "", level = "", source = ""] = (
-      typeof each === "string" ? each : each.classFeature
-    ).split("|");
-    return { name, source: source || classSource || "PHB", level: Number(level) };
-  });
-}
-
-const rowOf = (jsons: readonly unknown[], name: string, source: string) =>
-  jsons.find((json) => {
-    const row = classRowSchema.safeParse(json).data;
-    return row?.name === name && row.source === source;
-  });
+import { type ClassGrants, weaponMasteryKinds } from "@dnd/catalog";
+import type { CharacterDefinition, ContentRef, FeatureMover } from "@dnd/character";
+import type { Owner } from "../../../lib/featureOfferings.ts";
 
 /**
- * Finds the feature under a class's new row that a feature of its old row becomes: the one of
- * the same name at the same place among the features of that name, so the second `Expertise`
- * (PHB) a Rogue gains becomes the second `Expertise` (XPHB). `from` and `to` are the class rows
- * of `before` and `after`, which hold their levels in the same order. A subclass feature, and a
- * feature of a class the player replaced with another, finds none.
+ * What a class, or a class's subclass, grants by the character's level in the class, keyed
+ * under it: `row` is the class's or the subclass's own.
+ */
+export type OwnedFeatures = { owner: Owner; row: ContentRef; grants: ClassGrants };
+
+/**
+ * Finds the feature under a class's or subclass's new row that a feature of its old row
+ * becomes: the one of the same name at the same place among the features of that name, so the
+ * second `Expertise` (PHB) a Rogue gains becomes the second `Expertise` (XPHB). `from` and `to`
+ * are what `before`'s and `after`'s rows grant, and the two hold their levels in the same
+ * order. A feature of a class or subclass the player replaced with another finds none.
  */
 export function featureMover(
   before: CharacterDefinition,
   after: CharacterDefinition,
-  from: readonly unknown[],
-  to: readonly unknown[],
+  from: readonly OwnedFeatures[],
+  to: readonly OwnedFeatures[],
 ): FeatureMover {
   return (feature) => {
-    if (feature.subclass) return undefined;
+    const old = from.find(
+      ({ owner }) =>
+        owner.className === feature.className &&
+        owner.classSource === feature.classSource &&
+        owner.subclass?.shortName === feature.subclass?.shortName &&
+        owner.subclass?.source === feature.subclass?.source,
+    );
     const at = before.levels.findIndex(
       ({ class: cls }) =>
         "name" in cls && cls.name === feature.className && cls.source === feature.classSource,
     );
     const now = after.levels[at]?.class;
-    // A class the player replaced is another class, whose features of the same name are not these.
-    if (!now || !("name" in now) || now.name !== feature.className) return undefined;
-    const named = (each: Feature) => each.name.toLowerCase() === feature.name.toLowerCase();
-    const old = featuresOf(rowOf(from, feature.className, feature.classSource)).filter(named);
-    const place = old.findIndex(
-      (each) => each.level === feature.level && each.source === feature.source,
+    if (!old || !now || !("name" in now) || now.name !== feature.className) return undefined;
+    const next = to.find(
+      ({ owner, row }) =>
+        owner.className === now.name &&
+        owner.classSource === now.source &&
+        (feature.subclass
+          ? owner.subclass !== undefined && row.name === old.row.name
+          : owner.subclass === undefined),
     );
-    const next =
-      place < 0 ? undefined : featuresOf(rowOf(to, now.name, now.source)).filter(named)[place];
+    const named = (each: { name: string }) =>
+      each.name.toLowerCase() === feature.name.toLowerCase();
+    const place = old.grants.features
+      .filter(named)
+      .findIndex((each) => each.level === feature.level && each.source === feature.source);
+    const found = place < 0 ? undefined : next?.grants.features.filter(named)[place];
     return (
-      next && {
-        name: next.name,
-        source: next.source,
-        className: now.name,
-        classSource: now.source,
-        level: next.level,
-      }
+      next && found && { ...next.owner, name: found.name, source: found.source, level: found.level }
     );
   };
 }
 
-/** Whether any of the class rows gives Weapon Mastery, which a player picks on the sheet. */
-export const givesWeaponMastery = (jsons: readonly unknown[]) =>
-  jsons.some((json) => featuresOf(json).some((each) => each.name === "Weapon Mastery"));
+/** How many kinds of weapon the classes' Weapon Mastery lets the character master. */
+export const masteryLimit = (owned: readonly OwnedFeatures[]) =>
+  owned
+    .filter(({ owner }) => owner.subclass === undefined)
+    .reduce((sum, { grants }) => sum + weaponMasteryKinds(grants), 0);

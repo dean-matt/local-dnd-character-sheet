@@ -253,4 +253,101 @@ describe("EditionCard", () => {
       spells: [{ ref: xphb("Prestidigitation"), granted: true }],
     });
   });
+
+  it("asks for the new race's feat, a class feature's option and Weapon Mastery before it saves", async () => {
+    const base = recordIn("classic", phb);
+    const record = { ...base, definition: { ...base.definition, race: phb("Human") } };
+    const feat = (name: string) => ({
+      name,
+      source: "XPHB",
+      edition: "one",
+      json: { name, source: "XPHB", category: "O" },
+    });
+    const human = {
+      name: "Human",
+      source: "XPHB",
+      edition: "one",
+      json: {
+        name: "Human",
+        source: "XPHB",
+        feats: [{ anyFromCategory: { category: ["O"], count: 1 } }],
+      },
+    };
+    const feature = (name: string, extra: object = {}) => ({
+      name,
+      source: "XPHB",
+      level: 1,
+      json: { name, source: "XPHB" },
+      ...extra,
+    });
+    const fighter = {
+      level: 2,
+      resources: [{ resourceKey: "weapon_mastery", value: "1" }],
+      spellSlots: [],
+      optionalFeatures: [],
+      features: [
+        feature("Weapon Mastery"),
+        feature("Style", { choose: 1 }),
+        feature("Archery", { offeredBy: xphb("Style") }),
+        feature("Defense", { offeredBy: xphb("Style") }),
+      ],
+    };
+    const longsword = {
+      type: "item",
+      ...xphb("Longsword"),
+      edition: "one",
+      item: { kinds: ["melee"], rarity: null, category: "martial", mastery: true },
+    };
+    const sent = stubApi(record, {
+      reads: [
+        ["/races/Human/XPHB/subraces?", { items: [], total: 0 }],
+        ["/races/Human/XPHB", human],
+        ["/feats?edition=one", { items: [feat("Alert"), feat("Lucky")], total: 2 }],
+        ["/classes/Fighter/XPHB/at/2", fighter],
+        ["type=item", { items: [longsword], total: 1, limit: 20, offset: 0 }],
+      ],
+    });
+    renderCard(record);
+
+    fireEvent.click(screen.getByRole("button", { name: "Change to the 2024 rules" }));
+    const dialog = within(screen.getByRole("dialog"));
+    const save = dialog.getByRole("button", { name: "Change to 2024" });
+    await waitFor(() =>
+      expect(dialog.getByText("3 choices are left to make.")).toBeInTheDocument(),
+    );
+    expect(save).toHaveAttribute("aria-disabled", "true");
+
+    fireEvent.click(dialog.getByLabelText("Feat, which the new race offers"));
+    fireEvent.click(await screen.findByRole("option", { name: "Alert" }));
+    fireEvent.click(dialog.getByLabelText("Style"));
+    fireEvent.click(await screen.findByRole("option", { name: "Archery" }));
+    await waitFor(() =>
+      expect(dialog.getByText("One choice is left to make.")).toBeInTheDocument(),
+    );
+    expect(save).toHaveAttribute("aria-disabled", "true");
+
+    fireEvent.focus(dialog.getByRole("combobox", { name: "Choose a weapon to master" }));
+    fireEvent.click(await screen.findByRole("option", { name: /Longsword/ }));
+    await waitFor(() => expect(save).toHaveAttribute("aria-disabled", "false"));
+    fireEvent.click(save);
+
+    await waitFor(() => expect(sent.some((request) => request.method === "PUT")).toBe(true));
+    expect(sent.find((request) => request.method === "PUT")?.body).toMatchObject({
+      race: xphb("Human"),
+      feats: [{ ref: xphb("Alert"), grantedBy: { kind: "race", ref: xphb("Human") } }],
+      featureChoices: [
+        {
+          feature: {
+            name: "Style",
+            source: "XPHB",
+            className: "Fighter",
+            classSource: "XPHB",
+            level: 1,
+          },
+          options: [xphb("Archery")],
+        },
+      ],
+      weaponMasteries: [xphb("Longsword")],
+    });
+  });
 });

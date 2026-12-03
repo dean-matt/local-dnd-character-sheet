@@ -3,6 +3,8 @@ import {
   type EditionChoice,
   type EditionPick,
   editionPickKey,
+  type FeatureKey,
+  featureKey,
 } from "@dnd/character";
 import { useId, useState } from "react";
 import { Modal } from "../../../components/Modal.tsx";
@@ -10,10 +12,13 @@ import { ModalEntry } from "../../../components/ModalEntry.tsx";
 import { SourceIncreases } from "../../../components/SourceIncreases.tsx";
 import { useUpdateCharacterDefinition } from "../../../hooks/useUpdateCharacterDefinition.ts";
 import { EDITION_LABELS } from "../../../lib/editionLabels.ts";
-import { BackgroundFeatChoice } from "./BackgroundFeatChoice.tsx";
 import { ChosenPicks } from "./ChosenPicks.tsx";
 import { EditionChangeSummary } from "./EditionChangeSummary.tsx";
 import { withChoice } from "./editionChoices.ts";
+import { offeringMade, pickingMade, withDecision } from "./featureAsks.ts";
+import { MasteryChoice } from "./MasteryChoice.tsx";
+import { NewFeatureChoices } from "./NewFeatureChoices.tsx";
+import { OriginFeatChoice } from "./OriginFeatChoice.tsx";
 import { RequiredSubrace } from "./RequiredSubrace.tsx";
 import { UnresolvedPick } from "./UnresolvedPick.tsx";
 import { type EditionDecisions, useEditionChange } from "./useEditionChange.ts";
@@ -38,6 +43,9 @@ export function EditionChangeDialog({
   const [decisions, setDecisions] = useState<EditionDecisions>({
     choices: new Map(),
     placed: {},
+    feats: {},
+    featureChoices: [],
+    masteries: [],
   });
   const plan = useEditionChange(definition, decisions);
   const write = useUpdateCharacterDefinition(character.id);
@@ -50,6 +58,14 @@ export function EditionChangeDialog({
   const { outstanding } = plan;
   const ready = plan.planned !== undefined && outstanding === 0 && !write.isPending;
   const loadingText = plan.failed ? undefined : `Finding the ${to} rows…`;
+  const held = plan.change?.definition.featureChoices ?? [];
+  const decided = new Set(decisions.featureChoices.map(({ feature }) => featureKey(feature)));
+  // A choice the moved character already makes stays off the list, unless the player changed it here.
+  const shown = (feature: FeatureKey, made: boolean) => !made || decided.has(featureKey(feature));
+  const asked = {
+    offerings: plan.asks.offerings.filter((each) => shown(each.feature, offeringMade(held, each))),
+    pickings: plan.asks.pickings.filter((each) => shown(each.feature, pickingMade(held, each))),
+  };
 
   return (
     <Modal onClose={onClose}>
@@ -131,18 +147,26 @@ export function EditionChangeDialog({
               onChange={(subrace) => setDecisions((current) => ({ ...current, subrace }))}
             />
           )}
-          {plan.offers && (plan.featNeeded || plan.backgroundFeat) && (
-            <BackgroundFeatChoice
-              options={plan.offers.options}
-              value={plan.backgroundFeat}
-              onChange={(backgroundFeat) =>
-                setDecisions(({ backgroundFeat: _, ...current }) => ({
-                  ...current,
-                  ...(backgroundFeat && { backgroundFeat }),
-                }))
-              }
-            />
-          )}
+          {(["background", "race"] as const).map((origin) => {
+            const { offers, needed, chosen } = plan.feats[origin];
+            return (
+              offers &&
+              (needed || chosen) && (
+                <OriginFeatChoice
+                  key={origin}
+                  origin={origin}
+                  options={offers.options}
+                  value={chosen}
+                  onChange={(feat) =>
+                    setDecisions((current) => {
+                      const { [origin]: _, ...feats } = current.feats;
+                      return { ...current, feats: { ...feats, ...(feat && { [origin]: feat }) } };
+                    })
+                  }
+                />
+              )
+            );
+          })}
           {plan.sources
             .filter((source) => source.alternatives.length > 1)
             .map((source) => (
@@ -159,6 +183,34 @@ export function EditionChangeDialog({
               />
             ))}
 
+          {plan.planned && (
+            <NewFeatureChoices
+              characterId={character.id}
+              edition={plan.edition}
+              asks={asked}
+              choices={plan.featureChoices}
+              proficiencies={plan.planned.proficiencies}
+              onChange={(feature, change) =>
+                setDecisions((current) => ({
+                  ...current,
+                  featureChoices: withDecision(
+                    current.featureChoices,
+                    plan.featureChoices,
+                    feature,
+                    change,
+                  ),
+                }))
+              }
+            />
+          )}
+          {plan.masteryLimit > 0 && (
+            <MasteryChoice
+              limit={plan.masteryLimit}
+              value={decisions.masteries}
+              onChange={(masteries) => setDecisions((current) => ({ ...current, masteries }))}
+            />
+          )}
+
           <ChosenPicks
             picks={plan.picks}
             choices={decisions.choices}
@@ -169,7 +221,6 @@ export function EditionChangeDialog({
               before={definition}
               after={plan.planned}
               change={plan.change}
-              rechoose={plan.rechoose}
               chosen={new Set(decisions.choices.keys())}
             />
           )}

@@ -4,7 +4,8 @@ import { type ContentRef, type FeatureKey, featurePickOffers, type Mechanic } fr
 /** A feature that offers a choice of the features beside it, and every option it offers. */
 export type FeatureOffering = { feature: FeatureKey; options: ContentRef[] };
 
-type Owner = Omit<FeatureKey, "name" | "source" | "level">;
+/** The class, or the class and subclass, a feature belongs to. */
+export type Owner = Omit<FeatureKey, "name" | "source" | "level">;
 
 /**
  * Each of `features` that offers a choice, keyed under `owner`, the class or subclass that

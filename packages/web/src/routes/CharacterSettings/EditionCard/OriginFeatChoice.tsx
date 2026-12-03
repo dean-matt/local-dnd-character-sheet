@@ -1,18 +1,20 @@
 import { FormField } from "../../../components/FormField.tsx";
 import { Select } from "../../../components/Select.tsx";
 import type { OfferedFeat } from "../../../lib/improvementFeats.ts";
+import type { Origin } from "../../../lib/originFeats.ts";
 import { searchHitKey } from "../../../lib/searchHitKey.ts";
 
-export interface BackgroundFeatChoiceProps {
+export interface OriginFeatChoiceProps {
+  origin: Origin;
   options: readonly OfferedFeat[];
   value: OfferedFeat | undefined;
   onChange: (feat: OfferedFeat | undefined) => void;
 }
 
-/** The feat a new background offers a choice of, where the character holds none of them. */
-export function BackgroundFeatChoice({ options, value, onChange }: BackgroundFeatChoiceProps) {
+/** The feat a new background, race or subrace offers a choice of, where the character holds none of them. */
+export function OriginFeatChoice({ origin, options, value, onChange }: OriginFeatChoiceProps) {
   return (
-    <FormField label="Feat, which the new background offers">
+    <FormField label={`Feat, which the new ${origin} offers`}>
       {(control) => (
         <Select
           {...control}

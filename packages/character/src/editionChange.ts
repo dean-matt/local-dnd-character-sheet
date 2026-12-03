@@ -71,15 +71,13 @@ export type EditionChange = {
   moved: { pick: EditionPick; to: EntryRef }[];
   /** Each homebrew pick, which stays as it is. */
   kept: { type: EditionPickType; ref: EntryRef }[];
-  /**
-   * Each class feature whose choice or spell pick found no feature under the new class, by
-   * name, for the player to make again on the sheet. The choice stays stored and applies
-   * nothing, so changing back restores it.
-   */
-  rechoose: string[];
 };
 
-/** The feature under the new class a feature of the old one becomes, `undefined` where none. */
+/**
+ * The feature under the new class or subclass a feature of the old one becomes, `undefined`
+ * where none. A choice whose feature finds none stays stored and applies nothing, so changing
+ * back restores it.
+ */
 export type FeatureMover = (feature: FeatureKey) => FeatureKey | undefined;
 
 type Definition = CharacterDefinition;
@@ -256,7 +254,6 @@ export function changeEdition(
   choices: ReadonlyMap<string, EditionChoice> = new Map(),
   features: FeatureMover = () => undefined,
 ): EditionChange {
-  const rechoose = new Set<string>();
   const unresolved = new Map<string, EditionPick>();
   const moved = new Map<string, EditionChange["moved"][number]>();
   const kept = new Map<string, EditionChange["kept"][number]>();
@@ -443,26 +440,9 @@ export function changeEdition(
     return [{ ...option, ref, grantedBy: by }];
   });
 
-  const nameOf = (ref: EntryRef | undefined) => (ref && "name" in ref ? ref.name : undefined);
-  /**
-   * Whether the character still holds the class, and for a subclass feature the subclass, a
-   * feature of the old edition belongs to: under the other edition's row of the same name,
-   * not one the player replaced it with or removed.
-   */
-  const stillHeld = (feature: { className: string; subclass?: unknown }) =>
-    definition.levels.some(
-      (level, at) =>
-        nameOf(level.class) === feature.className &&
-        nameOf(levels[at]?.class) === feature.className &&
-        (!feature.subclass ||
-          (level.subclass !== undefined &&
-            nameOf(levels[at]?.subclass) === nameOf(level.subclass))),
-    );
   const featureChoices = definition.featureChoices.map((choice) => {
     const feature = features(choice.feature);
-    if (feature) return { ...choice, feature };
-    if (stillHeld(choice.feature)) rechoose.add(choice.feature.name);
-    return choice;
+    return feature ? { ...choice, feature } : choice;
   });
 
   type PickedFor = NonNullable<Spell["pickedFor"]>;
@@ -486,7 +466,6 @@ export function changeEdition(
           ...(subclass && { subclass }),
         };
       }
-      if (stillHeld({ className: by.class.name, subclass: by.subclass })) rechoose.add(by.ref.name);
       const cls = follow("class", by.class) as ContentRef | null;
       return cls && { ...by, class: cls };
     }
@@ -571,6 +550,5 @@ export function changeEdition(
     unresolved: [...unresolved.values()],
     moved: movedList,
     kept: [...kept.values()],
-    rechoose: [...rechoose],
   };
 }

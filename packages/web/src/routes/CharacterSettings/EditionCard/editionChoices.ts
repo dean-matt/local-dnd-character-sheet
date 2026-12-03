@@ -4,12 +4,14 @@ import {
   type EditionPick,
   editionPickKey,
 } from "@dnd/character";
-import {
-  type BackgroundFeatOffers,
-  heldFromBackground,
-  withBackgroundFeat,
-} from "../../../lib/backgroundFeats.ts";
 import type { OfferedFeat } from "../../../lib/improvementFeats.ts";
+import {
+  type FeatOffers,
+  heldFrom,
+  type Origin,
+  type OriginGrantor,
+  withOriginFeat,
+} from "../../../lib/originFeats.ts";
 import { searchHitKey } from "../../../lib/searchHitKey.ts";
 import type { EditionDecisions } from "./useEditionChange.ts";
 
@@ -45,25 +47,48 @@ export function withChoice(
 }
 
 /**
- * The feat the player `chosen` for the new background, where its `offers` still hold it, and
- * whether the player must still take one: where it offers a choice and the character keeps
- * none of the feats it held from a background once those it does not offer go.
+ * The row granting `origin`'s feat in `definition`, as a feat's `grantedBy` names it: the
+ * background, or the subrace where a catalog one is held, since its row holds its race's, else
+ * the race.
  */
-export function backgroundFeatState(
+export function originGrantor(
+  definition: CharacterDefinition,
+  origin: Origin,
+): OriginGrantor | undefined {
+  const { background, race, subrace } = definition;
+  if (origin === "background") return background && { kind: "background", ref: background };
+  return subrace && "name" in subrace && "name" in race
+    ? { kind: "subrace", ref: subrace, race }
+    : { kind: "race", ref: race };
+}
+
+/**
+ * The feat the player `chosen` for `origin`'s new row, where its `offers` still hold it, and
+ * whether the player must still take one: where it offers a choice and the character keeps
+ * none of the feats it held from that origin once those the row does not offer go.
+ */
+export function originFeatState(
   moved: CharacterDefinition | undefined,
-  offers: BackgroundFeatOffers | undefined,
+  origin: Origin,
+  offers: FeatOffers | undefined,
   chosen: OfferedFeat | undefined,
 ) {
   const valid =
     chosen && offers?.options.some((each) => searchHitKey(each) === searchHitKey(chosen))
       ? chosen
       : undefined;
+  const grantor = moved && originGrantor(moved, origin);
   const kept =
-    offers && moved
-      ? heldFromBackground(withBackgroundFeat(moved.feats, moved.background, offers))
-      : [];
+    offers && moved ? heldFrom(withOriginFeat(moved.feats, origin, grantor, offers), origin) : [];
   return {
+    grantor,
     chosen: valid,
-    needed: !!offers && !offers.fixed && offers.options.length > 0 && !valid && kept.length === 0,
+    needed:
+      !!offers &&
+      grantor !== undefined &&
+      !offers.fixed &&
+      offers.options.length > 0 &&
+      !valid &&
+      kept.length === 0,
   };
 }

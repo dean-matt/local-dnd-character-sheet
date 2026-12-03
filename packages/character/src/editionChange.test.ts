@@ -7,6 +7,7 @@ import {
   type EditionPick,
   editionPickKey,
   editionPicks,
+  type FeatureKey,
   IMPROVEMENT_FEAT,
 } from "./index.ts";
 
@@ -331,7 +332,7 @@ describe("changeEdition", () => {
     });
   });
 
-  it("moves a class feature's choices and spell picks to the feature the mover names", () => {
+  it("moves a class or subclass feature's choices and spell picks to the feature the mover names", () => {
     const expertise = {
       name: "Expertise",
       source: "PHB",
@@ -344,6 +345,10 @@ describe("changeEdition", () => {
       featureChoices: [
         { feature: expertise, options: [], picks: { expertise: ["Athletics"] } },
         { feature: { ...expertise, name: "Gone" }, options: [phb("Bear")] },
+        {
+          feature: { ...expertise, name: "Totem", subclass: { shortName: "Totem", source: "PHB" } },
+          options: [phb("Bear")],
+        },
       ],
       spells: [
         ...classic.spells,
@@ -359,18 +364,28 @@ describe("changeEdition", () => {
         },
       ],
     };
-    const mover = (feature: typeof expertise) =>
+    const mover = (feature: FeatureKey) =>
       feature.name === "Gone"
         ? undefined
-        : { ...feature, source: "XPHB", classSource: "XPHB", level: feature.level + 1 };
-    const { definition, rechoose } = changeEdition(withChoices, "one", toOne, new Map(), mover);
+        : {
+            ...feature,
+            source: "XPHB",
+            classSource: "XPHB",
+            level: feature.level + 1,
+            ...(feature.subclass && { subclass: { ...feature.subclass, source: "XPHB" } }),
+          };
+    const { definition } = changeEdition(withChoices, "one", toOne, new Map(), mover);
     expect(definition.featureChoices[0]?.feature).toEqual({
       ...expertise,
       source: "XPHB",
       classSource: "XPHB",
       level: 2,
     });
-    expect(definition.featureChoices[1]?.feature.name).toBe("Gone");
+    expect(definition.featureChoices[1]?.feature).toEqual({ ...expertise, name: "Gone" });
+    expect(definition.featureChoices[2]?.feature.subclass).toEqual({
+      shortName: "Totem",
+      source: "XPHB",
+    });
     expect(
       definition.spells.find((spell) => "name" in spell.ref && spell.ref.name === "Shield")
         ?.pickedFor,
@@ -380,53 +395,5 @@ describe("changeEdition", () => {
       class: xphb("Fighter"),
       level: 4,
     });
-    expect(rechoose).toEqual(["Gone"]);
-  });
-
-  it("lists nothing to choose again for a class or subclass the player replaced", () => {
-    const withChoices: CharacterDefinition = {
-      ...classic,
-      featureChoices: [
-        {
-          feature: {
-            name: "Fighting Style",
-            source: "PHB",
-            className: "Fighter",
-            classSource: "PHB",
-            level: 1,
-          },
-          options: [phb("Archery")],
-        },
-        {
-          feature: {
-            name: "Improved Critical",
-            source: "PHB",
-            className: "Fighter",
-            classSource: "PHB",
-            subclass: { shortName: "Champion", source: "PHB" },
-            level: 3,
-          },
-          options: [phb("Bear")],
-        },
-      ],
-    };
-    const fighter: EditionPick = { type: "class", ref: phb("Fighter") };
-    const champion: EditionPick = { type: "subclass", ref: phb("Champion"), parent: "Fighter" };
-    const kept = changeEdition(withChoices, "one", toOne);
-    expect(kept.rechoose).toEqual(["Fighting Style", "Improved Critical"]);
-    const swapped = changeEdition(
-      withChoices,
-      "one",
-      toOne,
-      new Map([[editionPickKey(champion), xphb("Battle Master")]]),
-    );
-    expect(swapped.rechoose).toEqual(["Fighting Style"]);
-    const replaced = changeEdition(
-      withChoices,
-      "one",
-      new Map([...toOne, [editionPickKey(fighter), null]]),
-      new Map([[editionPickKey(fighter), xphb("Barbarian")]]),
-    );
-    expect(replaced.rechoose).toEqual([]);
   });
 });

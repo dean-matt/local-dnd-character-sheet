@@ -5,6 +5,9 @@ import { NO_GRANTS } from "../../../lib/proficiencyGrants.ts";
 import { withEditionGrants } from "./editionGrants.ts";
 
 const xphb = (name: string) => ({ name, source: "XPHB" });
+const NONE = { grantor: undefined, offers: undefined };
+const SOLDIER = { kind: "background" as const, ref: xphb("Soldier") };
+const ELF = { kind: "race" as const, ref: xphb("Elf") };
 
 const moved = characterDefinitionSchema.parse({
   name: "Tamsin",
@@ -54,8 +57,7 @@ describe("withEditionGrants", () => {
       },
       increases: [{ ability: "con", amount: 1, grantedBy: "background" }],
       spells: [xphb("Light")],
-      offers: undefined,
-      raceGrantsFeat: false,
+      feats: { background: NONE, race: NONE },
     });
 
     expect(next.proficiencies.savingThrows).toEqual(["str", "con"]);
@@ -97,8 +99,13 @@ describe("withEditionGrants", () => {
     };
     const next = withEditionGrants(held, {
       ...grants,
-      offers: { options: [feat("Savage Attacker")], fixed: true },
-      raceGrantsFeat: false,
+      feats: {
+        background: {
+          grantor: SOLDIER,
+          offers: { options: [feat("Savage Attacker")], fixed: true },
+        },
+        race: { grantor: ELF, offers: { options: [], fixed: false } },
+      },
     });
     expect(next.feats).toEqual([
       { ref: xphb("Tough"), grantedBy: { kind: "class", ref: xphb("Fighter") }, level: 4 },
@@ -116,16 +123,23 @@ describe("withEditionGrants", () => {
     expect(
       withEditionGrants(held, {
         ...grants,
-        offers: { options: [], fixed: false },
-        raceGrantsFeat: false,
+        feats: {
+          background: { grantor: SOLDIER, offers: { options: [], fixed: false } },
+          race: NONE,
+        },
       }).feats,
     ).toEqual([]);
     expect(
       withEditionGrants(held, {
         ...grants,
-        offers: { options: [feat("Lucky"), feat("Tough")], fixed: false },
-        backgroundFeat: feat("Lucky"),
-        raceGrantsFeat: false,
+        feats: {
+          background: {
+            grantor: SOLDIER,
+            offers: { options: [feat("Lucky"), feat("Tough")], fixed: false },
+            chosen: feat("Lucky"),
+          },
+          race: NONE,
+        },
       }).feats,
     ).toEqual([{ ref: xphb("Lucky"), grantedBy: { kind: "background", ref: xphb("Soldier") } }]);
   });
@@ -134,11 +148,43 @@ describe("withEditionGrants", () => {
     const initiate = { ...feat("Magic Initiate"), block: 2, list: "Wizard Spells" };
     const next = withEditionGrants(moved, {
       ...grants,
-      offers: { options: [initiate], fixed: true },
-      raceGrantsFeat: false,
+      feats: {
+        background: { grantor: SOLDIER, offers: { options: [initiate], fixed: true } },
+        race: NONE,
+      },
     });
     expect(next.spellBlocks).toEqual([
       { grantor: { kind: "feat", ref: xphb("Magic Initiate") }, block: 2 },
     ]);
+  });
+
+  it("lands the feat a new race offers and takes back one the old race granted", () => {
+    const human = { kind: "race" as const, ref: xphb("Human") };
+    const held = {
+      ...moved,
+      race: xphb("Human"),
+      feats: [
+        {
+          ref: xphb("Tough"),
+          grantedBy: { kind: "race" as const, ref: { name: "Human", source: "PHB" } },
+        },
+      ],
+    };
+    const offers = { options: [feat("Alert"), feat("Lucky")], fixed: false };
+    expect(
+      withEditionGrants(held, {
+        ...grants,
+        feats: { background: NONE, race: { grantor: human, offers, chosen: feat("Alert") } },
+      }).feats,
+    ).toEqual([{ ref: xphb("Alert"), grantedBy: human }]);
+    expect(
+      withEditionGrants(held, {
+        ...grants,
+        feats: {
+          background: NONE,
+          race: { grantor: human, offers: { options: [], fixed: false } },
+        },
+      }).feats,
+    ).toEqual([]);
   });
 });

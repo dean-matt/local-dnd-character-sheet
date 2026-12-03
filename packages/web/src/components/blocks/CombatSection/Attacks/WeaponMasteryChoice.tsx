@@ -1,4 +1,3 @@
-import type { SearchHit } from "@dnd/catalog";
 import {
   type CharacterDerived,
   type CharacterRecord,
@@ -8,6 +7,7 @@ import {
 } from "@dnd/character";
 import { useHeldSave } from "../../../../hooks/useHeldSave.ts";
 import { PILL } from "../../../../lib/chipStyles.ts";
+import { masteryRefusal } from "../../../../lib/weaponMastery.ts";
 import { CatalogPicker } from "../../../CatalogPicker/CatalogPicker.tsx";
 import { DerivedValue } from "../../DerivedValue.tsx";
 
@@ -28,12 +28,6 @@ export function WeaponMasteryChoice({
   const chosen = character.definition.weaponMasteries;
   const limit = derivedValue(derived.weaponMasteryLimit);
   if (limit === 0 && chosen.length === 0) return null;
-
-  const taken = new Set(chosen.map(refKey));
-  const unavailable = (hit: SearchHit) => {
-    if ("id" in hit || !hit.item?.mastery) return "Not a base weapon with a mastery property";
-    return taken.has(refKey(hit)) ? "Already chosen" : undefined;
-  };
 
   return (
     <div className="mt-2 flex flex-col gap-1.5 border-border border-t pt-2">
@@ -85,7 +79,7 @@ export function WeaponMasteryChoice({
           edition={character.definition.edition}
           type="item"
           filters={{ kind: "melee,ranged" }}
-          unavailableReason={unavailable}
+          unavailableReason={masteryRefusal(chosen)}
           onPick={(ref) =>
             "name" in ref &&
             write(refKey(ref), (latest) => ({
