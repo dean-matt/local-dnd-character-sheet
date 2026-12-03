@@ -6,7 +6,7 @@ export type EditionDifference = { label: string; removed: string[]; added: strin
 
 /** Each name a character holds, by kind, as the sheet prints it. */
 function held(definition: CharacterDefinition): Record<string, string[]> {
-  const { proficiencies, abilityIncreases, spells } = definition;
+  const { proficiencies, abilityIncreases, spells, feats } = definition;
   return {
     "Saving throws": proficiencies.savingThrows.map((ability) => ABILITY_LABEL[ability]),
     Skills: proficiencies.skills.map((skill) => displayName(skill.ref)),
@@ -17,6 +17,7 @@ function held(definition: CharacterDefinition): Record<string, string[]> {
     "Ability increases": abilityIncreases.map(
       (increase) => `${signed(increase.amount)} ${ABILITY_LABEL[increase.ability]}`,
     ),
+    Feats: feats.map((feat) => displayName(feat.ref)),
     "Granted spells": spells.flatMap((spell) => (spell.granted ? [displayName(spell.ref)] : [])),
   };
 }

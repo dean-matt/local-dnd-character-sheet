@@ -233,6 +233,7 @@ describe("EditionCard", () => {
     fireEvent.click(plus("Background \\+2").getByRole("button", { name: "Strength" }));
     fireEvent.click(plus("Background \\+1").getByRole("button", { name: "Constitution" }));
     await waitFor(() => expect(save).toHaveAttribute("aria-disabled", "false"));
+    expect(dialog.getByText(/gains Savage Attacker/)).toBeInTheDocument();
     fireEvent.click(save);
 
     await waitFor(() => expect(sent.some((request) => request.method === "PUT")).toBe(true));
