@@ -45,7 +45,7 @@ newer ones, would need a merge of whole-definition snapshots, and nothing offers
 | Decision | Changed on the sheet by | Reversed by |
 |---|---|---|
 | Name | `components/blocks/IdentitySection/IdentitySection.tsx` | Undo, a direct edit |
-| Edition | Nothing | Cannot be, deliberately: the edition decides every catalog row the character names, so a switch would leave most of its picks outside the new rules. Build the character again under the other rules |
+| Edition | Character settings, `routes/CharacterSettings/EditionCard/EditionChangeDialog.tsx`, which moves each pick to the other edition's row of the same name and asks for the rest | Undo, which reverses the whole change as one entry; changing back moves each pick again |
 | Race and subrace | `components/blocks/IdentitySection/RaceCard.tsx` | Undo, a direct edit |
 | Size, damage resistance a race offers | `components/blocks/IdentitySection/RaceCard.tsx` | Undo, a direct edit |
 | Race and background ability increases | `components/blocks/IdentitySection/RaceCard.tsx`, `components/blocks/IdentitySection/BackgroundCard.tsx`, through `components/blocks/IdentitySection/OriginIncreases.tsx`, which names increases that do not match the row | Undo, a direct edit |

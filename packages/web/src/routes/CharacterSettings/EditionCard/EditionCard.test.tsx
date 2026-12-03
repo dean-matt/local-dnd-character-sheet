@@ -1,0 +1,134 @@
+import { type CharacterRecord, characterDefinitionSchema } from "@dnd/character";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { characterKey } from "../../../hooks/characterKeys.ts";
+import { identityRecord } from "../../../test/records.ts";
+import { EditionCard } from "./EditionCard.tsx";
+
+const phb = (name: string) => ({ name, source: "PHB" });
+const xphb = (name: string) => ({ name, source: "XPHB" });
+
+const classicRecord = (): CharacterRecord => {
+  const record = identityRecord();
+  return {
+    ...record,
+    edition: "classic",
+    definition: characterDefinitionSchema.parse({
+      name: record.name,
+      edition: "classic",
+      levels: [{ class: phb("Fighter") }, { class: phb("Fighter"), rolled: 7 }],
+      race: phb("Elf"),
+      subrace: phb("High"),
+      background: phb("Soldier"),
+      abilityScores: { str: 15, dex: 14, con: 13, int: 12, wis: 10, cha: 8 },
+      proficiencies: {
+        savingThrows: [],
+        skills: [{ ref: phb("Athletics"), level: "proficient" }],
+        armor: [],
+        weapons: [],
+        tools: [],
+        languages: [],
+      },
+      inventory: [],
+      spells: [],
+      money: { gold: 40 },
+    }),
+  };
+};
+
+type Sent = { url: string; method: string; body: unknown; headers: Record<string, string> };
+
+const NO_SPELLS = {
+  spells: [],
+  blocks: [],
+  picks: { cantrips: 0, spells: 0, learned: 0, alternatives: false },
+};
+
+/** What each read the dialog makes answers, by a part of its URL; anything else is not in the catalog. */
+const READS: [string, unknown][] = [
+  ["/search?", { items: [], total: 0, limit: 200, offset: 0 }],
+  ["/spells/granted?", NO_SPELLS],
+  ["/backgrounds?", { items: [], total: 0 }],
+  ["/homebrew/", []],
+];
+
+const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+
+/**
+ * The API as the dialog reads it: every pick but the subrace `High` has an `XPHB` row of its
+ * name, the rows its grants are read from are not in the catalog, and a write answers with the
+ * record it was sent.
+ */
+function stubApi(record: CharacterRecord) {
+  const sent: Sent[] = [];
+  const answer = (url: string, method: string, body: { refs?: { name: string }[] }) => {
+    if (url.endsWith("/counterparts"))
+      return reply({ refs: body.refs?.map(({ name }) => (name === "High" ? null : xphb(name))) });
+    if (method === "PUT") return reply({ ...record, edition: "one", definition: body });
+    const read = READS.find(([part]) => url.includes(part));
+    return read ? reply(read[1]) : reply({ error: "not in the catalog" }, 404);
+  };
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      const method = init?.method ?? "GET";
+      const body = init?.body ? JSON.parse(String(init.body)) : {};
+      sent.push({ url, method, body, headers: (init?.headers ?? {}) as Record<string, string> });
+      return answer(url, method, body);
+    }),
+  );
+  return sent;
+}
+
+function renderCard(record: CharacterRecord) {
+  const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
+  client.setQueryData(characterKey(record.id), record);
+  render(
+    <QueryClientProvider client={client}>
+      <EditionCard character={record} buttonClass="" />
+    </QueryClientProvider>,
+  );
+}
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe("EditionCard", () => {
+  it("shows what the change does, and saves nothing until each pick without a counterpart is resolved", async () => {
+    const record = classicRecord();
+    const sent = stubApi(record);
+    renderCard(record);
+
+    fireEvent.click(screen.getByRole("button", { name: "Change to the 2024 rules" }));
+    const dialog = within(screen.getByRole("dialog"));
+    await waitFor(() =>
+      expect(dialog.queryByText(/picks move from their 2014 rows/)).not.toBeNull(),
+    );
+    expect(dialog.getByText("Subrace: High (PHB)")).toBeInTheDocument();
+    expect(dialog.getByText("One choice is left to make.")).toBeInTheDocument();
+
+    const save = dialog.getByRole("button", { name: "Change to 2024" });
+    expect(save).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(save);
+    expect(sent.some((request) => request.method === "PUT")).toBe(false);
+
+    fireEvent.click(dialog.getByRole("button", { name: "Remove High" }));
+    expect(dialog.getByText("Subrace: High is removed")).toBeInTheDocument();
+    await waitFor(() => expect(save).toHaveAttribute("aria-disabled", "false"));
+    fireEvent.click(save);
+
+    await waitFor(() => expect(sent.filter((request) => request.method === "PUT")).toHaveLength(1));
+    const put = sent.find((request) => request.method === "PUT");
+    expect(put?.headers["Undo-Entry"]).toBe("own");
+    expect(put?.body).toMatchObject({
+      edition: "one",
+      levels: [{ class: xphb("Fighter") }, { class: xphb("Fighter"), rolled: 7 }],
+      race: xphb("Elf"),
+      background: xphb("Soldier"),
+      proficiencies: { skills: [{ ref: xphb("Athletics"), level: "proficient" }] },
+      money: { gold: 40 },
+    });
+    expect(put?.body).not.toHaveProperty("subrace");
+  });
+});
