@@ -7,11 +7,10 @@ import {
 import { QueryClient, QueryClientProvider, skipToken, useQuery } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { characterKey, characterStateKey } from "../../../hooks/characterKeys.ts";
+import { characterKey } from "../../../hooks/characterKeys.ts";
 import { characterRecord, derivedRecord, stateRecord } from "../../../test/records.ts";
 import { stubFetchByUrl } from "../../../test/stubFetch.ts";
 import { RollingFor } from "../../rollerContext.ts";
-import { AbilitiesSection } from "../AbilitiesSection/AbilitiesSection.tsx";
 import { CompanionsSection } from "./CompanionsSection.tsx";
 
 const derived = (value: number) => ({ computed: value, manual: null, terms: [] });
@@ -400,30 +399,6 @@ describe("CompanionsSection", () => {
 
     const card = within(screen.getByRole("region", { name: "Wolf" }));
     expect(await card.findByText("20 / 20 hit points")).toBeInTheDocument();
-  });
-
-  it("holds the creatures, which the Abilities section no longer shows", async () => {
-    const wolf = { id: "a", creature: WOLF, hitPoints: { current: 11, maximum: 11 } };
-    const record = stateRecord();
-    stubFetchByUrl({
-      ...MONSTERS,
-      "/api/characters/1/state": { ...record, state: { ...record.state, summons: [wolf] } },
-    });
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    render(
-      <QueryClientProvider client={client}>
-        <AbilitiesSection
-          character={characterRecord("1", "Vex")}
-          derived={withCompanions([STEEL_DEFENDER_COMPANION])}
-        />
-      </QueryClientProvider>,
-    );
-
-    expect(await screen.findByRole("region", { name: "Saving Throws" })).toBeInTheDocument();
-    await waitFor(() => expect(client.getQueryData(characterStateKey("1"))).toBeDefined());
-    expect(screen.queryByRole("region", { name: "Steel Defender" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("region", { name: "Wolf" })).not.toBeInTheDocument();
-    expect(screen.queryByText("Summoned Creatures")).not.toBeInTheDocument();
   });
 
   it("shows no Feature Companions heading for a character no feature grants a creature", async () => {

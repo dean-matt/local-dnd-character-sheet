@@ -1,9 +1,11 @@
-import type { CharacterDerived, CharacterState } from "@dnd/character";
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import type { CharacterDerived, CharacterPageRecord, CharacterState } from "@dnd/character";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AddSummon } from "../../components/blocks/AddSummon/AddSummon.tsx";
 import { RulesText } from "../../components/RulesText/RulesText.tsx";
+import { characterDerivedKey, characterStateKey } from "../../hooks/characterKeys.ts";
 import {
   characterRecord,
   derivedRecord,
@@ -556,13 +558,17 @@ describe("CharacterLayout Companions page", () => {
   const value = (computed: number) => ({ computed, manual: null, terms: [] });
 
   /** The sheet's reads, with the play state holding `summons` and taking a write. */
-  function stub(summons: CharacterState["summons"], derived: CharacterDerived = derivedRecord()) {
+  function stub(
+    summons: CharacterState["summons"],
+    derived: CharacterDerived = derivedRecord(),
+    pages: CharacterPageRecord[] = presetPageRecords(),
+  ) {
     let record = stateRecord();
     record = { ...record, state: { ...record.state, summons } };
     const byUrl = stubFetchByUrl({
       "/api/characters/1": warlockRecord(),
       "/api/characters/1/derived": derived,
-      "/api/characters/1/pages": presetPageRecords(),
+      "/api/characters/1/pages": pages,
       "/api/characters/1/spells": { spells: [] },
       "/api/search?edition=one&q=wol&limit=20&type=monster": {
         items: [{ type: "monster", ...WOLF, edition: "one" }],
@@ -606,21 +612,59 @@ describe("CharacterLayout Companions page", () => {
       ],
       { initialEntries: ["/characters/1"] },
     );
-    renderWithClient(<RouterProvider router={router} />);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>,
+    );
+    return client;
+  }
+
+  /** Waits until the state and derived reads that decide the Companions page have landed. */
+  async function settled(client: QueryClient) {
+    await waitFor(() => {
+      expect(client.getQueryData(characterStateKey("1"))).toBeDefined();
+      expect(client.getQueryData(characterDerivedKey("1"))).toBeDefined();
+    });
   }
 
   const nav = () => within(screen.getByRole("navigation", { name: "Character pages" }));
 
-  it("leaves the Companions page out of the nav while nothing accompanies the character", async () => {
+  const printedTitles = () =>
+    [...document.querySelectorAll("[data-print-sheet] section > h1")].map(
+      (heading) => heading.textContent,
+    );
+
+  it("leaves the Companions page out of the nav and the print sheet while nothing accompanies the character", async () => {
     stub([]);
-    renderLayout();
+    const client = renderLayout();
 
     expect(await nav().findByRole("link", { name: "Combat" })).toBeInTheDocument();
-    await waitFor(() => expect(screen.getByRole("button", { name: "Add summon" })).toBeVisible());
+    await settled(client);
     expect(nav().queryByRole("link", { name: "Companions" })).not.toBeInTheDocument();
+    expect(printedTitles()).not.toContain("Companions");
   });
 
-  it("lists the Companions page third while a creature is summoned", async () => {
+  it("lists and prints a Companions page the user gave another block, though nothing accompanies the character", async () => {
+    const pages = presetPageRecords().map((page) =>
+      page.slug === "companions"
+        ? {
+            ...page,
+            blocks: [...page.blocks, { kind: "value" as const, field: "armorClass" as const }],
+          }
+        : page,
+    );
+    stub([], derivedRecord(), pages);
+    const client = renderLayout();
+
+    expect(await nav().findByRole("link", { name: "Combat" })).toBeInTheDocument();
+    await settled(client);
+    expect(nav().getByRole("link", { name: "Companions" })).toBeInTheDocument();
+    expect(printedTitles()).toContain("Companions");
+  });
+
+  it("lists and prints the Companions page third while a creature is summoned", async () => {
     stub([wolf]);
     renderLayout();
 
@@ -631,6 +675,7 @@ describe("CharacterLayout Companions page", () => {
           .map((link) => link.textContent),
       ).toEqual(presetPageRecords().map((page) => page.title)),
     );
+    expect(printedTitles()).toEqual(presetPageRecords().map((page) => page.title));
   });
 
   it("lists the Companions page while a feature grants a creature", async () => {
