@@ -40,7 +40,6 @@ import {
   type CasterTable,
   type CharacterCatalog,
   type CharacterDefinition,
-  type ClassResourceCell,
   type ContainerTrait,
   type ContentRef,
   catalogRef,
@@ -71,10 +70,10 @@ import {
 } from "@dnd/character";
 import { ABILITIES, HIT_DICE, type HitDie } from "@dnd/rules";
 import { type ZodType, z } from "zod";
+import { classResources } from "./class-resources.ts";
 import {
   getCasterRows,
   getClass,
-  getClassResources,
   getFirstSpellSlotLevel,
   getSubclass,
   getWeaponMasteryCount,
@@ -90,7 +89,6 @@ import {
   getHomebrewSubrace,
   type HomebrewDb,
   listHomebrewClassFeatures,
-  listHomebrewClassResources,
   listHomebrewSkills,
   listHomebrewSubclassFeatures,
 } from "./homebrew.ts";
@@ -680,45 +678,6 @@ function weaponMasteryKinds(dataDir: string, definition: CharacterDefinition): M
     if (count > 0) kinds.set(key, count);
   }
   return kinds;
-}
-
-/**
- * Per class, the resource columns its table and its catalog subclass's table print at the
- * character's level in it, or the homebrew class's resources that have a value at that
- * level. A level with no value, or a maximum of 0, prints no cell, never the level before's.
- */
-function classResources(
-  dataDir: string,
-  homebrewDb: HomebrewDb,
-  definition: CharacterDefinition,
-): Map<string, ClassResourceCell[]> {
-  const cells = new Map<string, ClassResourceCell[]>();
-  for (const group of classLevels(definition)) {
-    const ref = group.class;
-    const cited = asHomebrewIdRef(homebrewDb, ref, definition.edition);
-    if ("homebrewId" in cited) {
-      cells.set(
-        entryKey(ref),
-        listHomebrewClassResources(homebrewDb, cited.homebrewId).flatMap(
-          ({ name, maximums, resets }) => {
-            const maximum = maximums[group.level - 1];
-            if (!maximum) return [];
-            const rest = resets === "short-rest" ? "short" : resets === "long-rest" ? "long" : null;
-            return [{ key: name, value: String(maximum), homebrew: { resets: rest } }];
-          },
-        ),
-      );
-      continue;
-    }
-    const subclass =
-      group.subclass && !("homebrewId" in group.subclass) ? group.subclass : undefined;
-    const rows = getClassResources(dataDir, cited.name, cited.source, group.level, subclass);
-    cells.set(
-      entryKey(ref),
-      rows.map((row) => ({ key: row.resource_key, value: row.value })),
-    );
-  }
-  return cells;
 }
 
 export function resolveCharacterCatalog(

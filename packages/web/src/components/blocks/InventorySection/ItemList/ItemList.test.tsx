@@ -24,6 +24,13 @@ const plain = {
   weapon: null,
   armor: null,
   offers: { abilities: null, proficiency: false, language: false },
+  grants: {
+    bonuses: [],
+    abilities: { static: {}, bonus: {} },
+    critThreshold: null,
+    resource: null,
+    speed: false,
+  },
   charges: null,
   entries: [],
 };
@@ -38,7 +45,11 @@ const ITEMS: SheetItem[] = [
     type: { abbreviation: "M", name: "Melee Weapon" },
     requiresAttunement: false,
     weight: 3,
-    weapon: { category: "martial", damage: { dice: "1d8", type: "slashing" } },
+    weapon: {
+      category: "martial",
+      damage: { dice: "1d8", type: "slashing" },
+      bonus: { attack: 0, damage: 0 },
+    },
   },
   {
     resolved: true,
@@ -1331,7 +1342,11 @@ describe("ItemList", () => {
       {
         ...(ITEMS[0] as ResolvedItem),
         name: "Dagger",
-        weapon: { category: "simple", damage: { dice: "1d4", type: "piercing" } },
+        weapon: {
+          category: "simple",
+          damage: { dice: "1d4", type: "piercing" },
+          bonus: { attack: 0, damage: 0 },
+        },
       },
       {
         ...(ITEMS[0] as ResolvedItem),

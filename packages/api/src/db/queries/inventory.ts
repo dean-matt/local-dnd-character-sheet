@@ -14,8 +14,24 @@ import {
   type SheetItem,
   weaponTraitSchema,
 } from "@dnd/catalog";
-import { type CharacterDefinition, displayName, itemKey } from "@dnd/character";
-import { type Edition, type MagicItemValue, magicItemValue, spellScrollValue } from "@dnd/rules";
+import {
+  type Ability,
+  type AbilityGrant,
+  abilityScore,
+  type CharacterDefinition,
+  classResourcePools,
+  displayName,
+  itemKey,
+  pickedGrant,
+} from "@dnd/character";
+import {
+  ABILITIES,
+  type Edition,
+  type MagicItemValue,
+  magicItemValue,
+  spellScrollValue,
+} from "@dnd/rules";
+import { classResources } from "./class-resources.ts";
 import { getHomebrewItem, type HomebrewDb } from "./homebrew.ts";
 import { getExpandedItem } from "./item-variant.ts";
 import { getItems, getItemTypeNames } from "./items.ts";
@@ -117,10 +133,100 @@ function estimateOf(row: ItemFacts): MagicItemValue | null {
   return magicItemValue(row.rarity, row.edition, abbreviation === "P" || abbreviation === "SC");
 }
 
-/** The category and die a row prints; what an attack reads goes to the derived block instead. */
+/** The category and die a row prints, and what the weapon adds to its own attack and damage. */
 function weaponFacts(row: ItemFacts): Extract<SheetItem, { resolved: true }>["weapon"] {
   const weapon = weaponTraitSchema.safeParse(row.json).data;
-  return weapon ? { category: weapon.category, damage: weapon.damage } : null;
+  return weapon ? { category: weapon.category, damage: weapon.damage, bonus: weapon.bonus } : null;
+}
+
+const worn = (entry: InventoryEntry, row: ItemFacts) =>
+  entry.equipped && (entry.attuned || !row.requiresAttunement);
+
+/** What the item does to scores with the entry's picks applied, undefined where it does nothing. */
+function scoreGrant(entry: InventoryEntry, row: ItemFacts): AbilityGrant | undefined {
+  const grant = abilityGrantSchema.safeParse(row.json).data;
+  return grant && pickedGrant({ ...grant, name: row.name }, entry.abilityPicks);
+}
+
+/**
+ * Each score the definition and every worn item's bonuses reach, before any item sets one:
+ * the score a set score must beat to change anything.
+ */
+function unsetScores(
+  definition: CharacterDefinition,
+  rows: readonly (ItemFacts | undefined)[],
+): Record<Ability, number> {
+  const raises = definition.inventory.flatMap((entry, index) => {
+    const row = rows[index];
+    const grant = row && worn(entry, row) ? scoreGrant(entry, row) : undefined;
+    return grant ? [{ ...grant, static: {} }] : [];
+  });
+  return Object.fromEntries(
+    ABILITIES.map((ability) => [ability, abilityScore(definition, ability, raises)]),
+  ) as Record<Ability, number>;
+}
+
+type Resource = Extract<SheetItem, { resolved: true }>["grants"]["resource"];
+
+/**
+ * What the item adds to a class resource's maximum, as `classResourcePools` adds it: null
+ * unless the wearer has the class and its table prints the pool at their level. Reads the
+ * class tables only once an item names a resource.
+ */
+function resourceOf(
+  dataDir: string,
+  homebrewDb: HomebrewDb,
+  definition: CharacterDefinition,
+): (row: ItemFacts) => Resource {
+  let cells: ReturnType<typeof classResources> | undefined;
+  return (row) => {
+    const bonus = itemBonusSchema.safeParse(row.json).data;
+    if (!bonus?.resourceBonus) return null;
+    cells ??= classResources(dataDir, homebrewDb, definition);
+    const trait = { ...bonus, name: row.name, requiresAttunement: row.requiresAttunement };
+    const pooled = classResourcePools(definition, { classResources: cells }, [trait]).some(
+      ({ maximum }) => maximum?.terms.some(({ label }) => label === row.name),
+    );
+    return pooled
+      ? { name: bonus.resourceBonus.resource, amount: bonus.resourceBonus.amount }
+      : null;
+  };
+}
+
+function itemGrants(
+  entry: InventoryEntry,
+  row: ItemFacts,
+  wearer: { scores: Record<Ability, number>; resource: (row: ItemFacts) => Resource },
+): Extract<SheetItem, { resolved: true }>["grants"] {
+  const bonus = itemBonusSchema.safeParse(row.json).data;
+  const abilities = scoreGrant(entry, row);
+  const signed = bonus
+    ? [
+        bonus.ac,
+        bonus.save,
+        bonus.concentration,
+        bonus.spellAttack,
+        bonus.spellSaveDc,
+        bonus.spellDamage,
+        bonus.abilityCheck,
+        bonus.proficiencyBonus,
+      ]
+    : [];
+  return {
+    bonuses: [...new Set(signed.filter((value) => value !== 0))].sort((a, b) => a - b),
+    abilities: {
+      static: Object.fromEntries(
+        ABILITIES.flatMap((ability) => {
+          const score = abilities?.static[ability];
+          return score !== undefined && score > wearer.scores[ability] ? [[ability, score]] : [];
+        }),
+      ),
+      bonus: abilities?.bonus ?? {},
+    },
+    critThreshold: bonus?.critThreshold ?? null,
+    resource: wearer.resource(row),
+    speed: bonus?.speed !== undefined,
+  };
 }
 
 function itemOffers(row: ItemFacts): Extract<SheetItem, { resolved: true }>["offers"] {
@@ -141,6 +247,7 @@ function sheetItem(
   entry: InventoryEntry,
   row: ItemFacts | undefined,
   typeNames: ReadonlyMap<string, string>,
+  wearer: Parameters<typeof itemGrants>[2],
 ): SheetItem {
   const { ref, variant, variantOverride, quantity, carried, equipped, attuned, id, chargesMax } =
     entry;
@@ -174,6 +281,7 @@ function sheetItem(
     weapon: weaponFacts(row),
     armor: armorTraitSchema.safeParse(row.json).data ?? null,
     offers: itemOffers(row),
+    grants: itemGrants(entry, row, wearer),
     charges: itemCharges(row.json, chargesMax),
     entries: itemEntries(row.json),
     ...(variantOverride && {
@@ -193,7 +301,13 @@ export function resolveCharacterInventory(
   const rows = resolveItemRows(dataDir, homebrewDb, definition.inventory);
   const types = new Set(rows.flatMap((row) => (row ? (typeOf(row) ?? []) : [])));
   const typeNames = getItemTypeNames(dataDir, [...types]);
+  const wearer = {
+    scores: unsetScores(definition, rows),
+    resource: resourceOf(dataDir, homebrewDb, definition),
+  };
   return {
-    items: definition.inventory.map((entry, index) => sheetItem(entry, rows[index], typeNames)),
+    items: definition.inventory.map((entry, index) =>
+      sheetItem(entry, rows[index], typeNames, wearer),
+    ),
   };
 }

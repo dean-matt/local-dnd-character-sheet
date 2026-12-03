@@ -27,6 +27,13 @@ const MAP = { name: "Map of Nowhere", source: "DMG" };
 const DECK = { name: "Deck of Many Things", source: "DMG" };
 const TOME = { name: "Tome of Tongues", source: "DMG" };
 const WAND = { name: "Wand of Magic Missiles", source: "DMG" };
+const GAUNTLETS = { name: "Gauntlets of Ogre Power", source: "DMG" };
+const BOOTS = { name: "Winged Boots", source: "DMG" };
+const BELT = { name: "Belt of Giant Strength", source: "DMG" };
+const KEEN = { name: "Keen Blade", source: "DMG" };
+const SURGE = { name: "Bracers of Respite", source: "DMG" };
+const FOCUS = { name: "Focus Band", source: "DMG" };
+const BEADS = { name: "Prayer Beads", source: "DMG" };
 
 const row = (
   ref: { name: string; source: string },
@@ -112,6 +119,7 @@ describe("characterInventoryRoutes", () => {
           namePrefix: "+1 ",
           source: "DMG",
           rarity: "uncommon",
+          bonusWeapon: "+1",
           entries: ["A +1 bonus to attack and damage rolls."],
           classFeatures: ["replicate magic item|artificer|efa|2|efa"],
         },
@@ -119,7 +127,7 @@ describe("characterInventoryRoutes", () => {
       row(
         CLOAK,
         "item",
-        { reqAttune: true, entries: ["A +1 bonus to AC."] },
+        { reqAttune: true, bonusAc: "+1", bonusSavingThrow: "+1", entries: ["A +1 bonus to AC."] },
         { rarity: "uncommon", requires_attunement: 1 },
       ),
       row(HEALING_2014, "item", { type: "P" }, { rarity: "rare" }),
@@ -135,10 +143,28 @@ describe("characterInventoryRoutes", () => {
       row(MAP, "item", {}, { rarity: "varies" }),
       row(DECK, "item", { ability: { from: ["str", "dex"], count: 2, amount: 2 } }),
       row(TOME, "item", { grantsProficiency: true, grantsLanguage: true }),
+      row(GAUNTLETS, "item", { ability: { static: { str: 19 } } }),
+      row(BOOTS, "item", { ability: { con: 2 }, modifySpeed: { equal: { fly: "walk" } } }),
+      row(BELT, "item", { ability: { str: 4 } }),
+      row(KEEN, "item", { critThreshold: 19 }),
+      row(SURGE, "item", {
+        resourceBonus: { resource: "Second Wind", amount: 1, class: "Fighter" },
+      }),
+      row(BEADS, "item", { resourceBonus: { resource: "Ki", amount: 2, class: "Monk" } }),
+      row(FOCUS, "item", { resourceBonus: { resource: "Ki", amount: 2, class: "Fighter" } }),
       row(WAND, "item", { charges: 7, recharge: "dawn", rechargeAmount: "{@dice 1d6 + 1}" }),
     ];
     publishDerivedFixture(dataDir, {
       items,
+      classResources: [
+        {
+          class_name: "Fighter",
+          class_source: "PHB",
+          level: 1,
+          resource_key: "second_wind",
+          value: "1",
+        },
+      ],
       // Labels upstream never wrote, differing by source so a test sees which row answered.
       lookups: [
         itemType("M", "Melee Weapon"),
@@ -194,6 +220,13 @@ describe("characterInventoryRoutes", () => {
         weapon: null,
         armor: null,
         offers: { abilities: null, proficiency: false, language: false },
+        grants: {
+          bonuses: [1],
+          abilities: { static: {}, bonus: {} },
+          critThreshold: null,
+          resource: null,
+          speed: false,
+        },
         charges: null,
         entries: ["A +1 bonus to AC."],
       },
@@ -229,7 +262,11 @@ describe("characterInventoryRoutes", () => {
     expect(sword).toMatchObject({
       type: { abbreviation: "M", name: "Melee Weapon" },
       value: 1500,
-      weapon: { category: "martial", damage: { dice: "1d8", type: "slashing" } },
+      weapon: {
+        category: "martial",
+        damage: { dice: "1d8", type: "slashing" },
+        bonus: { attack: 0, damage: 0 },
+      },
       armor: null,
     });
     expect(mail).toMatchObject({
@@ -256,6 +293,50 @@ describe("characterInventoryRoutes", () => {
     expect(sword).toMatchObject({
       offers: { abilities: null, proficiency: false, language: false },
     });
+  });
+
+  it("names the numbers an item changes while worn, and none for an item that changes none", async () => {
+    store(withInventory([{ ref: GAUNTLETS }, { ref: BOOTS }, { ref: CHAIN_MAIL }]));
+    const [gauntlets, boots, mail] = await items();
+    expect(gauntlets).toMatchObject({
+      grants: { bonuses: [], abilities: { static: { str: 19 }, bonus: {} }, speed: false },
+    });
+    expect(boots).toMatchObject({
+      grants: { bonuses: [], abilities: { static: {}, bonus: { con: 2 } }, speed: true },
+    });
+    expect(mail).toMatchObject({
+      grants: {
+        bonuses: [],
+        abilities: { static: {}, bonus: {} },
+        critThreshold: null,
+        resource: null,
+        speed: false,
+      },
+    });
+  });
+
+  it("drops a set score the wearer already reaches, and applies the wearer's picks", async () => {
+    store(
+      withInventory([
+        { ref: GAUNTLETS, equipped: true },
+        { ref: BELT, equipped: true },
+        { ref: DECK, abilityPicks: ["dex"] },
+      ]),
+    );
+    const [gauntlets, , deck] = await items();
+    expect(gauntlets).toMatchObject({ grants: { abilities: { static: {}, bonus: {} } } });
+    expect(deck).toMatchObject({ grants: { abilities: { static: {}, bonus: { dex: 2 } } } });
+  });
+
+  it("names a critical threshold, and a resource bonus only for a pool the wearer's class table prints", async () => {
+    store(withInventory([{ ref: KEEN }, { ref: SURGE }, { ref: BEADS }, { ref: FOCUS }]));
+    const [keen, surge, beads, focus] = await items();
+    expect(keen).toMatchObject({ grants: { critThreshold: 19, resource: null } });
+    expect(surge).toMatchObject({
+      grants: { critThreshold: null, resource: { name: "Second Wind", amount: 1 } },
+    });
+    expect(beads).toMatchObject({ grants: { resource: null } });
+    expect(focus).toMatchObject({ grants: { resource: null } });
   });
 
   it("estimates a magic item's price from its rarity, halving a consumable", async () => {
@@ -318,7 +399,11 @@ describe("characterInventoryRoutes", () => {
       type: { abbreviation: "M", name: "Melee Weapon" },
       rarity: "uncommon",
       weight: 3,
-      weapon: { category: "martial", damage: { dice: "1d8", type: "slashing" } },
+      weapon: {
+        category: "martial",
+        damage: { dice: "1d8", type: "slashing" },
+        bonus: { attack: 1, damage: 1 },
+      },
     });
   });
 

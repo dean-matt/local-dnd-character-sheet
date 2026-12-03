@@ -55,11 +55,11 @@ lives in the app; `packages/web/LAYOUT.md` says how it grows.
   the subtitle the rest, never under 160px, so some of it always shows. A long name or
   subtitle ends in an ellipsis and keeps its full text in a tooltip; the `longText`
   tweak shows both truncated.
-- Wild Shape and Polymorph: FormView (Stats), FormViewCombat and FormViewInventory show the
-  sheet while the character holds a form. A header tag names the form and opens its stat
-  block with End form; each number the form supplies carries a paw in its own column before
-  the total, and the legend reads "From Wolf". What the form cannot use stays listed, dimmed
-  or locked with the reason. Each has a `form` tweak switching Wild Shape and Polymorph.
+- Wild Shape and Polymorph: FormView (Stats) and FormViewCombat show the sheet while the
+  character holds a form. A header tag names the form and opens its stat block with End form;
+  each number the form supplies carries a paw in its own column before the total, and the
+  legend reads "From Wolf". What the form cannot use stays listed, dimmed or locked with the
+  reason. Each has a `form` tweak switching Wild Shape and Polymorph.
 - Overlays: Add Widget Picker.
 - Add Widget Picker is a category sidebar (a tab list, same pattern as the tab rail)
   plus search narrowing a grid of preview cards (a category icon, name, and category)
@@ -152,7 +152,6 @@ says how much of the artboard the app builds today.
 | `CustomTab` | #819 | nothing |
 | `FormView` | #1727, #1728 | all |
 | `FormViewCombat` | #1728, #1729 | all but the Traits card |
-| `FormViewInventory` | #1731, #1741 | all but the page note, the lost-effect suffixes and the dimmed attacks; its lock on gear that is not merged is dropped |
 
 ## Changing a mockup
 

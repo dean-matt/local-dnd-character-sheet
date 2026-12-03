@@ -9,6 +9,7 @@ import { RulesEntries } from "../../../../RulesEntries/RulesEntries.tsx";
 import { Tag } from "../../../../Tag.tsx";
 import type { Attack, Grip } from "../../../attack.ts";
 import { pounds } from "../../pounds.ts";
+import { lostEffects } from "../lostEffects.ts";
 import { AttuneToggle } from "./AttuneToggle.tsx";
 import { EquipToggle } from "./EquipToggle.tsx";
 import { GripToggle } from "./GripToggle.tsx";
@@ -24,7 +25,7 @@ type ResolvedItem = Extract<SheetItem, { resolved: true }>;
  * and `picks` the controls for what the wearer chooses on the item.
  * `busy` marks the row's toggles and Remove disabled while the list drops clicks.
  * `equipRequires` names the proficiency the table requires before the item equips. `merged` names
- * the form the item merged into, which locks its equip and attunement.
+ * the form the item merged into, which locks its equip and attunement and dims its attack.
  */
 export function ResolvedItemRow({
   item,
@@ -81,7 +82,14 @@ export function ResolvedItemRow({
       price={cost?.text}
       priceNote={cost?.note}
       preview={item.overridden ?? firstLine(item.entries)}
-      actions={<RowActions name={item.name} attack={attack} merged={merged} />}
+      actions={
+        <RowActions
+          name={item.name}
+          attack={attack}
+          merged={merged}
+          lost={merged ? lostEffects(item) : ""}
+        />
+      }
       controls={
         <>
           {attack?.grip && (

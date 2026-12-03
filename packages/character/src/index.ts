@@ -32,7 +32,12 @@ export {
   proficiencyAt,
   SENSES,
 } from "@dnd/rules";
-export { abilityScore, abilityScoreBreakdown } from "./abilityScore.ts";
+export {
+  type AbilityGrant,
+  abilityScore,
+  abilityScoreBreakdown,
+  pickedGrant,
+} from "./abilityScore.ts";
 export type {
   AmmunitionTrait,
   ArmorBurdenTrait,
@@ -77,7 +82,12 @@ export {
   type LegacyCharacterFile,
   legacyCharacterFileSchema,
 } from "./characterFile.ts";
-export { poolReset, resourceLabel, withClassResource } from "./classResources.ts";
+export {
+  classResourcePools,
+  poolReset,
+  resourceLabel,
+  withClassResource,
+} from "./classResources.ts";
 export {
   concentrationCheck,
   concentrationEnded,
