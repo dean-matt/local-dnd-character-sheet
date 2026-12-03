@@ -1,0 +1,211 @@
+import { describe, expect, it } from "vitest";
+import {
+  type CharacterDefinition,
+  type ContentRef,
+  changeEdition,
+  characterDefinitionSchema,
+  type EditionPick,
+  editionPickKey,
+  editionPicks,
+  IMPROVEMENT_FEAT,
+} from "./index.ts";
+
+const phb = (name: string) => ({ name, source: "PHB" });
+const xphb = (name: string) => ({ name, source: "XPHB" });
+
+const classic: CharacterDefinition = characterDefinitionSchema.parse({
+  name: "Tamsin",
+  edition: "classic",
+  levels: [
+    { class: phb("Fighter"), rolled: 10, typed: true },
+    { class: phb("Fighter"), rolled: 7 },
+    { class: phb("Fighter"), subclass: phb("Champion"), rolled: 4 },
+    { class: phb("Fighter"), rolled: 9 },
+  ],
+  race: phb("Elf"),
+  subrace: phb("High"),
+  background: phb("Soldier"),
+  abilityScores: { str: 15, dex: 14, con: 13, int: 12, wis: 10, cha: 8 },
+  abilityIncreases: [
+    { ability: "dex", amount: 2, grantedBy: "race" },
+    { ability: "str", amount: 2, grantedBy: "class", level: 4 },
+  ],
+  proficiencies: {
+    savingThrows: ["str", "con"],
+    skills: [
+      { ref: phb("Athletics"), level: "proficient" },
+      { ref: { name: "Juggling", source: "HB" }, level: "proficient" },
+    ],
+    armor: ["Light"],
+    weapons: ["Martial"],
+    tools: [],
+    languages: [phb("Common"), phb("Elvish")],
+  },
+  inventory: [
+    { ref: phb("Backpack"), id: "pack" },
+    { ref: phb("Rope"), inside: "pack" },
+    { ref: phb("Longsword"), equipped: true },
+    { ref: { homebrewId: "hb-1" } },
+  ],
+  spells: [
+    { ref: phb("Fire Bolt"), pickedFor: { kind: "race", ref: phb("Elf") } },
+    { ref: phb("Dancing Lights"), granted: true, prepared: true },
+  ],
+  feats: [{ ref: phb("Alert"), grantedBy: { kind: "class", ref: phb("Fighter") }, level: 6 }],
+  money: { gold: 12 },
+  appearance: { eyes: "green" },
+  backstory: { story: "Once a soldier." },
+  notes: [{ id: "a", title: "Debts", notes: [{ id: "b", text: "50 gp" }] }],
+  overrides: { "skills.Athletics|PHB.modifier": 7 },
+});
+
+/** The counterpart map `rows` names, each pick's row under the other edition. */
+const found = (rows: [EditionPick, ContentRef | null][]) =>
+  new Map(rows.map(([pick, to]) => [editionPickKey(pick), to]));
+
+/** Every pick of `classic` whose `XPHB` row shares its name, as `/counterparts` answers. */
+const toOne = found(
+  editionPicks(classic).map((pick) => [
+    pick,
+    ["Backpack", "Rope", "Longsword", "Common", "Elvish", "Athletics", "Fighter", "Elf"].includes(
+      pick.ref.name,
+    ) ||
+    (pick.type === "subclass" && pick.ref.name === "Champion") ||
+    pick.ref.name === "Soldier" ||
+    pick.ref.name === "Alert" ||
+    pick.ref.name === "Fire Bolt"
+      ? xphb(pick.ref.name)
+      : null,
+  ]),
+);
+
+describe("editionPicks", () => {
+  it("names each catalog row once, the homebrew ones and the granted spells left out", () => {
+    expect(editionPicks(classic).map(editionPickKey)).toEqual([
+      "class|Fighter|PHB|",
+      "subclass|Champion|PHB|Fighter",
+      "race|Elf|PHB|",
+      "subrace|High|PHB|Elf",
+      "background|Soldier|PHB|",
+      "feat|Alert|PHB|",
+      "spell|Fire Bolt|PHB|",
+      "item|Backpack|PHB|",
+      "item|Rope|PHB|",
+      "item|Longsword|PHB|",
+      "skill|Athletics|PHB|",
+      "language|Common|PHB|",
+      "language|Elvish|PHB|",
+    ]);
+  });
+});
+
+describe("changeEdition", () => {
+  it("points each pick at its counterpart, its grantors and overrides following", () => {
+    const { definition } = changeEdition(classic, "one", toOne);
+    expect(definition.edition).toBe("one");
+    expect(definition.levels.map((level) => level.class)).toEqual(Array(4).fill(xphb("Fighter")));
+    expect(definition.levels[2]?.subclass).toEqual(xphb("Champion"));
+    expect(definition.race).toEqual(xphb("Elf"));
+    expect(definition.background).toEqual(xphb("Soldier"));
+    expect(definition.inventory.map((entry) => entry.ref)).toEqual([
+      xphb("Backpack"),
+      xphb("Rope"),
+      xphb("Longsword"),
+      { homebrewId: "hb-1" },
+    ]);
+    expect(definition.proficiencies.skills.map((skill) => skill.ref)).toEqual([
+      xphb("Athletics"),
+      { name: "Juggling", source: "HB" },
+    ]);
+    expect(definition.proficiencies.languages).toEqual([xphb("Common"), xphb("Elvish")]);
+    expect(definition.feats).toContainEqual({
+      ref: xphb("Alert"),
+      grantedBy: { kind: "class", ref: xphb("Fighter") },
+      level: 6,
+    });
+    expect(definition.spells).toEqual([
+      { ref: xphb("Fire Bolt"), prepared: false, pickedFor: { kind: "race", ref: xphb("Elf") } },
+    ]);
+    expect(definition.overrides).toEqual({ "skills.Athletics|XPHB.modifier": 7 });
+  });
+
+  it("lists each pick with no counterpart and keeps it until the player resolves it", () => {
+    const { definition, unresolved, kept } = changeEdition(classic, "one", toOne);
+    expect(unresolved.map(editionPickKey)).toEqual(["subrace|High|PHB|Elf"]);
+    expect(definition.subrace).toEqual(phb("High"));
+    expect(kept).toEqual([
+      { type: "item", ref: { homebrewId: "hb-1" } },
+      { type: "skill", ref: { name: "Juggling", source: "HB" } },
+    ]);
+  });
+
+  it("replaces or removes a pick as the player chose", () => {
+    const high: EditionPick = { type: "subrace", ref: phb("High"), parent: "Elf" };
+    const longsword: EditionPick = { type: "item", ref: phb("Longsword") };
+    const backpack: EditionPick = { type: "item", ref: phb("Backpack") };
+    const removed = changeEdition(
+      classic,
+      "one",
+      toOne,
+      new Map([
+        [editionPickKey(high), null],
+        [editionPickKey(longsword), xphb("Shortsword")],
+        [editionPickKey(backpack), null],
+      ]),
+    );
+    expect(removed.unresolved).toEqual([]);
+    expect(removed.definition.subrace).toBeUndefined();
+    expect(removed.definition.inventory).toEqual([
+      expect.objectContaining({ ref: xphb("Rope") }),
+      expect.objectContaining({ ref: xphb("Shortsword"), equipped: true }),
+      expect.objectContaining({ ref: { homebrewId: "hb-1" } }),
+    ]);
+    expect(removed.definition.inventory[0]).not.toHaveProperty("inside");
+    expect(() => characterDefinitionSchema.parse(removed.definition)).not.toThrow();
+  });
+
+  it("drops what a row granted and the weapon masteries a classic character has none of", () => {
+    const one = changeEdition(classic, "one", toOne).definition;
+    expect(one.spells.some((spell) => spell.granted)).toBe(false);
+
+    const back = changeEdition(
+      { ...one, weaponMasteries: [xphb("Longsword")] },
+      "classic",
+      new Map(),
+    );
+    expect(back.definition.weaponMasteries).toEqual([]);
+  });
+
+  it("takes a classic improvement as the 2024 feat, and the feat back as the improvement", () => {
+    const one = changeEdition(classic, "one", toOne).definition;
+    expect(one.feats).toContainEqual({
+      ref: IMPROVEMENT_FEAT,
+      grantedBy: { kind: "class", ref: xphb("Fighter") },
+      level: 4,
+    });
+    expect(one.abilityIncreases).toContainEqual({
+      ability: "str",
+      amount: 2,
+      grantedBy: "feat",
+      level: 4,
+    });
+
+    const back = changeEdition(one, "classic", new Map()).definition;
+    expect(back.feats.map((feat) => feat.ref)).not.toContainEqual(IMPROVEMENT_FEAT);
+    expect(back.abilityIncreases).toContainEqual({
+      ability: "str",
+      amount: 2,
+      grantedBy: "class",
+      level: 4,
+    });
+  });
+
+  it("leaves hit points, scores, money, notes, appearance and backstory as they were", () => {
+    const { definition } = changeEdition(classic, "one", toOne);
+    expect(definition.levels.map(({ rolled, typed }) => ({ rolled, typed }))).toEqual(
+      classic.levels.map(({ rolled, typed }) => ({ rolled, typed })),
+    );
+    for (const field of ["abilityScores", "money", "notes", "appearance", "backstory"] as const)
+      expect(definition[field]).toEqual(classic[field]);
+  });
+});
