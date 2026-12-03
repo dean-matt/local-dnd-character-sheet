@@ -601,11 +601,7 @@ describe("CharacterLayout Companions page", () => {
           children: [
             {
               index: true,
-              element: (
-                <AddSummon character={warlockRecord()} label="Add summon" className="">
-                  Add summon
-                </AddSummon>
-              ),
+              element: <AddSummon character={warlockRecord()} open onClose={() => {}} />,
             },
           ],
         },
@@ -699,11 +695,10 @@ describe("CharacterLayout Companions page", () => {
     expect(await nav().findByRole("link", { name: "Companions" })).toBeInTheDocument();
   });
 
-  it("lists the Companions page once an Add summons a creature, in one state write", async () => {
+  it("lists the Companions page once the summon dialog adds a creature, in one state write", async () => {
     const fetchMock = stub([]);
     renderLayout();
 
-    fireEvent.click(await screen.findByRole("button", { name: "Add summon" }));
     const dialog = within(await screen.findByRole("dialog"));
     fireEvent.change(await dialog.findByRole("combobox", { name: "Monster" }), {
       target: { value: "wol" },

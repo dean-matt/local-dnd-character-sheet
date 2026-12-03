@@ -31,14 +31,14 @@ const LATER_TITLES = LATER.map((page) => page.title);
  * A fake of the pages routes: a `PUT` stores the list, marking a page preset by its slug,
  * and restoring resets the presets to seeded order in the slots presets hold.
  */
-function stubServer(initial: CharacterPageRecord[]) {
+function stubServer(initial: CharacterPageRecord[], state = accompanied()) {
   let stored = initial;
   const puts: unknown[] = [];
   const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200 });
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     if (url === "/api/characters/abc") return json(characterRecord("abc", "Vex"));
-    if (url === "/api/characters/abc/state") return json(accompanied());
+    if (url === "/api/characters/abc/state") return json(state);
     if (url === "/api/characters/abc/pages" && init?.method === "PUT") {
       const body = JSON.parse(String(init.body)) as Omit<CharacterPageRecord, "preset">[];
       puts.push(body);
@@ -281,6 +281,25 @@ describe("ManagePages", () => {
     const hide = dialog().getByRole("button", { name: "Hide Stats" });
     expect(hide).toHaveAttribute("aria-disabled", "true");
     expect(hide).toHaveAccessibleDescription("The last visible page cannot be hidden or deleted.");
+    fireEvent.click(hide);
+
+    expect(server.puts).toHaveLength(0);
+    expect(navTitles()).toEqual(["Stats"]);
+  });
+
+  it("refuses to hide the last listed page while an empty Companions page is all else shown", async () => {
+    const [stats, ...rest] = presetPageRecords();
+    const server = stubServer(
+      [
+        stats as CharacterPageRecord,
+        ...rest.map((page) => ({ ...page, hidden: page.slug !== "companions" })),
+      ],
+      stateRecord(),
+    );
+    await renderManaging();
+
+    const hide = dialog().getByRole("button", { name: "Hide Stats" });
+    expect(hide).toHaveAttribute("aria-disabled", "true");
     fireEvent.click(hide);
 
     expect(server.puts).toHaveLength(0);

@@ -1,16 +1,16 @@
 import { Navigate, useParams } from "react-router";
 import { ErrorState } from "../ErrorState.tsx";
-import { useCharacterPages } from "../hooks/useCharacterPages.ts";
+import { useListedPages } from "../hooks/useListedPages.ts";
 import { LoadingState } from "../LoadingState.tsx";
 
 export function CharacterRedirect() {
   const { id = "" } = useParams();
-  const { data, isPending, isError, error } = useCharacterPages(id);
+  const { query, pages, pending } = useListedPages(id);
 
-  if (isPending) return <LoadingState label="Loading pages…" />;
-  if (isError) return <ErrorState error={error} />;
+  if (pending) return <LoadingState label="Loading pages…" />;
+  if (query.isError) return <ErrorState error={query.error} />;
 
-  const first = data.find((page) => !page.hidden);
+  const [first] = pages;
   if (!first) {
     return (
       <section>
