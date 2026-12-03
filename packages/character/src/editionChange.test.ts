@@ -382,4 +382,51 @@ describe("changeEdition", () => {
     });
     expect(rechoose).toEqual(["Gone"]);
   });
+
+  it("lists nothing to choose again for a class or subclass the player replaced", () => {
+    const withChoices: CharacterDefinition = {
+      ...classic,
+      featureChoices: [
+        {
+          feature: {
+            name: "Fighting Style",
+            source: "PHB",
+            className: "Fighter",
+            classSource: "PHB",
+            level: 1,
+          },
+          options: [phb("Archery")],
+        },
+        {
+          feature: {
+            name: "Improved Critical",
+            source: "PHB",
+            className: "Fighter",
+            classSource: "PHB",
+            subclass: { shortName: "Champion", source: "PHB" },
+            level: 3,
+          },
+          options: [phb("Bear")],
+        },
+      ],
+    };
+    const fighter: EditionPick = { type: "class", ref: phb("Fighter") };
+    const champion: EditionPick = { type: "subclass", ref: phb("Champion"), parent: "Fighter" };
+    const kept = changeEdition(withChoices, "one", toOne);
+    expect(kept.rechoose).toEqual(["Fighting Style", "Improved Critical"]);
+    const swapped = changeEdition(
+      withChoices,
+      "one",
+      toOne,
+      new Map([[editionPickKey(champion), xphb("Battle Master")]]),
+    );
+    expect(swapped.rechoose).toEqual(["Fighting Style"]);
+    const replaced = changeEdition(
+      withChoices,
+      "one",
+      new Map([...toOne, [editionPickKey(fighter), null]]),
+      new Map([[editionPickKey(fighter), xphb("Barbarian")]]),
+    );
+    expect(replaced.rechoose).toEqual([]);
+  });
 });

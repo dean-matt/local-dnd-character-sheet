@@ -55,13 +55,14 @@ export const otherEdition = (edition: Edition): Edition =>
 
 /**
  * `definition` under `edition`, its class features moved once both editions' class rows are
- * read. The rows the first pass names are the ones the second keeps, since a feature changes
+ * read, and the new rows, read with the `subrace` the player took where one is. The rows the first pass names are the ones the second keeps, since a feature changes
  * no pick.
  */
 function useMoved(
   definition: CharacterDefinition,
   edition: Edition,
   choices: ReadonlyMap<string, EditionChoice>,
+  subrace: EntryRef | undefined,
 ) {
   const picks = useMemo(() => editionPicks(definition), [definition]);
   const counterparts = useCounterparts(edition, picks);
@@ -70,7 +71,9 @@ function useMoved(
     [definition, edition, counterparts.data, choices],
   );
   const before = useOriginAndClassRows(definition);
-  const after = useOriginAndClassRows(first?.definition);
+  const after = useOriginAndClassRows(
+    first && (subrace ? { ...first.definition, subrace } : first.definition),
+  );
   const change =
     first && counterparts.data && before.read && after.read
       ? changeEdition(
@@ -150,7 +153,7 @@ export function useEditionChange(
   { choices, placed, subrace, backgroundFeat }: EditionDecisions,
 ) {
   const edition = otherEdition(definition.edition);
-  const { picks, change, before, after, failed } = useMoved(definition, edition, choices);
+  const { picks, change, before, after, failed } = useMoved(definition, edition, choices, subrace);
   const moved = change && (subrace ? { ...change.definition, subrace } : change.definition);
   const names = useCatalogSearch({
     edition,

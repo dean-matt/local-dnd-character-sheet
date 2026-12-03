@@ -1,7 +1,7 @@
 import type { FeatRecord } from "@dnd/catalog";
 import { type CharacterDefinition, type EditionPick, editionPickKey } from "@dnd/character";
 import { describe, expect, it } from "vitest";
-import { backgroundFeatState, withoutDependents } from "./editionChoices.ts";
+import { backgroundFeatState, withChoice } from "./editionChoices.ts";
 
 const ref = (name: string, source = "XPHB") => ({ name, source });
 const feat = (name: string, source = "XPHB"): FeatRecord => ({
@@ -11,21 +11,33 @@ const feat = (name: string, source = "XPHB"): FeatRecord => ({
   json: { name, source },
 });
 
-describe("withoutDependents", () => {
-  it("drops the subclass chosen under a class whose choice changes, and nothing else", () => {
-    const fighter: EditionPick = { type: "class", ref: ref("Fighter", "PHB") };
-    const champion: EditionPick = {
-      type: "subclass",
-      ref: ref("Champion", "PHB"),
-      parent: "Fighter",
-    };
-    const sword: EditionPick = { type: "item", ref: ref("Longsword", "PHB") };
-    const choices = new Map([
+describe("withChoice", () => {
+  const fighter: EditionPick = { type: "class", ref: ref("Fighter", "PHB") };
+  const champion: EditionPick = {
+    type: "subclass",
+    ref: ref("Champion", "PHB"),
+    parent: "Fighter",
+  };
+  const sword: EditionPick = { type: "item", ref: ref("Longsword", "PHB") };
+  const elf: EditionPick = { type: "race", ref: ref("Elf", "PHB") };
+  const decisions = {
+    choices: new Map([
       [editionPickKey(champion), ref("Berserker")],
       [editionPickKey(sword), null],
-    ]);
-    expect([...withoutDependents(choices, fighter).keys()]).toEqual([editionPickKey(sword)]);
-    expect(withoutDependents(choices, sword).size).toBe(2);
+    ]),
+    placed: {},
+    subrace: ref("High", "PHB"),
+  };
+
+  it("drops the subclass chosen under a class whose choice changes, and nothing else", () => {
+    const next = withChoice(decisions, fighter, ref("Barbarian"));
+    expect([...next.choices.keys()]).toEqual([editionPickKey(sword), editionPickKey(fighter)]);
+    expect(next.subrace).toEqual(ref("High", "PHB"));
+    expect(withChoice(decisions, sword, undefined).choices.size).toBe(1);
+  });
+
+  it("drops the subrace taken for a race whose choice changes", () => {
+    expect(withChoice(decisions, elf, ref("Dwarf"))).not.toHaveProperty("subrace");
   });
 });
 

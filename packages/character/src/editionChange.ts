@@ -443,17 +443,25 @@ export function changeEdition(
     return [{ ...option, ref, grantedBy: by }];
   });
 
-  /** Whether the character still holds a subclass of the class `className` named before the change. */
-  const holdsSubclass = (className: string) =>
+  const nameOf = (ref: EntryRef | undefined) => (ref && "name" in ref ? ref.name : undefined);
+  /**
+   * Whether the character still holds the class, and for a subclass feature the subclass, a
+   * feature of the old edition belongs to: under the other edition's row of the same name,
+   * not one the player replaced it with or removed.
+   */
+  const stillHeld = (feature: { className: string; subclass?: unknown }) =>
     definition.levels.some(
-      ({ class: cls }, at) =>
-        "name" in cls && cls.name === className && levels[at]?.subclass !== undefined,
+      (level, at) =>
+        nameOf(level.class) === feature.className &&
+        nameOf(levels[at]?.class) === feature.className &&
+        (!feature.subclass ||
+          (level.subclass !== undefined &&
+            nameOf(levels[at]?.subclass) === nameOf(level.subclass))),
     );
   const featureChoices = definition.featureChoices.map((choice) => {
     const feature = features(choice.feature);
     if (feature) return { ...choice, feature };
-    if (!choice.feature.subclass || holdsSubclass(choice.feature.className))
-      rechoose.add(choice.feature.name);
+    if (stillHeld(choice.feature)) rechoose.add(choice.feature.name);
     return choice;
   });
 
@@ -478,7 +486,7 @@ export function changeEdition(
           ...(subclass && { subclass }),
         };
       }
-      rechoose.add(by.ref.name);
+      if (stillHeld({ className: by.class.name, subclass: by.subclass })) rechoose.add(by.ref.name);
       const cls = follow("class", by.class) as ContentRef | null;
       return cls && { ...by, class: cls };
     }

@@ -13,7 +13,7 @@ import { EDITION_LABELS } from "../../../lib/editionLabels.ts";
 import { BackgroundFeatChoice } from "./BackgroundFeatChoice.tsx";
 import { ChosenPicks } from "./ChosenPicks.tsx";
 import { EditionChangeSummary } from "./EditionChangeSummary.tsx";
-import { withoutDependents } from "./editionChoices.ts";
+import { withChoice } from "./editionChoices.ts";
 import { RequiredSubrace } from "./RequiredSubrace.tsx";
 import { UnresolvedPick } from "./UnresolvedPick.tsx";
 import { type EditionDecisions, useEditionChange } from "./useEditionChange.ts";
@@ -45,13 +45,7 @@ export function EditionChangeDialog({
   const to = EDITION_LABELS[plan.edition];
 
   const choose = (pick: EditionPick, choice: EditionChoice | undefined) =>
-    setDecisions((current) => {
-      const choices = withoutDependents(current.choices, pick);
-      const key = editionPickKey(pick);
-      if (choice === undefined) choices.delete(key);
-      else choices.set(key, choice);
-      return { ...current, choices };
-    });
+    setDecisions((current) => withChoice(current, pick, choice));
   const unresolved = plan.change?.unresolved ?? [];
   const { outstanding } = plan;
   const ready = plan.planned !== undefined && outstanding === 0 && !write.isPending;

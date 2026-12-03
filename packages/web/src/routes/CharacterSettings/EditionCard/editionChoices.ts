@@ -1,4 +1,9 @@
-import type { CharacterDefinition, EditionChoice, EditionPick } from "@dnd/character";
+import {
+  type CharacterDefinition,
+  type EditionChoice,
+  type EditionPick,
+  editionPickKey,
+} from "@dnd/character";
 import {
   type BackgroundFeatOffers,
   heldFromBackground,
@@ -6,18 +11,37 @@ import {
 } from "../../../lib/backgroundFeats.ts";
 import type { OfferedFeat } from "../../../lib/improvementFeats.ts";
 import { searchHitKey } from "../../../lib/searchHitKey.ts";
+import type { EditionDecisions } from "./useEditionChange.ts";
 
 /**
  * `choices` without those that hang on `pick`'s row: a subclass or subrace chosen under the
  * class or race `pick` names, since a new choice for `pick` changes what they sit under.
  */
-export function withoutDependents(choices: ReadonlyMap<string, EditionChoice>, pick: EditionPick) {
+function withoutDependents(choices: ReadonlyMap<string, EditionChoice>, pick: EditionPick) {
   const child = pick.type === "class" ? "subclass" : pick.type === "race" ? "subrace" : undefined;
   return new Map(
     [...choices].filter(
       ([key]) => !(child && key.startsWith(`${child}|`) && key.endsWith(`|${pick.ref.name}`)),
     ),
   );
+}
+
+/**
+ * `decisions` with `choice` made for `pick`, `undefined` taking it back. What hangs on the
+ * pick's row goes: the subclass or subrace chosen under it, and for a race the subrace taken
+ * for it, since those belong to the row they were chosen under.
+ */
+export function withChoice(
+  decisions: EditionDecisions,
+  pick: EditionPick,
+  choice: EditionChoice | undefined,
+): EditionDecisions {
+  const choices = withoutDependents(decisions.choices, pick);
+  const key = editionPickKey(pick);
+  if (choice === undefined) choices.delete(key);
+  else choices.set(key, choice);
+  const { subrace, ...rest } = decisions;
+  return { ...rest, choices, ...(pick.type !== "race" && subrace && { subrace }) };
 }
 
 /**
