@@ -280,31 +280,49 @@ describe("ManagePages", () => {
 
     const hide = dialog().getByRole("button", { name: "Hide Stats" });
     expect(hide).toHaveAttribute("aria-disabled", "true");
-    expect(hide).toHaveAccessibleDescription("The last visible page cannot be hidden or deleted.");
-    fireEvent.click(hide);
-
-    expect(server.puts).toHaveLength(0);
-    expect(navTitles()).toEqual(["Stats"]);
-  });
-
-  it("refuses to hide the last listed page while an empty Companions page is all else shown", async () => {
-    const [stats, ...rest] = presetPageRecords();
-    const server = stubServer(
-      [
-        stats as CharacterPageRecord,
-        ...rest.map((page) => ({ ...page, hidden: page.slug !== "companions" })),
-      ],
-      stateRecord(),
+    expect(hide).toHaveAccessibleDescription(
+      "The last page the sidebar lists cannot be hidden or deleted.",
     );
-    await renderManaging();
-
-    const hide = dialog().getByRole("button", { name: "Hide Stats" });
-    expect(hide).toHaveAttribute("aria-disabled", "true");
     fireEvent.click(hide);
 
     expect(server.puts).toHaveLength(0);
     expect(navTitles()).toEqual(["Stats"]);
   });
+
+  it.each(["Hide", "Delete"])(
+    "refuses to %s the last listed page while an empty Companions page is all else shown",
+    async (action) => {
+      const [stats, ...rest] = presetPageRecords();
+      const server = stubServer(
+        [
+          stats as CharacterPageRecord,
+          ...rest.map((page) => ({ ...page, hidden: page.slug !== "companions" })),
+        ],
+        stateRecord(),
+      );
+      await renderManaging();
+
+      const button = dialog().getByRole("button", { name: `${action} Stats` });
+      expect(button).toHaveAttribute("aria-disabled", "true");
+      fireEvent.click(button);
+
+      expect(server.puts).toHaveLength(0);
+      expect(navTitles()).toEqual(["Stats"]);
+    },
+  );
+
+  it.each(["Hide", "Delete"])(
+    "lands past an empty Companions page on a %s of the page it is on",
+    async (action) => {
+      const [stats, combat, companions, ...rest] = presetPageRecords() as CharacterPageRecord[];
+      stubServer([stats, companions, combat, ...rest] as CharacterPageRecord[], stateRecord());
+      const router = await renderManaging();
+
+      fireEvent.click(dialog().getByRole("button", { name: `${action} Stats` }));
+
+      await waitFor(() => expect(router.state.location.pathname).toBe("/characters/abc/p/combat"));
+    },
+  );
 
   it("creates a page under a fresh slug behind the dialog, its title focused for renaming", async () => {
     const server = stubServer([...presetPageRecords(), { ...GRAPPLE, slug: "new-page" }]);
@@ -413,7 +431,7 @@ describe("ManagePages", () => {
     const remove = dialog().getByRole("button", { name: "Delete Stats" });
     expect(remove).toHaveAttribute("aria-disabled", "true");
     expect(remove).toHaveAccessibleDescription(
-      "The last visible page cannot be hidden or deleted.",
+      "The last page the sidebar lists cannot be hidden or deleted.",
     );
     fireEvent.click(remove);
 

@@ -23,8 +23,8 @@ const SECONDARY =
  * and the creatures its text lists, such as Find Familiar's forms and, for a warlock with Pact of
  * the Chain, the pact's. The hit point maximum starts at the stat block's for that level and can
  * be typed over, as where a stat block prints one figure per version. `spell` starts the dialog on
- * that spell where the character casts it, cast at `level` where given. The caller makes the write `onAdd` asks for and closes
- * the dialog once it lands; `error` says why it did not.
+ * that spell where the character casts it, cast at `level` where given. The caller makes the
+ * write `onAdd` asks for and closes the dialog once it lands; `error` says why it did not.
  */
 export function SummonDialog({
   character,

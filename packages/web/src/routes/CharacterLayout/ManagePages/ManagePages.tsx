@@ -230,7 +230,7 @@ export function ManagePages({ id, onClose }: { id: string; onClose: () => void }
         </div>
 
         <p id={lastVisibleId} hidden={visible.length !== 1} className="text-muted text-row">
-          The last visible page cannot be hidden or deleted.
+          The last page the sidebar lists cannot be hidden or deleted.
         </p>
         <p aria-live="polite" className="sr-only">
           {announcement}
