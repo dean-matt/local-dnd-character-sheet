@@ -12,6 +12,7 @@ import {
   type CharacterState,
   classResourceKey,
   derivedValue,
+  displayName,
   featureUsesSpent,
   type HitDie,
   hitDieSpentState,
@@ -160,7 +161,9 @@ function restChanges(
         : [
             {
               key: `pool:${classResourceKey(pool)}`,
-              label: resourceLabel(pool.key),
+              label: before.classResources.some((other) => other !== pool && other.key === pool.key)
+                ? `${resourceLabel(pool.key)} (${displayName(pool.class)})`
+                : resourceLabel(pool.key),
               before: `${pool.maximum - pool.expended}/${pool.maximum}`,
               after: `${pool.maximum - (after.classResources[index]?.expended ?? pool.expended)}/${pool.maximum}`,
             },

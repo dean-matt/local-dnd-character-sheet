@@ -536,6 +536,32 @@ describe("RestMenu", () => {
       const dialog = await open("Long rest");
       expect(listed(dialog)).toContain("Channel divinity: 0/3 → 3/3");
     });
+
+    it("names the class of each pool where two classes share one", async () => {
+      const PALADIN = { name: "Paladin", source: "XPHB" };
+      const shared = pooled();
+      shared.classResources.push({
+        class: PALADIN,
+        key: "channel_divinity",
+        maximum: { computed: 2, manual: null, terms: [] },
+      });
+      renderLive(
+        {
+          classResources: [
+            ...used.classResources,
+            { class: PALADIN, key: "channel_divinity", maximum: 2, expended: 2 },
+          ],
+        },
+        { derivedBlock: shared },
+      );
+      const dialog = await open("Long rest");
+      expect(listed(dialog)).toEqual(
+        expect.arrayContaining([
+          "Channel divinity (Cleric): 0/3 → 3/3",
+          "Channel divinity (Paladin): 0/2 → 2/2",
+        ]),
+      );
+    });
   });
 
   describe("an item's charges", () => {
