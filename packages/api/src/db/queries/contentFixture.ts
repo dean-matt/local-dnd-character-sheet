@@ -426,3 +426,23 @@ export function publishSpellLists(dataDir: string, fixture: SpellListFixture): v
     spellGrants: fixture.spellGrants?.map((grant) => ({ block: -1, ...grant })),
   });
 }
+
+type EditionRow = { name: string; source: string; edition: string; json?: string };
+
+/** The rows `findCounterparts` reads, each carrying its edition. */
+export type CounterpartsFixture = {
+  classes?: EditionRow[];
+  subclasses?: (EditionRow & { short_name: string; class_name: string; class_source: string })[];
+  races?: EditionRow[];
+  subraces?: (EditionRow & { full_name: string; race_name: string; race_source: string })[];
+  backgrounds?: EditionRow[];
+  feats?: EditionRow[];
+  optionalFeatures?: EditionRow[];
+  spells?: EditionRow[];
+  items?: (EditionRow & { kind: string })[];
+  lookups?: (EditionRow & { kind: string; qualifier: string })[];
+};
+
+export function publishCounterpartsFixture(dataDir: string, fixture: CounterpartsFixture): void {
+  publishContent(dataDir, fixture);
+}
