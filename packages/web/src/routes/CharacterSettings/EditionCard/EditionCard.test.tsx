@@ -9,22 +9,29 @@ import { EditionCard } from "./EditionCard.tsx";
 const phb = (name: string) => ({ name, source: "PHB" });
 const xphb = (name: string) => ({ name, source: "XPHB" });
 
-const classicRecord = (): CharacterRecord => {
+const classicRecord = (): CharacterRecord => recordIn("classic", phb, phb("High"));
+
+/** A Fighter 2 of `edition`, each row from the book `row` names, holding `subrace` where given. */
+const recordIn = (
+  edition: "classic" | "one",
+  row: (name: string) => { name: string; source: string },
+  subrace?: { name: string; source: string },
+): CharacterRecord => {
   const record = identityRecord();
   return {
     ...record,
-    edition: "classic",
+    edition,
     definition: characterDefinitionSchema.parse({
       name: record.name,
-      edition: "classic",
-      levels: [{ class: phb("Fighter") }, { class: phb("Fighter"), rolled: 7 }],
-      race: phb("Elf"),
-      subrace: phb("High"),
-      background: phb("Soldier"),
+      edition,
+      levels: [{ class: row("Fighter") }, { class: row("Fighter"), rolled: 7 }],
+      race: row("Elf"),
+      ...(subrace && { subrace }),
+      background: row("Soldier"),
       abilityScores: { str: 15, dex: 14, con: 13, int: 12, wis: 10, cha: 8 },
       proficiencies: {
         savingThrows: [],
-        skills: [{ ref: phb("Athletics"), level: "proficient" }],
+        skills: [{ ref: row("Athletics"), level: "proficient" }],
         armor: [],
         weapons: [],
         tools: [],
@@ -50,23 +57,34 @@ const READS: [string, unknown][] = [
   ["/search?", { items: [], total: 0, limit: 200, offset: 0 }],
   ["/spells/granted?", NO_SPELLS],
   ["/backgrounds?", { items: [], total: 0 }],
+  ["/feats?", { items: [], total: 0 }],
   ["/homebrew/", []],
 ];
 
 const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 
 /**
- * The API as the dialog reads it: every pick but the subrace `High` has an `XPHB` row of its
- * name, the rows its grants are read from are not in the catalog, and a write answers with the
+ * The API as the dialog reads it: each pick's counterpart is the row `counterpart` names, by
+ * default the `XPHB` row of its name for every pick but the subrace `High`; `reads` answer
+ * before the defaults; any other row is not in the catalog; and a write answers with the
  * record it was sent.
  */
-function stubApi(record: CharacterRecord) {
+function stubApi(
+  record: CharacterRecord,
+  {
+    reads = [],
+    counterpart = (name) => (name === "High" ? null : xphb(name)),
+  }: {
+    reads?: [string, unknown][];
+    counterpart?: (name: string) => { name: string; source: string } | null;
+  } = {},
+) {
   const sent: Sent[] = [];
   const answer = (url: string, method: string, body: { refs?: { name: string }[] }) => {
     if (url.endsWith("/counterparts"))
-      return reply({ refs: body.refs?.map(({ name }) => (name === "High" ? null : xphb(name))) });
-    if (method === "PUT") return reply({ ...record, edition: "one", definition: body });
-    const read = READS.find(([part]) => url.includes(part));
+      return reply({ refs: body.refs?.map(({ name }) => counterpart(name)) });
+    if (method === "PUT") return reply({ ...record, definition: body });
+    const read = [...reads, ...READS].find(([part]) => url.includes(part));
     return read ? reply(read[1]) : reply({ error: "not in the catalog" }, 404);
   };
   vi.stubGlobal(
@@ -130,5 +148,107 @@ describe("EditionCard", () => {
       money: { gold: 40 },
     });
     expect(put?.body).not.toHaveProperty("subrace");
+  });
+
+  it("asks for the subrace a classic race requires before it saves", async () => {
+    const record = recordIn("one", xphb);
+    const high = {
+      name: "High",
+      source: "PHB",
+      raceName: "Elf",
+      raceSource: "PHB",
+      edition: "classic",
+      json: { name: "High", source: "PHB" },
+    };
+    const sent = stubApi(record, {
+      counterpart: phb,
+      reads: [["/races/Elf/PHB/subraces?", { items: [high], total: 1 }]],
+    });
+    renderCard(record);
+
+    fireEvent.click(screen.getByRole("button", { name: "Change to the 2014 rules" }));
+    const dialog = within(screen.getByRole("dialog"));
+    const subrace = await dialog.findByLabelText("Subrace, which the 2014 race requires");
+    const save = dialog.getByRole("button", { name: "Change to 2014" });
+    await waitFor(() =>
+      expect(dialog.getByText("One choice is left to make.")).toBeInTheDocument(),
+    );
+    expect(save).toHaveAttribute("aria-disabled", "true");
+
+    fireEvent.click(subrace);
+    fireEvent.click(await screen.findByRole("option", { name: "High" }));
+    await waitFor(() => expect(save).toHaveAttribute("aria-disabled", "false"));
+    fireEvent.click(save);
+    await waitFor(() => expect(sent.some((request) => request.method === "PUT")).toBe(true));
+    expect(sent.find((request) => request.method === "PUT")?.body).toMatchObject({
+      edition: "classic",
+      race: phb("Elf"),
+      subrace: phb("High"),
+    });
+  });
+
+  it("waits on the new background's increases, and lands its feat and the race's spells", async () => {
+    const record = classicRecord();
+    const soldier = {
+      name: "Soldier",
+      source: "XPHB",
+      edition: "one",
+      json: {
+        name: "Soldier",
+        source: "XPHB",
+        ability: [
+          { choose: { weighted: { from: ["str", "dex", "con"], weights: [2, 1] } } },
+          { choose: { weighted: { from: ["str", "dex", "con"], weights: [1, 1, 1] } } },
+        ],
+        feats: [{ "savage attacker|xphb": true }],
+      },
+    };
+    const savage = {
+      name: "Savage Attacker",
+      source: "XPHB",
+      edition: "one",
+      json: { name: "Savage Attacker", source: "XPHB", category: "O" },
+    };
+    const sent = stubApi(record, {
+      counterpart: (name) => (name === "High" ? null : xphb(name)),
+      reads: [
+        ["/backgrounds?edition=one", { items: [soldier], total: 1 }],
+        ["/feats?edition=one", { items: [savage], total: 1 }],
+        ["/spells/granted?", { ...NO_SPELLS, spells: [xphb("Prestidigitation")] }],
+      ],
+    });
+    renderCard(record);
+
+    fireEvent.click(screen.getByRole("button", { name: "Change to the 2024 rules" }));
+    const dialog = within(screen.getByRole("dialog"));
+    fireEvent.click(await dialog.findByRole("button", { name: "Remove High" }));
+    const save = dialog.getByRole("button", { name: "Change to 2024" });
+    await waitFor(() =>
+      expect(dialog.getByText("One choice is left to make.")).toBeInTheDocument(),
+    );
+    expect(save).toHaveAttribute("aria-disabled", "true");
+
+    const plus = (legend: string) =>
+      within(dialog.getByRole("group", { name: new RegExp(`^${legend}`) }));
+    fireEvent.click(plus("Background \\+2").getByRole("button", { name: "Strength" }));
+    fireEvent.click(plus("Background \\+1").getByRole("button", { name: "Constitution" }));
+    await waitFor(() => expect(save).toHaveAttribute("aria-disabled", "false"));
+    fireEvent.click(save);
+
+    await waitFor(() => expect(sent.some((request) => request.method === "PUT")).toBe(true));
+    const body = sent.find((request) => request.method === "PUT")?.body;
+    expect(body).toMatchObject({
+      abilityIncreases: [
+        { ability: "str", amount: 2, grantedBy: "background" },
+        { ability: "con", amount: 1, grantedBy: "background" },
+      ],
+      feats: [
+        {
+          ref: xphb("Savage Attacker"),
+          grantedBy: { kind: "background", ref: xphb("Soldier") },
+        },
+      ],
+      spells: [{ ref: xphb("Prestidigitation"), granted: true }],
+    });
   });
 });

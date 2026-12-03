@@ -1,9 +1,9 @@
 import type { FeatRecord } from "@dnd/catalog";
 import { type CharacterDefinition, type EntryRef, entryKey } from "@dnd/character";
 import { z } from "zod";
-import type { OfferedFeat } from "../../lib/improvementFeats.ts";
-import { searchHitKey, searchHitRef } from "../../lib/searchHitKey.ts";
-import { withSpellBlock } from "../../lib/spellGrantors.ts";
+import type { OfferedFeat } from "./improvementFeats.ts";
+import { searchHitKey, searchHitRef } from "./searchHitKey.ts";
+import { withSpellBlock } from "./spellGrantors.ts";
 
 type Feats = CharacterDefinition["feats"];
 type Blocks = CharacterDefinition["spellBlocks"];

@@ -10,7 +10,7 @@ import { CatalogPicker } from "../../../components/CatalogPicker/CatalogPicker.t
 import { FormField } from "../../../components/FormField.tsx";
 import { Select } from "../../../components/Select.tsx";
 import { EDITION_LABELS } from "../../../lib/editionLabels.ts";
-import { type SubraceItem, subraceLabel, subraceRef } from "../../../lib/subraceItems.ts";
+import { type SubraceItem, subraceOptions, subraceRef } from "../../../lib/subraceItems.ts";
 import { PICK_LABEL } from "./pickLabels.ts";
 
 /** The `/search` type a replacement is picked from; a subrace is picked from its race's list instead. */
@@ -43,12 +43,14 @@ export interface UnresolvedPickProps {
 /**
  * One pick the other edition prints no counterpart for, with a way to replace it from that
  * edition's rows and, where the character can go without it, to remove it. A subclass is
- * replaced from the subclasses of its class alone.
+ * replaced from the subclasses of its class alone, the class that replaced it where the
+ * player replaced its class.
  */
 export function UnresolvedPick({ pick, edition, subraces, onChoose }: UnresolvedPickProps) {
   const [replacing, setReplacing] = useState(false);
   const name = `${pick.ref.name} (${pick.ref.source})`;
   const label = `${PICK_LABEL[pick.type]}: ${name}`;
+  const parent = pick.under ?? pick.parent;
 
   return (
     <li className="flex flex-col gap-1.5 rounded-control bg-subtle px-3 py-2">
@@ -62,13 +64,7 @@ export function UnresolvedPick({ pick, edition, subraces, onChoose }: Unresolved
             {(control) => (
               <Select
                 {...control}
-                options={[
-                  { value: "", label: "Choose a subrace" },
-                  ...subraces.map((item) => ({
-                    value: entryKey(subraceRef(item)),
-                    label: subraceLabel(item),
-                  })),
-                ]}
+                options={subraceOptions(subraces)}
                 value=""
                 onChange={(value) => {
                   const item = subraces.find((each) => entryKey(subraceRef(each)) === value);
@@ -86,8 +82,8 @@ export function UnresolvedPick({ pick, edition, subraces, onChoose }: Unresolved
             unavailableReason={(hit) =>
               pick.type === "subclass" &&
               "parent" in hit &&
-              hit.parent?.name.toLowerCase() !== pick.parent?.toLowerCase()
-                ? `Not a ${pick.parent} subclass`
+              hit.parent?.name.toLowerCase() !== parent?.toLowerCase()
+                ? `Not a subclass of ${parent}`
                 : undefined
             }
             onPick={(ref) => onChoose(ref)}
@@ -96,7 +92,7 @@ export function UnresolvedPick({ pick, edition, subraces, onChoose }: Unresolved
       <div className="flex gap-3">
         {(pick.type !== "subrace" || subraces.length > 0) && (
           <button type="button" onClick={() => setReplacing(!replacing)} className={LINK}>
-            {replacing ? "Cancel" : `Replace ${pick.ref.name}`}
+            {replacing ? `Keep ${pick.ref.name} for now` : `Replace ${pick.ref.name}`}
           </button>
         )}
         {!REQUIRED.has(pick.type) && (

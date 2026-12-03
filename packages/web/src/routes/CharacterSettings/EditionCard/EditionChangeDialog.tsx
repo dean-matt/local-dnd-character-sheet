@@ -5,6 +5,7 @@ import { ModalEntry } from "../../../components/ModalEntry.tsx";
 import { SourceIncreases } from "../../../components/SourceIncreases.tsx";
 import { useUpdateCharacterDefinition } from "../../../hooks/useUpdateCharacterDefinition.ts";
 import { EDITION_LABELS } from "../../../lib/editionLabels.ts";
+import { BackgroundFeatChoice } from "./BackgroundFeatChoice.tsx";
 import { ChosenPicks } from "./ChosenPicks.tsx";
 import { EditionChangeSummary } from "./EditionChangeSummary.tsx";
 import { RequiredSubrace } from "./RequiredSubrace.tsx";
@@ -45,7 +46,7 @@ export function EditionChangeDialog({
       return { ...current, choices };
     });
   const unresolved = plan.change?.unresolved ?? [];
-  const outstanding = unresolved.length + plan.toPlace.length + (plan.subraceNeeded ? 1 : 0);
+  const { outstanding } = plan;
   const ready = plan.planned !== undefined && outstanding === 0 && !write.isPending;
   const loadingText = plan.failed ? undefined : `Finding the ${to} rows…`;
 
@@ -105,7 +106,7 @@ export function EditionChangeDialog({
           </p>
           {!plan.planned && loadingText && <p className="text-muted text-row">{loadingText}</p>}
 
-          {(unresolved.length > 0 || plan.subraceNeeded || plan.toPlace.length > 0) && (
+          {outstanding > 0 && (
             <section>
               <h3 className="mb-1 font-semibold text-row">Needs a choice</h3>
               <ul className="flex flex-col gap-1.5">
@@ -127,6 +128,18 @@ export function EditionChangeDialog({
               subraces={plan.subraces}
               value={decisions.subrace}
               onChange={(subrace) => setDecisions((current) => ({ ...current, subrace }))}
+            />
+          )}
+          {plan.offers && (plan.featNeeded || decisions.backgroundFeat) && (
+            <BackgroundFeatChoice
+              options={plan.offers.options}
+              value={decisions.backgroundFeat}
+              onChange={(backgroundFeat) =>
+                setDecisions(({ backgroundFeat: _, ...current }) => ({
+                  ...current,
+                  ...(backgroundFeat && { backgroundFeat }),
+                }))
+              }
             />
           )}
           {plan.sources
@@ -155,6 +168,7 @@ export function EditionChangeDialog({
               before={definition}
               after={plan.planned}
               change={plan.change}
+              rechoose={plan.rechoose}
               chosen={new Set(decisions.choices.keys())}
             />
           )}

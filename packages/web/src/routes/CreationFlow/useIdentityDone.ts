@@ -1,8 +1,8 @@
 import { type CharacterDefinition, characterDefinitionSchema } from "@dnd/character";
 import { useWatch } from "react-hook-form";
+import { heldFromBackground } from "../../lib/backgroundFeats.ts";
 import { raceChoices } from "../../lib/raceChoices.ts";
 import { takenPlain } from "../../lib/subraceItems.ts";
-import { heldFromBackground } from "./backgroundFeats.ts";
 import { stepOf } from "./creationSteps.ts";
 import { useBackgroundFeats } from "./useBackgroundFeats.ts";
 import { useIdentityCatalog } from "./useIdentityCatalog.ts";

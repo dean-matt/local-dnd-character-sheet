@@ -12,10 +12,10 @@ import { classQuery } from "../../../hooks/classQuery.ts";
 import { useBackgrounds } from "../../../hooks/useBackgrounds.ts";
 import { useCatalogSearch } from "../../../hooks/useCatalogSearch.ts";
 import { useRaceRows } from "../../../hooks/useRaceRows.ts";
-import { ApiError } from "../../../lib/api.ts";
 import { catalogClass } from "../../../lib/catalogClass.ts";
 import { NO_GRANTS, resolveGrants, swapGrants } from "../../../lib/proficiencyGrants.ts";
 import { rowGrants } from "../../../lib/rowGrants.ts";
+import { gone, settled } from "../../../lib/settledQuery.ts";
 import {
   chosenPicks,
   type MadePicks,
@@ -27,12 +27,6 @@ import {
 
 const sameRow = (row: ContentRef, ref: ContentRef | undefined) =>
   ref !== undefined && row.name === ref.name && row.source === ref.source;
-/** A row the catalog does not hold, as a typed race's, grants nothing rather than lock Apply. */
-const gone = (query: UseQueryResult) =>
-  query.error instanceof ApiError && query.error.status === 404;
-/** Read, gone, or never asked for, as a homebrew row's. */
-const settled = (query: UseQueryResult) =>
-  query.isSuccess || gone(query) || (query.isPending && query.fetchStatus === "idle");
 
 type Change = {
   was: EntryRef;

@@ -6,7 +6,7 @@ import {
   backgroundFeatOffers,
   heldFromBackground,
   withBackgroundFeat,
-} from "./backgroundFeats.ts";
+} from "../../lib/backgroundFeats.ts";
 import { useIdentityCatalog } from "./useIdentityCatalog.ts";
 
 /**

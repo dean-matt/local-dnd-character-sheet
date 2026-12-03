@@ -7,6 +7,8 @@ export interface EditionChangeSummaryProps {
   before: CharacterDefinition;
   after: CharacterDefinition;
   change: EditionChange;
+  /** The class features whose choices the player makes again on the sheet. */
+  rechoose: readonly string[];
   /** The picks the player replaced or removed, by `editionPickKey`, which their own list names. */
   chosen: ReadonlySet<string>;
 }
@@ -14,9 +16,16 @@ export interface EditionChangeSummaryProps {
 /**
  * What the edition change does once saved: the picks that move to the other edition's row
  * of the same name, folded away since there are many, what the character loses and gains by
- * name, and how many homebrew picks stay as they are.
+ * name, the class features to choose again on the sheet, and how many homebrew picks stay as
+ * they are.
  */
-export function EditionChangeSummary({ before, after, change, chosen }: EditionChangeSummaryProps) {
+export function EditionChangeSummary({
+  before,
+  after,
+  change,
+  rechoose,
+  chosen,
+}: EditionChangeSummaryProps) {
   const from = EDITION_LABELS[before.edition];
   const to = EDITION_LABELS[after.edition];
   const moved = change.moved.filter(({ pick }) => !chosen.has(editionPickKey(pick)));
@@ -52,6 +61,11 @@ export function EditionChangeSummary({ before, after, change, chosen }: EditionC
             {added.length > 0 && ` gains ${added.join(", ")}`}
           </li>
         ))}
+        {rechoose.length > 0 && (
+          <li>
+            <span className="font-semibold">Choose again on the sheet:</span> {rechoose.join(", ")}
+          </li>
+        )}
         {kept > 0 && (
           <li>
             {kept === 1

@@ -3,15 +3,8 @@ import { type UseQueryResult, useQueries } from "@tanstack/react-query";
 import { classQuery } from "../../../hooks/classQuery.ts";
 import { useBackgrounds } from "../../../hooks/useBackgrounds.ts";
 import { useRaceRows } from "../../../hooks/useRaceRows.ts";
-import { ApiError } from "../../../lib/api.ts";
 import { catalogClass } from "../../../lib/catalogClass.ts";
-
-/** A row the catalog does not hold, as a typed race's, grants nothing rather than block the change. */
-const gone = (query: UseQueryResult) =>
-  query.error instanceof ApiError && query.error.status === 404;
-/** Read, gone, or never asked for, as a homebrew row's. */
-const settled = (query: UseQueryResult) =>
-  query.isSuccess || gone(query) || (query.isPending && query.fetchStatus === "idle");
+import { gone, settled } from "../../../lib/settledQuery.ts";
 
 /**
  * The rows `definition`'s grants are read from, in its own edition: its race or subrace, its
@@ -49,6 +42,7 @@ export function useOriginAndClassRows(definition: CharacterDefinition | undefine
     background: backgrounds.data?.items.find(
       (row) => row.name === catalogBackground?.name && row.source === catalogBackground.source,
     )?.json,
+    classes: classes.flatMap((query) => (query.data ? [query.data.json] : [])),
     starting: jsonsOf(true),
     entered: jsonsOf(false),
     read: definition !== undefined && queries.every(settled),

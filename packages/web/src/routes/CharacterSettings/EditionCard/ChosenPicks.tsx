@@ -28,6 +28,7 @@ export function ChosenPicks({ picks, choices, onUndo }: ChosenPicksProps) {
               <button
                 type="button"
                 onClick={() => onUndo(key)}
+                aria-label={`Choose again for ${was}`}
                 className="text-muted text-row underline hover:text-ink"
               >
                 Choose again

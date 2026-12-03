@@ -1,3 +1,4 @@
+import type { FeatRecord } from "@dnd/catalog";
 import { characterDefinitionSchema } from "@dnd/character";
 import { describe, expect, it } from "vitest";
 import { NO_GRANTS } from "../../../lib/proficiencyGrants.ts";
@@ -53,6 +54,8 @@ describe("withEditionGrants", () => {
       },
       increases: [{ ability: "con", amount: 1, grantedBy: "background" }],
       spells: [xphb("Light")],
+      offers: undefined,
+      raceGrantsFeat: false,
     });
 
     expect(next.proficiencies.savingThrows).toEqual(["str", "con"]);
@@ -69,5 +72,61 @@ describe("withEditionGrants", () => {
       { ref: xphb("Fire Bolt"), prepared: false },
       { ref: xphb("Light"), prepared: true, granted: true },
     ]);
+  });
+
+  const feat = (name: string, source = "XPHB"): FeatRecord => ({
+    name,
+    source,
+    edition: "one",
+    json: { name, source },
+  });
+  const grants = { before: NO_GRANTS, after: NO_GRANTS, increases: [], spells: [] };
+
+  it("swaps the old background's feat for the new one's and drops a race feat the new race lacks", () => {
+    const held = {
+      ...moved,
+      feats: [
+        { ref: xphb("Alert"), grantedBy: { kind: "background" as const, ref: xphb("Sage") } },
+        { ref: xphb("Skilled"), grantedBy: { kind: "race" as const, ref: xphb("Elf") } },
+        {
+          ref: xphb("Tough"),
+          grantedBy: { kind: "class" as const, ref: xphb("Fighter") },
+          level: 4,
+        },
+      ],
+    };
+    const next = withEditionGrants(held, {
+      ...grants,
+      offers: { options: [feat("Savage Attacker")], fixed: true },
+      raceGrantsFeat: false,
+    });
+    expect(next.feats).toEqual([
+      { ref: xphb("Tough"), grantedBy: { kind: "class", ref: xphb("Fighter") }, level: 4 },
+      { ref: xphb("Savage Attacker"), grantedBy: { kind: "background", ref: xphb("Soldier") } },
+    ]);
+  });
+
+  it("drops the background feat a classic background offers none of, and lands a chosen one", () => {
+    const held = {
+      ...moved,
+      feats: [
+        { ref: xphb("Alert"), grantedBy: { kind: "background" as const, ref: xphb("Soldier") } },
+      ],
+    };
+    expect(
+      withEditionGrants(held, {
+        ...grants,
+        offers: { options: [], fixed: false },
+        raceGrantsFeat: false,
+      }).feats,
+    ).toEqual([]);
+    expect(
+      withEditionGrants(held, {
+        ...grants,
+        offers: { options: [feat("Lucky"), feat("Tough")], fixed: false },
+        backgroundFeat: feat("Lucky"),
+        raceGrantsFeat: false,
+      }).feats,
+    ).toEqual([{ ref: xphb("Lucky"), grantedBy: { kind: "background", ref: xphb("Soldier") } }]);
   });
 });
