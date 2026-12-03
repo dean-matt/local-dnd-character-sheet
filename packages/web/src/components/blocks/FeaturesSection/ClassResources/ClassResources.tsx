@@ -22,7 +22,6 @@ import { ErrorState } from "../../../../ErrorState.tsx";
 import { useAnnouncedStateWrite } from "../../../../hooks/useAnnouncedStateWrite.ts";
 import { useCharacterState } from "../../../../hooks/useCharacterState.ts";
 import { LoadingState } from "../../../../LoadingState.tsx";
-import { poolRest } from "../../../../lib/featureResource.ts";
 import { Announcer } from "../../../Announcer.tsx";
 import { Card } from "../../../Card.tsx";
 import { PoolButton } from "../../../PoolButton.tsx";
@@ -43,11 +42,10 @@ const poolLabel = (pool: CharacterDerived["classResources"][number]) =>
 
 /**
  * The Class Resources card: each pool the derived block lists, with its die size where it
- * holds dice, its uses left against the maximum the sheet shows, read through `sheetState` as a
- * rest reads them, and the rest that restores them. Spend, restore and reset are each one state
- * write, announced once it lands. An `Unlimited` pool counts nothing, so it offers no use
- * control. The Rages row also starts and ends a rage, each one write that moves the use and the
- * active effect together.
+ * holds dice and its uses left against the maximum the sheet shows, read through `sheetState` as a rest reads them. Spend,
+ * restore and reset are each one state write, announced once it lands. An `Unlimited` pool
+ * counts nothing, so it offers no use control. The Rages row also starts and ends a rage,
+ * each one write that moves the use and the active effect together.
  */
 export function ClassResources({
   character,
@@ -134,7 +132,6 @@ export function ClassResources({
               <span className="text-row">
                 {maximum - held.expended} /{" "}
                 <DerivedValue name={`${spoken} maximum`} value={pool.maximum} format={String} />
-                <span className="text-muted"> {poolRest(pool, character.definition.edition)}</span>
               </span>
               <span className="flex gap-1">
                 <PoolButton

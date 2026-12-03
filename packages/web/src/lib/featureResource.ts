@@ -45,11 +45,8 @@ type Pool = CharacterDerived["classResources"][number];
 
 type Edition = "classic" | "one";
 
-/**
- * The rest that restores a class pool, as the sheet labels it: a 2024 pool that regains one
- * use on a short rest says so beside its full recovery.
- */
-export function poolRest(pool: Pick<Pool, "key" | "resets">, edition: Edition) {
+/** A 2024 pool that regains one use on a short rest says so beside its full recovery. */
+function poolRest(pool: Pick<Pool, "key" | "resets">, edition: Edition) {
   const trigger = pool.resets === undefined ? poolReset(pool.key, edition) : pool.resets;
   if (pool.resets === undefined && regainsOneOnShortRest(pool.key, edition)) {
     return "1 on a short rest, all on a long rest";

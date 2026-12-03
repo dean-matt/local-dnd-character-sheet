@@ -1,7 +1,7 @@
 import { type CharacterDerived, defaultCharacterState } from "@dnd/character";
 import { describe, expect, it } from "vitest";
 import { derivedRecord } from "../test/records.ts";
-import { featureResource, poolRest } from "./featureResource.ts";
+import { featureResource } from "./featureResource.ts";
 
 const BARBARIAN = { name: "Barbarian", source: "XPHB" };
 const FIGHTER = { name: "Fighter", source: "XPHB" };
@@ -15,7 +15,7 @@ const pool = (key: string, cls: typeof FIGHTER, maximum: number | null) => ({
 });
 
 const derivedWith = (
-  classResources: ReturnType<typeof pool>[],
+  classResources: CharacterDerived["classResources"],
   heavyArmorWorn = false,
 ): CharacterDerived => ({ ...derivedRecord(), classResources, heavyArmorWorn });
 
@@ -171,6 +171,14 @@ describe("featureResource", () => {
     expect(resource?.rest).toBe(rest);
   });
 
+  it("labels a pool with its own resets by that rest alone", () => {
+    const derived = derivedWith([{ ...pool("second_wind", FIGHTER, 2), resets: "long" }]);
+    const resource = featureResource(derived, defaultCharacterState(), "one", SECOND_WIND, {
+      class: FIGHTER,
+    });
+    expect(resource?.rest).toBe("Long rest");
+  });
+
   it("prefers the pool of the class the feature came from", () => {
     const derived = derivedWith([pool("second_wind", MONK, 5), pool("second_wind", FIGHTER, 2)]);
     const resource = featureResource(derived, defaultCharacterState(), "one", SECOND_WIND, {
@@ -195,17 +203,5 @@ describe("featureResource", () => {
     const counted = featureResource(derived, stored, "one", { ...SECOND_WIND, uses }, FIGHTER_G);
     expect(counted).toMatchObject({ left: 1, total: 1, rest: "Short rest" });
     expect(featureResource(derived, stored, "one", SECOND_WIND, FIGHTER_G)).toBeNull();
-  });
-});
-
-describe("poolRest", () => {
-  it("labels a 2024 pool that regains one use on a short rest", () => {
-    expect(poolRest({ key: "channel_divinity" }, "one")).toBe(
-      "1 on a short rest, all on a long rest",
-    );
-  });
-
-  it("labels a pool with its own resets by that rest alone", () => {
-    expect(poolRest({ key: "channel_divinity", resets: "long" }, "one")).toBe("Long rest");
   });
 });
