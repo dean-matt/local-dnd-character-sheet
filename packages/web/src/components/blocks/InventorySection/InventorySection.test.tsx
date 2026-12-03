@@ -17,6 +17,7 @@ import { InventorySection } from "./InventorySection.tsx";
 
 const flags = { quantity: 1, carried: true, equipped: false, attuned: false };
 const offers = { abilities: null, proficiency: false, language: false };
+const grants = { bonuses: [], abilities: { static: {}, bonus: {} }, speed: false };
 const plain = {
   type: null,
   value: null,
@@ -24,6 +25,7 @@ const plain = {
   weapon: null,
   armor: null,
   offers,
+  grants,
   charges: null,
 };
 
@@ -32,6 +34,7 @@ const INVENTORY: CharacterInventory = {
     {
       resolved: true,
       offers,
+      grants,
       charges: null,
       name: "+1 Longsword",
       source: "DMG",
@@ -43,7 +46,11 @@ const INVENTORY: CharacterInventory = {
       weight: 3,
       value: null,
       estimate: null,
-      weapon: { category: "martial", damage: { dice: "1d8", type: "slashing" } },
+      weapon: {
+        category: "martial",
+        damage: { dice: "1d8", type: "slashing" },
+        bonus: { attack: 1, damage: 1 },
+      },
       armor: null,
       entries: ["You have a {@b +1 bonus} to attack rolls."],
     },
@@ -102,6 +109,7 @@ const INVENTORY: CharacterInventory = {
     {
       resolved: true,
       offers,
+      grants,
       charges: null,
       name: "Shield",
       source: "PHB",
@@ -119,6 +127,7 @@ const INVENTORY: CharacterInventory = {
     {
       resolved: true,
       offers,
+      grants,
       charges: null,
       name: "Chain Mail",
       source: "PHB",
@@ -190,6 +199,33 @@ const card = (name: string) =>
 
 /** The first match is the row's name, which comes before any chip spelling the same word. */
 const row = (name: string) => screen.getAllByText(name)[0]?.closest("li") as HTMLElement;
+
+/** The +1 Longsword's attack, held by `grip`. */
+const attack = (grip: CharacterDerived["attacks"][number]["grip"]) => ({
+  entry: 0,
+  ability: "str" as const,
+  attackBonus: {
+    computed: 4,
+    manual: null,
+    terms: [
+      { label: "Strength", value: 3 },
+      { label: "Magic", value: 1 },
+    ],
+  },
+  critThreshold: { computed: 20, manual: null, terms: [] },
+  damage: {
+    dice: grip?.held === "two-handed" ? "1d10" : "1d8",
+    type: "slashing",
+    modifier: { computed: 4, manual: null, terms: [{ label: "Strength", value: 3 }] },
+  },
+  grip,
+  mastery: [],
+  range: null,
+  ammunition: null,
+  reload: null,
+  options: [],
+  featureDamage: [],
+});
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -472,14 +508,21 @@ describe("InventorySection", () => {
 
   describe("gear merged into a form", () => {
     const WOLF = { name: "Wolf", source: "MM", hitPoints: { current: 11, maximum: 11 } };
-    /** The cloak worn as well as attuned, so a Wild Shape merges it beside the longsword. */
+    /**
+     * The cloak worn as well as attuned, and granting its +1, the shield and the chain mail
+     * donned, so a Wild Shape merges each beside the longsword.
+     */
     const worn = {
       items: INVENTORY.items.map((item) =>
-        item.name === "Cloak of Protection" ? { ...item, equipped: true } : item,
+        item.name === "Cloak of Protection"
+          ? { ...item, equipped: true, grants: { ...grants, bonuses: [1] } }
+          : item.name === "Shield" || item.name === "Chain Mail"
+            ? { ...item, equipped: true }
+            : item,
       ),
     } as CharacterInventory;
 
-    function renderInForm(held: Record<string, unknown>) {
+    function renderInForm(held: Record<string, unknown>, derived = load()) {
       const inForm = { ...stateRecord(), state: { ...stateRecord().state, ...held } };
       const fetchMock = stubFetchByUrl({
         "/api/characters/1/inventory": worn,
@@ -490,13 +533,50 @@ describe("InventorySection", () => {
       client.setQueryData(characterKey(character.id), character);
       render(
         <QueryClientProvider client={client}>
-          <InventorySection character={character} derived={load()} />
+          <InventorySection character={character} derived={derived} />
         </QueryClientProvider>,
       );
       return { fetchMock, client, inForm };
     }
 
-    const merged = (name: string) => within(row(name)).queryByText("Merged into Wolf");
+    const merged = (name: string) => within(row(name)).queryByText(/^Merged into Wolf/);
+
+    it("notes atop the page that the form's gear has no effect, naming the gear each form merges", async () => {
+      renderInForm({ wildShape: WOLF });
+      expect(
+        await screen.findByText(
+          "Vex's worn and wielded gear has merged into Wolf. It has no effect until the form ends.",
+        ),
+      ).toBeVisible();
+      cleanup();
+
+      renderInForm({ polymorph: WOLF });
+      expect(
+        await screen.findByText(
+          "Vex's gear has merged into Wolf. It has no effect until the form ends.",
+        ),
+      ).toBeVisible();
+    });
+
+    it("names the effect a merged item loses, and none for an item that changes no number", async () => {
+      renderInForm({ polymorph: WOLF });
+      await waitFor(() =>
+        expect(merged("Cloak of Protection")).toHaveTextContent("Merged into Wolf; its +1 is off"),
+      );
+      expect(merged("Shield")).toHaveTextContent("Merged into Wolf; its +2 AC is off");
+      expect(merged("Chain Mail")).toHaveTextContent("Merged into Wolf; its AC is off");
+      expect(merged("+1 Longsword")).toHaveTextContent("Merged into Wolf; its +1 is off");
+      expect(merged("Ring of Warmth")).toHaveTextContent(/^Merged into Wolf$/);
+      expect(merged("Arrow")).toHaveTextContent(/^Merged into Wolf$/);
+    });
+
+    it("dims a merged weapon's attack and damage", async () => {
+      renderInForm({ wildShape: WOLF }, load({ attacks: [attack(null)] }));
+      const chip = await screen.findByLabelText("+1 Longsword attack bonus +4");
+      expect(chip.closest(".opacity-50")).toContainElement(
+        screen.getByLabelText("+1 Longsword damage 1d8+4"),
+      );
+    });
 
     it("marks each equipped item merged while Wild Shaped, and every item while Polymorphed", async () => {
       renderInForm({ wildShape: WOLF });
@@ -555,8 +635,11 @@ describe("InventorySection", () => {
       ).toBeVisible();
     });
 
-    it("restores every item's controls once the form ends", async () => {
-      const { client, inForm } = renderInForm({ wildShape: WOLF });
+    it("restores every item's controls and attack, and drops the notes, once the form ends", async () => {
+      const { client, inForm } = renderInForm(
+        { wildShape: WOLF },
+        load({ attacks: [attack(null)] }),
+      );
       await screen.findByRole("button", {
         name: "Equipped, Cloak of Protection, merged into Wolf",
       });
@@ -570,8 +653,12 @@ describe("InventorySection", () => {
         await screen.findByRole("button", { name: "Equipped, Cloak of Protection" }),
       ).toHaveAttribute("aria-pressed", "true");
       expect(screen.getByRole("button", { name: "Attuned, Cloak of Protection" })).toBeEnabled();
-      expect(screen.queryByText("Merged into Wolf")).toBeNull();
+      expect(screen.queryByText(/^Merged into Wolf/)).toBeNull();
       expect(screen.queryByText("Attuned items have no effect while merged.")).toBeNull();
+      expect(screen.queryByText(/has merged into Wolf/)).toBeNull();
+      expect(
+        screen.getByLabelText("+1 Longsword attack bonus +4").closest(".opacity-50"),
+      ).toBeNull();
     });
   });
 
@@ -783,31 +870,6 @@ describe("InventorySection", () => {
   });
 
   describe("a weapon's attack", () => {
-    const attack = (grip: CharacterDerived["attacks"][number]["grip"]) => ({
-      entry: 0,
-      ability: "str" as const,
-      attackBonus: {
-        computed: 4,
-        manual: null,
-        terms: [
-          { label: "Strength", value: 3 },
-          { label: "Magic", value: 1 },
-        ],
-      },
-      critThreshold: { computed: 20, manual: null, terms: [] },
-      damage: {
-        dice: grip?.held === "two-handed" ? "1d10" : "1d8",
-        type: "slashing",
-        modifier: { computed: 4, manual: null, terms: [{ label: "Strength", value: 3 }] },
-      },
-      grip,
-      mastery: [],
-      range: null,
-      ammunition: null,
-      reload: null,
-      options: [],
-      featureDamage: [],
-    });
     const held = { held: "one-handed" as const, twoHandedBlocked: false };
 
     it("shows the attack and damage chips in place of the die, each opening its terms", async () => {

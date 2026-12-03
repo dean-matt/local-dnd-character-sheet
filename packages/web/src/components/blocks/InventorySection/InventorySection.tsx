@@ -1,7 +1,7 @@
 /**
- * The Inventory page: what the character carries against what they can, the attunement
- * slots in use, their coins, then every item split into Weapons, Armor and Gear by its
- * type. The load and each weapon's attack come off the derived block and every item off
+ * The Inventory page: the gear a form has merged, what the character carries against what
+ * they can, the attunement slots in use, their coins, then every item split into Weapons,
+ * Armor and Gear by its type. The load and each weapon's attack come off the derived block and every item off
  * `/characters/{id}/inventory`, so the page does no rules arithmetic of its own. Every edit
  * it makes, from a coin to an attunement, writes the definition, so undo reaches each one.
  */
@@ -11,6 +11,7 @@ import { AttunementCard } from "./AttunementCard.tsx";
 import { CarryingCard } from "./CarryingCard.tsx";
 import { CurrencyCard } from "./CurrencyCard.tsx";
 import { ItemList } from "./ItemList/ItemList.tsx";
+import { MergedGearNote } from "./MergedGearNote.tsx";
 
 export function InventorySection({
   character,
@@ -22,6 +23,7 @@ export function InventorySection({
   if (!character) return <EmptyState>Inventory isn't available yet.</EmptyState>;
   return (
     <div className="flex flex-col gap-3">
+      <MergedGearNote id={character.id} name={character.definition.name} />
       {/* Currency's track sizes to its five coins unwrapped, so it joins the row only at xl,
           where the two narrower cards still fit their longest label and value. Until they
           load, it spans the row rather than squeezing into the first track. Each card
