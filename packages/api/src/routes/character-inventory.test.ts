@@ -31,7 +31,8 @@ const GAUNTLETS = { name: "Gauntlets of Ogre Power", source: "DMG" };
 const BOOTS = { name: "Winged Boots", source: "DMG" };
 const BELT = { name: "Belt of Giant Strength", source: "DMG" };
 const KEEN = { name: "Keen Blade", source: "DMG" };
-const SURGE = { name: "Surge Bracers", source: "DMG" };
+const SURGE = { name: "Bracers of Respite", source: "DMG" };
+const FOCUS = { name: "Focus Band", source: "DMG" };
 const BEADS = { name: "Prayer Beads", source: "DMG" };
 
 const row = (
@@ -147,13 +148,23 @@ describe("characterInventoryRoutes", () => {
       row(BELT, "item", { ability: { str: 4 } }),
       row(KEEN, "item", { critThreshold: 19 }),
       row(SURGE, "item", {
-        resourceBonus: { resource: "Action Surge", amount: 1, class: "Fighter" },
+        resourceBonus: { resource: "Second Wind", amount: 1, class: "Fighter" },
       }),
       row(BEADS, "item", { resourceBonus: { resource: "Ki", amount: 2, class: "Monk" } }),
+      row(FOCUS, "item", { resourceBonus: { resource: "Ki", amount: 2, class: "Fighter" } }),
       row(WAND, "item", { charges: 7, recharge: "dawn", rechargeAmount: "{@dice 1d6 + 1}" }),
     ];
     publishDerivedFixture(dataDir, {
       items,
+      classResources: [
+        {
+          class_name: "Fighter",
+          class_source: "PHB",
+          level: 1,
+          resource_key: "second_wind",
+          value: "1",
+        },
+      ],
       // Labels upstream never wrote, differing by source so a test sees which row answered.
       lookups: [
         itemType("M", "Melee Weapon"),
@@ -317,14 +328,15 @@ describe("characterInventoryRoutes", () => {
     expect(deck).toMatchObject({ grants: { abilities: { static: {}, bonus: { dex: 2 } } } });
   });
 
-  it("names a critical threshold, and a resource bonus only for a class the wearer has", async () => {
-    store(withInventory([{ ref: KEEN }, { ref: SURGE }, { ref: BEADS }]));
-    const [keen, surge, beads] = await items();
+  it("names a critical threshold, and a resource bonus only for a pool the wearer's class table prints", async () => {
+    store(withInventory([{ ref: KEEN }, { ref: SURGE }, { ref: BEADS }, { ref: FOCUS }]));
+    const [keen, surge, beads, focus] = await items();
     expect(keen).toMatchObject({ grants: { critThreshold: 19, resource: null } });
     expect(surge).toMatchObject({
-      grants: { critThreshold: null, resource: { name: "Action Surge", amount: 1 } },
+      grants: { critThreshold: null, resource: { name: "Second Wind", amount: 1 } },
     });
     expect(beads).toMatchObject({ grants: { resource: null } });
+    expect(focus).toMatchObject({ grants: { resource: null } });
   });
 
   it("estimates a magic item's price from its rarity, halving a consumable", async () => {

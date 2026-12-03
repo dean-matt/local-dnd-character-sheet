@@ -19,7 +19,7 @@ import {
   type AbilityGrant,
   abilityScore,
   type CharacterDefinition,
-  classLevels,
+  classResourcePools,
   displayName,
   itemKey,
   pickedGrant,
@@ -31,6 +31,7 @@ import {
   magicItemValue,
   spellScrollValue,
 } from "@dnd/rules";
+import { classResources } from "./class-resources.ts";
 import { getHomebrewItem, type HomebrewDb } from "./homebrew.ts";
 import { getExpandedItem } from "./item-variant.ts";
 import { getItems, getItemTypeNames } from "./items.ts";
@@ -165,10 +166,37 @@ function unsetScores(
   ) as Record<Ability, number>;
 }
 
+type Resource = Extract<SheetItem, { resolved: true }>["grants"]["resource"];
+
+/**
+ * What the item adds to a class resource's maximum, as `classResourcePools` adds it: null
+ * unless the wearer has the class and its table prints the pool at their level. Reads the
+ * class tables only once an item names a resource.
+ */
+function resourceOf(
+  dataDir: string,
+  homebrewDb: HomebrewDb,
+  definition: CharacterDefinition,
+): (row: ItemFacts) => Resource {
+  let cells: ReturnType<typeof classResources> | undefined;
+  return (row) => {
+    const bonus = itemBonusSchema.safeParse(row.json).data;
+    if (!bonus?.resourceBonus) return null;
+    cells ??= classResources(dataDir, homebrewDb, definition);
+    const trait = { ...bonus, name: row.name, requiresAttunement: row.requiresAttunement };
+    const pooled = classResourcePools(definition, { classResources: cells }, [trait]).some(
+      ({ maximum }) => maximum?.terms.some(({ label }) => label === row.name),
+    );
+    return pooled
+      ? { name: bonus.resourceBonus.resource, amount: bonus.resourceBonus.amount }
+      : null;
+  };
+}
+
 function itemGrants(
   entry: InventoryEntry,
   row: ItemFacts,
-  wearer: { scores: Record<Ability, number>; classes: readonly string[] },
+  wearer: { scores: Record<Ability, number>; resource: (row: ItemFacts) => Resource },
 ): Extract<SheetItem, { resolved: true }>["grants"] {
   const bonus = itemBonusSchema.safeParse(row.json).data;
   const abilities = scoreGrant(entry, row);
@@ -184,7 +212,6 @@ function itemGrants(
         bonus.proficiencyBonus,
       ]
     : [];
-  const resource = bonus?.resourceBonus;
   return {
     bonuses: [...new Set(signed.filter((value) => value !== 0))].sort((a, b) => a - b),
     abilities: {
@@ -197,10 +224,7 @@ function itemGrants(
       bonus: abilities?.bonus ?? {},
     },
     critThreshold: bonus?.critThreshold ?? null,
-    resource:
-      resource && wearer.classes.includes(resource.class.toLowerCase())
-        ? { name: resource.resource, amount: resource.amount }
-        : null,
+    resource: wearer.resource(row),
     speed: bonus?.speed !== undefined,
   };
 }
@@ -279,9 +303,7 @@ export function resolveCharacterInventory(
   const typeNames = getItemTypeNames(dataDir, [...types]);
   const wearer = {
     scores: unsetScores(definition, rows),
-    classes: classLevels(definition).flatMap(({ class: ref }) =>
-      "name" in ref ? [ref.name.toLowerCase()] : [],
-    ),
+    resource: resourceOf(dataDir, homebrewDb, definition),
   };
   return {
     items: definition.inventory.map((entry, index) =>

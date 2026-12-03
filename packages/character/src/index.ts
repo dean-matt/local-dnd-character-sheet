@@ -82,7 +82,12 @@ export {
   type LegacyCharacterFile,
   legacyCharacterFileSchema,
 } from "./characterFile.ts";
-export { poolReset, resourceLabel, withClassResource } from "./classResources.ts";
+export {
+  classResourcePools,
+  poolReset,
+  resourceLabel,
+  withClassResource,
+} from "./classResources.ts";
 export {
   concentrationCheck,
   concentrationEnded,
