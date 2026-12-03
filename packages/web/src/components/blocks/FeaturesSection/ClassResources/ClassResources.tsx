@@ -44,10 +44,10 @@ const poolLabel = (pool: CharacterDerived["classResources"][number]) =>
 /**
  * The Class Resources card: each pool the derived block lists, with its die size where it
  * holds dice, its uses left against the maximum the sheet shows, read through `sheetState` as a
- * rest reads them, and the rest that restores them. Spend,
- * restore and reset are each one state write, announced once it lands. An `Unlimited` pool
- * counts nothing, so it offers no use control. The Rages row also starts and ends a rage,
- * each one write that moves the use and the active effect together.
+ * rest reads them, and the rest that restores them. Spend, restore and reset are each one state
+ * write, announced once it lands. An `Unlimited` pool counts nothing, so it offers no use
+ * control. The Rages row also starts and ends a rage, each one write that moves the use and the
+ * active effect together.
  */
 export function ClassResources({
   character,
