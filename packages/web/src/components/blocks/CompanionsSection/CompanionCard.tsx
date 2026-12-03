@@ -1,12 +1,12 @@
 import { summonEntries } from "@dnd/catalog";
 import { type CharacterDerived, type CharacterRecord, derivedValue, refKey } from "@dnd/character";
-import { useMonsterRow } from "../../../../hooks/useMonsterRow.ts";
-import { takenOption } from "../../../../lib/featureChoices.ts";
-import { Card } from "../../../Card.tsx";
-import { FeatureChoiceField } from "../../../FeatureChoiceField.tsx";
-import { MonsterRow } from "../../../MonsterRow.tsx";
-import { RulesEntries } from "../../../RulesEntries/RulesEntries.tsx";
-import { RollingCreature } from "../../../rollerContext.ts";
+import { useMonsterRow } from "../../../hooks/useMonsterRow.ts";
+import { takenOption } from "../../../lib/featureChoices.ts";
+import { Card } from "../../Card.tsx";
+import { FeatureChoiceField } from "../../FeatureChoiceField.tsx";
+import { MonsterRow } from "../../MonsterRow.tsx";
+import { RulesEntries } from "../../RulesEntries/RulesEntries.tsx";
+import { RollingCreature } from "../../rollerContext.ts";
 import { CompanionHitPoints } from "./CompanionHitPoints.tsx";
 import { featureHitPoints } from "./featureHitPoints.ts";
 

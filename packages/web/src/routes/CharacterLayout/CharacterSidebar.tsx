@@ -8,6 +8,7 @@ import {
   List,
   type LucideIcon,
   NotebookText,
+  PawPrint,
   ShoppingBag,
   Sparkle,
   Star,
@@ -18,6 +19,7 @@ import { Sidebar } from "../Sidebar/Sidebar.tsx";
 const PAGE_ICONS: Record<string, LucideIcon> = {
   stats: ChartNoAxesColumn,
   combat: Swords,
+  companions: PawPrint,
   spells: Sparkle,
   inventory: ShoppingBag,
   features: Star,

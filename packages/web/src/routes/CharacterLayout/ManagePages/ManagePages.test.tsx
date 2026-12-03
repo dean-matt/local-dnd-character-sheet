@@ -4,7 +4,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { routeConfig } from "../../../router.tsx";
-import { characterRecord, presetPageRecords } from "../../../test/records.ts";
+import { characterRecord, presetPageRecords, stateRecord } from "../../../test/records.ts";
 
 const GRAPPLE: CharacterPageRecord = {
   slug: "grapple",
@@ -14,8 +14,16 @@ const GRAPPLE: CharacterPageRecord = {
   blocks: [],
 };
 
-/** The presets after the first five, which every reorder here leaves in place. */
-const LATER = presetPageRecords().slice(5);
+/** The presets after the first six, which every reorder here leaves in place. */
+const LATER = presetPageRecords().slice(6);
+
+/** Play state with a creature summoned, so the nav lists the Companions page. */
+const accompanied = () => {
+  const record = stateRecord();
+  const wolf = { id: "a", creature: { name: "Wolf", source: "MM" } };
+  const summons = [{ ...wolf, hitPoints: { current: 11, maximum: 11 } }];
+  return { ...record, state: { ...record.state, summons } };
+};
 const LATER_SLUGS = LATER.map((page) => page.slug);
 const LATER_TITLES = LATER.map((page) => page.title);
 
@@ -30,6 +38,7 @@ function stubServer(initial: CharacterPageRecord[]) {
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     if (url === "/api/characters/abc") return json(characterRecord("abc", "Vex"));
+    if (url === "/api/characters/abc/state") return json(accompanied());
     if (url === "/api/characters/abc/pages" && init?.method === "PUT") {
       const body = JSON.parse(String(init.body)) as Omit<CharacterPageRecord, "preset">[];
       puts.push(body);
@@ -117,17 +126,19 @@ describe("ManagePages", () => {
       expect(navTitles()).toEqual([
         "Combat",
         "Stats",
+        "Companions",
         "Spells",
         "Inventory",
         "Features",
         ...LATER_TITLES,
       ]),
     );
-    expect(status()).toHaveTextContent("Stats moved to position 2 of 9.");
+    expect(status()).toHaveTextContent("Stats moved to position 2 of 10.");
     await waitFor(() =>
       expect(server.stored().map((page) => page.slug)).toEqual([
         "combat",
         "stats",
+        "companions",
         "spells",
         "inventory",
         "features",
@@ -150,16 +161,18 @@ describe("ManagePages", () => {
     await waitFor(() => expect(server.puts).toHaveLength(2));
     expect(server.stored().map((page) => page.slug)).toEqual([
       "combat",
-      "spells",
+      "companions",
       "stats",
+      "spells",
       "inventory",
       "features",
       ...LATER_SLUGS,
     ]);
     expect(navTitles()).toEqual([
       "Combat",
-      "Spells",
+      "Companions",
       "Stats",
+      "Spells",
       "Inventory",
       "Features",
       ...LATER_TITLES,
@@ -186,7 +199,14 @@ describe("ManagePages", () => {
     fireEvent.click(dialog().getByRole("button", { name: "Hide Spells" }));
 
     await waitFor(() =>
-      expect(navTitles()).toEqual(["Stats", "Combat", "Inventory", "Features", ...LATER_TITLES]),
+      expect(navTitles()).toEqual([
+        "Stats",
+        "Combat",
+        "Companions",
+        "Inventory",
+        "Features",
+        ...LATER_TITLES,
+      ]),
     );
     expect(status()).toHaveTextContent("Spells hidden.");
     // `act` flushes the render the navigation starts. The page is a `section` labelled with its
@@ -199,10 +219,11 @@ describe("ManagePages", () => {
   });
 
   it("shows a hidden page again", async () => {
-    const [stats, combat, spells, ...rest] = presetPageRecords();
+    const [stats, combat, companions, spells, ...rest] = presetPageRecords();
     stubServer([
       stats as CharacterPageRecord,
       combat as CharacterPageRecord,
+      companions as CharacterPageRecord,
       { ...(spells as CharacterPageRecord), hidden: true },
       ...rest,
     ]);
@@ -214,6 +235,7 @@ describe("ManagePages", () => {
       expect(navTitles()).toEqual([
         "Stats",
         "Combat",
+        "Companions",
         "Spells",
         "Inventory",
         "Features",
@@ -221,6 +243,22 @@ describe("ManagePages", () => {
       ]),
     );
     expect(status()).toHaveTextContent("Spells shown.");
+  });
+
+  it("moves, renames and hides the Companions page as it does any preset", async () => {
+    const server = stubServer(presetPageRecords());
+    await renderManaging();
+
+    fireEvent.click(dialog().getByRole("button", { name: "Move Companions up" }));
+    await waitFor(() => expect(navTitles().slice(0, 3)).toEqual(["Stats", "Companions", "Combat"]));
+    const field = dialog().getByRole("textbox", { name: "Rename Companions" });
+    fireEvent.change(field, { target: { value: "Pets" } });
+    fireEvent.blur(field);
+    await waitFor(() => expect(navTitles().slice(0, 3)).toEqual(["Stats", "Pets", "Combat"]));
+    fireEvent.click(await dialog().findByRole("button", { name: "Hide Pets" }));
+
+    await waitFor(() => expect(navTitles().slice(0, 2)).toEqual(["Stats", "Combat"]));
+    expect(server.stored()[1]).toMatchObject({ slug: "companions", title: "Pets", hidden: true });
   });
 
   it("moves off the page it hides, onto the first page still visible", async () => {
@@ -380,11 +418,12 @@ describe("ManagePages", () => {
   });
 
   it("restores the presets' seeded order and visibility, leaving a written page alone", async () => {
-    const [stats, combat, spells, inventory, features] =
+    const [stats, combat, companions, spells, inventory, features] =
       presetPageRecords() as CharacterPageRecord[];
     const server = stubServer([
       GRAPPLE,
       { ...(features as CharacterPageRecord), hidden: true },
+      { ...(companions as CharacterPageRecord), title: "Pets", hidden: true },
       stats as CharacterPageRecord,
       combat as CharacterPageRecord,
       spells as CharacterPageRecord,
@@ -399,6 +438,7 @@ describe("ManagePages", () => {
         "Grapple",
         "Stats",
         "Combat",
+        "Companions",
         "Spells",
         "Inventory",
         "Features",

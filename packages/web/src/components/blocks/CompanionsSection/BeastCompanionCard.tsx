@@ -6,14 +6,14 @@ import {
   featureKey,
 } from "@dnd/character";
 import { useRef, useState } from "react";
-import { useMonsterRow } from "../../../../hooks/useMonsterRow.ts";
-import { useUpdateCharacterDefinition } from "../../../../hooks/useUpdateCharacterDefinition.ts";
-import { withFeatureChoice } from "../../../../lib/featureChoices.ts";
-import { BeastDialog } from "../../../BeastDialog.tsx";
-import { Card } from "../../../Card.tsx";
-import { MonsterRow } from "../../../MonsterRow.tsx";
-import { RulesEntries } from "../../../RulesEntries/RulesEntries.tsx";
-import { RollingCreature } from "../../../rollerContext.ts";
+import { useMonsterRow } from "../../../hooks/useMonsterRow.ts";
+import { useUpdateCharacterDefinition } from "../../../hooks/useUpdateCharacterDefinition.ts";
+import { withFeatureChoice } from "../../../lib/featureChoices.ts";
+import { BeastDialog } from "../../BeastDialog.tsx";
+import { Card } from "../../Card.tsx";
+import { MonsterRow } from "../../MonsterRow.tsx";
+import { RulesEntries } from "../../RulesEntries/RulesEntries.tsx";
+import { RollingCreature } from "../../rollerContext.ts";
 import { CompanionHitPoints } from "./CompanionHitPoints.tsx";
 import { featureHitPoints } from "./featureHitPoints.ts";
 

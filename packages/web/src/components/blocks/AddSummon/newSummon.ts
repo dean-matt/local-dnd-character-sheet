@@ -1,5 +1,5 @@
 import type { ContentRef, Summon } from "@dnd/character";
-import type { SummonSpell } from "./summonForms.ts";
+import type { SummonSpell } from "../../../lib/summonForms.ts";
 
 /** A new summoned creature, at full hit points, named only where the name typed is its own. */
 export function summonOf(

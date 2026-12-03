@@ -220,7 +220,8 @@ describe("migrations", () => {
         blocks: string;
       }[];
     // Later migrations remove Alignment, leaving its position empty, put Backstory where
-    // Notes was, moving Notes down one, and put Combat after Stats, moving every other page down one.
+    // Notes was, moving Notes down one, and put Combat then Companions after Stats, moving every
+    // other page down two.
     const presets = [
       ["identity", 0],
       ["level", 1],
@@ -241,14 +242,15 @@ describe("migrations", () => {
       blocks: JSON.parse(blocks),
     });
 
-    const [stats, combat, moved, ...added] = pages("1");
+    const [stats, combat, companions, moved, ...added] = pages("1");
     expect(stats?.slug).toBe("stats");
     expect(combat?.slug).toBe("combat");
-    expect(moved).toMatchObject({ title: "My notes", position: 2, preset: 0 });
+    expect(companions?.slug).toBe("companions");
+    expect(moved).toMatchObject({ title: "My notes", position: 3, preset: 0 });
     expect(moved?.slug).toMatch(/^notes-[0-9a-f]{8}$/);
     expect(JSON.parse(moved?.blocks ?? "")).toEqual([{ kind: "text", text: "Owes Sarth 10 gp" }]);
-    expect(added.map(shape)).toEqual(seeded(3));
-    expect(pages("2").slice(2).map(shape)).toEqual(seeded(2));
+    expect(added.map(shape)).toEqual(seeded(4));
+    expect(pages("2").slice(3).map(shape)).toEqual(seeded(3));
   });
 
   it("names the race beside its subrace in a race summary saved before", () => {
@@ -408,7 +410,7 @@ describe("migrations", () => {
 
     const pages = sqlite
       .prepare(
-        "SELECT character_id AS id, slug, title, position, preset, blocks FROM character_pages WHERE slug NOT IN ('stats', 'backstory', 'combat') ORDER BY character_id",
+        "SELECT character_id AS id, slug, title, position, preset, blocks FROM character_pages WHERE slug NOT IN ('stats', 'backstory', 'combat', 'companions') ORDER BY character_id",
       )
       .all() as {
       id: string;
@@ -421,8 +423,8 @@ describe("migrations", () => {
     expect(
       pages.map(({ id, title, position, preset }) => ({ id, title, position, preset })),
     ).toEqual([
-      { id: "2", title: "Alignment", position: 2, preset: 0 },
-      { id: "3", title: "Creed", position: 2, preset: 0 },
+      { id: "2", title: "Alignment", position: 3, preset: 0 },
+      { id: "3", title: "Creed", position: 3, preset: 0 },
     ]);
     for (const page of pages) expect(page.slug).toMatch(/^alignment-[0-9a-f]{8}$/);
     expect(pages.map((page) => page.blocks)).toEqual([edited, stock]);
@@ -460,11 +462,12 @@ describe("migrations", () => {
       preset: 1,
       blocks: '[{"kind":"section","section":"backstory"}]',
     };
-    const [stats, combat, added, notes, moved, loot] = pages("1");
-    expect([stats, combat, added, notes, moved, loot].map((page) => page?.position)).toEqual([
-      0, 1, 2, 3, 4, 5,
-    ]);
+    const [stats, combat, companions, added, notes, moved, loot] = pages("1");
+    expect(
+      [stats, combat, companions, added, notes, moved, loot].map((page) => page?.position),
+    ).toEqual([0, 1, 2, 3, 4, 5, 6]);
     expect(combat?.slug).toBe("combat");
+    expect(companions?.slug).toBe("companions");
     expect(added).toMatchObject(backstory);
     expect(notes).toMatchObject({ slug: "notes", preset: 1 });
     expect(moved).toMatchObject({ title: "My story", preset: 0, blocks: text });
@@ -472,12 +475,14 @@ describe("migrations", () => {
     expect(loot?.slug).toBe("loot");
     expect(pages("2").map(({ slug, position }) => ({ slug, position }))).toEqual([
       { slug: "combat", position: 0 },
-      { slug: "backstory", position: 1 },
+      { slug: "companions", position: 1 },
+      { slug: "backstory", position: 2 },
     ]);
     expect(pages("3").map(({ slug, position }) => ({ slug, position }))).toEqual([
       { slug: "combat", position: 0 },
-      { slug: "loot", position: 5 },
-      { slug: "backstory", position: 6 },
+      { slug: "companions", position: 1 },
+      { slug: "loot", position: 6 },
+      { slug: "backstory", position: 7 },
     ]);
   });
 
@@ -516,21 +521,91 @@ describe("migrations", () => {
       preset: 1,
       blocks: '[{"kind":"section","section":"combat"}]',
     };
-    const [stats, added, moved, loot] = pages("1");
-    expect([stats, added, moved, loot].map((page) => page?.position)).toEqual([0, 1, 2, 3]);
+    const [stats, added, companions, moved, loot] = pages("1");
+    expect([stats, added, companions, moved, loot].map((page) => page?.position)).toEqual([
+      0, 1, 2, 3, 4,
+    ]);
     expect(stats?.slug).toBe("stats");
     expect(added).toMatchObject(combat);
+    expect(companions?.slug).toBe("companions");
     expect(moved).toMatchObject({ title: "Fight log", preset: 0, blocks: text });
     expect(moved?.slug).toMatch(/^combat-[0-9a-f]{8}$/);
     expect(loot?.slug).toBe("loot");
     expect(pages("2").map(({ slug, position }) => ({ slug, position }))).toEqual([
       { slug: "combat", position: 0 },
-      { slug: "loot", position: 1 },
+      { slug: "companions", position: 1 },
+      { slug: "loot", position: 2 },
     ]);
     expect(pages("3").map(({ slug, position }) => ({ slug, position }))).toEqual([
       { slug: "stats", position: 0 },
       { slug: "combat", position: 1 },
+      { slug: "companions", position: 2 },
+      { slug: "spells", position: 3 },
+    ]);
+  });
+
+  it("backfills the Companions preset just after Combat, or Stats, moving a page the user wrote under its slug", () => {
+    sqlite = new Database(join(workspace, "characters.db"));
+    const db = drizzle(sqlite);
+    const staged = stageMigrationsThrough("0017_backfill_combat_page");
+    migrate(db, { migrationsFolder: staged });
+    rmSync(staged, { recursive: true, force: true });
+
+    const insertPage = sqlite.prepare(
+      "INSERT INTO character_pages (character_id, slug, title, position, hidden, preset, blocks) VALUES (?, ?, ?, ?, ?, ?, ?)",
+    );
+    const text = '[{"kind":"text","text":"Wolf and hawk"}]';
+    const abilities = '[{"kind":"section","section":"abilities"}]';
+    const fighting = '[{"kind":"section","section":"combat"}]';
+    for (const id of ["1", "2", "3", "4"]) insertBareCharacter(sqlite, id);
+    insertPage.run("1", "stats", "Stats", 0, 0, 1, abilities);
+    insertPage.run("1", "combat", "Combat", 1, 0, 1, fighting);
+    insertPage.run("1", "companions", "Pets", 2, 0, 0, text);
+    insertPage.run("1", "loot", "Loot", 3, 0, 0, "[]");
+    insertPage.run("2", "stats", "Stats", 0, 0, 1, abilities);
+    insertPage.run("2", "spells", "Spells", 1, 0, 1, '[{"kind":"section","section":"spells"}]');
+    insertPage.run("3", "loot", "Loot", 0, 0, 0, "[]");
+    insertPage.run("4", "loot", "Loot", 0, 0, 0, "[]");
+    insertPage.run("4", "combat", "Fight", 1, 1, 1, fighting);
+
+    migrateCharacters(db);
+
+    const pages = (id: string) =>
+      sqlite
+        .prepare(
+          "SELECT slug, title, position, hidden, preset, blocks FROM character_pages WHERE character_id = ? ORDER BY position",
+        )
+        .all(id) as { slug: string; title: string; position: number; hidden: number }[];
+    const companions = {
+      slug: "companions",
+      title: "Companions",
+      hidden: 0,
+      preset: 1,
+      blocks: '[{"kind":"section","section":"companions"}]',
+    };
+    const [stats, combat, added, moved, loot] = pages("1");
+    expect([stats, combat, added, moved, loot].map((page) => page?.position)).toEqual([
+      0, 1, 2, 3, 4,
+    ]);
+    expect(combat?.slug).toBe("combat");
+    expect(added).toMatchObject(companions);
+    expect(moved).toMatchObject({ title: "Pets", preset: 0, blocks: text });
+    expect(moved?.slug).toMatch(/^companions-[0-9a-f]{8}$/);
+    expect(loot?.slug).toBe("loot");
+    const order = (id: string) => pages(id).map(({ slug, position }) => ({ slug, position }));
+    expect(order("2")).toEqual([
+      { slug: "stats", position: 0 },
+      { slug: "companions", position: 1 },
       { slug: "spells", position: 2 },
+    ]);
+    expect(order("3")).toEqual([
+      { slug: "companions", position: 0 },
+      { slug: "loot", position: 1 },
+    ]);
+    expect(order("4")).toEqual([
+      { slug: "loot", position: 0 },
+      { slug: "combat", position: 1 },
+      { slug: "companions", position: 2 },
     ]);
   });
 

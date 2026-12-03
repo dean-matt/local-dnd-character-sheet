@@ -1,5 +1,6 @@
 import type { SheetSpell } from "@dnd/catalog";
 import type { CharacterDerived, EntryRef } from "@dnd/character";
+import type { ReactNode } from "react";
 import { renamedAt } from "../../../../../lib/renamed.ts";
 import { firstLine } from "../../../../../lib/rulesProse.ts";
 import {
@@ -34,7 +35,8 @@ const preparedFor = (spell: SheetSpell, featureGranted: boolean) =>
  * that class whether or not more than one does. A spell
  * `preparable` prepares through its toggle; one a class feature grants (`featureGranted`) is
  * always prepared; any other carries a Prepared or Known mark. A
- * spell that resolved can be cast from the row, unless a form rules it out.
+ * spell that resolved can be cast from the row, unless a form rules it out. `summon` sits beside
+ * Cast, on a spell that summons a creature.
  */
 export function SpellRow({
   spell,
@@ -50,6 +52,7 @@ export function SpellRow({
   busy,
   onPrepare,
   onRemove,
+  summon,
 }: {
   spell: SheetSpell;
   index: number;
@@ -64,6 +67,7 @@ export function SpellRow({
   busy: boolean;
   onPrepare: (prepared: boolean) => void;
   onRemove: () => void;
+  summon?: ReactNode;
 }) {
   const classTag = className && <Tag>{className}</Tag>;
   // A spell an item or another row grants is no definition entry, so it has nothing to remove.
@@ -145,6 +149,7 @@ export function SpellRow({
               spell={spell}
             />
           </LockedCast>
+          {summon}
         </>
       }
       detail={{

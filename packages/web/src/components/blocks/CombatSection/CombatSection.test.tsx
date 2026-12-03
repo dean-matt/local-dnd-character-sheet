@@ -48,6 +48,36 @@ describe("CombatSection", () => {
     expect(screen.getByRole("region", { name: "Saving Throws" })).toBeInTheDocument();
   });
 
+  it.each([
+    ["none", []],
+    [
+      "one",
+      [
+        {
+          id: "a",
+          creature: { name: "Wolf", source: "MM" },
+          hitPoints: { current: 11, maximum: 11 },
+        },
+      ],
+    ],
+  ])("opens the summon dialog from Add summon with %s summoned", async (_, summons) => {
+    const record = stateRecord();
+    vi.stubGlobal("fetch", async (url: RequestInfo | URL) =>
+      String(url) === "/api/characters/1/state"
+        ? new Response(JSON.stringify({ ...record, state: { ...record.state, summons } }))
+        : new Response(JSON.stringify({ error: "not stubbed" }), { status: 404 }),
+    );
+    const character = characterRecord("1", "Vex");
+    renderWithClient(
+      <CombatSection character={character} derived={derivedRecord(character.definition)} />,
+    );
+
+    fireEvent.click(await screen.findByRole("button", { name: "Add summon" }));
+    expect(
+      await screen.findByRole("dialog", { name: "Add a summoned creature" }),
+    ).toBeInTheDocument();
+  });
+
   it("rolls the form's initiative while Polymorphed, and the character's own once it ends", async () => {
     // The fields the bonus reads are the 2024 Giant Ape's, at the pinned tag.
     const giantApe = {

@@ -1,6 +1,6 @@
 import type { SearchHit } from "@dnd/catalog";
 import { type CharacterRecord, type ContentRef, catalogRef } from "@dnd/character";
-import { CatalogPicker } from "../../../../CatalogPicker/CatalogPicker.tsx";
+import { CatalogPicker } from "../../CatalogPicker/CatalogPicker.tsx";
 
 const homebrewRefused = (hit: SearchHit) =>
   "source" in hit ? undefined : "A homebrew monster cannot be summoned";

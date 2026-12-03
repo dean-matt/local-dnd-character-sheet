@@ -1,4 +1,4 @@
-import { InputField } from "../../../../InputField.tsx";
+import { InputField } from "../../InputField.tsx";
 
 /** The hit point maximum, typed over the stat block's; `unprinted` where it prints none to start from. */
 export function SummonHitPointField({

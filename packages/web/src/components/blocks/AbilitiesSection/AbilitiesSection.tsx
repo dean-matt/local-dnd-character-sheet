@@ -7,8 +7,7 @@
  * catalog's rules text in a modal. While Polymorphed or Wild Shaped, the numbers the form
  * supplies, by `formShown`, replace the character's, whose overrides wait unedited; each carries
  * the paw that marks it the form's and names the character's own in its breakdown, and a save
- * or skill whose bonus Wild Shape compared names both. A companion a feature grants follows the
- * character's own numbers.
+ * or skill whose bonus Wild Shape compared names both.
  */
 import {
   ABILITIES,
@@ -32,7 +31,6 @@ import { AddHomebrewSkill } from "./AddHomebrewSkill.tsx";
 import { editionRules, SAVE_RULES } from "./abilityRules.ts";
 import { CatalogSkills } from "./CatalogSkills.tsx";
 import { CombatStats } from "./CombatStats.tsx";
-import { Companions } from "./Companions/Companions.tsx";
 import { Defenses } from "./Defenses/Defenses.tsx";
 import { FeatGrants } from "./FeatGrants.tsx";
 import { ItemGrants } from "./ItemGrants.tsx";
@@ -194,7 +192,6 @@ export function AbilitiesSection({
         </div>,
       )}
       <ProficiencyLegend form={form?.name} />
-      <Companions character={character} derived={derived} />
     </div>
   );
 }

@@ -260,13 +260,14 @@ describe("pagesRoutes", () => {
 
   it("recreates a deleted preset after a written page that sits between presets", async () => {
     const id = await create();
-    const [stats, combat, , ...rest] = PRESET_PAGES as CharacterPage[];
-    await replace(id, [stats, combat, GRAPPLE, ...rest] as CharacterPage[]);
+    const [stats, combat, companions, , ...rest] = PRESET_PAGES as CharacterPage[];
+    await replace(id, [stats, combat, companions, GRAPPLE, ...rest] as CharacterPage[]);
 
     const slugs = (await (await restore(id)).json()).map((page: CharacterPage) => page.slug);
     expect(slugs).toEqual([
       "stats",
       "combat",
+      "companions",
       "spells",
       "grapple",
       ...rest.map((page) => page.slug),

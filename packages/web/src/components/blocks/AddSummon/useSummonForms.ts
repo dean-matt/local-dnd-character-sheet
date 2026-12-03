@@ -1,9 +1,9 @@
-import { useCharacterFeatures } from "../../../../../hooks/useCharacterFeatures.ts";
-import { useCharacterSpells } from "../../../../../hooks/useCharacterSpells.ts";
-import { useResolvedRefs } from "../../../../../hooks/useResolvedRefs.ts";
-import { useSummons } from "../../../../../hooks/useSummons.ts";
-import type { SummonSpell } from "./summonForms.ts";
-import { formKey, taggedForms } from "./summonForms.ts";
+import { useCharacterFeatures } from "../../../hooks/useCharacterFeatures.ts";
+import { useCharacterSpells } from "../../../hooks/useCharacterSpells.ts";
+import { useResolvedRefs } from "../../../hooks/useResolvedRefs.ts";
+import { useSummons } from "../../../hooks/useSummons.ts";
+import type { SummonSpell } from "../../../lib/summonForms.ts";
+import { formKey, taggedForms } from "../../../lib/summonForms.ts";
 
 /**
  * The catalog creatures `spell` summons: the stat blocks that name it, then the creatures its
