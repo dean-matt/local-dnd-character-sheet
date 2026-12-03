@@ -2,11 +2,11 @@ import type { CharacterDefinition } from "@dnd/character";
 import { useWatch } from "react-hook-form";
 import { useOfferedFeats } from "../../hooks/useOfferedFeats.ts";
 import {
-  type BackgroundFeatOffers,
-  backgroundFeatOffers,
+  type FeatOffers,
+  featOffers,
   heldFromBackground,
   withBackgroundFeat,
-} from "./backgroundFeats.ts";
+} from "../../lib/originFeats.ts";
 import { useIdentityCatalog } from "./useIdentityCatalog.ts";
 
 /**
@@ -24,10 +24,10 @@ export function useBackgroundFeats() {
     edition,
     heldFromBackground(feats).map(({ ref }) => ref),
   );
-  const offers: BackgroundFeatOffers | undefined =
+  const offers: FeatOffers | undefined =
     backgrounds.isSuccess && offered
       ? backgroundRow
-        ? backgroundFeatOffers(backgroundRow.json, offered)
+        ? featOffers(backgroundRow.json, offered)
         : { options: [], fixed: false }
       : undefined;
   return {

@@ -1,4 +1,4 @@
-import type { PreparedSpellCount } from "@dnd/catalog";
+import { type PreparedSpellCount, statedWeaponKinds } from "@dnd/catalog";
 import type { Edition } from "@dnd/rules";
 import type Database from "better-sqlite3";
 import { openContentDb } from "../content.ts";
@@ -406,8 +406,6 @@ export function getPreparedSpellCount(
 
 const WEAPON_MASTERY_KEY = "weapon_mastery";
 
-const WORD_COUNTS: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6 };
-
 /**
  * How many kinds of weapon a class's Weapon Mastery feature lets a character use at a level
  * in the class, 0 where the class has none. Barbarian and Fighter print a column; Paladin,
@@ -445,8 +443,7 @@ export function getWeaponMasteryCount(
       )
       .pluck()
       .get(className, classSource, level) as string | undefined;
-    const word = feature && /\b(one|two|three|four|five|six) kinds of\b/i.exec(feature)?.[1];
-    return word ? (WORD_COUNTS[word.toLowerCase()] ?? 0) : 0;
+    return statedWeaponKinds(feature);
   } finally {
     db.close();
   }

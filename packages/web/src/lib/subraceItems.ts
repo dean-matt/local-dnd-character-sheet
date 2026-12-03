@@ -20,6 +20,12 @@ export const heldSubrace = (
 export const subraceLabel = (item: SubraceItem): string =>
   "source" in item ? item.name : `${item.name} (homebrew)`;
 
+/** `items` as a select offers them, after a blank "Choose a subrace". */
+export const subraceOptions = (items: readonly SubraceItem[]) => [
+  { value: "", label: "Choose a subrace" },
+  ...items.map((item) => ({ value: entryKey(subraceRef(item)), label: subraceLabel(item) })),
+];
+
 /**
  * Whether a race with these subraces may be taken without one: where the catalog offers
  * none or offers its unnamed base variant. A homebrew subrace is always optional.

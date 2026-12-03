@@ -8,6 +8,7 @@ import { useExportCharacter } from "../../hooks/useExportCharacter.ts";
 import { useReturnFocus } from "../../hooks/useReturnFocus.ts";
 import { LoadingState } from "../../LoadingState.tsx";
 import { DeleteCharacterDialog } from "./DeleteCharacterDialog.tsx";
+import { EditionCard } from "./EditionCard/EditionCard.tsx";
 import { HouseRulesCard } from "./HouseRulesCard.tsx";
 import { PortraitCard } from "./PortraitCard.tsx";
 import { SourcesCard } from "./SourcesCard.tsx";
@@ -17,8 +18,8 @@ const BUTTON =
 
 /**
  * What configures or acts on the character as a whole, at a fixed route Manage pages never
- * lists: its house rules, its sources, its portrait, Duplicate and Export, and Delete behind
- * its confirmation.
+ * lists: its house rules, its edition, its sources, its portrait, Duplicate and Export, and
+ * Delete behind its confirmation.
  */
 export function CharacterSettings() {
   const { id = "" } = useParams();
@@ -40,6 +41,7 @@ export function CharacterSettings() {
       </h2>
       <div className="grid items-start gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <HouseRulesCard character={character.data} />
+        <EditionCard character={character.data} buttonClass={BUTTON} />
         <SourcesCard character={character.data} />
         <PortraitCard character={character.data} buttonClass={BUTTON} />
         <Card title="Character file">

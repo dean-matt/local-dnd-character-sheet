@@ -474,6 +474,30 @@ export const classGrantsSchema = z.strictObject({
 
 export type ClassGrants = z.infer<typeof classGrantsSchema>;
 
+const WORD_COUNTS: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6 };
+
+/** The number of weapon kinds a Weapon Mastery paragraph states ("two kinds of weapons"), 0 where it names none. */
+export function statedWeaponKinds(text: unknown): number {
+  const word =
+    typeof text === "string" && /\b(one|two|three|four|five|six) kinds of\b/i.exec(text)?.[1];
+  return word ? (WORD_COUNTS[word.toLowerCase()] ?? 0) : 0;
+}
+
+/**
+ * How many kinds of weapon a class's Weapon Mastery lets a character use by `grants`' level:
+ * the count its table prints, as Barbarian's and Fighter's do, else the number its feature's
+ * first paragraph states, as Paladin's, Ranger's and Rogue's do. 0 where it has none.
+ */
+export function weaponMasteryKinds(grants: ClassGrants): number {
+  const printed = grants.resources.find((each) => each.resourceKey === "weapon_mastery")?.value;
+  if (printed !== undefined) {
+    const count = Number(printed);
+    return Number.isInteger(count) && count > 0 ? count : 0;
+  }
+  const feature = grants.features.find((each) => each.name === "Weapon Mastery");
+  return statedWeaponKinds(feature?.json.entries?.[0]);
+}
+
 /**
  * The `one`-edition Prepared Spells column at a level: the printed count where the
  * class carries it, distinct from a class that never does — `classic`'s equivalent is

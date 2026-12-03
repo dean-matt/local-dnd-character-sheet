@@ -536,6 +536,24 @@ describe("the undo log", () => {
     ]);
   });
 
+  it("undoes an edition change as one entry, restoring the character exactly", async () => {
+    const before = await (await routes.request(`/characters/${id}`)).json();
+    const classic = baseDefinition({
+      edition: "classic",
+      levels: [{ class: { name: "Warlock", source: "PHB" }, rolled: 6 }],
+      race: { name: "Half-Elf", source: "PHB" },
+      background: { name: "Charlatan", source: "PHB" },
+    });
+    expect((await put(classic, own)).status).toBe(200);
+    expect((await (await routes.request(`/characters/${id}`)).json()).edition).toBe("classic");
+    expect(await entries()).toHaveLength(1);
+
+    expect((await undo()).status).toBe(200);
+    const after = await (await routes.request(`/characters/${id}`)).json();
+    expect({ ...after, updatedAt: before.updatedAt }).toEqual(before);
+    expect(await entries()).toEqual([]);
+  });
+
   it("lists every change an entry holds, measured to the entry after it", async () => {
     const scores = { ...baseDefinition().abilityScores, str: 9, dex: 17, con: 15 };
     await put(baseDefinition({ name: "Nyx", abilityScores: scores }), own);

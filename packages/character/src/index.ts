@@ -123,6 +123,17 @@ export {
 } from "./derive.ts";
 export { type Derived, derivedSchema } from "./derivedField.ts";
 export {
+  type Counterpart,
+  changeEdition,
+  type EditionChange,
+  type EditionChoice,
+  type EditionPick,
+  type EditionPickType,
+  editionPickKey,
+  editionPicks,
+  type FeatureMover,
+} from "./editionChange.ts";
+export {
   encounterEnded,
   encounterStarted,
   initiativeRestored,

@@ -72,13 +72,17 @@ export {
   sameSubclassParent,
   spellbookGainsSchema,
   spellcastingAbilitySchema,
+  statedWeaponKinds,
   subclassLevelSchema,
   subclassListItemSchema,
   subclassParentLabel,
   subclassRecordSchema,
   tagBreaker,
+  weaponMasteryKinds,
 } from "./class.ts";
 export { classEntries, subclassEntries } from "./class-entries.ts";
+export type { CounterpartQuery, CounterpartType } from "./counterparts.ts";
+export { counterpartRequestSchema, counterpartResponseSchema } from "./counterparts.ts";
 export { defenseTraitSchema } from "./defense.ts";
 export type {
   HomebrewDeity,

@@ -101,7 +101,7 @@ afterEach(() => {
 });
 
 describe("CharacterSettings", () => {
-  it("titles the page and lays out house rules, sources, the portrait, the character file and the danger zone in order", () => {
+  it("titles the page and lays out house rules, the edition, sources, the portrait, the character file and the danger zone in order", () => {
     stubFetch(204);
     renderSettings();
 
@@ -115,6 +115,7 @@ describe("CharacterSettings", () => {
     expect(titles).toEqual([
       "Character settings",
       "House rules",
+      "Edition",
       "Sources",
       "Portrait",
       "Character file",

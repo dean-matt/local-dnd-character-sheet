@@ -9,6 +9,7 @@ import { characterReferencesRoutes } from "./routes/character-references.ts";
 import { characterSpellsRoutes } from "./routes/character-spells.ts";
 import { charactersRoutes } from "./routes/characters.ts";
 import { classesRoutes } from "./routes/classes.ts";
+import { counterpartsRoutes } from "./routes/counterparts.ts";
 import { derivedRoutes } from "./routes/derived.ts";
 import { onAppError } from "./routes/errors.ts";
 import { featsRoutes } from "./routes/feats.ts";
@@ -82,6 +83,7 @@ app.route("/", classesRoutes(DATA_DIR, homebrewDb));
 app.route("/", searchRoutes(DATA_DIR, homebrewDb));
 app.route("/", catalogRoutes(DATA_DIR));
 app.route("/", refsRoutes(DATA_DIR, homebrewDb));
+app.route("/", counterpartsRoutes(DATA_DIR));
 app.route("/", healthRoutes(DATA_DIR));
 
 app.doc("/openapi.json", {
