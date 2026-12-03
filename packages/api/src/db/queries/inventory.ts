@@ -120,7 +120,29 @@ function estimateOf(row: ItemFacts): MagicItemValue | null {
 /** The category and die a row prints; what an attack reads goes to the derived block instead. */
 function weaponFacts(row: ItemFacts): Extract<SheetItem, { resolved: true }>["weapon"] {
   const weapon = weaponTraitSchema.safeParse(row.json).data;
-  return weapon ? { category: weapon.category, damage: weapon.damage } : null;
+  return weapon ? { category: weapon.category, damage: weapon.damage, bonus: weapon.bonus } : null;
+}
+
+function itemGrants(row: ItemFacts): Extract<SheetItem, { resolved: true }>["grants"] {
+  const bonus = itemBonusSchema.safeParse(row.json).data;
+  const abilities = abilityGrantSchema.safeParse(row.json).data;
+  const signed = bonus
+    ? [
+        bonus.ac,
+        bonus.save,
+        bonus.concentration,
+        bonus.spellAttack,
+        bonus.spellSaveDc,
+        bonus.spellDamage,
+        bonus.abilityCheck,
+        bonus.proficiencyBonus,
+      ]
+    : [];
+  return {
+    bonuses: [...new Set(signed.filter((value) => value !== 0))].sort((a, b) => a - b),
+    abilities: { static: abilities?.static ?? {}, bonus: abilities?.bonus ?? {} },
+    speed: bonus?.speed !== undefined,
+  };
 }
 
 function itemOffers(row: ItemFacts): Extract<SheetItem, { resolved: true }>["offers"] {
@@ -174,6 +196,7 @@ function sheetItem(
     weapon: weaponFacts(row),
     armor: armorTraitSchema.safeParse(row.json).data ?? null,
     offers: itemOffers(row),
+    grants: itemGrants(row),
     charges: itemCharges(row.json, chargesMax),
     entries: itemEntries(row.json),
     ...(variantOverride && {

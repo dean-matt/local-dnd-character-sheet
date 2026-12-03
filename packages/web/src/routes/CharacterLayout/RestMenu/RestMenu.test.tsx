@@ -523,6 +523,7 @@ describe("RestMenu", () => {
             weapon: null,
             armor: null,
             offers: { abilities: null, proficiency: false, language: false },
+            grants: { bonuses: [], abilities: { static: {}, bonus: {} }, speed: false },
             charges: { max: 7, printedMax: 7, recharge, regains },
             entries: [],
           },

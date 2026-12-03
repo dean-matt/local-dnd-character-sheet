@@ -32,17 +32,33 @@ const itemTypeSchema = z.strictObject({
   name: z.string().min(1).nullable(),
 });
 
+/** `bonus` is what the weapon adds to its own attack and damage rolls, such as a +1 weapon's. */
 const weaponFactsSchema = z.strictObject({
   category: z.enum(["simple", "martial"]).nullable(),
   damage: z
     .strictObject({ dice: z.string().min(1), type: z.string().min(1).nullable() })
     .nullable(),
+  bonus: z.strictObject({ attack: z.int(), damage: z.int() }),
 });
 
 /** `armorClass` is the printed AC with the item's own `bonusAc`; a shield's is what it adds. */
 const armorFactsSchema = z.strictObject({
   category: z.enum(["light", "medium", "heavy", "shield"]),
   armorClass: z.int(),
+});
+
+const scoresSchema = z.partialRecord(z.enum(ABILITIES), z.int());
+
+/**
+ * The numbers the item changes while worn, attuned where it must be, besides armor's AC and a
+ * weapon's own rolls: each distinct signed bonus it adds to AC, saves, spellcasting, checks or
+ * proficiency, in ascending order; the scores it sets where the wearer's are lower and the ones
+ * it raises; and whether it changes a speed.
+ */
+const itemGrantsSchema = z.strictObject({
+  bonuses: z.array(z.int()),
+  abilities: z.strictObject({ static: scoresSchema, bonus: scoresSchema }),
+  speed: z.boolean(),
 });
 
 /** A price the item does not state, read from the rarity table `table` names. */
@@ -89,6 +105,7 @@ const sheetItemSchema = z.discriminatedUnion("resolved", [
     weapon: weaponFactsSchema.nullable(),
     armor: armorFactsSchema.nullable(),
     offers: itemOffersSchema,
+    grants: itemGrantsSchema,
     /** Null for an item that prints no charge count. */
     charges: itemChargesSchema.nullable(),
     entries: entriesSchema,

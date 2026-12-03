@@ -27,6 +27,8 @@ const MAP = { name: "Map of Nowhere", source: "DMG" };
 const DECK = { name: "Deck of Many Things", source: "DMG" };
 const TOME = { name: "Tome of Tongues", source: "DMG" };
 const WAND = { name: "Wand of Magic Missiles", source: "DMG" };
+const GAUNTLETS = { name: "Gauntlets of Ogre Power", source: "DMG" };
+const BOOTS = { name: "Winged Boots", source: "DMG" };
 
 const row = (
   ref: { name: string; source: string },
@@ -112,6 +114,7 @@ describe("characterInventoryRoutes", () => {
           namePrefix: "+1 ",
           source: "DMG",
           rarity: "uncommon",
+          bonusWeapon: "+1",
           entries: ["A +1 bonus to attack and damage rolls."],
           classFeatures: ["replicate magic item|artificer|efa|2|efa"],
         },
@@ -119,7 +122,7 @@ describe("characterInventoryRoutes", () => {
       row(
         CLOAK,
         "item",
-        { reqAttune: true, entries: ["A +1 bonus to AC."] },
+        { reqAttune: true, bonusAc: "+1", bonusSavingThrow: "+1", entries: ["A +1 bonus to AC."] },
         { rarity: "uncommon", requires_attunement: 1 },
       ),
       row(HEALING_2014, "item", { type: "P" }, { rarity: "rare" }),
@@ -135,6 +138,8 @@ describe("characterInventoryRoutes", () => {
       row(MAP, "item", {}, { rarity: "varies" }),
       row(DECK, "item", { ability: { from: ["str", "dex"], count: 2, amount: 2 } }),
       row(TOME, "item", { grantsProficiency: true, grantsLanguage: true }),
+      row(GAUNTLETS, "item", { ability: { static: { str: 19 } } }),
+      row(BOOTS, "item", { ability: { con: 2 }, modifySpeed: { equal: { fly: "walk" } } }),
       row(WAND, "item", { charges: 7, recharge: "dawn", rechargeAmount: "{@dice 1d6 + 1}" }),
     ];
     publishDerivedFixture(dataDir, {
@@ -194,6 +199,7 @@ describe("characterInventoryRoutes", () => {
         weapon: null,
         armor: null,
         offers: { abilities: null, proficiency: false, language: false },
+        grants: { bonuses: [1], abilities: { static: {}, bonus: {} }, speed: false },
         charges: null,
         entries: ["A +1 bonus to AC."],
       },
@@ -229,7 +235,11 @@ describe("characterInventoryRoutes", () => {
     expect(sword).toMatchObject({
       type: { abbreviation: "M", name: "Melee Weapon" },
       value: 1500,
-      weapon: { category: "martial", damage: { dice: "1d8", type: "slashing" } },
+      weapon: {
+        category: "martial",
+        damage: { dice: "1d8", type: "slashing" },
+        bonus: { attack: 0, damage: 0 },
+      },
       armor: null,
     });
     expect(mail).toMatchObject({
@@ -255,6 +265,20 @@ describe("characterInventoryRoutes", () => {
     });
     expect(sword).toMatchObject({
       offers: { abilities: null, proficiency: false, language: false },
+    });
+  });
+
+  it("names the numbers an item changes while worn, and none for an item that changes none", async () => {
+    store(withInventory([{ ref: GAUNTLETS }, { ref: BOOTS }, { ref: CHAIN_MAIL }]));
+    const [gauntlets, boots, mail] = await items();
+    expect(gauntlets).toMatchObject({
+      grants: { bonuses: [], abilities: { static: { str: 19 }, bonus: {} }, speed: false },
+    });
+    expect(boots).toMatchObject({
+      grants: { bonuses: [], abilities: { static: {}, bonus: { con: 2 } }, speed: true },
+    });
+    expect(mail).toMatchObject({
+      grants: { bonuses: [], abilities: { static: {}, bonus: {} }, speed: false },
     });
   });
 
@@ -318,7 +342,11 @@ describe("characterInventoryRoutes", () => {
       type: { abbreviation: "M", name: "Melee Weapon" },
       rarity: "uncommon",
       weight: 3,
-      weapon: { category: "martial", damage: { dice: "1d8", type: "slashing" } },
+      weapon: {
+        category: "martial",
+        damage: { dice: "1d8", type: "slashing" },
+        bonus: { attack: 1, damage: 1 },
+      },
     });
   });
 
