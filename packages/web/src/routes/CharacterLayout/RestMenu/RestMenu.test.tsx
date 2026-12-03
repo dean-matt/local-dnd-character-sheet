@@ -501,6 +501,69 @@ describe("RestMenu", () => {
     });
   });
 
+  describe("a class pool", () => {
+    const CLERIC = { name: "Cleric", source: "XPHB" };
+    const pooled = (): CharacterDerived => ({
+      ...derived(),
+      classResources: [
+        {
+          class: CLERIC,
+          key: "channel_divinity",
+          maximum: { computed: 3, manual: null, terms: [] },
+        },
+      ],
+    });
+    const used = {
+      classResources: [{ class: CLERIC, key: "channel_divinity", maximum: 3, expended: 3 }],
+    };
+
+    it("names a 2024 pool's one use a short rest returns", async () => {
+      const writes = renderLive(used, { derivedBlock: pooled() });
+      await openMenu();
+      expect(screen.getByRole("button", { name: "Short rest" })).toHaveAccessibleDescription(
+        "Recover Channel divinity",
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Short rest" }));
+      const dialog = within(screen.getByRole("dialog", { name: "Short rest" }));
+      expect(listed(dialog)).toEqual(["Channel divinity: 0/3 → 1/3"]);
+      fireEvent.click(dialog.getByRole("button", { name: "Take the short rest" }));
+      await waitFor(() => expect(writes).toHaveLength(1));
+      expect(writes[0]?.classResources[0]?.expended).toBe(2);
+    });
+
+    it("names every use a long rest returns", async () => {
+      renderLive(used, { derivedBlock: pooled() });
+      const dialog = await open("Long rest");
+      expect(listed(dialog)).toContain("Channel divinity: 0/3 → 3/3");
+    });
+
+    it("names the class of each pool where two classes share one", async () => {
+      const PALADIN = { name: "Paladin", source: "XPHB" };
+      const shared = pooled();
+      shared.classResources.push({
+        class: PALADIN,
+        key: "channel_divinity",
+        maximum: { computed: 2, manual: null, terms: [] },
+      });
+      renderLive(
+        {
+          classResources: [
+            ...used.classResources,
+            { class: PALADIN, key: "channel_divinity", maximum: 2, expended: 2 },
+          ],
+        },
+        { derivedBlock: shared },
+      );
+      const dialog = await open("Long rest");
+      expect(listed(dialog)).toEqual(
+        expect.arrayContaining([
+          "Channel divinity (Cleric): 0/3 → 3/3",
+          "Channel divinity (Paladin): 0/2 → 2/2",
+        ]),
+      );
+    });
+  });
+
   describe("an item's charges", () => {
     const wand = (regains: object, recharge: string | null = "dawn") =>
       ({
