@@ -11,7 +11,8 @@ const critSchema = characterDerivedSchema.shape.attacks.element.shape.critThresh
 
 /**
  * A weapon's damage cell, opening the damage modifier's and the critical threshold's terms
- * and overrides. `overrideKey` is the weapon's own key, which each field's path extends.
+ * and overrides. `overrideKey` is the weapon's own key, which each field's path extends; without
+ * one the cell offers no override.
  */
 export function AttackDamage({
   name,
@@ -21,10 +22,11 @@ export function AttackDamage({
 }: {
   name: string;
   attack: Pick<Attack, "damage" | "critThreshold">;
-  overrideKey: string;
+  overrideKey: string | undefined;
   children: ReactNode;
 }) {
-  const save = useContext(SaveOverride);
+  const saving = useContext(SaveOverride);
+  const save = overrideKey === undefined ? null : saving;
   const { damage, critThreshold } = attack;
   const fields = [critThreshold, ...(damage ? [damage.modifier] : [])];
   const explained = fields.some((field) => field.manual !== null || (field.terms ?? []).length > 0);
@@ -50,7 +52,7 @@ export function AttackDamage({
               name={`${name} damage modifier`}
               value={damage.modifier}
               format={signed}
-              overrideKey={`${overrideKey}.damage.modifier`}
+              overrideKey={overrideKey && `${overrideKey}.damage.modifier`}
             />
           </section>
         )}
@@ -60,7 +62,7 @@ export function AttackDamage({
             name={`${name} critical hit threshold`}
             value={critThreshold}
             format={String}
-            overrideKey={`${overrideKey}.critThreshold`}
+            overrideKey={overrideKey && `${overrideKey}.critThreshold`}
             schema={critSchema}
           />
         </section>
