@@ -21,6 +21,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { characterKey } from "../../../../../hooks/characterKeys.ts";
 import { useAnnouncedStateWrite } from "../../../../../hooks/useAnnouncedStateWrite.ts";
+import { useCharacter } from "../../../../../hooks/useCharacter.ts";
 import { useCharacterInventory } from "../../../../../hooks/useCharacterInventory.ts";
 import { useCharacterState } from "../../../../../hooks/useCharacterState.ts";
 import { useConcentrationName } from "../../../../../hooks/useConcentrationName.ts";
@@ -29,7 +30,9 @@ import { useRollAndRecord } from "../../../../../hooks/useRollAndRecord.ts";
 import { TOGGLE_PILL } from "../../../../../lib/chipStyles.ts";
 import { editInventoryEntry, type InventoryEntry } from "../../../../../lib/editInventoryEntry.ts";
 import { consumedComponent } from "../../../../../lib/spellFacts.ts";
+import { summonSpells } from "../../../../../lib/summonForms.ts";
 import { Announcer } from "../../../../Announcer.tsx";
+import { AddSummon } from "../../../AddSummon/AddSummon.tsx";
 import { signed } from "../../../signed.ts";
 import { CastDialog } from "./CastDialog.tsx";
 
@@ -98,6 +101,8 @@ function attackBonus(derived: CharacterDerived, spell: SheetSpell) {
  * The dialog can add the spell's attack and damage rolls, made at the level it is cast at, or
  * at the character's level for a cantrip, and logged once the cast lands; a natural 20 on the
  * attack is announced as a critical hit and doubles the damage dice.
+ * A cast of a spell that summons a creature then opens the summon dialog on that spell at the
+ * level cast; the summon is a write of its own, so cancelling leaves the cast spent.
  */
 export function CastSpell({
   characterId,
@@ -115,6 +120,9 @@ export function CastSpell({
 }) {
   const [open, setOpen] = useState(false);
   const [gone, setGone] = useState(false);
+  const [summonAt, setSummonAt] = useState<number>();
+  const character = useCharacter(characterId).data;
+  const summons = summonSpells([spell])[0];
   const button = useRef<HTMLButtonElement>(null);
   const state = useCharacterState(characterId);
   const replace = useAnnouncedStateWrite(characterId);
@@ -299,8 +307,12 @@ export function CastSpell({
     }
     const text = castText(choice, ended !== null, entry?.name);
     const paid = index !== undefined && entry ? { index, drawn: entry.drawn } : undefined;
-    if (!(await land(after, text, paid))) return;
+    if (await land(after, text, paid)) await landed(choice, text);
+  }
+
+  async function landed(choice: Choice, text: string) {
     close();
+    if (summons) setSummonAt(choice.option.level);
     if (choice.roll) await announceRolls(choice, text);
   }
 
@@ -340,6 +352,18 @@ export function CastSpell({
         />
       )}
       <Announcer announced={replace.announced} />
+      {summons && character && (
+        <AddSummon
+          character={character}
+          open={summonAt !== undefined}
+          spell={summons}
+          level={summonAt}
+          onClose={() => {
+            setSummonAt(undefined);
+            button.current?.focus();
+          }}
+        />
+      )}
     </>
   );
 }

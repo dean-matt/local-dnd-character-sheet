@@ -1,10 +1,10 @@
 import type { CharacterState } from "@dnd/character";
 import { useState } from "react";
-import { useAnnouncedStateWrite } from "../../../../hooks/useAnnouncedStateWrite.ts";
-import { useCharacterState } from "../../../../hooks/useCharacterState.ts";
-import { Announcer } from "../../../Announcer.tsx";
-import { InputField } from "../../../InputField.tsx";
-import { BUTTON, parseAmount } from "../hitPointAmount.ts";
+import { useAnnouncedStateWrite } from "../../../hooks/useAnnouncedStateWrite.ts";
+import { useCharacterState } from "../../../hooks/useCharacterState.ts";
+import { BUTTON, parseAmount } from "../../../lib/hitPointAmount.ts";
+import { Announcer } from "../../Announcer.tsx";
+import { InputField } from "../../InputField.tsx";
 
 /**
  * A companion's current hit points beside its maximum, with an amount and Damage and Heal, each

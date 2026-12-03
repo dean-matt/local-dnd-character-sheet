@@ -3,7 +3,7 @@ import { characterFileSchema, defaultCharacterState, PRESET_PAGES } from "./inde
 
 const file = {
   format: "local-dnd-character-sheet/character",
-  version: 3,
+  version: 4,
   definition: {
     name: "Mira",
     edition: "one",
@@ -26,15 +26,16 @@ const file = {
   pages: PRESET_PAGES,
 };
 
-/** A file exported before the Backstory and Combat presets, which lists every other one. */
-const v1 = {
-  ...file,
-  version: 1,
-  pages: PRESET_PAGES.filter((page) => page.slug !== "backstory" && page.slug !== "combat"),
-};
+const without = (...slugs: string[]) => PRESET_PAGES.filter((page) => !slugs.includes(page.slug));
 
-/** A file exported before the Combat preset, which lists every other one. */
-const v2 = { ...file, version: 2, pages: PRESET_PAGES.filter((page) => page.slug !== "combat") };
+/** A file exported before the Backstory, Combat and Companions presets, which lists every other one. */
+const v1 = { ...file, version: 1, pages: without("backstory", "combat", "companions") };
+
+/** A file exported before the Combat and Companions presets, which lists every other one. */
+const v2 = { ...file, version: 2, pages: without("combat", "companions") };
+
+/** A file exported before the Companions preset, which lists every other one. */
+const v3 = { ...file, version: 3, pages: without("companions") };
 
 describe("characterFileSchema", () => {
   it("reads back what it wrote", () => {
@@ -50,7 +51,7 @@ describe("characterFileSchema", () => {
   });
 
   it("refuses a version it does not know, naming the field", () => {
-    const result = characterFileSchema.safeParse({ ...file, version: 4 });
+    const result = characterFileSchema.safeParse({ ...file, version: 5 });
     expect(result.error?.issues.map((issue) => issue.path)).toEqual([["version"]]);
   });
 
@@ -75,7 +76,7 @@ describe("characterFileSchema", () => {
 
   it("gives a version 1 file the stock Backstory page, just before Notes", () => {
     const parsed = characterFileSchema.parse(v1);
-    expect(parsed.version).toBe(3);
+    expect(parsed.version).toBe(4);
     expect(parsed.pages).toEqual(PRESET_PAGES);
   });
 
@@ -92,13 +93,17 @@ describe("characterFileSchema", () => {
 
   it("gives a version 2 file the stock Combat page, just after Stats", () => {
     const parsed = characterFileSchema.parse(v2);
-    expect(parsed.version).toBe(3);
+    expect(parsed.version).toBe(4);
     expect(parsed.pages).toEqual(PRESET_PAGES);
   });
 
   it("puts Combat first in a version 2 file that has no Stats page", () => {
     const pages = v2.pages.slice(1);
-    expect(characterFileSchema.parse({ ...v2, pages }).pages).toEqual([PRESET_PAGES[1], ...pages]);
+    expect(characterFileSchema.parse({ ...v2, pages }).pages).toEqual([
+      PRESET_PAGES[1],
+      PRESET_PAGES[2],
+      ...pages,
+    ]);
   });
 
   it("moves a page a version 2 file holds under combat aside, keeping its blocks", () => {
@@ -109,12 +114,34 @@ describe("characterFileSchema", () => {
     expect(pages.at(-1)).toEqual({ ...own, slug: expect.stringMatching(/^combat-[0-9a-f]{8}$/) });
   });
 
-  it("keeps a version 3 file's Combat preset as written", () => {
-    const pages = PRESET_PAGES.filter((page) => page.slug !== "combat");
+  it("gives a version 3 file the stock Companions page, just after Combat", () => {
+    const parsed = characterFileSchema.parse(v3);
+    expect(parsed.version).toBe(4);
+    expect(parsed.pages).toEqual(PRESET_PAGES);
+  });
+
+  it("puts Companions just after Stats in a version 3 file that has no Combat page", () => {
+    const pages = without("combat", "companions");
+    expect(characterFileSchema.parse({ ...v3, pages }).pages).toEqual(without("combat"));
+  });
+
+  it("moves a page a version 3 file holds under companions aside, keeping its blocks", () => {
+    const own = { slug: "companions", title: "Pets", hidden: false, blocks: [] };
+    const pages = characterFileSchema.parse({ ...v3, pages: [...v3.pages, own] }).pages;
+
+    expect(pages.slice(0, -1)).toEqual(PRESET_PAGES);
+    expect(pages.at(-1)).toEqual({
+      ...own,
+      slug: expect.stringMatching(/^companions-[0-9a-f]{8}$/),
+    });
+  });
+
+  it("keeps a version 4 file's Combat and Companions presets as written", () => {
+    const pages = without("combat", "companions");
     expect(characterFileSchema.parse({ ...file, pages }).pages).toEqual(pages);
   });
 
-  it("keeps a version 3 file's Backstory preset as written, edited or not", () => {
+  it("keeps a version 4 file's Backstory preset as written, edited or not", () => {
     const edited = PRESET_PAGES.map((page) =>
       page.slug === "backstory"
         ? { ...page, blocks: [{ kind: "text", text: "Raised by wolves" }] }

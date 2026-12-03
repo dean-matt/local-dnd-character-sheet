@@ -70,6 +70,21 @@ const inventoryAnswer = (held: { name: string; quantity: number }[]) =>
     })),
   });
 
+const WOLF = { name: "Wolf", source: "MM" };
+
+/** A roll's log, or the summon dialog's reads: the spell cast, which summons a Wolf alone. */
+function rollOrSummonAnswer(url: string, init: RequestInit | undefined, cast: Resolved) {
+  if (init?.method === "POST" && url.endsWith("/rolls")) return answerRoll(init);
+  if (url.endsWith("/spells")) return Response.json({ spells: [cast] });
+  if (url.includes("/summons?")) return Response.json({ items: [WOLF] });
+  if (url.endsWith("/catalog/monster/Wolf/MM")) {
+    const json = { ...WOLF, hp: { average: 11, formula: "2d8 + 2" } };
+    return Response.json({ type: "monster", ...WOLF, edition: "classic", json });
+  }
+  if (url.endsWith("/refs/resolve")) return Response.json({ error: "none" }, { status: 404 });
+  return undefined;
+}
+
 /**
  * Renders the button over a stand-in API that keeps each state write and answers reads with it.
  * `refuse`, where given, answers each write in its place and keeps nothing.
@@ -100,8 +115,9 @@ function renderCast(
   vi.stubGlobal(
     "fetch",
     vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
-      if (init?.method === "POST") return answerRoll(init);
       const url = String(_input);
+      const answered = rollOrSummonAnswer(url, init, cast);
+      if (answered) return answered;
       if (url.endsWith("/inventory")) return inventoryAnswer(held);
       if (init?.method === "PUT" && url.endsWith("/definition-and-state")) {
         if (refuse) return refuse();
@@ -342,6 +358,51 @@ describe("CastSpell", () => {
     expect(writes[0]?.spellSlots).toEqual([{ level: 2, total: 2, expended: 1 }]);
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.getByRole("button", { name: "Cast Magic Missile" })).toHaveFocus();
+  });
+
+  it("opens the summon dialog on a summoning spell at the level cast, and a cancel keeps the cast and summons nothing", async () => {
+    const writes = renderCast(spell("Find Familiar", 1, { entries: ["Forms: {@creature owl}."] }));
+    const dialog = await openDialog("Find Familiar");
+    fireEvent.click(dialog.getByRole("radio", { name: "Level 2 slot, 2 left" }));
+    fireEvent.click(castButton(dialog));
+
+    const summon = within(await screen.findByRole("dialog", { name: "Add a summoned creature" }));
+    expect(await summon.findByRole("combobox", { name: "Spell" })).toHaveTextContent(
+      "Find Familiar",
+    );
+    expect(summon.getByRole("combobox", { name: "Cast at level" })).toHaveTextContent("2");
+    fireEvent.click(summon.getByRole("button", { name: "Cancel" }));
+
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(writes).toEqual([
+      expect.objectContaining({ spellSlots: [{ level: 2, total: 2, expended: 1 }], summons: [] }),
+    ]);
+    expect(screen.getByRole("button", { name: "Cast Find Familiar" })).toHaveFocus();
+  });
+
+  it("summons the creature picked after the cast, in a write of its own", async () => {
+    const writes = renderCast(spell("Find Familiar", 1, { entries: ["Forms: {@creature wolf}."] }));
+    const dialog = await openDialog("Find Familiar");
+    fireEvent.click(dialog.getByRole("radio", { name: "Level 2 slot, 2 left" }));
+    fireEvent.click(castButton(dialog));
+
+    const summon = within(await screen.findByRole("dialog", { name: "Add a summoned creature" }));
+    await waitFor(() =>
+      expect(summon.getByRole("spinbutton", { name: "Hit point maximum" })).toHaveValue(11),
+    );
+    fireEvent.click(summon.getByRole("button", { name: "Add" }));
+
+    await waitFor(() => expect(writes).toHaveLength(2));
+    expect(writes[0]?.summons).toEqual([]);
+    expect(writes[1]?.summons).toEqual([
+      {
+        id: expect.any(String),
+        creature: WOLF,
+        spell: { ref: { name: "Find Familiar", source: "XPHB" }, level: 2 },
+        hitPoints: { current: 11, maximum: 11 },
+      },
+    ]);
+    expect(writes[1]?.spellSlots).toEqual(writes[0]?.spellSlots);
   });
 
   it("casts a cantrip with no slot and writes nothing", async () => {

@@ -128,7 +128,12 @@ const nameButton = (region: string, name: string) =>
  * makes, the inventory read `Attacks` makes, the homebrew skills read the Skills card makes
  * and the homebrew name reads.
  */
-function stubRules(entries: unknown[], exhaustion = 0, conditions: string[] = []) {
+function stubRules(
+  entries: unknown[],
+  exhaustion = 0,
+  conditions: string[] = [],
+  summons: CharacterStateRecord["state"]["summons"] = [],
+) {
   const fetchMock = vi.fn(
     async (_url: RequestInfo | URL, _init?: RequestInit) =>
       new Response(JSON.stringify({ refs: [{ name: "x", source: "XPHB", entries }] })),
@@ -140,6 +145,7 @@ function stubRules(entries: unknown[], exhaustion = 0, conditions: string[] = []
         ...stateRecord().state,
         exhaustion,
         conditions: conditions.map((name) => ({ name, source: "XPHB" })),
+        summons,
       },
     },
     "/api/characters/1/inventory": { items: [] },
@@ -169,6 +175,46 @@ describe("AbilitiesSection", () => {
   it("degrades until both the character and its derived block have loaded", () => {
     renderWithClient(<AbilitiesSection character={warlock()} derived={undefined} />);
     expect(screen.getByText("Abilities isn't available yet.")).toBeInTheDocument();
+  });
+
+  it("shows no feature companion or summoned creature, which the Companions section holds", async () => {
+    const record = warlock();
+    const value = (computed: number) => ({ computed, manual: null, terms: [] });
+    const steelDefender = {
+      feature: {
+        name: "Steel Defender",
+        source: "TCE",
+        className: "Artificer",
+        classSource: "TCE",
+        subclass: { shortName: "Battle Smith", source: "TCE" },
+        level: 3,
+      },
+      attackBonus: value(7),
+      creatures: [
+        { ref: { name: "Steel Defender", source: "TCE" }, hitPoints: value(30), hitDice: "5d8" },
+      ],
+    };
+    const wolf = {
+      id: "a",
+      creature: { name: "Wolf", source: "MM" },
+      hitPoints: { current: 11, maximum: 11 },
+    };
+    stubRules([], 0, [], [wolf]);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <AbilitiesSection
+          character={record}
+          derived={{ ...derivedFor(record), companions: [steelDefender] }}
+        />
+      </QueryClientProvider>,
+    );
+
+    expect(await screen.findByRole("region", { name: "Saving Throws" })).toBeInTheDocument();
+    await waitFor(() => expect(client.getQueryData(characterStateKey("1"))).toBeDefined());
+    expect(screen.queryByRole("region", { name: "Steel Defender" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Wolf" })).not.toBeInTheDocument();
+    expect(screen.queryByText("Summoned Creatures")).not.toBeInTheDocument();
   });
 
   it("reads each ability as its name, an editable score and a signed modifier", () => {

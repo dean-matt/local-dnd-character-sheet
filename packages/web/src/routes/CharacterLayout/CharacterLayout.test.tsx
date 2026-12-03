@@ -1,8 +1,18 @@
-import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import type { CharacterDerived, CharacterPageRecord, CharacterState } from "@dnd/character";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { AddSummon } from "../../components/blocks/AddSummon/AddSummon.tsx";
 import { RulesText } from "../../components/RulesText/RulesText.tsx";
-import { characterRecord, derivedRecord, stateRecord, warlockRecord } from "../../test/records.ts";
+import { characterDerivedKey, characterStateKey } from "../../hooks/characterKeys.ts";
+import {
+  characterRecord,
+  derivedRecord,
+  presetPageRecords,
+  stateRecord,
+  warlockRecord,
+} from "../../test/records.ts";
 import { renderWithClient } from "../../test/renderWithClient.tsx";
 import { stubFetchByUrl } from "../../test/stubFetch.ts";
 import { CharacterLayout } from "./CharacterLayout.tsx";
@@ -539,5 +549,172 @@ describe("CharacterLayout roll log", () => {
       expect(await screen.findByText("Rolled 1d4: 3")).toBeInTheDocument();
       expect(dice).toHaveFocus();
     });
+  });
+});
+
+describe("CharacterLayout Companions page", () => {
+  const WOLF = { name: "Wolf", source: "MM" };
+  const wolf = { id: "a", creature: WOLF, hitPoints: { current: 11, maximum: 11 } };
+  const value = (computed: number) => ({ computed, manual: null, terms: [] });
+
+  /** The sheet's reads, with the play state holding `summons` and taking a write. */
+  function stub(
+    summons: CharacterState["summons"],
+    derived: CharacterDerived = derivedRecord(),
+    pages: CharacterPageRecord[] = presetPageRecords(),
+  ) {
+    let record = stateRecord();
+    record = { ...record, state: { ...record.state, summons } };
+    const byUrl = stubFetchByUrl({
+      "/api/characters/1": warlockRecord(),
+      "/api/characters/1/derived": derived,
+      "/api/characters/1/pages": pages,
+      "/api/characters/1/spells": { spells: [] },
+      "/api/search?edition=one&q=wol&limit=20&type=monster": {
+        items: [{ type: "monster", ...WOLF, edition: "one" }],
+        total: 1,
+        limit: 20,
+        offset: 0,
+      },
+      "/api/catalog/monster/Wolf/MM": {
+        type: "monster",
+        ...WOLF,
+        edition: "one",
+        json: { ...WOLF, hp: { average: 11, formula: "2d8 + 2" } },
+      },
+    });
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input) !== "/api/characters/1/state") return byUrl(input, init);
+      if (init?.method === "PUT") record = { ...record, state: JSON.parse(String(init.body)) };
+      return new Response(JSON.stringify(record), { status: 200 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    return fetchMock;
+  }
+
+  function renderLayout() {
+    const router = createMemoryRouter(
+      [
+        {
+          path: "/characters/:id",
+          element: <CharacterLayout />,
+          children: [
+            {
+              index: true,
+              element: <AddSummon character={warlockRecord()} open onClose={() => {}} />,
+            },
+          ],
+        },
+      ],
+      { initialEntries: ["/characters/1"] },
+    );
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>,
+    );
+    return client;
+  }
+
+  /** Waits until the state and derived reads that decide the Companions page have landed. */
+  async function settled(client: QueryClient) {
+    await waitFor(() => {
+      expect(client.getQueryData(characterStateKey("1"))).toBeDefined();
+      expect(client.getQueryData(characterDerivedKey("1"))).toBeDefined();
+    });
+  }
+
+  const nav = () => within(screen.getByRole("navigation", { name: "Character pages" }));
+
+  const printedTitles = () =>
+    [...document.querySelectorAll("[data-print-sheet] section > h1")].map(
+      (heading) => heading.textContent,
+    );
+
+  it("leaves the Companions page out of the nav and the print sheet while nothing accompanies the character", async () => {
+    stub([]);
+    const client = renderLayout();
+
+    expect(await nav().findByRole("link", { name: "Combat" })).toBeInTheDocument();
+    await settled(client);
+    expect(nav().queryByRole("link", { name: "Companions" })).not.toBeInTheDocument();
+    expect(printedTitles()).not.toContain("Companions");
+  });
+
+  it("lists and prints a Companions page the user gave another block, though nothing accompanies the character", async () => {
+    const pages = presetPageRecords().map((page) =>
+      page.slug === "companions"
+        ? {
+            ...page,
+            blocks: [...page.blocks, { kind: "value" as const, field: "armorClass" as const }],
+          }
+        : page,
+    );
+    stub([], derivedRecord(), pages);
+    const client = renderLayout();
+
+    expect(await nav().findByRole("link", { name: "Combat" })).toBeInTheDocument();
+    await settled(client);
+    expect(nav().getByRole("link", { name: "Companions" })).toBeInTheDocument();
+    expect(printedTitles()).toContain("Companions");
+  });
+
+  it("lists and prints the Companions page third while a creature is summoned", async () => {
+    stub([wolf]);
+    renderLayout();
+
+    await waitFor(() =>
+      expect(
+        nav()
+          .getAllByRole("link")
+          .map((link) => link.textContent),
+      ).toEqual(presetPageRecords().map((page) => page.title)),
+    );
+    expect(printedTitles()).toEqual(presetPageRecords().map((page) => page.title));
+  });
+
+  it("lists the Companions page while a feature grants a creature", async () => {
+    const steelDefender = {
+      feature: {
+        name: "Steel Defender",
+        source: "TCE",
+        className: "Artificer",
+        classSource: "TCE",
+        subclass: { shortName: "Battle Smith", source: "TCE" },
+        level: 3,
+      },
+      attackBonus: value(7),
+      creatures: [
+        { ref: { name: "Steel Defender", source: "TCE" }, hitPoints: value(30), hitDice: "5d8" },
+      ],
+    };
+    stub([], { ...derivedRecord(), companions: [steelDefender] });
+    renderLayout();
+
+    expect(await nav().findByRole("link", { name: "Companions" })).toBeInTheDocument();
+  });
+
+  it("lists the Companions page once the summon dialog adds a creature, in one state write", async () => {
+    const fetchMock = stub([]);
+    renderLayout();
+
+    const dialog = within(await screen.findByRole("dialog"));
+    fireEvent.change(await dialog.findByRole("combobox", { name: "Monster" }), {
+      target: { value: "wol" },
+    });
+    fireEvent.click(await dialog.findByRole("option", { name: /Wolf/ }));
+    await waitFor(() =>
+      expect(dialog.getByRole("spinbutton", { name: "Hit point maximum" })).toHaveValue(11),
+    );
+    fireEvent.click(dialog.getByRole("button", { name: "Add" }));
+
+    expect(await nav().findByRole("link", { name: "Companions" })).toBeInTheDocument();
+    const writes = fetchMock.mock.calls.filter(
+      ([url, init]) => url === "/api/characters/1/state" && init?.method === "PUT",
+    );
+    expect(writes.map(([, init]) => JSON.parse(String(init?.body)).summons)).toEqual([
+      [{ id: expect.any(String), creature: WOLF, hitPoints: { current: 11, maximum: 11 } }],
+    ]);
   });
 });

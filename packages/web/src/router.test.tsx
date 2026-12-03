@@ -17,6 +17,9 @@ function lazyRoutes(routes: RouteObject[]): (() => Promise<unknown>)[] {
 const pageElement = (title: string) => document.querySelector(`section[aria-label="${title}"]`);
 const pageShown = (title: string) => waitFor(() => expect(pageElement(title)).not.toBeNull());
 
+/** The presets the nav lists for Vex: every one but Companions, since Vex has no creature. */
+const LISTED = presetPageRecords().filter((page) => page.slug !== "companions").length;
+
 function renderAt(path: string) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const router = createMemoryRouter(routeConfig, { initialEntries: [path] });
@@ -81,7 +84,7 @@ describe("routing", () => {
     await pageShown("Spells");
 
     const nav = screen.getByRole("navigation", { name: "Character pages" });
-    expect(nav.querySelectorAll("a")).toHaveLength(presetPageRecords().length);
+    expect(nav.querySelectorAll("a")).toHaveLength(LISTED);
     expect(screen.getByRole("link", { name: "Spells" })).toHaveAttribute("aria-current", "page");
     expect(screen.getByRole("link", { name: "Stats" })).not.toHaveAttribute("aria-current");
   });
@@ -139,7 +142,7 @@ describe("routing", () => {
       "page",
     );
     const nav = screen.getByRole("navigation", { name: "Character pages" });
-    expect(nav.querySelectorAll("a")).toHaveLength(presetPageRecords().length);
+    expect(nav.querySelectorAll("a")).toHaveLength(LISTED);
     expect(within(nav).queryByRole("link", { name: /settings/i })).not.toBeInTheDocument();
   });
 

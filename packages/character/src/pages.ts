@@ -4,6 +4,7 @@ import { isUnique } from "./keys.ts";
 export const SHEET_SECTIONS = [
   "abilities",
   "combat",
+  "companions",
   "spells",
   "inventory",
   "features",
@@ -206,6 +207,12 @@ export const PRESET_PAGES: readonly CharacterPage[] = [
     title: "Combat",
     hidden: false,
     blocks: [{ kind: "section", section: "combat" }],
+  },
+  {
+    slug: "companions",
+    title: "Companions",
+    hidden: false,
+    blocks: [{ kind: "section", section: "companions" }],
   },
   {
     slug: "spells",

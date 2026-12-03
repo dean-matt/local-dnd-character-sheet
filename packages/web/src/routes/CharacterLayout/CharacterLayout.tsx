@@ -6,7 +6,7 @@ import type { z } from "zod";
 import { CollapseToggle } from "../../components/CollapseToggle.tsx";
 import { OnRolled, RollingFor } from "../../components/rollerContext.ts";
 import { useCharacter } from "../../hooks/useCharacter.ts";
-import { useCharacterPages } from "../../hooks/useCharacterPages.ts";
+import { useListedPages } from "../../hooks/useListedPages.ts";
 import { useReturnFocus } from "../../hooks/useReturnFocus.ts";
 import { SidebarFrame } from "../SidebarFrame.tsx";
 import { CharacterHeader } from "./CharacterHeader.tsx";
@@ -24,8 +24,7 @@ import { UndoHistoryButton } from "./UndoHistoryButton.tsx";
 
 export function CharacterLayout() {
   const { id = "" } = useParams();
-  const pagesQuery = useCharacterPages(id);
-  const pages = pagesQuery.data?.filter((page) => !page.hidden) ?? [];
+  const { query: pagesQuery, pages } = useListedPages(id);
   const character = useCharacter(id);
   const [managing, setManaging] = useState(false);
   const manageButtonRef = useRef<HTMLButtonElement>(null);

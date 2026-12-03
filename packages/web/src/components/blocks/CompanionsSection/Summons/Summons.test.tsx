@@ -2,9 +2,9 @@ import type { CharacterDerived, CharacterState, Summon } from "@dnd/character";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { characterRecord, derivedRecord, stateRecord } from "../../../../../test/records.ts";
-import { stubFetchByUrl } from "../../../../../test/stubFetch.ts";
-import { RollingFor } from "../../../../rollerContext.ts";
+import { characterRecord, derivedRecord, stateRecord } from "../../../../test/records.ts";
+import { stubFetchByUrl } from "../../../../test/stubFetch.ts";
+import { RollingFor } from "../../../rollerContext.ts";
 import { Summons } from "./Summons.tsx";
 
 const derived = (value: number) => ({ computed: value, manual: null, terms: [] });

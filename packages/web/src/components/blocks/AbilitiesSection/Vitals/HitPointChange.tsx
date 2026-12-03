@@ -16,6 +16,7 @@ import { useAnnouncedStateWrite } from "../../../../hooks/useAnnouncedStateWrite
 import { useReturnFocus } from "../../../../hooks/useReturnFocus.ts";
 import { capitalize } from "../../../../lib/capitalize.ts";
 import { DAMAGE_TYPE_NAMES } from "../../../../lib/defenseVocabulary.ts";
+import { BUTTON, parseAmount } from "../../../../lib/hitPointAmount.ts";
 import { Announcer } from "../../../Announcer.tsx";
 import { FormField } from "../../../FormField.tsx";
 import { InputField } from "../../../InputField.tsx";
@@ -23,7 +24,6 @@ import { Modal } from "../../../Modal.tsx";
 import { ModalEntry } from "../../../ModalEntry.tsx";
 import { Select } from "../../../Select.tsx";
 import { signed } from "../../signed.ts";
-import { BUTTON, parseAmount } from "../hitPointAmount.ts";
 
 type Changed = ReturnType<typeof healedState>;
 type Damaged = ReturnType<typeof damagedState>;

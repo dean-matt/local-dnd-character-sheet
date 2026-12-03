@@ -7,11 +7,11 @@ import {
 import { QueryClient, QueryClientProvider, skipToken, useQuery } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { characterKey } from "../../../../hooks/characterKeys.ts";
-import { characterRecord, derivedRecord, stateRecord } from "../../../../test/records.ts";
-import { stubFetchByUrl } from "../../../../test/stubFetch.ts";
-import { RollingFor } from "../../../rollerContext.ts";
-import { Companions } from "./Companions.tsx";
+import { characterKey } from "../../../hooks/characterKeys.ts";
+import { characterRecord, derivedRecord, stateRecord } from "../../../test/records.ts";
+import { stubFetchByUrl } from "../../../test/stubFetch.ts";
+import { RollingFor } from "../../rollerContext.ts";
+import { CompanionsSection } from "./CompanionsSection.tsx";
 
 const derived = (value: number) => ({ computed: value, manual: null, terms: [] });
 
@@ -114,7 +114,7 @@ const ranger = (options: { name: string; source: string }[] = []): CharacterReco
 /** Reads the character from the cache, as the sheet does, so a write's response reaches it. */
 function Seeded({ id, block }: { id: string; block: CharacterDerived }) {
   const { data } = useQuery<CharacterRecord>({ queryKey: characterKey(id), queryFn: skipToken });
-  return data ? <Companions character={data} derived={block} /> : null;
+  return data ? <CompanionsSection character={data} derived={block} /> : null;
 }
 
 function renderCompanions(
@@ -162,7 +162,34 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("Companions", () => {
+const STEEL_DEFENDER_COMPANION = {
+  feature: STEEL_DEFENDER,
+  attackBonus: derived(7),
+  creatures: [
+    { ref: { name: "Steel Defender", source: "TCE" }, hitPoints: derived(30), hitDice: "5d8" },
+  ],
+};
+
+describe("CompanionsSection", () => {
+  it("puts each feature companion under Feature Companions, then Summoned Creatures with Add and each summon", async () => {
+    const wolf = { id: "a", creature: WOLF, hitPoints: { current: 11, maximum: 11 } };
+    const record = stateRecord();
+    stubFetchByUrl({
+      ...MONSTERS,
+      "/api/characters/1/state": { ...record, state: { ...record.state, summons: [wolf] } },
+    });
+    renderCompanions(withCompanions([STEEL_DEFENDER_COMPANION]));
+
+    const granted = await screen.findByRole("region", { name: "Feature Companions" });
+    expect(within(granted).getByRole("region", { name: "Steel Defender" })).toBeInTheDocument();
+    const summoned = await screen.findByRole("region", { name: "Summoned Creatures" });
+    expect(
+      within(summoned).getByRole("button", { name: "Add a summoned creature" }),
+    ).toBeInTheDocument();
+    expect(within(summoned).getByRole("region", { name: "Wolf" })).toBeInTheDocument();
+    expect(granted.compareDocumentPosition(summoned)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
   it("shows the Steel Defender's stat block scaled by the character's level and proficiency bonus", async () => {
     stubFetchByUrl(MONSTERS);
     renderCompanions(
@@ -374,8 +401,12 @@ describe("Companions", () => {
     expect(await card.findByText("20 / 20 hit points")).toBeInTheDocument();
   });
 
-  it("renders nothing for a character no feature grants a creature", () => {
+  it("shows no Feature Companions heading for a character no feature grants a creature", async () => {
+    stubFetchByUrl({ ...MONSTERS, "/api/characters/1/state": stateRecord() });
     renderCompanions(withCompanions([]));
-    expect(screen.queryByRole("region")).not.toBeInTheDocument();
+
+    expect(await screen.findByRole("region", { name: "Summoned Creatures" })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Feature Companions" })).not.toBeInTheDocument();
+    expect(screen.getByText("None summoned.")).toBeInTheDocument();
   });
 });

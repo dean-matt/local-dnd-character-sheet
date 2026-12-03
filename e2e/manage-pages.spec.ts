@@ -18,6 +18,9 @@ test("pages reorder from the keyboard, keep focus, persist and restore", async (
     await page.keyboard.press("Enter");
     await expect(nav).toHaveText(["Combat", "Stats", "Spells", "Inventory", "Features", ...later]);
     await expect(down).toBeFocused();
+    // The second move passes Companions, which the nav leaves out for a character with no creature.
+    await page.keyboard.press("Enter");
+    await expect(nav).toHaveText(["Combat", "Stats", "Spells", "Inventory", "Features", ...later]);
     await page.keyboard.press("Enter");
     await expect(nav).toHaveText(["Combat", "Spells", "Stats", "Inventory", "Features", ...later]);
 

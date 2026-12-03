@@ -10,6 +10,7 @@ import { levelLabel } from "./spellLevel.ts";
 export const SECTION_LABELS: Record<SheetSection, string> = {
   abilities: "Abilities",
   combat: "Combat",
+  companions: "Companions",
   spells: "Spells",
   inventory: "Inventory",
   features: "Features",

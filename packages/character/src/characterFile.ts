@@ -3,6 +3,9 @@ import { characterDefinitionSchema } from "./definition.ts";
 import { characterPagesSchema, PRESET_PAGES } from "./pages.ts";
 import { characterStateSchema } from "./state.ts";
 
+const isSlug = (slug: string) => (page: unknown) =>
+  typeof page === "object" && page !== null && "slug" in page && page.slug === slug;
+
 const isAlignmentSection = (block: unknown) =>
   typeof block === "object" &&
   block !== null &&
@@ -47,8 +50,6 @@ function withoutAlignmentPage(pages: unknown): unknown {
  */
 function withBackstoryPage(pages: unknown): unknown {
   if (!Array.isArray(pages)) return pages;
-  const isSlug = (slug: string) => (page: unknown) =>
-    typeof page === "object" && page !== null && "slug" in page && page.slug === slug;
   const renamed = pages.map((page) =>
     isSlug("backstory")(page)
       ? { ...page, slug: `backstory-${crypto.randomUUID().slice(0, 8)}` }
@@ -70,33 +71,48 @@ function fromVersionOne(file: unknown): unknown {
 }
 
 /**
- * A version 2 file predates the Combat preset, so a page it holds under `combat` is the
- * user's own. That page moves to the slug plus a random suffix, as the migration that added
- * the preset moves one. The stock page goes just after Stats, or first where the file has
- * none, where the migration puts it.
+ * `pages` with the stock `slug` preset placed just after the first page of `after` it holds, or
+ * first where it holds none. A page under `slug` predates that preset, so it is the user's own and
+ * moves to the slug plus a random suffix, as the migration that added the preset moves one.
  */
-function fromVersionTwo(file: unknown): unknown {
-  if (typeof file !== "object" || file === null || !("version" in file) || file.version !== 2) {
-    return file;
-  }
-  const { pages } = file as { pages?: unknown };
-  if (!Array.isArray(pages)) return { ...file, version: 3 };
-  const isSlug = (slug: string) => (page: unknown) =>
-    typeof page === "object" && page !== null && "slug" in page && page.slug === slug;
+function withPresetAfter(pages: unknown[], slug: string, after: readonly string[]): unknown[] {
   const renamed = pages.map((page) =>
-    isSlug("combat")(page) ? { ...page, slug: `combat-${crypto.randomUUID().slice(0, 8)}` } : page,
+    isSlug(slug)(page)
+      ? { ...(page as object), slug: `${slug}-${crypto.randomUUID().slice(0, 8)}` }
+      : page,
   );
-  const stock = PRESET_PAGES.find((page) => page.slug === "combat");
-  const at = renamed.findIndex(isSlug("stats")) + 1;
-  return { ...file, version: 3, pages: [...renamed.slice(0, at), stock, ...renamed.slice(at)] };
+  const stock = PRESET_PAGES.find((page) => page.slug === slug);
+  const anchor = after.map((each) => renamed.findIndex(isSlug(each))).find((at) => at !== -1);
+  const at = (anchor ?? -1) + 1;
+  return [...renamed.slice(0, at), stock, ...renamed.slice(at)];
 }
+
+/** Reads a file at `version` as the next version, with the preset that version added. */
+const addingPreset =
+  (version: number, slug: string, after: readonly string[]) =>
+  (file: unknown): unknown => {
+    if (typeof file !== "object" || file === null || !("version" in file)) return file;
+    if (file.version !== version) return file;
+    const { pages } = file as { pages?: unknown };
+    return {
+      ...file,
+      version: version + 1,
+      ...(Array.isArray(pages) && { pages: withPresetAfter(pages, slug, after) }),
+    };
+  };
+
+/** A version 2 file predates the Combat preset, which goes just after Stats. */
+const fromVersionTwo = addingPreset(2, "combat", ["stats"]);
+
+/** A version 3 file predates the Companions preset, which goes just after Combat, or Stats. */
+const fromVersionThree = addingPreset(3, "companions", ["combat", "stats"]);
 
 const fileSchema = <Definition extends z.ZodType>(definition: Definition) =>
   z.preprocess(
-    (file) => fromVersionTwo(fromVersionOne(file)),
+    (file) => fromVersionThree(fromVersionTwo(fromVersionOne(file))),
     z.strictObject({
       format: z.literal("local-dnd-character-sheet/character"),
-      version: z.literal(3),
+      version: z.literal(4),
       definition,
       state: characterStateSchema,
       pages: characterPagesSchema,

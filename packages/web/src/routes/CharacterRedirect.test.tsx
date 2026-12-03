@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { presetPageRecords } from "../test/records.ts";
+import { presetPageRecords, stateRecord } from "../test/records.ts";
 import { stubFetchByUrl } from "../test/stubFetch.ts";
 import { CharacterRedirect } from "./CharacterRedirect.tsx";
 
@@ -35,6 +35,36 @@ describe("CharacterRedirect", () => {
 
     await screen.findByText("landed");
     expect(router.state.location.pathname).toBe("/characters/abc/p/combat");
+  });
+
+  it.each([
+    ["no creature, past the empty Companions page", [], "stats"],
+    [
+      "a creature summoned, on the Companions page",
+      [
+        {
+          id: "a",
+          creature: { name: "Wolf", source: "MM" },
+          hitPoints: { current: 11, maximum: 11 },
+        },
+      ],
+      "companions",
+    ],
+  ])("lands a character with %s", async (_, summons, slug) => {
+    const pages = presetPageRecords();
+    const companions = pages.filter((page) => page.slug === "companions");
+    const record = stateRecord();
+    stubFetchByUrl({
+      "/api/characters/abc/pages": [
+        ...companions,
+        ...pages.filter((page) => page.slug !== "companions"),
+      ],
+      "/api/characters/abc/state": { ...record, state: { ...record.state, summons } },
+    });
+    const router = renderRedirect();
+
+    await screen.findByText("landed");
+    expect(router.state.location.pathname).toBe(`/characters/abc/p/${slug}`);
   });
 
   it.each([

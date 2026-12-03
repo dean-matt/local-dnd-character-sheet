@@ -43,10 +43,13 @@ describe("CharacterSidebar", () => {
     expect(screen.queryByText("Stats")).not.toBeInTheDocument();
   });
 
-  it("gives the Combat page its own icon rather than the add-page fallback", () => {
+  it.each([
+    ["Combat", "lucide-swords"],
+    ["Companions", "lucide-paw-print"],
+  ])("gives the %s page its own icon rather than the add-page fallback", (name, icon) => {
     renderSidebar();
 
-    const icon = screen.getByRole("link", { name: "Combat" }).querySelector("svg");
-    expect(icon).toHaveClass("lucide-swords");
+    const svg = screen.getByRole("link", { name }).querySelector("svg");
+    expect(svg).toHaveClass(icon);
   });
 });

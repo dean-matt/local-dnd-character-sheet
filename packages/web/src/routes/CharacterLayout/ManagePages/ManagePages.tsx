@@ -15,7 +15,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { PagesUndoButton } from "../../../components/PagesUndoButton.tsx";
 import { ErrorState } from "../../../ErrorState.tsx";
-import { useCharacterPages } from "../../../hooks/useCharacterPages.ts";
+import { useListedPages } from "../../../hooks/useListedPages.ts";
 import { useReplaceCharacterPages } from "../../../hooks/useReplaceCharacterPages.ts";
 import { useRestoreDefaultPages } from "../../../hooks/useRestoreDefaultPages.ts";
 import { ManagePageRow } from "./ManagePageRow.tsx";
@@ -33,11 +33,13 @@ function move(pages: CharacterPageRecord[], from: number, to: number) {
 export function ManagePages({ id, onClose }: { id: string; onClose: () => void }) {
   const { slug } = useParams();
   const navigate = useNavigate();
-  const pages = useCharacterPages(id).data ?? [];
+  // Hiding and deleting weigh the pages the sidebar lists, so the nav never empties.
+  const { query, listed } = useListedPages(id);
+  const pages = query.data ?? [];
   const replace = useReplaceCharacterPages(id);
   const restore = useRestoreDefaultPages(id);
   const [announcement, setAnnouncement] = useState("");
-  const visible = pages.filter((page) => !page.hidden);
+  const visible = pages.filter(listed);
   const busy = restore.isPending;
   const lastVisibleId = useId();
   const headingId = useId();
@@ -93,13 +95,13 @@ export function ManagePages({ id, onClose }: { id: string; onClose: () => void }
     const page = current.find((candidate) => candidate.slug === target);
     if (busy || !page) return;
     const hidden = !page.hidden;
-    if (hidden && current.filter((candidate) => !candidate.hidden).length === 1) return;
     const next = current.map((candidate) =>
       candidate.slug === target ? { ...candidate, hidden } : candidate,
     );
+    if (hidden && !next.some(listed)) return;
     write(next, `${page.title} ${hidden ? "hidden" : "shown"}.`);
     if (hidden && target === slug) {
-      const landing = next.find((candidate) => !candidate.hidden);
+      const landing = next.find(listed);
       if (landing) navigate(`/characters/${id}/p/${landing.slug}`, { replace: true });
     }
   }
@@ -134,10 +136,10 @@ export function ManagePages({ id, onClose }: { id: string; onClose: () => void }
     const page = current.find((candidate) => candidate.slug === target);
     if (busy || !page) return;
     const next = current.filter((candidate) => candidate.slug !== target);
-    if (!next.some((candidate) => !candidate.hidden)) return;
+    if (!next.some(listed)) return;
     write(next, `${page.title} deleted.`);
     if (target === slug) {
-      const landing = next.find((candidate) => !candidate.hidden);
+      const landing = next.find(listed);
       if (landing) navigate(`/characters/${id}/p/${landing.slug}`, { replace: true });
     }
   }
@@ -190,7 +192,7 @@ export function ManagePages({ id, onClose }: { id: string; onClose: () => void }
               page={page}
               first={index === 0}
               last={index === pages.length - 1}
-              lastVisible={!page.hidden && visible.length === 1}
+              lastVisible={listed(page) && visible.length === 1}
               lastVisibleId={lastVisibleId}
               busy={busy}
               onShift={(by) => shift(page.slug, by)}
@@ -228,7 +230,7 @@ export function ManagePages({ id, onClose }: { id: string; onClose: () => void }
         </div>
 
         <p id={lastVisibleId} hidden={visible.length !== 1} className="text-muted text-row">
-          The last visible page cannot be hidden or deleted.
+          The last page the sidebar lists cannot be hidden or deleted.
         </p>
         <p aria-live="polite" className="sr-only">
           {announcement}
