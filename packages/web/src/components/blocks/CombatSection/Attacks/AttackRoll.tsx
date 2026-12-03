@@ -20,9 +20,8 @@ const plusFlanking = (terms: Terms, bonus: number): Terms => [
  * conditional one included, are spoken with the control. Where the table plays `flanking`, a
  * melee attack offers a Flanking checkbox: as advantage it joins the effects, as a bonus it adds 2
  * and the roll's label names it, so the log shows what the total holds. Each of `riders` is
- * a die that rolls with the d20, named in the label as well. While a Vex is waiting, `vex` offers
- * it as a checkbox, ticked to start, since the sheet cannot tell which creature the attack aims
- * at: ticked, it joins the effects, and a logged roll takes it.
+ * a die that rolls with the d20, named in the label as well. A `vex` the player applies joins the
+ * effects, and a logged roll takes it.
  */
 export function AttackRoll({
   label,
@@ -46,17 +45,10 @@ export function AttackRoll({
   /** The table's flanking rule where this attack is melee, else absent or `none`. */
   flanking?: "none" | "advantage" | "bonus";
   riders?: readonly { source: string; dice: string }[];
-  /** Takes the waiting Vex; absent while none waits. */
+  /** Takes the waiting Vex the player applies to this roll; absent where none applies. */
   vex?: () => void;
 }) {
   const [flanked, setFlanked] = useState(false);
-  const [vexing, setVexing] = useState(true);
-  const [waiting, setWaiting] = useState(vex !== undefined);
-  if (waiting !== (vex !== undefined)) {
-    setWaiting(vex !== undefined);
-    setVexing(true);
-  }
-  const vexed = vex !== undefined && vexing;
   const flanks = flanking !== undefined && flanking !== "none";
   const flankedBy = flanks && flanked ? flanking : null;
   const flankingBonus = flankedBy === "bonus";
@@ -66,7 +58,7 @@ export function AttackRoll({
       effects={[
         ...effects,
         ...(flankedBy === "advantage" ? [FLANKING] : []),
-        ...(vexed ? [VEXED] : []),
+        ...(vex ? [VEXED] : []),
       ]}
       modeLabel={label}
       label={`${label}${flankedBy ? ` while flanking${flankingBonus ? " +2" : ""}` : ""}${named}`}
@@ -79,7 +71,7 @@ export function AttackRoll({
       critAt={critAt}
       onRolled={(hit, logged, rolled) => {
         onRolled?.(hit, logged, rolled);
-        if (logged && vexed) vex();
+        if (logged) vex?.();
       }}
     >
       {flanks && (
@@ -90,16 +82,6 @@ export function AttackRoll({
             onChange={(event) => setFlanked(event.target.checked)}
           />
           Flanking
-        </label>
-      )}
-      {vex && (
-        <label className="flex items-center gap-1 text-label">
-          <input
-            type="checkbox"
-            checked={vexing}
-            onChange={(event) => setVexing(event.target.checked)}
-          />
-          {VEX}
         </label>
       )}
     </ModeRoll>

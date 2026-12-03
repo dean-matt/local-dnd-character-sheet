@@ -215,21 +215,30 @@ function alignmentPicker(
   );
 }
 
-/** The writes that take a waiting Vex, absent while none waits, and that mark a hit with Vex. */
+/**
+ * The writes that take a waiting Vex, absent while none waits, and that mark a hit with Vex. Each
+ * calls `fresh` first, since a new or a taken Vex leaves no row's choice standing.
+ */
 function vexWrites(
   state: CharacterState | undefined,
   write: (after: StateWrite, text: string) => Promise<boolean>,
+  fresh: () => void,
 ) {
   return {
     take:
       state && effectRunning(state, VEX)
-        ? () => void write((latest) => effectEnded(latest, VEX), "Vex taken")
+        ? () => {
+            fresh();
+            void write((latest) => effectEnded(latest, VEX), "Vex taken");
+          }
         : undefined,
-    mark: () =>
+    mark: () => {
+      fresh();
       void write(
         (latest) => effectStarted(effectEnded(latest, VEX), VEX),
         "Vex: advantage on the next attack against that creature",
-      ),
+      );
+    },
   };
 }
 
@@ -329,9 +338,27 @@ export function Attacks({
     play.data !== undefined && usedThisTurn(play.data.state, feature);
   const usedNow = (entry: Attack["featureDamage"][number]) =>
     entry.offer?.oncePerTurn === true && used(entry.source);
-  const vexes = vexWrites(play.data?.state, replace.write);
-  const vex = vexes.take;
+  const [unvexed, setUnvexed] = useState<Record<string, boolean>>({});
+  const vexes = vexWrites(play.data?.state, replace.write, () => setUnvexed({}));
   const markVex = rolling ? vexes.mark : undefined;
+  /** What a row's attack roll applies of a waiting Vex: absent where none waits or the player unticked it. */
+  const vexOf = (rowKey: string) => (unvexed[rowKey] ? undefined : vexes.take);
+  /**
+   * The checkbox that applies a waiting Vex to a row's attack roll, ticked to start, since the
+   * sheet cannot tell which creature the attack aims at.
+   */
+  const vexBox = (rowKey: string) =>
+    rolling &&
+    vexes.take && (
+      <label className="flex items-center gap-1 text-label">
+        <input
+          type="checkbox"
+          checked={!unvexed[rowKey]}
+          onChange={(event) => setUnvexed((now) => ({ ...now, [rowKey]: !event.target.checked }))}
+        />
+        {VEX}
+      </label>
+    );
   const heldEffects = play.data ? conditionRollEffects(play.data.state, definition, "attack") : [];
   const held = useHeldForm(character.id, definition);
   const attackEffects = (ability: Ability) => [
@@ -591,7 +618,7 @@ export function Attacks({
             )}
             flanking={flanking}
             riders={ridersOf(taken)}
-            vex={vex}
+            vex={vexOf(rowKey)}
             onRolled={(hit, logged, rolled) => {
               setCritical(rowKey, hit);
               if (!logged) return;
@@ -650,6 +677,7 @@ export function Attacks({
                 Critical hit
               </label>
             )}
+            {vexBox(rowKey)}
             {damage && rolling && <AttackTrades options={options} taken={taken} take={take} />}
             {damage && rolling && (
               <AttackAfterRoll
@@ -783,7 +811,12 @@ export function Attacks({
             overrideKey={`${overrideKey("spellcasting", caster, definition)}.attackBonus`}
           />
         }
-        damage={<AbsentValue />}
+        damage={
+          <>
+            <AbsentValue />
+            {vexBox(spellKey)}
+          </>
+        }
         rollAttack={
           <AttackRoll
             label={name}
@@ -793,7 +826,7 @@ export function Attacks({
             terms={rollTerms(caster.attackBonus)}
             effects={attackEffects(caster.ability)}
             critAt={20}
-            vex={vex}
+            vex={vexOf(spellKey)}
             onRolled={(hit) => setCritical(spellKey, hit)}
           />
         }
