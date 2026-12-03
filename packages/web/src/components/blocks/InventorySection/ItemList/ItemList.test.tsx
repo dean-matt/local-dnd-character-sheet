@@ -24,7 +24,13 @@ const plain = {
   weapon: null,
   armor: null,
   offers: { abilities: null, proficiency: false, language: false },
-  grants: { bonuses: [], abilities: { static: {}, bonus: {} }, speed: false },
+  grants: {
+    bonuses: [],
+    abilities: { static: {}, bonus: {} },
+    critThreshold: null,
+    resource: null,
+    speed: false,
+  },
   charges: null,
   entries: [],
 };

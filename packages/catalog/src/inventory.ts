@@ -52,12 +52,16 @@ const scoresSchema = z.partialRecord(z.enum(ABILITIES), z.int());
 /**
  * The numbers the item changes while worn, attuned where it must be, besides armor's AC and a
  * weapon's own rolls: each distinct signed bonus it adds to AC, saves, spellcasting, checks or
- * proficiency, in ascending order; the scores it sets where the wearer's are lower and the ones
- * it raises; and whether it changes a speed.
+ * proficiency, in ascending order; the scores it sets above what the wearer reaches without
+ * them, and the ones it raises, the wearer's picks among them; the lowest d20 that scores a
+ * critical hit; the class resource maximum it raises for a class the wearer has; and whether
+ * it changes a speed.
  */
 const itemGrantsSchema = z.strictObject({
   bonuses: z.array(z.int()),
   abilities: z.strictObject({ static: scoresSchema, bonus: scoresSchema }),
+  critThreshold: z.int().min(2).max(19).nullable(),
+  resource: z.strictObject({ name: z.string().min(1), amount: z.int().min(1) }).nullable(),
   speed: z.boolean(),
 });
 

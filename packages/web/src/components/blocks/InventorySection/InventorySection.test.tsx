@@ -17,7 +17,13 @@ import { InventorySection } from "./InventorySection.tsx";
 
 const flags = { quantity: 1, carried: true, equipped: false, attuned: false };
 const offers = { abilities: null, proficiency: false, language: false };
-const grants = { bonuses: [], abilities: { static: {}, bonus: {} }, speed: false };
+const grants = {
+  bonuses: [],
+  abilities: { static: {}, bonus: {} },
+  critThreshold: null,
+  resource: null,
+  speed: false,
+};
 const plain = {
   type: null,
   value: null,

@@ -1,9 +1,10 @@
 /**
  * The Inventory page: the gear a form has merged, what the character carries against what
  * they can, the attunement slots in use, their coins, then every item split into Weapons,
- * Armor and Gear by its type. The load and each weapon's attack come off the derived block and every item off
- * `/characters/{id}/inventory`, so the page does no rules arithmetic of its own. Every edit
- * it makes, from a coin to an attunement, writes the definition, so undo reaches each one.
+ * Armor and Gear by its type. The load and each weapon's attack come off the derived block,
+ * and every item, with the numbers it changes, off `/characters/{id}/inventory`; the page
+ * only decides which of those a merged item still holds. Every edit it makes, from a coin to
+ * an attunement, writes the definition, so undo reaches each one.
  */
 import type { CharacterDerived, CharacterRecord } from "@dnd/character";
 import { EmptyState } from "../../../EmptyState.tsx";

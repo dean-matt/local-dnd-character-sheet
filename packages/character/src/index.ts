@@ -32,7 +32,12 @@ export {
   proficiencyAt,
   SENSES,
 } from "@dnd/rules";
-export { abilityScore, abilityScoreBreakdown } from "./abilityScore.ts";
+export {
+  type AbilityGrant,
+  abilityScore,
+  abilityScoreBreakdown,
+  pickedGrant,
+} from "./abilityScore.ts";
 export type {
   AmmunitionTrait,
   ArmorBurdenTrait,

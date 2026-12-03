@@ -29,6 +29,10 @@ const TOME = { name: "Tome of Tongues", source: "DMG" };
 const WAND = { name: "Wand of Magic Missiles", source: "DMG" };
 const GAUNTLETS = { name: "Gauntlets of Ogre Power", source: "DMG" };
 const BOOTS = { name: "Winged Boots", source: "DMG" };
+const BELT = { name: "Belt of Giant Strength", source: "DMG" };
+const KEEN = { name: "Keen Blade", source: "DMG" };
+const SURGE = { name: "Surge Bracers", source: "DMG" };
+const BEADS = { name: "Prayer Beads", source: "DMG" };
 
 const row = (
   ref: { name: string; source: string },
@@ -140,6 +144,12 @@ describe("characterInventoryRoutes", () => {
       row(TOME, "item", { grantsProficiency: true, grantsLanguage: true }),
       row(GAUNTLETS, "item", { ability: { static: { str: 19 } } }),
       row(BOOTS, "item", { ability: { con: 2 }, modifySpeed: { equal: { fly: "walk" } } }),
+      row(BELT, "item", { ability: { str: 4 } }),
+      row(KEEN, "item", { critThreshold: 19 }),
+      row(SURGE, "item", {
+        resourceBonus: { resource: "Action Surge", amount: 1, class: "Fighter" },
+      }),
+      row(BEADS, "item", { resourceBonus: { resource: "Ki", amount: 2, class: "Monk" } }),
       row(WAND, "item", { charges: 7, recharge: "dawn", rechargeAmount: "{@dice 1d6 + 1}" }),
     ];
     publishDerivedFixture(dataDir, {
@@ -199,7 +209,13 @@ describe("characterInventoryRoutes", () => {
         weapon: null,
         armor: null,
         offers: { abilities: null, proficiency: false, language: false },
-        grants: { bonuses: [1], abilities: { static: {}, bonus: {} }, speed: false },
+        grants: {
+          bonuses: [1],
+          abilities: { static: {}, bonus: {} },
+          critThreshold: null,
+          resource: null,
+          speed: false,
+        },
         charges: null,
         entries: ["A +1 bonus to AC."],
       },
@@ -278,8 +294,37 @@ describe("characterInventoryRoutes", () => {
       grants: { bonuses: [], abilities: { static: {}, bonus: { con: 2 } }, speed: true },
     });
     expect(mail).toMatchObject({
-      grants: { bonuses: [], abilities: { static: {}, bonus: {} }, speed: false },
+      grants: {
+        bonuses: [],
+        abilities: { static: {}, bonus: {} },
+        critThreshold: null,
+        resource: null,
+        speed: false,
+      },
     });
+  });
+
+  it("drops a set score the wearer already reaches, and applies the wearer's picks", async () => {
+    store(
+      withInventory([
+        { ref: GAUNTLETS, equipped: true },
+        { ref: BELT, equipped: true },
+        { ref: DECK, abilityPicks: ["dex"] },
+      ]),
+    );
+    const [gauntlets, , deck] = await items();
+    expect(gauntlets).toMatchObject({ grants: { abilities: { static: {}, bonus: {} } } });
+    expect(deck).toMatchObject({ grants: { abilities: { static: {}, bonus: { dex: 2 } } } });
+  });
+
+  it("names a critical threshold, and a resource bonus only for a class the wearer has", async () => {
+    store(withInventory([{ ref: KEEN }, { ref: SURGE }, { ref: BEADS }]));
+    const [keen, surge, beads] = await items();
+    expect(keen).toMatchObject({ grants: { critThreshold: 19, resource: null } });
+    expect(surge).toMatchObject({
+      grants: { critThreshold: null, resource: { name: "Action Surge", amount: 1 } },
+    });
+    expect(beads).toMatchObject({ grants: { resource: null } });
   });
 
   it("estimates a magic item's price from its rarity, halving a consumable", async () => {
