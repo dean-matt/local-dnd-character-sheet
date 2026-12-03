@@ -6,9 +6,12 @@ import {
   type CharacterDefinition,
   type ContentRef,
   catalogRef,
+  classLevels,
   spellBlockKey,
 } from "@dnd/character";
 import type { SpellGrantorRef } from "../hooks/useGrantedSpells.ts";
+import { catalogClass } from "./catalogClass.ts";
+import { CUSTOM_RACE_SOURCE } from "./customRace.ts";
 
 /** The row a pick was made for, where a row other than the class offered it. */
 export type PickGrantor = NonNullable<CharacterDefinition["spells"][number]["pickedFor"]>;
@@ -74,5 +77,48 @@ export function heldSpellGrantors(
   return [
     ...rows("feat", definition.feats),
     ...rows("optionalFeature", definition.optionalFeatures),
+  ];
+}
+
+const heldRow = (ref: CharacterDefinition["race"] | undefined): ContentRef | undefined => {
+  const found = catalogRef(ref);
+  return found && found.source !== CUSTOM_RACE_SOURCE ? found : undefined;
+};
+
+/**
+ * Every catalog row `definition` names that can grant a spell, each at its level — the first
+ * class's own level for it and its subclass, the character level for the rest — with the block
+ * chosen for it. A later class grants none here, since starting spells come from the first
+ * class alone.
+ */
+export function spellGrantorsOf(
+  definition: Pick<
+    CharacterDefinition,
+    "levels" | "race" | "subrace" | "background" | "feats" | "optionalFeatures" | "spellBlocks"
+  >,
+): SpellGrantorRef[] {
+  const { spellBlocks } = definition;
+  const level = Math.max(1, definition.levels.length);
+  const first = classLevels(definition)[0];
+  const cls = first && catalogClass(first.class);
+  const classLevel = first?.level ?? level;
+  const subclass = heldRow(first?.subclass);
+  const race = heldRow(definition.race);
+  const subrace = heldRow(definition.subrace);
+  const background = heldRow(definition.background);
+  const at = (
+    grantor: SpellGrantorRef["grantor"],
+    ref: ContentRef,
+    parent?: ContentRef,
+    atLevel = level,
+  ): SpellGrantorRef =>
+    withChosenBlock({ grantor, ref, level: atLevel, ...(parent && { parent }) }, spellBlocks);
+  return [
+    ...(cls ? [at("class", cls, undefined, classLevel)] : []),
+    ...(cls && subclass ? [at("subclass", subclass, cls, classLevel)] : []),
+    // A subrace's grants already hold its race's.
+    ...(race ? [subrace ? at("subrace", subrace, race) : at("race", race)] : []),
+    ...(background ? [at("background", background)] : []),
+    ...heldSpellGrantors(definition, level),
   ];
 }

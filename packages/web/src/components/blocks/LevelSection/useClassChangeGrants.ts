@@ -1,9 +1,4 @@
-import {
-  classProficiencyGrantsSchema,
-  multiclassEntrySchema,
-  proficiencyGrantsSchema,
-  type SearchHit,
-} from "@dnd/catalog";
+import { classProficiencyGrantsSchema, multiclassEntrySchema, type SearchHit } from "@dnd/catalog";
 import {
   type CharacterDefinition,
   type ContentRef,
@@ -20,6 +15,7 @@ import { useRaceRows } from "../../../hooks/useRaceRows.ts";
 import { ApiError } from "../../../lib/api.ts";
 import { catalogClass } from "../../../lib/catalogClass.ts";
 import { NO_GRANTS, resolveGrants, swapGrants } from "../../../lib/proficiencyGrants.ts";
+import { rowGrants } from "../../../lib/rowGrants.ts";
 import {
   chosenPicks,
   type MadePicks,
@@ -37,27 +33,6 @@ const gone = (query: UseQueryResult) =>
 /** Read, gone, or never asked for, as a homebrew row's. */
 const settled = (query: UseQueryResult) =>
   query.isSuccess || gone(query) || (query.isPending && query.fetchStatus === "idle");
-
-/** What the race, the background, the starting class and each other class's multiclass gains grant outright. */
-function leftInPlace(
-  sources: readonly unknown[],
-  starting: readonly unknown[],
-  entered: readonly unknown[],
-  hits: Parameters<typeof resolveGrants>[1],
-  edition: CharacterDefinition["edition"],
-) {
-  return resolveGrants(
-    [
-      ...sources.flatMap((json) => (json ? [proficiencyGrantsSchema.parse(json)] : [])),
-      ...starting.map((json) => classProficiencyGrantsSchema.parse(json)),
-      ...entered.map((json) =>
-        classProficiencyGrantsSchema.parse(multiclassEntrySchema.parse(json)),
-      ),
-    ],
-    hits,
-    edition,
-  );
-}
 
 type Change = {
   was: EntryRef;
@@ -117,7 +92,7 @@ function trade(definition: CharacterDefinition, change: Change, rows: Rows) {
       [],
       edition,
     );
-  const still = leftInPlace(
+  const still = rowGrants(
     [rows.race, rows.background],
     rows.starting,
     rows.entered,
