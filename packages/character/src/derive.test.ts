@@ -1650,6 +1650,8 @@ describe("deriveCharacter", () => {
         },
         grip: null,
         mastery: [],
+        toppleDc: null,
+        cleaveModifier: null,
         range: null,
         ammunition: null,
         reload: null,
@@ -2165,6 +2167,54 @@ describe("deriveCharacter", () => {
     it("shows none before a kind is chosen, or on a weapon with no mastery to show", () => {
       expect(masteryOf(deriveCharacter(armed([]), mastered), 4)).toEqual([]);
       expect(masteryOf(deriveCharacter(armed([LONGSWORD]), catalog), 4)).toEqual([]);
+    });
+
+    const strong = (definition: CharacterDefinition, str: number): CharacterDefinition => ({
+      ...definition,
+      abilityScores: { ...definition.abilityScores, str },
+    });
+    const attackAt = (block: CharacterDerived, entry: number) =>
+      block.attacks.find((attack) => attack.entry === entry);
+
+    it("sets Topple's save DC from the attack's ability modifier and proficiency", () => {
+      const block = deriveCharacter(strong(armed([LONGSWORD]), 16), mastered);
+
+      expect(attackAt(block, 4)?.toppleDc).toEqual({
+        computed: 14,
+        manual: null,
+        terms: [
+          { label: "Base", value: 8 },
+          { label: "Strength", value: 3 },
+          { label: "Proficiency", value: 3 },
+        ],
+      });
+      expect(attackAt(deriveCharacter(armed([]), mastered), 4)?.toppleDc).toBeNull();
+    });
+
+    it("leaves a positive ability modifier out of Cleave's damage, and keeps a negative one", () => {
+      const cleaving = {
+        ...catalog,
+        weapons: new Map([
+          ...catalog.weapons,
+          [
+            entryKey(LONGSWORD),
+            { ...LONGSWORD_TRAIT, mastery: [{ name: "Cleave", source: "XPHB" }] },
+          ],
+        ]),
+      };
+      const block = deriveCharacter(strong(armed([LONGSWORD]), 16), cleaving);
+
+      expect(attackAt(block, 4)?.damage?.modifier.computed).toBe(3);
+      expect(attackAt(block, 4)?.cleaveModifier).toEqual({
+        computed: 0,
+        manual: null,
+        terms: [{ label: "Cleave", value: 0 }],
+      });
+      expect(
+        attackAt(deriveCharacter(armed([LONGSWORD]), cleaving), 4)?.cleaveModifier?.computed,
+      ).toBe(-1);
+      expect(attackAt(block, 4)?.toppleDc).toBeNull();
+      expect(attackAt(deriveCharacter(armed([]), cleaving), 4)?.cleaveModifier).toBeNull();
     });
 
     it("leaves a 2014 character with no mastery", () => {

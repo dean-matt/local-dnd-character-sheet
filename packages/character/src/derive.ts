@@ -474,6 +474,46 @@ function weaponMastery(definition: CharacterDefinition, weapon: WeaponTrait): Co
   return chosen ? [...(weapon.mastery ?? [])] : [];
 }
 
+/**
+ * The mastery properties a weapon's attack has, with what they work out on this sheet, each null
+ * where the weapon lacks it: Topple's save DC, from the attack's ability modifier and
+ * proficiency, and Cleave's damage modifier, the `damage` terms of a melee attack with a positive
+ * ability modifier left out.
+ */
+function masteryValues(
+  mastery: ContentRef[],
+  {
+    kind,
+    result,
+    modifiers,
+    level,
+    bonuses,
+    damage,
+  }: {
+    kind: WeaponTrait["kind"];
+    result: ReturnType<typeof weaponAttack<TermReference>>;
+    modifiers: Record<"str" | "dex", number>;
+    level: number;
+    bonuses: readonly ItemBonusTrait[];
+    damage: readonly Term<TermReference>[];
+  },
+): Pick<CharacterDerived["attacks"][number], "mastery" | "toppleDc" | "cleaveModifier"> {
+  const has = (property: string) => mastery.some(({ name }) => name === property);
+  const { ability } = result;
+  const proficiency = itemTerms(bonuses, (item) => item.proficiencyBonus);
+  const cleave = damage.map((term) =>
+    term.label === ABILITY_LABEL[ability] && term.value > 0 ? { label: "Cleave", value: 0 } : term,
+  );
+  return {
+    mastery,
+    toppleDc: has("Topple")
+      ? fromBreakdown(spellSaveDc(ability, modifiers[ability], level, proficiency))
+      : null,
+    cleaveModifier:
+      result.damage && kind === "melee" && has("Cleave") ? fromBreakdown(breakdown(cleave)) : null,
+  };
+}
+
 function weaponMasteryLimit(
   definition: CharacterDefinition,
   catalog: CharacterCatalog,
@@ -622,16 +662,23 @@ function weaponStrike(
     },
     sheet.modifier,
   );
+  const strengthModifier = abilityModifier(scoreOf(definition, catalog, "str"));
+  const dexterityModifier = abilityModifier(scoreOf(definition, catalog, "dex"));
   const result = weaponAttack<TermReference>({
     weapon: monk?.covers(weapon) ? monk.apply(weapon) : weapon,
-    strengthModifier: abilityModifier(scoreOf(definition, catalog, "str")),
-    dexterityModifier: abilityModifier(scoreOf(definition, catalog, "dex")),
+    strengthModifier,
+    dexterityModifier,
     proficiency: proficiencyContribution(level, proficiency),
     attackBonus: { value: weapon.bonus.attack, reference },
     damageBonus: { value: weapon.bonus.damage, reference },
     grip: held,
     offHand,
   });
+  const damageModifier = [
+    ...(result.damage?.modifier.terms ?? []),
+    ...rageDamageTerms(rage, definition.edition, weapon.kind, result.ability),
+    ...features.damage,
+  ];
   return {
     extraDamage: extraDamage(definition, catalog, index),
     featureDamage: featureDamage(
@@ -655,20 +702,21 @@ function weaponStrike(
       ? {
           dice: result.damage.dice,
           type: weapon.damageType,
-          modifier: fromBreakdown(
-            breakdown([
-              ...result.damage.modifier.terms,
-              ...rageDamageTerms(rage, definition.edition, weapon.kind, result.ability),
-              ...features.damage,
-            ]),
-          ),
+          modifier: fromBreakdown(breakdown(damageModifier)),
           ...(features.lowDice && { lowDice: features.lowDice }),
           ...(features.criticalDice && { criticalDice: features.criticalDice }),
         }
       : null,
     options: features.options,
     grip: weapon.versatileDamage === undefined ? null : { held, twoHandedBlocked },
-    mastery: weaponMastery(definition, weapon),
+    ...masteryValues(weaponMastery(definition, weapon), {
+      kind: weapon.kind,
+      result,
+      modifiers: { str: strengthModifier, dex: dexterityModifier },
+      level,
+      bonuses,
+      damage: damageModifier,
+    }),
     ...rangedFacts(definition, catalog, weapon),
   };
 }

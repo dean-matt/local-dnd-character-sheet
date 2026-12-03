@@ -226,6 +226,8 @@ const attack = (grip: CharacterDerived["attacks"][number]["grip"]) => ({
   },
   grip,
   mastery: [],
+  toppleDc: null,
+  cleaveModifier: null,
   range: null,
   ammunition: null,
   reload: null,

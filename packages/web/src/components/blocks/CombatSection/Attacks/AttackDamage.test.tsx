@@ -18,6 +18,8 @@ const attack = (overrides: { modifier?: number; crit?: number } = {}): Attack =>
   },
   grip: null,
   mastery: [],
+  toppleDc: null,
+  cleaveModifier: null,
   range: null,
   ammunition: null,
   reload: null,

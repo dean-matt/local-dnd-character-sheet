@@ -41,6 +41,8 @@ const attack = (entry: number, bonus: number): CharacterDerived["attacks"][numbe
   },
   grip: null,
   mastery: [],
+  toppleDc: null,
+  cleaveModifier: null,
   range: null,
   ammunition: null,
   reload: null,
