@@ -221,6 +221,7 @@ export {
   spellBlockKey,
 } from "./keys.ts";
 export { carriedWeight, encumberedSpeed } from "./load.ts";
+export { isMastery } from "./mastery.ts";
 export {
   hitPointMaximumUnder,
   maximumBeforeReduction,

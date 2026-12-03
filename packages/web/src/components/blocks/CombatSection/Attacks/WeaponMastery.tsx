@@ -1,4 +1,4 @@
-import { derivedValue, VEX } from "@dnd/character";
+import { type ContentRef, derivedValue, isMastery, VEX } from "@dnd/character";
 import { RulesText } from "../../../RulesText/RulesText.tsx";
 import type { Attack } from "../../attack.ts";
 
@@ -10,28 +10,26 @@ import type { Attack } from "../../attack.ts";
  */
 export function WeaponMastery({
   name,
-  attack: { mastery, damage, toppleDc },
-  graze,
+  attack: { mastery, damage, graze, toppleDc },
   used,
   markVex,
 }: {
   name: string;
-  attack: Pick<Attack, "mastery" | "damage" | "toppleDc">;
-  graze: number;
+  attack: Pick<Attack, "mastery" | "damage" | "graze" | "toppleDc">;
   used: (feature: string) => boolean;
   markVex: (() => void) | undefined;
 }) {
-  const detail = (property: string) => {
-    if (property === "Graze" && damage && graze > 0) {
+  const detail = (property: ContentRef) => {
+    if (isMastery(property, "Graze") && damage && graze) {
       return ` · ${[graze, damage.type, "damage on a miss"].filter(Boolean).join(" ")}`;
     }
-    if (property === "Topple" && toppleDc) {
+    if (isMastery(property, "Topple") && toppleDc) {
       return ` · DC ${derivedValue(toppleDc)} Constitution save`;
     }
-    if ((property === "Cleave" || property === "Nick") && used(property)) {
+    if ((isMastery(property, "Cleave") || isMastery(property, "Nick")) && used(property.name)) {
       return " · used this turn";
     }
-    if (property === VEX && markVex) {
+    if (isMastery(property, VEX) && markVex) {
       return (
         <>
           {" "}
@@ -51,7 +49,7 @@ export function WeaponMastery({
   return mastery.map((ref) => (
     <p key={`${ref.name}|${ref.source}`} className="text-label text-muted">
       Mastery: <RulesText text={`{@itemMastery ${ref.name}|${ref.source}}`} />
-      {detail(ref.name)}
+      {detail(ref)}
     </p>
   ));
 }

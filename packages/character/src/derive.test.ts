@@ -1650,6 +1650,7 @@ describe("deriveCharacter", () => {
         },
         grip: null,
         mastery: [],
+        graze: null,
         toppleDc: null,
         cleaveModifier: null,
         range: null,
@@ -2215,6 +2216,86 @@ describe("deriveCharacter", () => {
       ).toBe(-1);
       expect(attackAt(block, 4)?.toppleDc).toBeNull();
       expect(attackAt(deriveCharacter(armed([]), cleaving), 4)?.cleaveModifier).toBeNull();
+    });
+
+    it("sets Graze's damage from the attack's ability modifier, none where it is not positive", () => {
+      const grazing = {
+        ...catalog,
+        weapons: new Map([
+          ...catalog.weapons,
+          [
+            entryKey(LONGSWORD),
+            { ...LONGSWORD_TRAIT, mastery: [{ name: "Graze", source: "XPHB" }] },
+          ],
+        ]),
+      };
+
+      expect(attackAt(deriveCharacter(strong(armed([LONGSWORD]), 16), grazing), 4)?.graze).toBe(3);
+      expect(
+        attackAt(deriveCharacter(strong(armed([LONGSWORD]), 10), grazing), 4)?.graze,
+      ).toBeNull();
+      expect(attackAt(deriveCharacter(strong(armed([]), 16), grazing), 4)?.graze).toBeNull();
+    });
+
+    it("works out nothing for a property of that name from another source", () => {
+      const homebrewTopple = { name: "Topple", source: "Homebrew" };
+      const block = deriveCharacter(strong(armed([LONGSWORD]), 16), {
+        ...catalog,
+        weapons: new Map([
+          ...catalog.weapons,
+          [entryKey(LONGSWORD), { ...LONGSWORD_TRAIT, mastery: [homebrewTopple] }],
+        ]),
+      });
+
+      expect(attackAt(block, 4)?.mastery).toEqual([homebrewTopple]);
+      expect(attackAt(block, 4)?.toppleDc).toBeNull();
+    });
+
+    describe("Nick", () => {
+      const DAGGER = { name: "Dagger", source: "XPHB" };
+      const SICKLE = { name: "Sickle", source: "XPHB" };
+      const nicking = {
+        ...mastered,
+        weights: new Map([...mastered.weights, [entryKey(SICKLE), 2]]),
+        weapons: new Map([
+          ...mastered.weapons,
+          [
+            entryKey(SICKLE),
+            { ...DAGGER_TRAIT, name: "Sickle", mastery: [{ name: "Sap", source: "XPHB" }] },
+          ],
+        ]),
+      };
+      const nickOf = (
+        refs: (typeof DAGGER)[],
+        weaponMasteries: CharacterDefinition["weaponMasteries"] = [DAGGER, SICKLE],
+      ) =>
+        deriveCharacter(
+          {
+            ...equipped,
+            weaponMasteries,
+            inventory: refs.map((ref) => ({
+              ref,
+              quantity: 1,
+              carried: true,
+              equipped: true,
+              attuned: false,
+            })),
+          },
+          nicking,
+        ).offHandAttack?.nick;
+
+      it("holds where either light weapon of the pair has it", () => {
+        expect(nickOf([SICKLE, DAGGER])).toBe(true);
+        expect(nickOf([DAGGER, SICKLE])).toBe(true);
+      });
+
+      it("ignores a third equipped weapon with Nick outside the pair", () => {
+        expect(nickOf([SICKLE, SICKLE, DAGGER])).toBe(false);
+      });
+
+      it("needs the Nick weapon's kind among the chosen masteries", () => {
+        expect(nickOf([SICKLE, DAGGER], [SICKLE])).toBe(false);
+      });
     });
 
     it("leaves a 2014 character with no mastery", () => {

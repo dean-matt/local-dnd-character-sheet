@@ -5,7 +5,7 @@ import {
   characterDefinitionSchema,
 } from "@dnd/character";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { characterKey, characterStateKey } from "../../../../hooks/characterKeys.ts";
 import { characterRecord, derivedRecord, stateRecord } from "../../../../test/records.ts";
@@ -31,6 +31,7 @@ const weapon = (
   },
   grip: null,
   mastery: mastery.map(XPHB),
+  graze: null,
   toppleDc: null,
   cleaveModifier: null,
   range: null,
@@ -128,27 +129,24 @@ const rowOf = async (name: RegExp) =>
 afterEach(() => vi.unstubAllGlobals());
 
 describe("weapon mastery on an attack", () => {
-  it("offers Graze's damage on a miss from the attack's ability modifier", async () => {
-    renderMastery(derived({ attacks: [weapon(0, ["Graze"])] }));
+  it("offers Graze's damage on a miss", async () => {
+    renderMastery(derived({ attacks: [weapon(0, ["Graze"], { graze: 3 })] }));
 
     expect(await screen.findByRole("rowheader", { name: /^Greataxe/ })).toHaveTextContent(
       "Mastery: Graze · 3 slashing damage on a miss",
     );
   });
 
-  it("offers no Graze damage where the ability modifier is not positive", async () => {
-    const block = derived({ attacks: [weapon(0, ["Graze"])] });
-    renderMastery({
-      ...block,
-      abilityModifiers: {
-        ...block.abilityModifiers,
-        str: { computed: 0, manual: null, terms: [] },
-      },
-    });
-
-    expect(await screen.findByRole("rowheader", { name: /^Greataxe/ })).not.toHaveTextContent(
-      "on a miss",
+  it("works out nothing for a property of that name from another source", async () => {
+    renderMastery(
+      derived({ attacks: [weapon(0, [], { mastery: [{ name: "Vex", source: "Homebrew" }] })] }),
+      ENCOUNTER,
     );
+
+    expect(await screen.findByRole("rowheader", { name: /^Greataxe/ })).toHaveTextContent(
+      "Mastery: Vex",
+    );
+    expect(screen.queryByRole("button", { name: "Mark a Greataxe hit with Vex" })).toBeNull();
   });
 
   it("shows Topple's save DC", async () => {
@@ -169,8 +167,8 @@ describe("weapon mastery on an attack", () => {
       await waitFor(() => expect(puts).toHaveLength(1));
       expect(puts[0]?.activeEffects).toEqual([{ name: "Vex", round: 2 }]);
 
-      const mode = await screen.findByRole("combobox", { name: "Unarmed Strike attack mode" });
-      expect(mode).toHaveValue("advantage");
+      const mode = screen.getByRole("combobox", { name: "Unarmed Strike attack mode" });
+      await waitFor(() => expect(mode).toHaveValue("advantage"));
       fireEvent.click(screen.getByRole("button", { name: "Roll Unarmed Strike attack" }));
       await waitFor(() => expect(puts).toHaveLength(2));
       expect(posts[0]).toMatchObject({ mode: "advantage" });
@@ -184,7 +182,10 @@ describe("weapon mastery on an attack", () => {
       expect(row.getByRole("combobox", { name: "Greataxe attack mode" })).toHaveValue("normal");
       fireEvent.click(row.getByRole("button", { name: "Roll Greataxe attack" }));
 
-      await waitFor(() => expect(posts).toHaveLength(1));
+      await row.findByText(/^Greataxe attack: \d+/);
+      // A take would be written as soon as the logged roll reports back, which the line above
+      // shows; its write starts well inside 50 ms, and nothing signals that it does not.
+      await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
       expect(puts).toEqual([]);
     });
 
@@ -255,7 +256,10 @@ describe("weapon mastery on an attack", () => {
 
     it("makes the off-hand attack part of the Attack action once a turn", async () => {
       renderMastery(
-        derived({ attacks: [weapon(0, []), offHand(["Nick"])], offHandAttack: offHand(["Nick"]) }),
+        derived({
+          attacks: [weapon(0, []), offHand(["Nick"])],
+          offHandAttack: { ...offHand([]), nick: true },
+        }),
         ENCOUNTER,
       );
       const row = await rowOf(/^Dagger \(off-hand\)/);
@@ -269,7 +273,10 @@ describe("weapon mastery on an attack", () => {
 
     it("leaves the off-hand attack a bonus action without Nick", async () => {
       renderMastery(
-        derived({ attacks: [weapon(0, []), offHand(["Vex"])], offHandAttack: offHand(["Vex"]) }),
+        derived({
+          attacks: [weapon(0, []), offHand(["Vex"])],
+          offHandAttack: { ...offHand(["Vex"]), nick: false },
+        }),
         ENCOUNTER,
       );
       const row = await rowOf(/^Dagger \(off-hand\)/);

@@ -36,6 +36,7 @@ const bowAttack = (
   damage: null,
   grip: null,
   mastery: [],
+  graze: null,
   toppleDc: null,
   cleaveModifier: null,
   range: { normal: 80, long: 320 },

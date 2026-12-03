@@ -705,10 +705,7 @@ export function Attacks({
   // A Wild Shape with Beast Spells keeps the spell attacks of each class the feature reaches.
   const castsInForm = (caster: CharacterDerived["spellcasting"][number]) =>
     held?.kind === "wildShape" && beastSpellsCovers(derived.beastSpells, caster.class);
-  const nick = [...weapons, ...(offHand ? [offHand] : [])].some(({ mastery }) =>
-    mastery.some((property) => property.name === "Nick"),
-  );
-  const nickNow = nick && !used("Nick");
+  const nickNow = offHand?.nick === true && !used("Nick");
   const strikes = [
     ...weapons.flatMap((attack) => {
       const name = nameOf(attack.entry);
@@ -724,13 +721,7 @@ export function Attacks({
         beforeRoll: attack.ammunition ? () => spend(attack, name) : undefined,
         notes: (
           <>
-            <WeaponMastery
-              name={name}
-              attack={attack}
-              graze={derivedValue(derived.abilityModifiers[attack.ability])}
-              used={used}
-              markVex={markVex}
-            />
+            <WeaponMastery name={name} attack={attack} used={used} markVex={markVex} />
             {weaponNotes(
               attack,
               {

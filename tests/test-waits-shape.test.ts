@@ -33,6 +33,10 @@ const ALLOWED_SLEEPS = new Map<string, { count: number; why: string }>([
     { count: 1, why: "a state write that must not follow a cleared reduction has no signal" },
   ],
   [
+    "packages/web/src/components/blocks/CombatSection/Attacks/WeaponMastery.test.tsx",
+    { count: 1, why: "a Vex take that must not follow an unticked roll has no signal" },
+  ],
+  [
     "packages/web/src/hooks/useCharacterPages.test.tsx",
     { count: 2, why: "a request that must not go out has no signal" },
   ],

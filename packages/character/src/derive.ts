@@ -90,6 +90,7 @@ import {
 import { entryKey, itemKey, refKey } from "./keys.ts";
 import { carriedWeight, containerOverflows } from "./load.ts";
 import { martialArts } from "./martialArts.ts";
+import { isMastery } from "./mastery.ts";
 import { hitPointMaximumUnder, reducedMaximum, reducedOverride } from "./maximumReduction.ts";
 import { withGearMerged } from "./mergedGear.ts";
 import { effectBlockedBy } from "./ongoingEffects.ts";
@@ -476,9 +477,9 @@ function weaponMastery(definition: CharacterDefinition, weapon: WeaponTrait): Co
 
 /**
  * The mastery properties a weapon's attack has, with what they work out on this sheet, each null
- * where the weapon lacks it: Topple's save DC, from the attack's ability modifier and
- * proficiency, and Cleave's damage modifier, the `damage` terms of a melee attack with a positive
- * ability modifier left out.
+ * where the weapon lacks it: Graze's damage on a miss, the attack's ability modifier where it is
+ * positive; Topple's save DC, from that modifier and proficiency; and Cleave's damage modifier,
+ * the `damage` terms of a melee attack with a positive ability modifier left out.
  */
 function masteryValues(
   mastery: ContentRef[],
@@ -497,8 +498,8 @@ function masteryValues(
     bonuses: readonly ItemBonusTrait[];
     damage: readonly Term<TermReference>[];
   },
-): Pick<CharacterDerived["attacks"][number], "mastery" | "toppleDc" | "cleaveModifier"> {
-  const has = (property: string) => mastery.some(({ name }) => name === property);
+): Pick<CharacterDerived["attacks"][number], "mastery" | "graze" | "toppleDc" | "cleaveModifier"> {
+  const has = (property: string) => mastery.some((ref) => isMastery(ref, property));
   const { ability } = result;
   const proficiency = itemTerms(bonuses, (item) => item.proficiencyBonus);
   const cleave = damage.map((term) =>
@@ -506,6 +507,7 @@ function masteryValues(
   );
   return {
     mastery,
+    graze: has("Graze") && modifiers[ability] > 0 ? modifiers[ability] : null,
     toppleDc: has("Topple")
       ? fromBreakdown(spellSaveDc(ability, modifiers[ability], level, proficiency))
       : null,
@@ -721,7 +723,10 @@ function weaponStrike(
   };
 }
 
-/** The second equipped light melee weapon's bonus-action attack, null while fewer than two are equipped. */
+/**
+ * The second equipped light melee weapon's bonus-action attack, null while fewer than two are
+ * equipped. `nick` is whether either of the pair has Nick, which makes it part of the Attack action.
+ */
 function derivedOffHandAttack(
   definition: CharacterDefinition,
   catalog: CharacterCatalog,
@@ -729,14 +734,19 @@ function derivedOffHandAttack(
   rage: RageBenefits,
   modifiers: readonly Term<TermReference>[],
 ): CharacterDerived["offHandAttack"] {
-  const [, second] = definition.inventory.flatMap((entry, index) => {
+  const [first, second] = definition.inventory.flatMap((entry, index) => {
     const weapon = catalog.weapons.get(itemKey(entry));
     return entry.carried && entry.equipped && weapon?.kind === "melee" && isLight(weapon)
       ? [{ entry, index, weapon }]
       : [];
   });
-  if (second === undefined) return null;
-  return weaponStrike(definition, catalog, bonuses, rage, modifiers, second, true);
+  if (first === undefined || second === undefined) return null;
+  return {
+    ...weaponStrike(definition, catalog, bonuses, rage, modifiers, second, true),
+    nick: [first, second].some(({ weapon }) =>
+      weaponMastery(definition, weapon).some((ref) => isMastery(ref, "Nick")),
+    ),
+  };
 }
 
 /** The flat 1 an unarmed strike deals, as the one-faced die the roller needs to start a roll with. */
