@@ -131,6 +131,42 @@ describe("featureCompanions", () => {
     ]);
   });
 
+  it("offers each 2024 Primal Companion beast with no house rule, its hit points by ranger level", () => {
+    const ranger = levelsOf(["Ranger", "XPHB"], 5, { name: "Beast Master", source: "XPHB" });
+    const [companion] = featureCompanions(ranger, SHEET);
+    expect(companion?.feature).toMatchObject({ name: "Primal Companion", source: "XPHB" });
+    expect(
+      companion?.creatures.map(({ ref, hitPoints, hitDice }) => [
+        `${ref.name}|${ref.source}`,
+        hitPoints.computed,
+        hitDice,
+      ]),
+    ).toEqual([
+      ["Beast of the Land|XPHB", 30, "5d8"],
+      ["Beast of the Sea|XPHB", 30, "5d8"],
+      ["Beast of the Sky|XPHB", 24, "5d6"],
+    ]);
+  });
+
+  it("gives the 2024 Steel Defender and Reanimated Companion hit points with no Intelligence", () => {
+    const at = (subclass: { name: string; source: string }) =>
+      featureCompanions(levelsOf(["Artificer", "EFA"], 3, subclass), SHEET)[0]?.creatures;
+    expect(at({ name: "Battle Smith", source: "EFA" })).toEqual([
+      {
+        ref: { name: "Steel Defender", source: "EFA" },
+        hitPoints: expect.objectContaining({ computed: 20 }),
+        hitDice: "3d8",
+      },
+    ]);
+    expect(at({ name: "Reanimator", source: "RHW" })).toEqual([
+      {
+        ref: { name: "Reanimated Companion", source: "RHW" },
+        hitPoints: expect.objectContaining({ computed: 20 }),
+        hitDice: "3d8",
+      },
+    ]);
+  });
+
   it("grants no companion below the feature's level", () => {
     const smith = levelsOf(["Artificer", "TCE"], 2, { name: "Battle Smith", source: "TCE" });
     expect(featureCompanions(smith, SHEET)).toEqual([]);

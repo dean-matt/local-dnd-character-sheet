@@ -102,6 +102,105 @@ describe("a summoned creature's stat block", () => {
 });
 
 // Every field but the prose is upstream's own, at the pinned tag.
+const BEAST_OF_THE_LAND_XPHB = {
+  name: "Beast of the Land",
+  source: "XPHB",
+  size: ["M"],
+  type: "beast",
+  ac: [{ special: "13 plus your Wisdom modifier" }],
+  hp: { special: "5 plus five times your Ranger level" },
+  speed: { walk: 40, climb: 40 },
+  str: 14,
+  dex: 14,
+  con: 15,
+  int: 8,
+  wis: 14,
+  cha: 11,
+  senses: ["Darkvision 60 ft."],
+  passive: 12,
+  trait: [
+    {
+      name: "Primal Bond",
+      entries: ["Add your Proficiency Bonus to any ability check or saving throw the beast makes."],
+    },
+  ],
+  action: [
+    {
+      name: "Beast's Strike",
+      entries: [
+        "{@atkr m} {@hitYourSpellAttack Bonus equals your spell attack modifier}, reach 5 ft. {@h}{@damage 1d8 + 2} plus your Wisdom modifier Slashing damage.",
+      ],
+    },
+  ],
+};
+
+const STEEL_DEFENDER_EFA = {
+  name: "Steel Defender",
+  source: "EFA",
+  ac: [{ special: "12 + your Intelligence modifier" }],
+  hp: { special: "5 + five times your Artificer level" },
+  str: 14,
+  dex: 12,
+  con: 14,
+  int: 4,
+  wis: 10,
+  cha: 6,
+  passive: 10,
+  trait: [
+    {
+      name: "Steel Bond",
+      entries: [
+        "Add your {@variantrule Proficiency|XPHB|Proficiency Bonus} to any ability check or saving throw the defender makes.",
+      ],
+    },
+  ],
+  action: [
+    { name: "Repair (3/Day)", entries: ["Regains {@dice 2d8} plus your Intelligence modifier."] },
+  ],
+};
+
+const MODIFIERS = { str: 0, dex: 2, con: 1, int: 4, wis: 3, cha: -1 } as const;
+
+describe("a 2024 companion's stat block", () => {
+  const scale = {
+    ...SCALE,
+    abilityModifier: (ability: keyof typeof MODIFIERS) => MODIFIERS[ability],
+  };
+
+  it("sums the summoner's ability modifier into its armor class and rolls", () => {
+    const beast = summonEntries(BEAST_OF_THE_LAND_XPHB, scale);
+    expect(beast).toContain("{@b Armor Class} 16");
+    expect(JSON.stringify(beast)).toContain("{@hit 7}, reach 5 ft. {@h}{@damage 1d8 + 5} Slashing");
+    const defender = summonEntries(STEEL_DEFENDER_EFA, scale);
+    expect(defender).toContain("{@b Armor Class} 16");
+    expect(JSON.stringify(defender)).toContain("Regains {@dice 2d8 + 4}.");
+  });
+
+  it("subtracts a negative modifier from a roll", () => {
+    const block = {
+      ...STEEL_DEFENDER_EFA,
+      action: [{ name: "Rend", entries: ["{@dice 1d4} plus your Charisma modifier"] }],
+    };
+    expect(JSON.stringify(summonEntries(block, scale))).toContain("{@dice 1d4 - 1}");
+  });
+
+  it("adds the proficiency bonus to every save and to passive Perception where a trait says so", () => {
+    const lines = summonEntries(BEAST_OF_THE_LAND_XPHB, scale);
+    expect(lines).toContain("{@b Saving Throws} Str +5, Dex +5, Con +5, Int +2, Wis +5, Cha +3");
+    expect(lines).toContain("{@b Senses} Darkvision 60 ft., passive Perception 15");
+    expect(summonEntries(STEEL_DEFENDER_EFA, scale)).toContain(
+      "{@b Saving Throws} Str +5, Dex +4, Con +5, Int +0, Wis +3, Cha +1",
+    );
+  });
+
+  it("leaves the ability's words where no modifiers are given", () => {
+    expect(summonEntries(BEAST_OF_THE_LAND_XPHB, SCALE)).toContain(
+      "{@b Armor Class} 13 plus your Wisdom modifier",
+    );
+  });
+});
+
+// Every field but the prose is upstream's own, at the pinned tag.
 const WOLF_MM = {
   name: "Wolf",
   source: "MM",

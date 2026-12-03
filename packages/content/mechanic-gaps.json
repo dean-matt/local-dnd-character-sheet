@@ -66,7 +66,7 @@
       "poolCost": 0,
       "triggered": 0,
       "uses": 24,
-      "unclassified": 42
+      "unclassified": 41
     },
     "FRHoF": {
       "companion": 0,
@@ -168,7 +168,7 @@
       "poolCost": 3,
       "triggered": 1,
       "uses": 12,
-      "unclassified": 20
+      "unclassified": 19
     },
     "XPHB": {
       "companion": 1,
@@ -202,7 +202,7 @@
       "poolCost": 70,
       "triggered": 3,
       "uses": 51,
-      "unclassified": 392
+      "unclassified": 391
     }
   }
 }
