@@ -23,12 +23,13 @@ const SECONDARY =
  * and the creatures its text lists, such as Find Familiar's forms and, for a warlock with Pact of
  * the Chain, the pact's. The hit point maximum starts at the stat block's for that level and can
  * be typed over, as where a stat block prints one figure per version. `spell` starts the dialog on
- * that spell where the character casts it. The caller makes the write `onAdd` asks for and closes
+ * that spell where the character casts it, cast at `level` where given. The caller makes the write `onAdd` asks for and closes
  * the dialog once it lands; `error` says why it did not.
  */
 export function SummonDialog({
   character,
   spell: chosen,
+  level: castAt,
   busy,
   error,
   onAdd,
@@ -36,13 +37,14 @@ export function SummonDialog({
 }: {
   character: CharacterRecord;
   spell?: ContentRef | undefined;
+  level?: number | undefined;
   busy: boolean;
   error: string | undefined;
   onAdd: (summon: Summon) => void;
   onClose: () => void;
 }) {
   const { castable, bySpell, spell, level, forms, loading, creature, monster, set } =
-    useSummonChoice(character.id, chosen);
+    useSummonChoice(character.id, chosen, castAt);
   const [typedName, setTypedName] = useState("");
   const [typedHp, setTypedHp] = useState<string>();
   const computed = useStatBlockHitPoints(creature, level);

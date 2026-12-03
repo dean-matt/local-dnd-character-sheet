@@ -153,30 +153,6 @@ beforeAll(async () => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("SpellList", () => {
-  it("gives each summoning spell's row an Add that opens the summon dialog on that spell, and no other row one", async () => {
-    const summoning = (name: string, level: number, creature: string) => ({
-      ...spell(name, level),
-      entries: [`Summons a {@creature ${creature}}.`],
-    });
-    const sheet = {
-      spells: [
-        spell("Hex", 1, true),
-        summoning("Find Familiar", 1, "bat"),
-        summoning("Summon Fey", 3, "Fey Spirit|TCE"),
-      ],
-    };
-    renderList(vex(), sheet);
-
-    expect(
-      await screen.findByRole("button", { name: "Add a creature Find Familiar summons" }),
-    ).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Add a creature Hex summons" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Add a creature Summon Fey summons" }));
-
-    const dialog = within(await screen.findByRole("dialog"));
-    expect(await dialog.findByRole("combobox", { name: "Spell" })).toHaveTextContent("Summon Fey");
-  });
-
   it("records a damage roll in a spell's text as spell damage", async () => {
     const sheet = { spells: [{ ...spell("Hex", 1, true), entries: ["Deals {@damage 1d6}."] }] };
     const fetchMock = renderList(vex(), sheet, undefined, undefined, "1");

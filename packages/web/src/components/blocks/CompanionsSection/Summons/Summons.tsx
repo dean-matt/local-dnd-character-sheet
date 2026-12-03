@@ -5,7 +5,7 @@ import {
   summonName,
   withoutSummon,
 } from "@dnd/character";
-import { useId, useRef } from "react";
+import { useId, useRef, useState } from "react";
 import { useAnnouncedStateWrite } from "../../../../hooks/useAnnouncedStateWrite.ts";
 import { useCharacterState } from "../../../../hooks/useCharacterState.ts";
 import { Announcer } from "../../../Announcer.tsx";
@@ -33,6 +33,7 @@ export function Summons({
   const state = useCharacterState(character.id);
   const replace = useAnnouncedStateWrite(character.id);
   const opener = useRef<HTMLButtonElement>(null);
+  const [adding, setAdding] = useState(false);
   if (!state.isSuccess) return null;
   const { summons } = state.data.state;
 
@@ -53,14 +54,15 @@ export function Summons({
           Summoned Creatures
         </h2>
         <span className="ml-auto flex items-center">
-          <AddSummon
+          <button
             ref={opener}
-            character={character}
-            label="Add a summoned creature"
+            type="button"
+            aria-label="Add a summoned creature"
+            onClick={() => setAdding(true)}
             className={ACTION}
           >
             Add
-          </AddSummon>
+          </button>
         </span>
       </div>
       {summons.length === 0 && <EmptyNote>None summoned.</EmptyNote>}
@@ -70,6 +72,14 @@ export function Summons({
         </p>
       )}
       <Announcer announced={replace.announced} />
+      <AddSummon
+        character={character}
+        open={adding}
+        onClose={() => {
+          setAdding(false);
+          opener.current?.focus();
+        }}
+      />
       {summons.map((summon) => (
         <SummonCard
           key={summon.id}

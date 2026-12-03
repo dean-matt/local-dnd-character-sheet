@@ -17,11 +17,9 @@ import { useHomebrewNames } from "../../../../hooks/useHomebrewNames.ts";
 import { useRowWrites } from "../../../../hooks/useRowWrites.ts";
 import { LoadingState } from "../../../../LoadingState.tsx";
 import { withSpell } from "../../../../lib/addedEntries.ts";
-import { TOGGLE_PILL } from "../../../../lib/chipStyles.ts";
 import { grantedByFeature } from "../../../../lib/featureSpellPicks.ts";
 import { levelLabel } from "../../../../lib/spellLevel.ts";
 import { SCHOOLS, schoolName } from "../../../../lib/spellSchool.ts";
-import { formKey, summonSpells } from "../../../../lib/summonForms.ts";
 import { Card } from "../../../Card.tsx";
 import { EmptyNote } from "../../../EmptyNote.tsx";
 import { CheckFacet } from "../../../Filter/CheckFacet.tsx";
@@ -35,7 +33,6 @@ import {
   useFacetPicks,
 } from "../../../Filter/facets.ts";
 import { RangeFacet } from "../../../Filter/RangeFacet.tsx";
-import { AddSummon } from "../../AddSummon/AddSummon.tsx";
 import { editSpellEntry } from "./editSpellEntry.ts";
 import { LearnSpellField } from "./LearnSpellField.tsx";
 import { PreparedTallies } from "./PreparedTallies.tsx";
@@ -119,7 +116,6 @@ export function SpellList({
   if (spells.isPending) return <LoadingState label="Loading spells…" />;
   if (spells.isError) return <ErrorState error={spells.error} />;
   const list = spells.data.spells;
-  const summoning = new Set(summonSpells(list).map(formKey));
   const classOf = (spell: SheetSpell) => {
     const caster = casters.length > 1 ? spellCaster(spell, casters) : undefined;
     return caster && displayName(caster.class, names);
@@ -209,19 +205,6 @@ export function SpellList({
                     busy={busy}
                     onPrepare={(prepared) => edit(index, (entry) => ({ ...entry, prepared }))}
                     onRemove={() => edit(index, () => null)}
-                    summon={
-                      spell.source &&
-                      summoning.has(formKey({ name: spell.name, source: spell.source })) ? (
-                        <AddSummon
-                          character={character}
-                          spell={{ name: spell.name, source: spell.source }}
-                          label={`Add a creature ${spell.name} summons`}
-                          className={`${TOGGLE_PILL} border-border bg-surface text-ink`}
-                        >
-                          Add
-                        </AddSummon>
-                      ) : undefined
-                    }
                   />
                 ))}
               </ul>

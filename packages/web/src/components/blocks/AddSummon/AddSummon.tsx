@@ -5,40 +5,33 @@ import {
   summonName,
   withSummon,
 } from "@dnd/character";
-import { type ReactNode, type RefObject, useRef, useState } from "react";
 import { useAnnouncedStateWrite } from "../../../hooks/useAnnouncedStateWrite.ts";
 import { Announcer } from "../../Announcer.tsx";
 import { SummonDialog } from "./SummonDialog.tsx";
 
 /**
- * A button that opens the summon dialog, with `spell` chosen where one is given, and summons the
- * creature picked in one state write and one undo entry. Focus returns to the button once the
- * dialog closes; `ref`, where given, is the button's, for a caller that moves focus to it.
+ * The summon dialog while `open`, starting on `spell` cast at `level` where given, and the write
+ * that summons the creature picked: one state write and one undo entry of its own. `onClose`
+ * runs once the dialog closes, cancelled or added; the caller moves focus there.
  */
 export function AddSummon({
   character,
+  open,
   spell,
-  label,
-  className,
-  children,
-  ref,
+  level,
+  onClose,
 }: {
   character: CharacterRecord;
-  spell?: ContentRef;
-  label: string;
-  className: string;
-  children: ReactNode;
-  ref?: RefObject<HTMLButtonElement | null>;
+  open: boolean;
+  spell?: ContentRef | undefined;
+  level?: number | undefined;
+  onClose: () => void;
 }) {
   const replace = useAnnouncedStateWrite(character.id);
-  const [open, setOpen] = useState(false);
-  const own = useRef<HTMLButtonElement>(null);
-  const opener = ref ?? own;
 
   function close() {
     replace.reset();
-    setOpen(false);
-    opener.current?.focus();
+    onClose();
   }
 
   async function add(summon: Summon) {
@@ -50,20 +43,12 @@ export function AddSummon({
 
   return (
     <>
-      <button
-        ref={opener}
-        type="button"
-        aria-label={label}
-        onClick={() => setOpen(true)}
-        className={className}
-      >
-        {children}
-      </button>
       <Announcer announced={replace.announced} />
       {open && (
         <SummonDialog
           character={character}
           spell={spell}
+          level={level}
           busy={replace.writing}
           error={replace.error ? `The creature was not added: ${replace.error.message}` : undefined}
           onAdd={add}
