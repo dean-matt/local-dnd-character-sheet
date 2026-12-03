@@ -34,10 +34,7 @@ export function counterpartsRoutes(dataDir: string) {
   routes.openapi(find, (c) => {
     const { edition, refs } = c.req.valid("json");
     const found = findCounterparts(dataDir, edition, refs);
-    return c.json(
-      { refs: found.map((row) => (row ? { name: row.name, source: row.source } : null)) },
-      200,
-    );
+    return c.json({ refs: found.map((row) => row ?? null) }, 200);
   });
 
   return routes;

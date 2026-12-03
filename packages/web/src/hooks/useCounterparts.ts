@@ -1,7 +1,7 @@
 import { type CounterpartQuery, counterpartResponseSchema } from "@dnd/catalog";
 import {
   type CharacterDefinition,
-  type ContentRef,
+  type Counterpart,
   type EditionPick,
   editionPickKey,
 } from "@dnd/character";
@@ -29,7 +29,7 @@ export function useCounterparts(
         edition,
         refs: queries,
       });
-      return new Map<string, ContentRef | null>(
+      return new Map<string, Counterpart | null>(
         picks.map((pick, index) => [editionPickKey(pick), refs[index] ?? null]),
       );
     },

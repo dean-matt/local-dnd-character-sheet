@@ -14,7 +14,7 @@ import type { Edition } from "@dnd/rules";
 import type { CharacterDefinition } from "./definition.ts";
 import { IMPROVEMENT_FEAT } from "./improvements.ts";
 import { entryKey, refKey } from "./keys.ts";
-import type { ContentRef, EntryRef } from "./refs.ts";
+import type { ContentRef, EntryRef, FeatureKey } from "./refs.ts";
 
 export type EditionPickType =
   | "class"
@@ -29,8 +29,27 @@ export type EditionPickType =
   | "skill"
   | "language";
 
-/** One catalog row the character names. `parent` is a subclass's class name or a subrace's race name. */
-export type EditionPick = { type: EditionPickType; ref: ContentRef; parent?: string };
+/**
+ * One catalog row the character names. `parent` is a subclass's class name or a subrace's race
+ * name; `under` is the name of the row that replaces that parent, where the player replaced it,
+ * so a replacement for this pick is found under the new row.
+ */
+export type EditionPick = {
+  type: EditionPickType;
+  ref: ContentRef;
+  parent?: string;
+  under?: string;
+};
+
+/**
+ * A pick's row under the other edition. A fighting style changes list with the edition — a
+ * classic one is an option, a 2024 one a feat — so `as` names the list the row sits in where
+ * that is not the pick's own, and `featureTypes` the codes a classic option carries.
+ */
+export type Counterpart = ContentRef & {
+  as?: "feat" | "optionalFeature";
+  featureTypes?: readonly string[];
+};
 
 export const editionPickKey = (pick: EditionPick): string =>
   `${pick.type}|${refKey(pick.ref)}|${pick.parent ?? ""}`;
@@ -52,7 +71,16 @@ export type EditionChange = {
   moved: { pick: EditionPick; to: EntryRef }[];
   /** Each homebrew pick, which stays as it is. */
   kept: { type: EditionPickType; ref: EntryRef }[];
+  /**
+   * Each class feature whose choice or spell pick found no feature under the new class, by
+   * name, for the player to make again on the sheet. The choice stays stored and applies
+   * nothing, so changing back restores it.
+   */
+  rechoose: string[];
 };
+
+/** The feature under the new class a feature of the old one becomes, `undefined` where none. */
+export type FeatureMover = (feature: FeatureKey) => FeatureKey | undefined;
 
 type Definition = CharacterDefinition;
 type Level = Definition["levels"][number];
@@ -122,6 +150,18 @@ function movedOverrides(
   );
 }
 
+/** `overrides` without those keyed to a row in `refs`, which left the character. */
+function withoutOverridesOf(
+  overrides: Definition["overrides"],
+  refs: readonly ContentRef[],
+): Definition["overrides"] {
+  if (refs.length === 0) return overrides;
+  const segments = refs.map((ref) => new RegExp(`(^|[.|])${escapeRegExp(refKey(ref))}(?=$|[.|])`));
+  return Object.fromEntries(
+    Object.entries(overrides).filter(([key]) => !segments.some((segment) => segment.test(key))),
+  );
+}
+
 /**
  * The improvements `definition` took, in `edition`'s shape: a classic improvement that raised
  * scores becomes the 2024 `Ability Score Improvement` feat its class grants at that level, and
@@ -172,153 +212,284 @@ function movedImprovements(
   };
 }
 
+const rowOf = ({ name, source }: Counterpart): ContentRef => ({ name, source });
+
+type ClassOrSubclass = Extract<
+  NonNullable<Feat["grantedBy"]>,
+  { kind: "class" } | { kind: "subclass" }
+>;
+const byClass = (by: { kind: string } | undefined): by is ClassOrSubclass =>
+  by?.kind === "class" || by?.kind === "subclass";
+
+/** The fighting-style code `featureTypes` holds for the class `by` names, `FS:F` for a Fighter. */
+function styleCode(featureTypes: readonly string[], by: ClassOrSubclass): string | undefined {
+  const cls = by.kind === "class" ? by.ref : by.class;
+  const initial = "name" in cls ? cls.name[0]?.toUpperCase() : undefined;
+  const styles = featureTypes.filter((code) => code.startsWith("FS:"));
+  return styles.find((code) => code === `FS:${initial}`) ?? styles[0] ?? featureTypes[0];
+}
+
+/** A 2024 fighting-style feat as the classic option `cross` names, `undefined` where it names none. */
+function asOption(
+  cross: Counterpart | undefined,
+  ref: EntryRef,
+  by: ClassOrSubclass,
+  level: number | undefined,
+): Definition["optionalFeatures"][number] | undefined {
+  const featureType = cross && styleCode(cross.featureTypes ?? [], by);
+  return featureType ? { ref, featureType, grantedBy: by, ...(level && { level }) } : undefined;
+}
+
 /**
  * `definition` under `edition`. `counterparts` holds each pick's row under that edition, `null`
  * or absent where it prints none; `choices` holds what the player chose in a pick's place.
+ *
+ * A row the player removes takes with it what it granted: the feats, options, spell picks and
+ * spell-list choices it entitled, the increases a feat taken at an improvement placed, and the
+ * overrides keyed to it. A fighting style moves between `optionalFeatures` and `feats` with its
+ * counterpart, which holds only where a class or subclass entitled it.
  */
 export function changeEdition(
   definition: Definition,
   edition: Edition,
-  counterparts: ReadonlyMap<string, ContentRef | null>,
+  counterparts: ReadonlyMap<string, Counterpart | null>,
   choices: ReadonlyMap<string, EditionChoice> = new Map(),
+  features: FeatureMover = () => undefined,
 ): EditionChange {
+  const rechoose = new Set<string>();
   const unresolved = new Map<string, EditionPick>();
   const moved = new Map<string, EditionChange["moved"][number]>();
   const kept = new Map<string, EditionChange["kept"][number]>();
+  /** The `editionPickKey` of each row that leaves, removed by the player or with its grantor. */
+  const gone = new Set<string>();
+  const goneRefs: ContentRef[] = [];
 
-  /** What `ref` becomes: its new row, `null` where removed, or itself where unresolved or homebrew. */
+  const pickOf = (type: EditionPickType, ref: EntryRef, parent?: EntryRef) => {
+    const found = catalogOnly(ref);
+    const parentName = parent && "name" in parent ? parent.name : undefined;
+    if (!found || ((type === "subclass" || type === "subrace") && parentName === undefined))
+      return undefined;
+    const pick: EditionPick = { type, ref: found, ...(parentName && { parent: parentName }) };
+    return pick;
+  };
+  const leave = (pick: EditionPick | undefined) => {
+    if (!pick) return;
+    gone.add(editionPickKey(pick));
+    goneRefs.push(pick.ref);
+  };
+
+  /**
+   * What `ref` becomes: its new row, `null` where removed, or itself where unresolved or
+   * homebrew. A counterpart `accept` refuses leaves the pick unresolved. `under` is the row
+   * that now stands in for `parent`.
+   */
   function move<T extends EntryRef>(
     type: EditionPickType,
     ref: T,
     parent?: EntryRef,
-  ): T | ContentRef | EntryRef | null {
-    const found = catalogOnly(ref);
-    const parentName = parent && "name" in parent ? parent.name : undefined;
-    if (!found || ((type === "subclass" || type === "subrace") && parentName === undefined)) {
+    { accept, under }: { accept?: (to: Counterpart) => boolean; under?: EntryRef } = {},
+  ): T | EntryRef | null {
+    const pick = pickOf(type, ref, parent);
+    if (!pick) {
       kept.set(`${type}|${entryKey(ref)}`, { type, ref });
       return ref;
     }
-    const pick: EditionPick = { type, ref: found, ...(parentName && { parent: parentName }) };
     const key = editionPickKey(pick);
     const chosen = choices.get(key);
-    if (chosen === null) return null;
-    const to = chosen ?? counterparts.get(key) ?? undefined;
+    if (chosen === null) {
+      leave(pick);
+      return null;
+    }
+    const to = chosen ?? counterpartOf(key, accept);
     if (to === undefined) {
-      unresolved.set(key, pick);
+      hold(pick, under);
       return ref;
     }
     moved.set(key, { pick, to });
     return to;
   }
+  /** The row `key`'s counterpart names, where it lies in the pick's own list or `accept` takes it. */
+  function counterpartOf(key: string, accept?: (to: Counterpart) => boolean) {
+    const counterpart = counterparts.get(key) ?? undefined;
+    return counterpart && (!counterpart.as || accept?.(counterpart) === true)
+      ? rowOf(counterpart)
+      : undefined;
+  }
+  /** Lists `pick` as unresolved, naming the row that stands in for its parent where one does. */
+  function hold(pick: EditionPick, under: EntryRef | undefined) {
+    const underName = under && "name" in under ? under.name : undefined;
+    unresolved.set(editionPickKey(pick), {
+      ...pick,
+      ...(underName && underName !== pick.parent && { under: underName }),
+    });
+  }
+  /** The counterpart `ref` crosses to another list through, where no choice replaced it. */
+  const crossing = (type: EditionPickType, ref: EntryRef): Counterpart | undefined => {
+    const pick = pickOf(type, ref);
+    if (!pick) return undefined;
+    const key = editionPickKey(pick);
+    if (choices.has(key)) return undefined;
+    const counterpart = counterparts.get(key);
+    return counterpart?.as && counterpart.as !== type ? counterpart : undefined;
+  };
   /** `move` for a row the definition cannot go without, which a choice replaces and never removes. */
   const required = (type: EditionPickType, ref: EntryRef) => move(type, ref) ?? ref;
-  /** `move` for a nested reference a grantor names, which follows its row and never asks itself. */
-  const follow = <T extends EntryRef>(type: EditionPickType, ref: T, parent?: EntryRef): T => {
-    const found = catalogOnly(ref);
-    const parentName = parent && "name" in parent ? parent.name : undefined;
-    if (!found) return ref;
-    const key = editionPickKey({
-      type,
-      ref: found,
-      ...(parentName && { parent: parentName }),
-    });
-    const to = choices.get(key) ?? counterparts.get(key);
-    return (to ?? ref) as T;
+  /**
+   * `move` for a nested reference a grantor names, which follows its row and never asks
+   * itself: `null` where that row left.
+   */
+  const follow = <T extends EntryRef>(
+    type: EditionPickType,
+    ref: T,
+    parent?: EntryRef,
+  ): T | null => {
+    const pick = pickOf(type, ref, parent);
+    if (!pick) return ref;
+    const key = editionPickKey(pick);
+    if (gone.has(key)) return null;
+    const chosen = choices.get(key);
+    const counterpart = counterparts.get(key);
+    return (chosen ?? (counterpart ? rowOf(counterpart) : ref)) as T;
   };
-  const followContent = (type: EditionPickType, ref: ContentRef, parent?: ContentRef) =>
-    follow(type, ref, parent) as ContentRef;
+  /** A grantor with each reference it names followed, or `null` where one of them left. */
+  function followGrantor<G extends { kind: EditionPickType; ref: EntryRef }>(by: G): G | null {
+    if ("class" in by) {
+      const parent = by.class as EntryRef;
+      const ref = follow(by.kind, by.ref, parent);
+      const cls = follow("class", parent);
+      return ref && cls ? { ...by, ref, class: cls } : null;
+    }
+    if ("race" in by) {
+      const parent = by.race as EntryRef;
+      const ref = follow(by.kind, by.ref, parent);
+      const race = follow("race", parent);
+      return ref && race ? { ...by, ref, race } : null;
+    }
+    const ref = follow(by.kind, by.ref);
+    return ref ? { ...by, ref } : null;
+  }
 
   const improved = movedImprovements(definition, edition);
 
   const levels = definition.levels.map((level): Level => {
-    const subclass = level.subclass && move("subclass", level.subclass, level.class);
+    const cls = required("class", level.class);
+    const subclass =
+      level.subclass && move("subclass", level.subclass, level.class, { under: cls });
     const { subclass: _old, ...rest } = level;
-    return {
-      ...rest,
-      class: required("class", level.class),
-      ...(subclass && { subclass }),
-    };
+    return { ...rest, class: cls, ...(subclass && { subclass: subclass as ContentRef }) };
   });
 
   const raceRef = required("race", definition.race);
-  const subrace = definition.subrace && move("subrace", definition.subrace, definition.race);
+  const subrace =
+    definition.subrace && move("subrace", definition.subrace, definition.race, { under: raceRef });
+
+  /** The levels whose improvement took a feat that left, so the increases it placed go too. */
+  const emptiedLevels = new Set<number>();
+  const crossedOptions: Definition["optionalFeatures"] = [];
+  const crossedFeats: Feat[] = [];
 
   const feats = improved.feats.flatMap((feat): Feat[] => {
-    const ref = isImprovementFeat(feat) ? feat.ref : move("feat", feat.ref);
-    if (ref === null) return [];
-    const by = feat.grantedBy;
-    const grantedBy: Feat["grantedBy"] =
-      by === undefined
-        ? undefined
-        : by.kind === "subclass"
-          ? {
-              ...by,
-              ref: followContent("subclass", by.ref, by.class),
-              class: followContent("class", by.class),
-            }
-          : by.kind === "subrace"
-            ? {
-                ...by,
-                ref: followContent("subrace", by.ref, by.race),
-                race: followContent("race", by.race),
-              }
-            : { ...by, ref: follow(by.kind, by.ref) };
-    return [{ ...feat, ref, ...(grantedBy && { grantedBy }) }];
+    const by = feat.grantedBy && followGrantor(feat.grantedBy);
+    const drop = () => {
+      leave(pickOf("feat", feat.ref));
+      if (feat.level) emptiedLevels.add(feat.level);
+      return [];
+    };
+    if (by === null) return drop();
+    if (isImprovementFeat(feat)) return [{ ...feat, ...(by && { grantedBy: by }) }];
+    const ref = move("feat", feat.ref, undefined, {
+      accept: (to) => to.as === "optionalFeature" && byClass(by),
+    });
+    if (ref === null) return drop();
+    const option = byClass(by)
+      ? asOption(crossing("feat", feat.ref), ref, by, feat.level)
+      : undefined;
+    if (option) {
+      crossedOptions.push(option);
+      return [];
+    }
+    return [{ ...feat, ref, ...(by && { grantedBy: by }) }];
   });
 
-  const optionalFeatures = definition.optionalFeatures.flatMap((option) => {
-    const ref = move("optionalFeature", option.ref);
+  for (const option of definition.optionalFeatures) {
+    const pick = pickOf("optionalFeature", option.ref);
+    if (pick && choices.get(editionPickKey(pick)) === null) leave(pick);
+  }
+  let optionalFeatures = definition.optionalFeatures;
+  // An option can grant another, so a removal reaches the options under it over repeated passes.
+  for (let before = -1; before !== optionalFeatures.length; ) {
+    before = optionalFeatures.length;
+    optionalFeatures = optionalFeatures.flatMap((option) => {
+      const pick = pickOf("optionalFeature", option.ref);
+      if (pick && gone.has(editionPickKey(pick))) return [];
+      const by = followGrantor(option.grantedBy);
+      if (by === null) {
+        leave(pick);
+        return [];
+      }
+      return [option];
+    });
+  }
+  optionalFeatures = optionalFeatures.flatMap((option) => {
+    const by = followGrantor(option.grantedBy) ?? option.grantedBy;
+    const ref = move("optionalFeature", option.ref, undefined, {
+      accept: (to) => to.as === "feat" && byClass(by),
+    });
     if (ref === null) return [];
-    const by = option.grantedBy;
-    const grantedBy: typeof by =
-      by.kind === "subclass"
-        ? { ...by, ref: follow("subclass", by.ref, by.class), class: follow("class", by.class) }
-        : { ...by, ref: follow(by.kind, by.ref) };
-    return [{ ...option, ref, grantedBy }];
+    if (crossing("optionalFeature", option.ref) && byClass(by)) {
+      crossedFeats.push({ ref, grantedBy: by, ...(option.level && { level: option.level }) });
+      return [];
+    }
+    return [{ ...option, ref, grantedBy: by }];
+  });
+
+  const featureChoices = definition.featureChoices.map((choice) => {
+    const feature = features(choice.feature);
+    if (feature) return { ...choice, feature };
+    rechoose.add(choice.feature.name);
+    return choice;
   });
 
   type PickedFor = NonNullable<Spell["pickedFor"]>;
-  const pickedFor = (by: PickedFor): PickedFor => {
-    if (by.kind === "classFeature") return { ...by, class: followContent("class", by.class) };
-    if (by.kind === "subrace")
-      return {
-        ...by,
-        ref: followContent("subrace", by.ref, by.race),
-        race: followContent("race", by.race),
-      };
-    return { ...by, ref: followContent(by.kind, by.ref) };
+  const pickedFor = (by: PickedFor): PickedFor | null => {
+    if (by.kind === "classFeature") {
+      const feature = features({
+        name: by.ref.name,
+        source: by.ref.source,
+        className: by.class.name,
+        classSource: by.class.source,
+        level: by.level,
+        ...(by.subclass && { subclass: by.subclass }),
+      });
+      if (feature) {
+        const { name, source, className, classSource, level, subclass } = feature;
+        return {
+          kind: "classFeature",
+          ref: { name, source },
+          class: { name: className, source: classSource },
+          level,
+          ...(subclass && { subclass }),
+        };
+      }
+      rechoose.add(by.ref.name);
+      const cls = follow("class", by.class) as ContentRef | null;
+      return cls && { ...by, class: cls };
+    }
+    return followGrantor(by);
   };
   const spells = definition.spells.flatMap((spell): Spell[] => {
     if (spell.granted) return [];
+    const by = spell.pickedFor && pickedFor(spell.pickedFor);
+    if (by === null) return [];
     const ref = move("spell", spell.ref);
     if (ref === null) return [];
-    return [
-      {
-        ...spell,
-        ref,
-        ...(spell.origin && { origin: followContent("class", spell.origin) }),
-        ...(spell.pickedFor && { pickedFor: pickedFor(spell.pickedFor) }),
-      },
-    ];
+    const origin = spell.origin && (follow("class", spell.origin) as ContentRef);
+    return [{ ...spell, ref, ...(origin && { origin }), ...(by && { pickedFor: by }) }];
   });
 
-  const spellBlocks = definition.spellBlocks.map((choice) => {
-    const by = choice.grantor;
-    const grantor: typeof by =
-      by.kind === "subclass"
-        ? {
-            ...by,
-            ref: followContent("subclass", by.ref, by.class),
-            class: followContent("class", by.class),
-          }
-        : by.kind === "subrace"
-          ? {
-              ...by,
-              ref: followContent("subrace", by.ref, by.race),
-              race: followContent("race", by.race),
-            }
-          : { ...by, ref: followContent(by.kind, by.ref) };
-    return { ...choice, grantor };
+  const spellBlocks = definition.spellBlocks.flatMap((choice) => {
+    const grantor = followGrantor(choice.grantor);
+    return grantor ? [{ ...choice, grantor }] : [];
   });
 
   const removedHolders = new Set<string>();
@@ -357,6 +528,7 @@ export function changeEdition(
     return ref === null ? [] : [ref as ContentRef];
   });
 
+  const background = required("background", definition.background);
   const movedList = [...moved.values()];
   const { subrace: _oldSubrace, weaponMasteries, ...rest } = definition;
   return {
@@ -365,20 +537,25 @@ export function changeEdition(
       edition,
       levels,
       race: raceRef,
-      ...(subrace && { subrace }),
-      background: required("background", definition.background),
-      abilityIncreases: improved.abilityIncreases,
-      feats,
-      optionalFeatures,
+      ...(subrace && { subrace: subrace as ContentRef }),
+      background,
+      abilityIncreases: improved.abilityIncreases.filter(
+        (increase) =>
+          !(increase.grantedBy === "feat" && increase.level && emptiedLevels.has(increase.level)),
+      ),
+      feats: [...feats, ...crossedFeats],
+      optionalFeatures: [...optionalFeatures, ...crossedOptions],
       spells,
       spellBlocks,
+      featureChoices,
       inventory: placed,
       proficiencies: { ...proficiencies, skills, languages },
       weaponMasteries: edition === "classic" ? [] : weaponMasteries,
-      overrides: movedOverrides(definition.overrides, movedList),
+      overrides: movedOverrides(withoutOverridesOf(definition.overrides, goneRefs), movedList),
     },
     unresolved: [...unresolved.values()],
     moved: movedList,
     kept: [...kept.values()],
+    rechoose: [...rechoose],
   };
 }

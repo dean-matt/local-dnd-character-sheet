@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   type CharacterDefinition,
-  type ContentRef,
+  type Counterpart,
   changeEdition,
   characterDefinitionSchema,
   type EditionPick,
@@ -60,7 +60,7 @@ const classic: CharacterDefinition = characterDefinitionSchema.parse({
 });
 
 /** The counterpart map `rows` names, each pick's row under the other edition. */
-const found = (rows: [EditionPick, ContentRef | null][]) =>
+const found = (rows: [EditionPick, Counterpart | null][]) =>
   new Map(rows.map(([pick, to]) => [editionPickKey(pick), to]));
 
 /** Every pick of `classic` whose `XPHB` row shares its name, as `/counterparts` answers. */
@@ -207,5 +207,179 @@ describe("changeEdition", () => {
     );
     for (const field of ["abilityScores", "money", "notes", "appearance", "backstory"] as const)
       expect(definition[field]).toEqual(classic[field]);
+  });
+
+  it("takes with a removed row what it granted, the increases and overrides it held", () => {
+    const variant: CharacterDefinition = {
+      ...classic,
+      subrace: phb("Variant"),
+      race: phb("Human"),
+      abilityIncreases: [
+        ...classic.abilityIncreases,
+        { ability: "dex", amount: 1, grantedBy: "feat", level: 6 },
+      ],
+      feats: [
+        ...classic.feats,
+        {
+          ref: phb("Magic Initiate"),
+          grantedBy: { kind: "subrace", ref: phb("Variant"), race: phb("Human") },
+        },
+      ],
+      spells: [
+        ...classic.spells,
+        {
+          ref: phb("Guidance"),
+          prepared: false,
+          pickedFor: { kind: "feat", ref: phb("Magic Initiate") },
+        },
+      ],
+      spellBlocks: [{ grantor: { kind: "feat", ref: phb("Magic Initiate") }, block: 1 }],
+      overrides: { ...classic.overrides, "feats.Alert|PHB.note": "x" },
+    };
+    const subrace: EditionPick = { type: "subrace", ref: phb("Variant"), parent: "Human" };
+    const alert: EditionPick = { type: "feat", ref: phb("Alert") };
+    const { definition, unresolved } = changeEdition(
+      variant,
+      "one",
+      found([[{ type: "race", ref: phb("Human") }, xphb("Human")]]),
+      new Map([
+        [editionPickKey(subrace), null],
+        [editionPickKey(alert), null],
+      ]),
+    );
+    expect(definition.subrace).toBeUndefined();
+    expect(definition.feats.map((feat) => feat.ref)).toEqual([IMPROVEMENT_FEAT]);
+    expect(definition.abilityIncreases).not.toContainEqual(
+      expect.objectContaining({ grantedBy: "feat", level: 6 }),
+    );
+    expect(definition.spells.map((spell) => spell.ref)).not.toContainEqual(phb("Guidance"));
+    expect(definition.spellBlocks).toEqual([]);
+    expect(definition.overrides).not.toHaveProperty(["feats.Alert|PHB.note"]);
+    expect(unresolved.map((pick) => pick.type)).not.toContain("feat");
+  });
+
+  it("moves a fighting style between the option list and the feat list with its edition", () => {
+    const style: CharacterDefinition = {
+      ...classic,
+      optionalFeatures: [
+        {
+          ref: phb("Archery"),
+          featureType: "FS:F",
+          grantedBy: { kind: "class", ref: phb("Fighter") },
+          level: 1,
+        },
+      ],
+    };
+    const archery: EditionPick = { type: "optionalFeature", ref: phb("Archery") };
+    const one = changeEdition(
+      style,
+      "one",
+      new Map<string, Counterpart | null>([
+        ...toOne,
+        [editionPickKey(archery), { ...xphb("Archery"), as: "feat" }],
+      ]),
+    );
+    expect(one.unresolved.map(editionPickKey)).not.toContain(editionPickKey(archery));
+    expect(one.definition.optionalFeatures).toEqual([]);
+    expect(one.definition.feats).toContainEqual({
+      ref: xphb("Archery"),
+      grantedBy: { kind: "class", ref: xphb("Fighter") },
+      level: 1,
+    });
+
+    const back = changeEdition(
+      one.definition,
+      "classic",
+      new Map<string, Counterpart | null>([
+        [
+          editionPickKey({ type: "feat", ref: xphb("Archery") }),
+          { ...phb("Archery"), as: "optionalFeature", featureTypes: ["FS:R", "FS:F"] },
+        ],
+        [editionPickKey({ type: "class", ref: xphb("Fighter") }), phb("Fighter")],
+      ]),
+    );
+    expect(back.definition.optionalFeatures).toEqual([
+      {
+        ref: phb("Archery"),
+        featureType: "FS:F",
+        grantedBy: { kind: "class", ref: phb("Fighter") },
+        level: 1,
+      },
+    ]);
+    expect(back.definition.feats.map((feat) => feat.ref)).not.toContainEqual(phb("Archery"));
+  });
+
+  it("names the class a replaced class's subclass must now sit under", () => {
+    const fighter: EditionPick = { type: "class", ref: phb("Fighter") };
+    const counterparts = new Map(toOne);
+    counterparts.set(editionPickKey(fighter), null);
+    counterparts.set(
+      editionPickKey({ type: "subclass", ref: phb("Champion"), parent: "Fighter" }),
+      null,
+    );
+    const { unresolved } = changeEdition(
+      classic,
+      "one",
+      counterparts,
+      new Map([[editionPickKey(fighter), xphb("Barbarian")]]),
+    );
+    expect(unresolved).toContainEqual({
+      type: "subclass",
+      ref: phb("Champion"),
+      parent: "Fighter",
+      under: "Barbarian",
+    });
+  });
+
+  it("moves a class feature's choices and spell picks to the feature the mover names", () => {
+    const expertise = {
+      name: "Expertise",
+      source: "PHB",
+      className: "Fighter",
+      classSource: "PHB",
+      level: 1,
+    };
+    const withChoices: CharacterDefinition = {
+      ...classic,
+      featureChoices: [
+        { feature: expertise, options: [], picks: { expertise: ["Athletics"] } },
+        { feature: { ...expertise, name: "Gone" }, options: [phb("Bear")] },
+      ],
+      spells: [
+        ...classic.spells,
+        {
+          ref: phb("Shield"),
+          prepared: false,
+          pickedFor: {
+            kind: "classFeature",
+            ref: phb("Secrets"),
+            class: phb("Fighter"),
+            level: 3,
+          },
+        },
+      ],
+    };
+    const mover = (feature: typeof expertise) =>
+      feature.name === "Gone"
+        ? undefined
+        : { ...feature, source: "XPHB", classSource: "XPHB", level: feature.level + 1 };
+    const { definition, rechoose } = changeEdition(withChoices, "one", toOne, new Map(), mover);
+    expect(definition.featureChoices[0]?.feature).toEqual({
+      ...expertise,
+      source: "XPHB",
+      classSource: "XPHB",
+      level: 2,
+    });
+    expect(definition.featureChoices[1]?.feature.name).toBe("Gone");
+    expect(
+      definition.spells.find((spell) => "name" in spell.ref && spell.ref.name === "Shield")
+        ?.pickedFor,
+    ).toEqual({
+      kind: "classFeature",
+      ref: xphb("Secrets"),
+      class: xphb("Fighter"),
+      level: 4,
+    });
+    expect(rechoose).toEqual(["Gone"]);
   });
 });

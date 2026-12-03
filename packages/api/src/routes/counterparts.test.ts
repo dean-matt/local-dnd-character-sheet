@@ -48,9 +48,38 @@ describe("counterpartsRoutes", () => {
       races: [
         { name: "Elf", source: "AAG", edition: "classic" },
         { name: "Elf", source: "PHB", edition: "classic", json: reprinted("Elf|XPHB") },
-        { name: "Elf", source: "EFA", edition: "one", json: reprinted("Elf|XPHB") },
+        { name: "Elf", source: "LFL", edition: "one", json: reprinted("Elf|XPHB") },
         { name: "Elf", source: "XPHB", edition: "one" },
         { name: "Dwarf", source: "PHB", edition: "classic" },
+        { name: "Gnome", source: "MPMM", edition: "classic" },
+        { name: "Gnome", source: "XPHB", edition: "one" },
+        { name: "Gnome", source: "AAG", edition: "one" },
+        { name: "Owlin", source: "SCC", edition: "classic" },
+        { name: "Owlin", source: "SCC2", edition: "one" },
+        { name: "Owlin", source: "BMT", edition: "one" },
+      ],
+      feats: [
+        {
+          name: "Archery",
+          source: "XPHB",
+          edition: "one",
+          json: JSON.stringify({ category: "FS" }),
+        },
+        { name: "Alert", source: "XPHB", edition: "one", json: JSON.stringify({ category: "O" }) },
+      ],
+      optionalFeatures: [
+        {
+          name: "Archery",
+          source: "PHB",
+          edition: "classic",
+          json: JSON.stringify({ featureType: ["FS:F", "FS:R"] }),
+        },
+        {
+          name: "Alert",
+          source: "PHB",
+          edition: "classic",
+          json: JSON.stringify({ featureType: ["EI"] }),
+        },
       ],
       items: [
         { name: "Longsword", source: "PHB", edition: "classic", kind: "baseitem" },
@@ -110,5 +139,29 @@ describe("counterpartsRoutes", () => {
         { type: "subclass", name: "Champion", source: "XPHB", parent: "Fighter" },
       ]),
     ).toEqual([{ name: "Champion", source: "PHB" }]);
+  });
+
+  it("takes a core book over another, then the first source in order", async () => {
+    expect(
+      await find("one", [
+        { type: "race", name: "Gnome", source: "MPMM" },
+        { type: "race", name: "Owlin", source: "SCC" },
+      ]),
+    ).toEqual([
+      { name: "Gnome", source: "XPHB" },
+      { name: "Owlin", source: "BMT" },
+    ]);
+  });
+
+  it("finds a fighting style in the other edition's list, and nothing for another option", async () => {
+    expect(
+      await find("one", [
+        { type: "optionalFeature", name: "Archery", source: "PHB" },
+        { type: "optionalFeature", name: "Alert", source: "PHB" },
+      ]),
+    ).toEqual([{ name: "Archery", source: "XPHB", as: "feat" }, null]);
+    expect(await find("classic", [{ type: "feat", name: "Archery", source: "XPHB" }])).toEqual([
+      { name: "Archery", source: "PHB", as: "optionalFeature", featureTypes: ["FS:F", "FS:R"] },
+    ]);
   });
 });
