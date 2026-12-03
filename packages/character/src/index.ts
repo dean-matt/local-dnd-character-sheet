@@ -235,6 +235,7 @@ export {
   effectStarted,
   effectsEndedBy,
   RAGE,
+  VEX,
 } from "./ongoingEffects.ts";
 export {
   grantorKey,

@@ -1,5 +1,11 @@
 import type { CharacterDerived } from "./characterDerived.ts";
-import { type EffectDuration, effectRoundsForgotten, effectsLapsed } from "./ongoingEffects.ts";
+import {
+  type EffectDuration,
+  effectEnded,
+  effectRoundsForgotten,
+  effectsLapsed,
+  VEX,
+} from "./ongoingEffects.ts";
 import { type CharacterState, featureUsesSpent, MAX_ROUND, withFeatureUse } from "./state.ts";
 import { turnReset } from "./turn.ts";
 
@@ -48,11 +54,14 @@ export function roundAdvanced(
   );
 }
 
-/** The state with no encounter, and the round concentration began in forgotten with it, as are the once-a-turn features used and the actions they added. */
+/**
+ * The state with no encounter, and the round concentration began in forgotten with it, as are the
+ * once-a-turn features used, the actions they added and a Vex not yet taken.
+ */
 export function encounterEnded(state: CharacterState): CharacterState {
   const { concentration } = state;
   const ended = {
-    ...effectRoundsForgotten(state),
+    ...effectRoundsForgotten(effectEnded(state, VEX)),
     encounter: null,
     turn: { ...state.turn, features: [], addedActions: [] },
   };
