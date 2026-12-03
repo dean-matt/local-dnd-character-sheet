@@ -15,7 +15,7 @@ import { openContentDb } from "../content.ts";
 type Row = { name: string; source: string; json: string };
 
 /** A counterpart, and for a fighting style that crossed lists, the list it is in and its option codes. */
-export type Found = {
+type Found = {
   name: string;
   source: string;
   as?: "feat" | "optionalFeature";

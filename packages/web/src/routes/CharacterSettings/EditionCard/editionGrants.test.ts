@@ -129,4 +129,16 @@ describe("withEditionGrants", () => {
       }).feats,
     ).toEqual([{ ref: xphb("Lucky"), grantedBy: { kind: "background", ref: xphb("Soldier") } }]);
   });
+
+  it("lands the spell list a background names for its fixed feat", () => {
+    const initiate = { ...feat("Magic Initiate"), block: 2, list: "Wizard Spells" };
+    const next = withEditionGrants(moved, {
+      ...grants,
+      offers: { options: [initiate], fixed: true },
+      raceGrantsFeat: false,
+    });
+    expect(next.spellBlocks).toEqual([
+      { grantor: { kind: "feat", ref: xphb("Magic Initiate") }, block: 2 },
+    ]);
+  });
 });

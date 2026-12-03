@@ -29,6 +29,7 @@ import { isComplete, readPicks } from "../../../lib/increasePicks.ts";
 import { rowGrants } from "../../../lib/rowGrants.ts";
 import { spellGrantorsOf } from "../../../lib/spellGrantors.ts";
 import { takenPlain } from "../../../lib/subraceItems.ts";
+import { backgroundFeatState } from "./editionChoices.ts";
 import { withEditionGrants } from "./editionGrants.ts";
 import { featureMover, givesWeaponMastery } from "./featureMover.ts";
 import { useOriginAndClassRows } from "./useOriginAndClassRows.ts";
@@ -84,9 +85,9 @@ function useMoved(
 }
 
 /**
- * The feats the new background offers, `undefined` for a homebrew background or until read,
- * and whether the player must still take one: where it offers a choice the character holds
- * none of.
+ * The feats the new background offers, `undefined` for a homebrew background or until read;
+ * `chosen` where the new background still offers it; and whether the player must still take
+ * one: where it offers a choice and the character keeps none of them.
  */
 function useNewBackgroundFeat(
   edition: Edition,
@@ -108,7 +109,7 @@ function useNewBackgroundFeat(
       : undefined;
   return {
     offers,
-    needed: !!offers && !offers.fixed && offers.options.length > 0 && !chosen && held.length === 0,
+    ...backgroundFeatState(moved, offers, chosen),
     read: !catalog || offered !== undefined,
   };
 }
@@ -193,7 +194,7 @@ export function useEditionChange(
           increases: increases.sources.flatMap(increases.increasesOf),
           spells,
           offers: feat.offers,
-          backgroundFeat,
+          backgroundFeat: feat.chosen,
           raceGrantsFeat: after.race !== undefined && "feats" in after.race,
         })
       : undefined;
@@ -209,6 +210,7 @@ export function useEditionChange(
     subraceNeeded,
     offers: feat.offers,
     featNeeded: feat.needed,
+    backgroundFeat: feat.chosen,
     outstanding:
       (change?.unresolved.length ?? 0) +
       increases.toPlace.length +

@@ -1,4 +1,9 @@
-import { type CharacterRecord, type EditionChoice, editionPickKey } from "@dnd/character";
+import {
+  type CharacterRecord,
+  type EditionChoice,
+  type EditionPick,
+  editionPickKey,
+} from "@dnd/character";
 import { useId, useState } from "react";
 import { Modal } from "../../../components/Modal.tsx";
 import { ModalEntry } from "../../../components/ModalEntry.tsx";
@@ -8,6 +13,7 @@ import { EDITION_LABELS } from "../../../lib/editionLabels.ts";
 import { BackgroundFeatChoice } from "./BackgroundFeatChoice.tsx";
 import { ChosenPicks } from "./ChosenPicks.tsx";
 import { EditionChangeSummary } from "./EditionChangeSummary.tsx";
+import { withoutDependents } from "./editionChoices.ts";
 import { RequiredSubrace } from "./RequiredSubrace.tsx";
 import { UnresolvedPick } from "./UnresolvedPick.tsx";
 import { type EditionDecisions, useEditionChange } from "./useEditionChange.ts";
@@ -38,9 +44,10 @@ export function EditionChangeDialog({
   const formId = useId();
   const to = EDITION_LABELS[plan.edition];
 
-  const choose = (key: string, choice: EditionChoice | undefined) =>
+  const choose = (pick: EditionPick, choice: EditionChoice | undefined) =>
     setDecisions((current) => {
-      const choices = new Map(current.choices);
+      const choices = withoutDependents(current.choices, pick);
+      const key = editionPickKey(pick);
       if (choice === undefined) choices.delete(key);
       else choices.set(key, choice);
       return { ...current, choices };
@@ -116,7 +123,7 @@ export function EditionChangeDialog({
                     pick={pick}
                     edition={plan.edition}
                     subraces={plan.subraces}
-                    onChoose={(choice) => choose(editionPickKey(pick), choice)}
+                    onChoose={(choice) => choose(pick, choice)}
                   />
                 ))}
               </ul>
@@ -130,10 +137,10 @@ export function EditionChangeDialog({
               onChange={(subrace) => setDecisions((current) => ({ ...current, subrace }))}
             />
           )}
-          {plan.offers && (plan.featNeeded || decisions.backgroundFeat) && (
+          {plan.offers && (plan.featNeeded || plan.backgroundFeat) && (
             <BackgroundFeatChoice
               options={plan.offers.options}
-              value={decisions.backgroundFeat}
+              value={plan.backgroundFeat}
               onChange={(backgroundFeat) =>
                 setDecisions(({ backgroundFeat: _, ...current }) => ({
                   ...current,
@@ -161,7 +168,7 @@ export function EditionChangeDialog({
           <ChosenPicks
             picks={plan.picks}
             choices={decisions.choices}
-            onUndo={(key) => choose(key, undefined)}
+            onUndo={(pick) => choose(pick, undefined)}
           />
           {plan.planned && plan.change && (
             <EditionChangeSummary

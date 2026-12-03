@@ -443,10 +443,17 @@ export function changeEdition(
     return [{ ...option, ref, grantedBy: by }];
   });
 
+  /** Whether the character still holds a subclass of the class `className` named before the change. */
+  const holdsSubclass = (className: string) =>
+    definition.levels.some(
+      ({ class: cls }, at) =>
+        "name" in cls && cls.name === className && levels[at]?.subclass !== undefined,
+    );
   const featureChoices = definition.featureChoices.map((choice) => {
     const feature = features(choice.feature);
     if (feature) return { ...choice, feature };
-    rechoose.add(choice.feature.name);
+    if (!choice.feature.subclass || holdsSubclass(choice.feature.className))
+      rechoose.add(choice.feature.name);
     return choice;
   });
 

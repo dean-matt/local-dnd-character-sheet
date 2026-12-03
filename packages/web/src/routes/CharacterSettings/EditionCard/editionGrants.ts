@@ -3,9 +3,11 @@ import {
   type BackgroundFeatOffers,
   withBackgroundFeat,
   withBackgroundPick,
+  withFeatBlock,
 } from "../../../lib/backgroundFeats.ts";
 import type { OfferedFeat } from "../../../lib/improvementFeats.ts";
 import { type Granted, swapGrants } from "../../../lib/proficiencyGrants.ts";
+import { searchHitKey } from "../../../lib/searchHitKey.ts";
 
 type Increase = CharacterDefinition["abilityIncreases"][number];
 
@@ -32,6 +34,23 @@ const fromOrigin = (increase: Increase) =>
   increase.grantedBy === "race" || increase.grantedBy === "background";
 
 /**
+ * `blocks` with the spell list the background names for the feat it lands, as `magic initiate;
+ * wizard` does: the fixed feat, or the one the player took.
+ */
+function landedBlock(
+  blocks: CharacterDefinition["spellBlocks"],
+  offers: BackgroundFeatOffers | undefined,
+  chosen: OfferedFeat | undefined,
+): CharacterDefinition["spellBlocks"] {
+  const landed = chosen ?? (offers?.fixed ? offers.options[0] : undefined);
+  const offer =
+    landed && offers?.options.find((each) => searchHitKey(each) === searchHitKey(landed));
+  return offer && "source" in offer && offer.block !== undefined
+    ? withFeatBlock(blocks, offer, offer.block)
+    : blocks;
+}
+
+/**
  * `definition`, already moved to its new edition, with what its old rows granted taken out and
  * what its new rows grant landed. A proficiency both grant keeps its level, so expertise in it
  * survives. A spell the new rows give replaces a pick of it. A feat the old background granted
@@ -52,6 +71,7 @@ export function withEditionGrants(
   return {
     ...definition,
     feats,
+    spellBlocks: landedBlock(definition.spellBlocks, offers, backgroundFeat),
     proficiencies: swapGrants(definition.proficiencies, before, after),
     abilityIncreases: [
       ...definition.abilityIncreases.filter((increase) => !fromOrigin(increase)),

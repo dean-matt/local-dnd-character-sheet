@@ -35,7 +35,14 @@ describe("featureMover", () => {
     });
   });
 
-  it("finds nothing for a feature the new class lacks, or a subclass feature", () => {
+  it("finds nothing for a feature the new class lacks, a subclass feature, or a replaced class", () => {
+    const bard = {
+      levels: [{ class: { name: "Bard", source: "XPHB" } }],
+    } as unknown as CharacterDefinition;
+    const bardRow = { ...one, name: "Bard", classFeatures: ["Expertise|Bard|XPHB|6"] };
+    expect(featureMover(rogue("PHB"), bard, [classic], [bardRow])({ ...key, level: 6 })).toBe(
+      undefined,
+    );
     expect(move({ ...key, name: "Sneak Attack", level: 1 })).toEqual(undefined);
     expect(move({ ...key, level: 1, subclass: { shortName: "Thief", source: "PHB" } })).toBe(
       undefined,

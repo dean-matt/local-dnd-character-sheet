@@ -6,7 +6,7 @@ export interface ChosenPicksProps {
   picks: readonly EditionPick[];
   choices: ReadonlyMap<string, EditionChoice>;
   /** Takes the choice back, so the pick waits on the player again. */
-  onUndo: (key: string) => void;
+  onUndo: (pick: EditionPick) => void;
 }
 
 /** What the player chose for each pick with no counterpart, each with a way to choose again. */
@@ -27,7 +27,7 @@ export function ChosenPicks({ picks, choices, onUndo }: ChosenPicksProps) {
               </span>
               <button
                 type="button"
-                onClick={() => onUndo(key)}
+                onClick={() => pick && onUndo(pick)}
                 aria-label={`Choose again for ${was}`}
                 className="text-muted text-row underline hover:text-ink"
               >

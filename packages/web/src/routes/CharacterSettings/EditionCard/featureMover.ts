@@ -30,8 +30,8 @@ const rowOf = (jsons: readonly unknown[], name: string, source: string) =>
  * Finds the feature under a class's new row that a feature of its old row becomes: the one of
  * the same name at the same place among the features of that name, so the second `Expertise`
  * (PHB) a Rogue gains becomes the second `Expertise` (XPHB). `from` and `to` are the class rows
- * of `before` and `after`, which hold their levels in the same order. A subclass feature finds
- * none.
+ * of `before` and `after`, which hold their levels in the same order. A subclass feature, and a
+ * feature of a class the player replaced with another, finds none.
  */
 export function featureMover(
   before: CharacterDefinition,
@@ -46,7 +46,8 @@ export function featureMover(
         "name" in cls && cls.name === feature.className && cls.source === feature.classSource,
     );
     const now = after.levels[at]?.class;
-    if (!now || !("name" in now)) return undefined;
+    // A class the player replaced is another class, whose features of the same name are not these.
+    if (!now || !("name" in now) || now.name !== feature.className) return undefined;
     const named = (each: Feature) => each.name.toLowerCase() === feature.name.toLowerCase();
     const old = featuresOf(rowOf(from, feature.className, feature.classSource)).filter(named);
     const place = old.findIndex(
