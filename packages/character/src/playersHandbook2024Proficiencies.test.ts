@@ -111,6 +111,29 @@ describe("the 2024 Player's Handbook proficiency features", () => {
     expect(offer?.from).not.toContain("acrobatics");
   });
 
+  it("applies a Battle Master's picked skill and artisan's tool", () => {
+    const feature = {
+      name: "Student of War",
+      source: "XPHB",
+      className: "Fighter",
+      classSource: "XPHB",
+      subclass: { shortName: "Battle Master", source: "XPHB" },
+      level: 3,
+    };
+    const master = classOf("Fighter", 3, "Battle Master", {
+      featureChoices: [
+        {
+          feature,
+          options: [],
+          picks: { skills: ["athletics"], tools: ["smith's tools"] },
+        },
+      ],
+    });
+    const { skills, tools } = granted(master);
+    expect(skills.map(({ ref }) => ref.name)).toEqual(["athletics"]);
+    expect(names(tools)).toEqual(["smith's tools"]);
+  });
+
   it("applies a Lore Bard's three picked skills", () => {
     const feature = {
       name: "Bonus Proficiencies",
@@ -135,7 +158,27 @@ describe("the 2024 Player's Handbook proficiency features", () => {
   it("marks the 2024 feats and the elf and human traits narrative where their rows grant", () => {
     const narrative = (name: string) =>
       FEATURE_MECHANICS.find(({ ref }) => ref.name === name && ref.source === "XPHB")?.narrative;
-    for (const name of ["Moderately Armored", "Skilled", "Resilient", "Keen Senses", "Skillful"])
-      expect(narrative(name)).toBe(true);
+    const marked = [
+      "Boon of Skill",
+      "Chef",
+      "Crafter",
+      "Heavily Armored",
+      "Keen Mind",
+      "Keen Senses",
+      "Lightly Armored",
+      "Martial Weapon Training",
+      "Moderately Armored",
+      "Musician",
+      "Observant",
+      "Pact of the Blade",
+      "Poisoner",
+      "Resilient",
+      "Skill Expert",
+      "Skilled",
+      "Skillful",
+      "Tavern Brawler",
+      "Weapon Master",
+    ];
+    for (const name of marked) expect(narrative(name), name).toBe(true);
   });
 });
