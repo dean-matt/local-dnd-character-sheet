@@ -512,10 +512,12 @@ const ONGOING_EFFECTS: FeatureMechanics[] = [
   ]),
   subclassFeature(["Druid", "PHB"], ["Shepherd", "XGE"], ["Spirit Totem", "XGE"], 2, [
     SHORT_REST_USE,
+    { kind: "tempHp", bonus: [5, "level"], others: true },
     { kind: "active", rounds: 10, endsOn: ["incapacitated"] },
   ]),
   subclassFeature(["Artificer", "TCE"], ["Alchemist", "TCE"], ["Experimental Elixir", "TCE"], 3, [
     { kind: "active" },
+    { kind: "heal", dice: "2d4", bonus: ["int"], others: true },
   ]),
   subclassFeature(druid, ["Stars", "TCE"], ["Starry Form", "TCE"], 2, [
     { kind: "active", rounds: 100, endsOn: ["incapacitated"] },
@@ -9093,6 +9095,26 @@ const RECORDS: FeatureMechanics[] = [
     { kind: "heal", bonus: [100], others: true },
     LONG_REST_USE,
   ]),
+  // The Tundra aura and the Protector cannon give their temporary hit points to creatures of the
+  // player's choice, which the sheet shows. The cannon's minimum of +1 on the modifier is not
+  // recorded, so a score under 12 shows a lower amount than the book. Spirit Totem records the bear
+  // spirit's amount; the unicorn spirit heals on a spell, which the sheet does not follow.
+  subclassFeature(barbarian, ["Storm Herald", "XGE"], ["Tundra", "XGE"], 3, [
+    {
+      kind: "tempHp",
+      bonus: [2],
+      scales: [
+        { level: 5, bonus: 3 },
+        { level: 10, bonus: 4 },
+        { level: 15, bonus: 5 },
+        { level: 20, bonus: 6 },
+      ],
+      others: true,
+    },
+  ]),
+  subclassFeature(artificer, ["Artillerist", "TCE"], ["Eldritch Cannon", "TCE"], 3, [
+    { kind: "tempHp", dice: "1d8", bonus: ["int"], others: true },
+  ]),
   // Each narrative record from here to the limited uses heals on an event rather than a use,
   // restores another creature, a ward or a summon's hit points, or
   // heals through a spell, a rest's hit dice, a random table, an option picked as it lands, or
@@ -9111,9 +9133,7 @@ const RECORDS: FeatureMechanics[] = [
       [["Wizard", "PHB"], "Durable Summons", ["Conjuration", "PHB"], "PHB", 14],
       [barbarian, "Form of the Beast", ["Beast", "TCE"], "TCE", 3],
       [barbarian, "Wild Surge", ["Wild Magic", "TCE"], "TCE", 3],
-      [barbarian, "Tundra", ["Storm Herald", "XGE"], "XGE", 3],
       [bard, "Mote of Potential", ["Creation", "TCE"], "TCE", 3],
-      [artificer, "Eldritch Cannon", ["Artillerist", "TCE"], "TCE", 3],
     ] as const
   ).map(([[className, classSource], name, [shortName, subclassSource], source, level]) =>
     narrative({
