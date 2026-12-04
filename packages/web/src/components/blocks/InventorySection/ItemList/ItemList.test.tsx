@@ -73,10 +73,15 @@ const ITEMS: SheetItem[] = [
   },
 ];
 
-function vex(houseRules: Record<string, boolean> = {}, firstEntry: object = {}) {
+function vex(
+  houseRules: Record<string, boolean> = {},
+  firstEntry: object = {},
+  edition: "classic" | "one" = "one",
+) {
   const record = characterRecord("1", "Vex");
   const definition = characterDefinitionSchema.parse({
     ...record.definition,
+    edition,
     houseRules,
     inventory: [
       { ref: { name: "Longsword", source: "PHB" }, ...firstEntry },
@@ -172,6 +177,7 @@ function stubApi({
   holdFirstPut = false,
   houseRules,
   firstEntry,
+  edition,
   homebrewItem,
   running = [],
 }: {
@@ -183,6 +189,7 @@ function stubApi({
   holdFirstPut?: boolean;
   houseRules?: Record<string, boolean>;
   firstEntry?: object;
+  edition?: "classic" | "one";
   /** The homebrew record `/api/homebrew/items/{id}` reads, which a `PUT` there renames. */
   homebrewItem?: { id: string; name: string };
   /** The names of the effects the state holds running. */
@@ -203,7 +210,7 @@ function stubApi({
         ? { ...item, name: homebrewRow.name }
         : item,
     );
-  let record = vex(houseRules, firstEntry);
+  let record = vex(houseRules, firstEntry, edition);
   let held = holdFirstPut
     ? new Promise<void>((resolve) => {
         releasePut = resolve;
@@ -257,7 +264,7 @@ function renderList(
 ) {
   const fetchMock = stubApi({ inventory, ...stub });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const character = vex(stub.houseRules, stub.firstEntry);
+  const character = vex(stub.houseRules, stub.firstEntry, stub.edition);
   client.setQueryData(characterKey(character.id), character);
   render(
     <QueryClientProvider client={client}>
@@ -910,6 +917,7 @@ describe("ItemList", () => {
     it("rolls the amount and writes the use, the healing and the logged roll as one request", async () => {
       const fetchMock = renderList(derivedRecord(), healing, {
         firstEntry: entry("Potion of Healing"),
+        edition: "classic",
       });
 
       fireEvent.click(await screen.findByLabelText("Drink Potion of Healing"));
@@ -957,9 +965,22 @@ describe("ItemList", () => {
       expect(JSON.parse(String(bothPuts(fetchMock)[0]?.[1]?.body)).roll).toBeUndefined();
     });
 
+    it("spends the bonus action an edition-one character's rules print, with no house rule", async () => {
+      const fetchMock = renderList(derivedRecord(), heroism, {
+        firstEntry: entry("Potion of Heroism"),
+      });
+
+      fireEvent.click(await screen.findByLabelText("Drink Potion of Heroism"));
+
+      await screen.findByText(/^Drank Potion of Heroism/);
+      const body = JSON.parse(String(bothPuts(fetchMock)[0]?.[1]?.body));
+      expect(body.state.turn).toMatchObject({ action: false, bonusAction: true });
+    });
+
     it("spends the bonus action instead where the house rule says so", async () => {
       const fetchMock = renderList(derivedRecord(), heroism, {
         firstEntry: entry("Potion of Heroism"),
+        edition: "classic",
         houseRules: { potionBonusAction: true },
       });
 

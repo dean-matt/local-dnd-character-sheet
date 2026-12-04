@@ -280,7 +280,7 @@ const OPTIONS: Record<HouseRule, Option> = {
       label: "A bonus action",
       description: "Drinking a potion takes your bonus action, which the Turn Economy marks.",
     },
-    editions: ["classic", "one"],
+    editions: ["classic"],
   },
 };
 

@@ -44,7 +44,8 @@ function amountOf(
 
 /**
  * What drinking `name` does to the character: its amount rolled, or the maximum where the
- * table's house rule takes it, landed on `state`, and the action or bonus action spent.
+ * table's house rule takes it, landed on `state`, and the action or bonus action spent: the 2024
+ * rules print a bonus action, the 2014 an action.
  * Throws where the notation does not parse.
  */
 export function drunk(
@@ -58,7 +59,10 @@ export function drunk(
     roll: amount.roll,
     after: (state: CharacterState) => {
       const landed = landedOnSelf(derived, state, effect.kind, amount.total);
-      const mark = houseRule(definition, "potionBonusAction") ? "bonusAction" : "action";
+      const mark =
+        definition.edition === "one" || houseRule(definition, "potionBonusAction")
+          ? "bonusAction"
+          : "action";
       return { state: turnMarkSpent(landed.state, mark), said: `Drank ${name}, ${landed.said}` };
     },
   };

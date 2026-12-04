@@ -123,7 +123,8 @@ const houseRulesObject = z
     maximumPotionHealing: z.boolean().optional(),
     /**
      * Drinking a potion takes a bonus action, which the Turn Economy marks. Absent, it takes an
-     * action, as the 2014 rules print.
+     * action, as the 2014 rules print; the 2024 rules print the bonus action, so edition one
+     * has nothing to bend.
      */
     potionBonusAction: z.boolean().optional(),
   })

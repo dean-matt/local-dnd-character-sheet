@@ -39,7 +39,7 @@ export function consumableEffect(item: {
   return item.source === undefined ? undefined : EFFECTS.get(key(item.name, item.source));
 }
 
-/** The most `notation` can total, such as `2d4+2` at 10; undefined for notation that is not dice and flat amounts added. */
+/** The most `notation` can total, such as `2d4+2` at 10; undefined where any term is not dice or a flat number, subtraction included. */
 export function maximumRoll(notation: string): number | undefined {
   const terms = notation.replaceAll(" ", "").split("+");
   let total = 0;
