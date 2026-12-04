@@ -5762,10 +5762,11 @@ const PLAYERS_HANDBOOK_2024_RESTORES: FeatureMechanics[] = [
 
 /**
  * The 2024 Player's Handbook features that name Armor Class. Narrative are those that add to
- * it for one attack or until the start of the next turn, which no sheet value holds, and
- * Gnomish Lineage, whose Armor Class is a clockwork device's; its spells and uses belong to
- * the spell records. Medium Armor Master keeps the classic cap and minimum, and Glorious
- * Defense counts its uses by Charisma as the Tasha's Oath of Glory does.
+ * it for one attack or until the start of the next turn, which no sheet value holds.
+ * Gnomish Lineage records its spells and the Forest Gnome's proficiency-bonus uses; the
+ * Rock Gnome's clockwork device is no sheet value. Medium Armor Master keeps the classic cap
+ * and minimum, and Glorious Defense counts its uses by Charisma as the Tasha's Oath of Glory
+ * does.
  */
 const PLAYERS_HANDBOOK_2024_ARMOR_CLASS: FeatureMechanics[] = [
   {
@@ -5779,8 +5780,8 @@ const PLAYERS_HANDBOOK_2024_ARMOR_CLASS: FeatureMechanics[] = [
   ...["Bait and Switch", "Defensive Duelist", "Evasive Footwork"].map((name) =>
     narrative({ name, source: "XPHB" }),
   ),
-  xphbTrait("Gnomish Lineage", xphb("Gnome")),
-  xphbTrait("Gnomish Lineage (Rock Gnome)", xphb("Gnome; Rock Gnome Lineage")),
+  xphbTrait("Gnomish Lineage", xphb("Gnome"), [SPELLS, PROFICIENCY_USES]),
+  xphbTrait("Gnomish Lineage (Rock Gnome)", xphb("Gnome; Rock Gnome Lineage"), [SPELLS]),
 ];
 
 const RECORDS: FeatureMechanics[] = [
