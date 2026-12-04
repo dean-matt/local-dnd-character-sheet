@@ -47,6 +47,7 @@ const OWNER: Record<keyof CharacterDefinition, CreationStep["slug"] | null> = {
   optionalFeatures: "class",
   featureChoices: "class",
   weaponMasteries: null,
+  knownForms: null,
   abilityScores: "abilities",
   abilityIncreases: "abilities",
   proficiencies: "equipment",

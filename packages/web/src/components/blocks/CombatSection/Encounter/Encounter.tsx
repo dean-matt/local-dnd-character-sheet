@@ -43,7 +43,7 @@ export function Encounter({
   character: CharacterRecord;
   derived: CharacterDerived;
 }) {
-  const held = useHeldForm(character.id, character.definition);
+  const held = useHeldForm(character.id);
   const derived = formShown(own, held, character.definition).shown;
   const play = useCharacterState(character.id);
   const replace = useAnnouncedStateWrite(character.id);

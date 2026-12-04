@@ -369,5 +369,5 @@ export {
   turnReset,
   usedThisTurn,
 } from "./turn.ts";
-export { WILD_SHAPE } from "./wildShape.ts";
+export { isWildShape } from "./wildShape.ts";
 export { type FormComparison, wildShapedDerived } from "./wildShapedDerived.ts";

@@ -1,24 +1,34 @@
-import { type BeastShapeLimits, beastShapeLimits, type Edition } from "@dnd/rules";
+import { beastShapeLimits, type Edition, wildShapeForms } from "@dnd/rules";
 import { type HoldsFeatures, heldFeatures } from "./heldFeatures.ts";
 import { refKey } from "./keys.ts";
 import type { ContentRef } from "./refs.ts";
 
-/** The 2014 feature whose use takes a beast's shape; the 2024 one is recorded apart. */
-export const WILD_SHAPE: ContentRef = { name: "Wild Shape", source: "PHB" };
+/** The feature whose use takes a beast's shape, in the edition `source` prints. */
+const WILD_SHAPE: ContentRef = { name: "Wild Shape", source: "PHB" };
 
-const CIRCLE_FORMS: ContentRef = { name: "Circle Forms", source: "PHB" };
+const WILD_SHAPE_2024: ContentRef = { name: "Wild Shape", source: "XPHB" };
 
-/** The beasts the held 2014 Wild Shape allows at the druid's level, raised by Circle Forms; null where none is held. */
-export function wildShapeLimits(definition: HoldsFeatures): BeastShapeLimits | null {
+/** Whether `feature` is the Wild Shape of either edition. */
+export const isWildShape = (feature: ContentRef) =>
+  [WILD_SHAPE, WILD_SHAPE_2024].some((ref) => refKey(ref) === refKey(feature));
+
+/**
+ * The beasts the held Wild Shape allows at the druid's level, raised by Circle Forms; null where
+ * none is held. A 2024 Wild Shape also states how many forms the druid knows and the temporary
+ * hit points a shape grants.
+ */
+export function wildShapeLimits(
+  definition: HoldsFeatures,
+): ReturnType<typeof beastShapeLimits | typeof wildShapeForms> {
   const held = heldFeatures(definition);
-  const wildShape = held.find(
-    ({ ref, origin }) => origin === "class" && refKey(ref) === refKey(WILD_SHAPE),
-  );
+  const wildShape = held.find(({ ref, origin }) => origin === "class" && isWildShape(ref));
   if (!wildShape) return null;
   const circleForms = held.some(
-    ({ ref, origin }) => origin === "subclass" && refKey(ref) === refKey(CIRCLE_FORMS),
+    ({ ref, origin }) =>
+      origin === "subclass" && ref.name === "Circle Forms" && ref.source === wildShape.ref.source,
   );
-  return beastShapeLimits(wildShape.levels, circleForms);
+  if (wildShape.ref.source !== "XPHB") return beastShapeLimits(wildShape.levels, circleForms);
+  return wildShapeForms(wildShape.levels, circleForms);
 }
 
 /**

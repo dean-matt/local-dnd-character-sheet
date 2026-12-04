@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { beastShapeAllowed, beastShapeLimits, formDamage } from "./index.ts";
+import { beastShapeAllowed, beastShapeLimits, formDamage, wildShapeForms } from "./index.ts";
 
 describe("beastShapeLimits", () => {
   it("allows no shape below 2nd level", () => {
@@ -24,6 +24,29 @@ describe("beastShapeLimits", () => {
     [20, { maxCr: 6, swim: true, fly: true }],
   ])("reads Circle Forms at level %i", (level, limits) => {
     expect(beastShapeLimits(level, true)).toEqual(limits);
+  });
+});
+
+describe("wildShapeForms", () => {
+  it("allows no shape below 2nd level", () => {
+    expect(wildShapeForms(1, false)).toBeNull();
+  });
+
+  it.each([
+    [2, { maxCr: 1 / 4, swim: true, fly: false, known: 4, temporary: 2 }],
+    [4, { maxCr: 1 / 2, swim: true, fly: false, known: 6, temporary: 4 }],
+    [7, { maxCr: 1 / 2, swim: true, fly: false, known: 6, temporary: 7 }],
+    [8, { maxCr: 1, swim: true, fly: true, known: 8, temporary: 8 }],
+  ])("reads the Beast Shapes table at level %i", (level, forms) => {
+    expect(wildShapeForms(level, false)).toEqual(forms);
+  });
+
+  it.each([
+    [3, { maxCr: 1, swim: true, fly: false, known: 4, temporary: 9 }],
+    [8, { maxCr: 2, swim: true, fly: true, known: 8, temporary: 24 }],
+    [20, { maxCr: 6, swim: true, fly: true, known: 8, temporary: 60 }],
+  ])("reads Circle Forms at level %i", (level, forms) => {
+    expect(wildShapeForms(level, true)).toEqual(forms);
   });
 });
 

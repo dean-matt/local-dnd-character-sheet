@@ -640,9 +640,19 @@ export const characterDerivedSchema = z.strictObject({
   castingBlockedBy: z.array(z.string().min(1)),
   /** Whether equipped armor is of the heavy category, which a rage cannot be entered or held in. */
   heavyArmorWorn: z.boolean(),
-  /** The beasts a held 2014 Wild Shape allows: the highest challenge rating, and whether one may swim or fly; null where none is held. */
+  /**
+   * The beasts a held Wild Shape allows: the highest challenge rating, and whether one may swim
+   * or fly; null where none is held. A 2024 one adds how many forms the druid knows and the
+   * temporary hit points a shape grants.
+   */
   wildShape: z
-    .strictObject({ maxCr: z.number().min(0), swim: z.boolean(), fly: z.boolean() })
+    .strictObject({
+      maxCr: z.number().min(0),
+      swim: z.boolean(),
+      fly: z.boolean(),
+      known: z.int().min(0).optional(),
+      temporary: z.int().min(0).optional(),
+    })
     .nullable(),
   /** The edition of the held Beast Spells, which lets a Wild Shaped druid cast; null where none is held. */
   beastSpells: editionSchema.nullable(),

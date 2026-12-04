@@ -22,7 +22,7 @@ export function beastSpellsCovers(beastSpells: BeastSpells, caster: EntryRef | u
 
 /**
  * What a held form rules out, worded for the character `name` in the form `form`. Polymorph
- * replaces the character's features as well as its statistics; a 2014 Wild Shape keeps the
+ * replaces the character's features as well as its statistics; a Wild Shape keeps the
  * features. Neither form speaks, and neither casts unless a Wild Shape holds `beastSpells`.
  * Polymorph rules out any action that needs hands; a Wild Shape is limited to what the beast can
  * do, taken here as no hands at all, so a beast with them still locks those actions. Reading

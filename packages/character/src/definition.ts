@@ -631,6 +631,14 @@ export const characterDefinitionSchema = z.strictObject({
       error: "the same weapon is chosen twice",
     })
     .default([]),
+  /**
+   * The beasts a 2024 druid knows to take with Wild Shape, as catalog rows. How many the level
+   * allows is derived, and a count past it stays stored, as with weapon masteries.
+   */
+  knownForms: z
+    .array(contentRefSchema)
+    .refine((forms) => isUnique(forms, refKey), { error: "the same form is known twice" })
+    .default([]),
   deity: deityRefSchema.optional(),
   /**
    * Free text rather than an enum: the 2024 ruleset drops alignment from character

@@ -244,7 +244,7 @@ const formHitPointsSchema = z
   .refine((pool) => pool.current <= pool.maximum, { error: "current exceeds maximum" })
   .optional();
 
-/** The beast a 2014 Wild Shape turned the character into, and its hit points. */
+/** The beast a Wild Shape turned the character into, and in the 2014 rules its hit points; a 2024 druid keeps their own. */
 const wildShapeSchema = contentRefSchema.extend({ hitPoints: formHitPointsSchema });
 
 /**

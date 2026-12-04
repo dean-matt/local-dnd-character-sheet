@@ -2,7 +2,8 @@
  * Moves a definition to the other edition's rules: each catalog row it names becomes the row
  * of the same name that edition prints, or the row the player chose in its place, or goes
  * where the player removed it. What only one edition has goes with it: weapon masteries
- * leave a classic character, and an Ability Score Improvement becomes the 2024 feat or back.
+ * and known Wild Shape forms leave a classic character, and an Ability Score Improvement
+ * becomes the 2024 feat or back.
  *
  * Pure: the caller finds the counterparts, keyed by `editionPickKey`, and lands what the new
  * rows grant. Spells a row granted leave here, for the caller to add the new rows' own.
@@ -524,7 +525,7 @@ export function changeEdition(
 
   const background = required("background", definition.background);
   const movedList = [...moved.values()];
-  const { subrace: _oldSubrace, weaponMasteries, ...rest } = definition;
+  const { subrace: _oldSubrace, weaponMasteries, knownForms, ...rest } = definition;
   return {
     definition: {
       ...rest,
@@ -545,6 +546,7 @@ export function changeEdition(
       inventory: placed,
       proficiencies: { ...proficiencies, skills, languages },
       weaponMasteries: edition === "classic" ? [] : weaponMasteries,
+      knownForms: edition === "classic" ? [] : knownForms,
       overrides: movedOverrides(withoutOverridesOf(definition.overrides, goneRefs), movedList),
     },
     unresolved: [...unresolved.values()],

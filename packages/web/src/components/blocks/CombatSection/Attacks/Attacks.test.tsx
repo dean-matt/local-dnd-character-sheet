@@ -1613,7 +1613,7 @@ describe("Attacks", () => {
       ]);
     });
 
-    it("lists a 2014 Wild Shape beast's attacks in place of the druid's own, and under a 2024 one drops the merged weapons", async () => {
+    it("lists a Wild Shape beast's attacks in place of the druid's own, in either edition", async () => {
       const own = vex();
       const classic = {
         ...own,
@@ -1630,9 +1630,9 @@ describe("Attacks", () => {
       cleanup();
 
       renderPolymorphed(giantSpider, { polymorph: null, wildShape: shape });
-      await screen.findByRole("rowheader", { name: /^Unarmed Strike/ });
-      expect(screen.queryByRole("rowheader", { name: "Bite" })).not.toBeInTheDocument();
-      expect(screen.queryByRole("rowheader", { name: /^Longsword/ })).not.toBeInTheDocument();
+      await screen.findByRole("rowheader", { name: "Bite" });
+      expect(screen.queryByRole("rowheader", { name: /^Unarmed Strike/ })).not.toBeInTheDocument();
+      expect(screen.queryByRole("rowheader", { name: "Longsword" })).not.toBeInTheDocument();
     });
 
     it("keeps the character's own attacks in a collapsed group, dimmed and locked", async () => {

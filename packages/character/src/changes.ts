@@ -54,6 +54,7 @@ export const SECTION_LABEL: Record<keyof CharacterDefinition, string> = {
   optionalFeatures: "Optional features",
   featureChoices: "Feature choices",
   weaponMasteries: "Weapon masteries",
+  knownForms: "Wild Shape forms",
   deity: "Deity",
   alignment: "Alignment",
   money: "Money",
