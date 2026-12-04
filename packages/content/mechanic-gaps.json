@@ -177,9 +177,9 @@
       "heal": 0,
       "tempHp": 0,
       "bonus": 0,
-      "armorClass": 8,
+      "armorClass": 0,
       "unarmoredBase": 0,
-      "mediumArmorDexterity": 1,
+      "mediumArmorDexterity": 0,
       "proficiency": 0,
       "pick": 0,
       "halfProficiency": 0,
@@ -198,10 +198,10 @@
       "slotRecovery": 1,
       "regain": 5,
       "turn": 1,
-      "spells": 46,
-      "poolCost": 54,
+      "spells": 45,
+      "poolCost": 52,
       "triggered": 0,
-      "uses": 41,
+      "uses": 39,
       "unclassified": 388
     }
   }

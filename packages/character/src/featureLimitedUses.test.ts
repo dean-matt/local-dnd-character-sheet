@@ -108,6 +108,12 @@ describe("featureLimitedUses", () => {
     expect(usesOf(glory, "Glorious Defense", -1)?.count).toBe(1);
   });
 
+  it("counts the 2024 Glorious Defense by the Charisma modifier, at least once", () => {
+    const glory = levelsOf("Paladin", "XPHB", 15, { name: "Oath of Glory", source: "XPHB" });
+    expect(usesOf(glory, "Glorious Defense")?.count).toBe(3);
+    expect(usesOf(glory, "Glorious Defense", -1)?.count).toBe(1);
+  });
+
   it("counts Harness Divine Power by cleric level, only under the optional class features rule", () => {
     const cleric = (count: number) => ({
       ...levelsOf("Cleric", "PHB", count),
