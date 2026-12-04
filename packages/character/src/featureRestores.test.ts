@@ -282,6 +282,32 @@ describe("restores the player scales", () => {
     ]);
   });
 
+  it("shows another creature the temporary hit points of Tundra, Spirit Totem and the Protector cannon and the Experimental Elixir's healing", () => {
+    const int = { ...SHEET, modifier: (ability: string) => (ability === "int" ? 3 : 0) };
+    const storm = (count: number) =>
+      levelsOf("Barbarian", "PHB", count, { name: "Path of the Storm Herald", source: "XGE" });
+    expect(restoresOf(storm(5), "Tundra")).toMatchObject([
+      { kind: "tempHp", dice: null, bonus: 3, others: true },
+    ]);
+    expect([3, 5, 10, 15, 20].map((level) => restoresOf(storm(level), "Tundra")[0]?.bonus)).toEqual(
+      [2, 3, 4, 5, 6],
+    );
+    // The record is held for every Storm Herald; the Features row filters by the chosen environment.
+    expect(restoresOf(storm(3), "Tundra")).toHaveLength(1);
+    const shepherd = levelsOf("Druid", "PHB", 6, { name: "Circle of the Shepherd", source: "XGE" });
+    expect(restoresOf(shepherd, "Spirit Totem")).toMatchObject([
+      { kind: "tempHp", dice: null, bonus: 11, others: true },
+    ]);
+    expect(restoresOf(shepherd, "Spirit Totem")[0]?.on).toBeFalsy();
+    const artificer = (name: string) => levelsOf("Artificer", "TCE", 3, { name, source: "TCE" });
+    expect(restoresOf(artificer("Artillerist"), "Eldritch Cannon", int)).toMatchObject([
+      { kind: "tempHp", dice: "1d8", bonus: 3, others: true },
+    ]);
+    expect(restoresOf(artificer("Alchemist"), "Experimental Elixir", int)).toMatchObject([
+      { kind: "heal", dice: "2d4", bonus: 3, others: true },
+    ]);
+  });
+
   it("gives another creature Rally's superiority die plus the Charisma modifier", () => {
     const rally = { ref: { name: "Rally", source: "PHB" }, featureType: "MV:B" } as never;
     const adept = character({ optionalFeatures: [rally] });
