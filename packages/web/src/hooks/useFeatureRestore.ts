@@ -28,11 +28,11 @@ function rolled({ dice, bonus }: Restore): Omit<RollRecord, "type" | "label"> {
 const points = (amount: number, temporary = false) =>
   `${amount} ${temporary ? "temporary " : ""}hit point${amount === 1 ? "" : "s"}`;
 
-function said({ kind, others }: Restore, amount: number, before: CharacterState) {
+function said({ kind, others, replaces }: Restore, amount: number, before: CharacterState) {
   if (others && kind === "heal") return `${points(amount)} to restore to another creature`;
   if (others) return `${points(amount, true)} to give another creature`;
   if (kind === "heal") return `regained ${points(amount)}`;
-  return before.hitPoints.temporary > amount
+  return !replaces && before.hitPoints.temporary > amount
     ? `kept ${points(before.hitPoints.temporary, true)} over ${amount}`
     : `gained ${points(amount, true)}`;
 }
@@ -56,7 +56,7 @@ const chosenWords = ({ per }: Restore, count: number) => (per ? CHOSEN_WORDS[per
  * choice is multiplied by `count`, the slot level or creatures the player chose, and a slot
  * level also spends a slot of that level.
  */
-function featureRestore(
+export function featureRestore(
   derived: CharacterDerived,
   feature: ContentRef,
   state: CharacterState,

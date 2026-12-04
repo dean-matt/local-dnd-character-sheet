@@ -790,13 +790,11 @@ const LIMITED_USES: FeatureMechanics[] = [
   // Peerless Aim's limit is a turn, and the pact weapon's is one at a time.
   narrative({ name: "Boon of Combat Prowess", source: "XPHB" }),
   narrative({ name: "Pact of the Blade", source: "PHB" }),
-  // Accursed Specter, Cauterizing Flames, Defensive Field and Restorative
-  // Reagents give hit points or temporary hit points no heal or tempHp term records yet, so
-  // they count their uses alone.
+  // Accursed Specter, Cauterizing Flames and Restorative Reagents give hit points or temporary
+  // hit points no heal or tempHp term records yet, so they count their uses alone.
   ...(
     [
       [artificer, "Restorative Reagents", ["Alchemist", "TCE"], "TCE", 9, "int"],
-      [artificer, "Defensive Field", ["Armorer", "TCE"], "TCE", 3, "proficiency"],
       [artificer, "Guardian", ["Armorer", "TCE"], "TCE", 15, "proficiency"],
       [barbarian, "Magic Awareness", ["Wild Magic", "TCE"], "TCE", 3, "proficiency"],
       [barbarian, "Infectious Fury", ["Beast", "TCE"], "TCE", 10, "proficiency"],
@@ -830,6 +828,10 @@ const LIMITED_USES: FeatureMechanics[] = [
       { kind: "uses", count, reset: "long" },
     ]),
   ),
+  subclassFeature(artificer, ["Armorer", "TCE"], ["Defensive Field", "TCE"], 3, [
+    PROFICIENCY_USES,
+    { kind: "tempHp", bonus: ["level"], replaces: true },
+  ]),
   subclassFeature(cleric, ["Twilight", "TCE"], ["Steps of Night", "TCE"], 6, [
     PROFICIENCY_USES,
     { kind: "active", rounds: 10 },

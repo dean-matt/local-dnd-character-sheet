@@ -88,6 +88,13 @@ describe("featureRestores", () => {
     ]);
   });
 
+  it("gives Defensive Field the artificer level, replacing the temporary hit points held", () => {
+    const armorer = levelsOf("Artificer", "TCE", 5, { name: "Armorer", source: "TCE" });
+    const [field] = restoresOf(armorer, "Defensive Field");
+    expect(field).toMatchObject({ kind: "tempHp", dice: null, bonus: 5, replaces: true });
+    expect(restoresOf(armorer, "Arcane Ward")).toEqual([]);
+  });
+
   it("rolls the Martial Arts die the class table prints, and none where it prints none", () => {
     const monk = levelsOf("Monk", "XPHB", 6, {
       name: "Warrior of the Open Hand",
@@ -335,6 +342,11 @@ describe("restoredState", () => {
     const { state } = restoredState(derived, { ...at(10, 0), wildShape: wolf }, heal, 5);
     expect(state.wildShape?.hitPoints).toEqual({ current: 8, maximum: 11 });
     expect(state.hitPoints).toEqual({ current: 10, temporary: 0 });
+  });
+
+  it("sets a replacing restore's temporary hit points over a higher amount", () => {
+    const replacing = { kind: "tempHp", others: false, replaces: true } as const;
+    expect(restoredState(derived, at(10, 9), replacing, 4).state).toEqual(at(10, 4));
   });
 
   it("keeps the higher of the old and new temporary hit points", () => {
