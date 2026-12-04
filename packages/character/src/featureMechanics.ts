@@ -481,6 +481,7 @@ const restoreTermSchema = z.union([
  * the sheet restores no one. A `per` amount lands once for each level of the spell slot the
  * player expends, each creature that accepts, or each die the player spends, at most `most`'s
  * modifier (or half the levels in the feature's class, where `most` is `halfLevel`) and at least one.
+ * A `targetHitDie` amount adds one for each Hit Die the target has, which the player enters.
  * `on` names the event a feature waits on instead of a use: `zeroHp`, a creature reduced to 0
  * hit points, which the player says happened by applying the effect from the feature's card.
  */
@@ -506,7 +507,7 @@ const restoreFields = {
     .optional(),
   levelsIn: contentRefSchema.optional(),
   others: z.literal(true).optional(),
-  per: z.enum(["slotLevel", "creature", "die"]).optional(),
+  per: z.enum(["slotLevel", "creature", "die", "targetHitDie"]).optional(),
   most: z.union([abilitySchema, z.literal("halfLevel")]).optional(),
   on: z.literal("zeroHp").optional(),
 };
@@ -550,6 +551,15 @@ const healMechanicSchema = restoreRefinements(
 const tempHpMechanicSchema = restoreRefinements(
   z.strictObject({ kind: z.literal("tempHp"), ...restoreFields, races: sharedRaces }),
 );
+
+/**
+ * The least a spent hit die regains: `atLeast` hit points, or twice the Constitution modifier
+ * where `twiceCon`, whichever is more.
+ */
+const hitDieMechanicSchema = z.strictObject({
+  kind: z.literal("hitDie"),
+  floor: z.strictObject({ atLeast: z.int().min(1), twiceCon: z.literal(true).optional() }),
+});
 
 const resetSchema = z.enum(["short", "long", "manual"]);
 
@@ -839,6 +849,7 @@ const mechanicSchema = z.union([
   regainMechanicSchema,
   healMechanicSchema,
   tempHpMechanicSchema,
+  hitDieMechanicSchema,
   extraDamageMechanicSchema,
   spellDamageMechanicSchema,
   martialArtsMechanicSchema,

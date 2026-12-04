@@ -85,14 +85,30 @@ export function featureRestores(definition: HoldsFeatures, sheet: RestoreSheet):
   );
 }
 
+/** The least a spent hit die regains under the held features: the most any of them sets. */
+export function featureHitDieFloor(definition: HoldsFeatures, constitution: number): number {
+  return Math.max(
+    0,
+    ...heldFeatures(definition).flatMap(({ entry }) =>
+      mechanicsOfKind(entry, "hitDie").map(({ floor }) =>
+        Math.max(floor.atLeast, floor.twiceCon ? 2 * constitution : 0),
+      ),
+    ),
+  );
+}
+
 const NOTATION = /^(\d+)d(\d+)$/;
 
-/** The dice and bonus of `restore` for `count` slot levels, creatures or dice; unchanged without a `per`. */
+/**
+ * The dice and bonus of `restore` for `count` slot levels, creatures or dice, or a target of
+ * `count` Hit Dice, which adds one each; unchanged without a `per`.
+ */
 export function restoreFor(
   { dice, bonus, per }: Pick<Restore, "dice" | "bonus" | "per">,
   count: number,
 ): Pick<Restore, "dice" | "bonus"> {
   if (!per) return { dice, bonus };
+  if (per.unit === "targetHitDie") return { dice, bonus: bonus + count };
   const parts = dice === null ? null : NOTATION.exec(dice);
   return { dice: parts ? `${Number(parts[1]) * count}d${parts[2]}` : null, bonus: bonus * count };
 }

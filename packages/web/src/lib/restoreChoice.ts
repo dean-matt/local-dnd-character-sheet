@@ -7,9 +7,12 @@ import {
 
 /** What the player chooses for an amount per choice: the slot level, the creatures or the dice, among `values`. */
 export type RestoreChoice = {
-  unit: "slotLevel" | "creature" | "die";
+  unit: "slotLevel" | "creature" | "die" | "targetHitDie";
   values: number[];
 };
+
+/** The most Hit Dice a target offered to a `targetHitDie` amount has: a creature of level 20. */
+const MOST_TARGET_HIT_DICE = 20;
 
 /**
  * The choice a use of `feature` asks for, or null where none of its restores lands per choice. A
@@ -33,7 +36,8 @@ export function restoreChoice(
       .map(({ level }) => level);
     return { unit: per.unit, values };
   }
-  return { unit: per.unit, values: Array.from({ length: per.most ?? 1 }, (_, index) => index + 1) };
+  const most = per.unit === "targetHitDie" ? MOST_TARGET_HIT_DICE : (per.most ?? 1);
+  return { unit: per.unit, values: Array.from({ length: most }, (_, index) => index + 1) };
 }
 
 /** The value the player picked while it is still offered, else the first offered, else 1. */

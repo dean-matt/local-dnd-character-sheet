@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { CharacterDefinition } from "./definition.ts";
 import {
+  featureHitDieFloor,
   featureRestores,
   type RestoreSheet,
   restoredState,
@@ -159,6 +160,59 @@ describe("featureRestores", () => {
     expect(restoresOf(orc, "Relentless Endurance")).toMatchObject([
       { kind: "heal", dice: null, bonus: 1 },
     ]);
+  });
+});
+
+describe("the healing feats and the Genie warlock", () => {
+  const took = (name: string, source: string) => character({ feats: [{ ref: { name, source } }] });
+
+  it("gives Chef's extra 1d8 and treats to other creatures", () => {
+    expect(restoresOf(took("Chef", "TCE"), "Chef")).toMatchObject([
+      { kind: "heal", dice: "1d8", bonus: 0, others: true },
+      { kind: "tempHp", dice: null, bonus: 3, others: true },
+    ]);
+  });
+
+  it("adds a target's Hit Dice to Healer's 1d6 + 4", () => {
+    const [healer] = restoresOf(took("Healer", "PHB"), "Healer");
+    expect(healer).toMatchObject({
+      kind: "heal",
+      dice: "1d6",
+      bonus: 4,
+      others: true,
+      per: { unit: "targetHitDie" },
+    });
+    if (!healer) throw new Error("Healer restores nothing");
+    expect(restoreFor(healer, 7)).toEqual({ dice: "1d6", bonus: 11 });
+  });
+
+  it("adds the proficiency bonus to what a creature regains in Sanctuary Vessel", () => {
+    const genie = levelsOf("Warlock", "PHB", 10, { name: "The Genie", source: "TCE" });
+    expect(restoresOf(genie, "Sanctuary Vessel")).toMatchObject([
+      { kind: "heal", dice: null, bonus: 3, others: true },
+    ]);
+    expect(
+      restoresOf(
+        levelsOf("Warlock", "PHB", 9, { name: "The Genie", source: "TCE" }),
+        "Sanctuary Vessel",
+      ),
+    ).toEqual([]);
+  });
+});
+
+describe("featureHitDieFloor", () => {
+  const took = (...names: [string, string][]) =>
+    character({ feats: names.map(([name, source]) => ({ ref: { name, source } })) });
+
+  it("is twice the Constitution modifier for Durable, at least 2", () => {
+    expect(featureHitDieFloor(took(["Durable", "PHB"]), 3)).toBe(6);
+    expect(featureHitDieFloor(took(["Durable", "PHB"]), 0)).toBe(2);
+  });
+
+  it("is 1 for Dwarven Fortitude, the most of those held, and 0 for none", () => {
+    expect(featureHitDieFloor(took(["Dwarven Fortitude", "XGE"]), 3)).toBe(1);
+    expect(featureHitDieFloor(took(["Dwarven Fortitude", "XGE"], ["Durable", "PHB"]), 2)).toBe(4);
+    expect(featureHitDieFloor(took(), 3)).toBe(0);
   });
 });
 

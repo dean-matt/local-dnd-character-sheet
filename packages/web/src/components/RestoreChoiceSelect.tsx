@@ -4,6 +4,7 @@ const LABEL = {
   slotLevel: "Spell slot level to expend",
   creature: "Creatures that accept",
   die: "Dice to spend",
+  targetHitDie: "Hit Dice the target has",
 };
 
 /** The slot level, creature or die count a use's amount scales with, among the values the sheet allows. */

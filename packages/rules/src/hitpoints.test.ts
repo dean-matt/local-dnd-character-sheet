@@ -166,6 +166,11 @@ describe("hitDieHealing", () => {
     },
   );
 
+  it("raises the healing to a feature's floor, and leaves a higher roll as it is", () => {
+    expect(hitDieHealing(1, 1, "classic", 6)).toBe(6);
+    expect(hitDieHealing(7, 1, "classic", 6)).toBe(8);
+  });
+
   it("refuses a fractional roll", () => {
     expect(() => hitDieHealing(1.5, 0, "classic")).toThrow(RangeError);
   });

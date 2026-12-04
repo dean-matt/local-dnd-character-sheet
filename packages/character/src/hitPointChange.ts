@@ -23,7 +23,7 @@ type Sheet = Pick<CharacterDerived, "hitPointMaximum">;
 type HitDiceSheet = Sheet &
   Pick<
     CharacterDerived,
-    "hitDice" | "spellSlots" | "pactSlots" | "classResources" | "abilityModifiers"
+    "hitDice" | "spellSlots" | "pactSlots" | "classResources" | "abilityModifiers" | "hitDieFloor"
   >;
 
 const NO_SAVES = { successes: 0, failures: 0 };
@@ -262,7 +262,7 @@ export function deathSaveRolledState(
  * left, or a form with counted hit points stands. The form takes the monster's Hit Dice, which
  * the sheet does not track, so the character's own pool is not spent on it. The pool
  * loses one die and the hit points gain the roll plus the Constitution modifier the sheet
- * shows, by `hitDieHealing` and `healedState`, in the one state.
+ * shows, raised to the floor a held feature sets, by `hitDieHealing` and `healedState`, in the one state.
  */
 export function hitDieSpentState(
   definition: Pick<CharacterDefinition, "edition">,
@@ -278,7 +278,7 @@ export function hitDieSpentState(
   const pool = held.hitDice.find((candidate) => candidate.die === die);
   if (!pool || pool.remaining < 1) return undefined;
   const modifier = derivedValue(derived.abilityModifiers.con);
-  const regained = hitDieHealing(roll, modifier, definition.edition);
+  const regained = hitDieHealing(roll, modifier, definition.edition, derived.hitDieFloor);
   const spent = {
     ...held,
     hitDice: held.hitDice.map((each) =>
