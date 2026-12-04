@@ -174,14 +174,14 @@
       "companion": 1,
       "dc": 11,
       "active": 19,
-      "heal": 15,
-      "tempHp": 12,
+      "heal": 14,
+      "tempHp": 11,
       "bonus": 0,
       "armorClass": 9,
       "unarmoredBase": 1,
       "mediumArmorDexterity": 1,
-      "proficiency": 34,
-      "pick": 7,
+      "proficiency": 0,
+      "pick": 0,
       "halfProficiency": 0,
       "sense": 38,
       "defense": 3,
@@ -197,12 +197,12 @@
       "convert": 2,
       "slotRecovery": 1,
       "regain": 5,
-      "turn": 4,
+      "turn": 2,
       "spells": 51,
       "poolCost": 64,
       "triggered": 0,
       "uses": 48,
-      "unclassified": 391
+      "unclassified": 388
     }
   }
 }

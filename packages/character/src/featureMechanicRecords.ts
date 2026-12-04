@@ -5417,6 +5417,124 @@ const PLAYERS_HANDBOOK_2024_ROLLS: FeatureMechanics[] = [
   ]),
 ];
 
+const bard24: [string, string] = ["Bard", "XPHB"];
+
+/**
+ * The 2024 Player's Handbook features that grant a proficiency or have the player pick one.
+ * A feat and a species trait grant through the row they sit on, which the sheet already reads
+ * (Skilled, Resilient, the Armored feats, Keen Senses, Skillful), so each is the narrative mark
+ * rather than a second copy of its grant. Weapon Master's mastery is the mastery mechanic's.
+ * Iron Mind grants Wisdom saves, and a Gloom Stalker already proficient in them takes
+ * Intelligence or Charisma by hand; Primal Knowledge's Strength checks while raging and Pact
+ * of the Blade's weapon are what no vocabulary term holds.
+ */
+const PLAYERS_HANDBOOK_2024_PROFICIENCIES: FeatureMechanics[] = [
+  classFeature(bard24, ["Expertise", "XPHB"], 2, expertiseIn(2)),
+  classFeature(bard24, ["Expertise", "XPHB"], 9, expertiseIn(2)),
+  classFeature(rogue24, ["Expertise", "XPHB"], 1, expertiseIn(2)),
+  classFeature(rogue24, ["Expertise", "XPHB"], 6, expertiseIn(2)),
+  classFeature(ranger24, ["Expertise", "XPHB"], 9, expertiseIn(2)),
+  classFeature(ranger24, ["Deft Explorer", "XPHB"], 2, [
+    ...expertiseIn(1),
+    { kind: "pick", fields: ["languages"], count: 2 },
+  ]),
+  classFeature(rogue24, ["Thieves' Cant", "XPHB"], 1, [
+    { kind: "pick", fields: ["languages"], count: 1 },
+  ]),
+  classFeature(barbarian24, ["Primal Knowledge", "XPHB"], 3, [
+    skillsOf(1, [
+      "animal handling",
+      "athletics",
+      "intimidation",
+      "nature",
+      "perception",
+      "survival",
+    ]),
+  ]),
+  classFeature(
+    cleric24,
+    ["Protector", "XPHB"],
+    1,
+    grants({ weapons: ["martial"], armor: ["heavy"] }),
+  ),
+  classFeature(druid24, ["Warden", "XPHB"], 1, grants({ weapons: ["martial"], armor: ["medium"] })),
+  classFeature(rogue24, ["Slippery Mind", "XPHB"], 15, grants({ savingThrows: ["wis", "cha"] })),
+  subclassFeature(
+    rogue24,
+    ["Assassin", "XPHB"],
+    ["Assassin's Tools", "XPHB"],
+    3,
+    grants({
+      tools: ["disguise kit", "poisoner's kit"],
+    }),
+  ),
+  subclassFeature(bard24, ["Lore", "XPHB"], ["Bonus Proficiencies", "XPHB"], 3, [skillsOf(3)]),
+  subclassFeature(
+    bard24,
+    ["Valor", "XPHB"],
+    ["Martial Training", "XPHB"],
+    3,
+    grants({
+      armor: ["medium", "shield"],
+      weapons: ["martial"],
+    }),
+  ),
+  subclassFeature(
+    monk24,
+    ["Mercy", "XPHB"],
+    ["Implements of Mercy", "XPHB"],
+    3,
+    grants({
+      skills: ["insight", "medicine"],
+      tools: ["herbalism kit"],
+    }),
+  ),
+  subclassFeature(
+    ranger24,
+    ["Gloom Stalker", "XPHB"],
+    ["Iron Mind", "XPHB"],
+    7,
+    grants({
+      savingThrows: ["wis"],
+    }),
+  ),
+  subclassFeature(fighter24, ["Battle Master", "XPHB"], ["Student of War", "XPHB"], 3, [
+    { kind: "pick", fields: ["tools"], count: 1, types: ["artisan"] },
+    skillsOf(1, [
+      "acrobatics",
+      "animal handling",
+      "athletics",
+      "history",
+      "insight",
+      "intimidation",
+      "persuasion",
+      "perception",
+      "survival",
+    ]),
+  ]),
+  ...[
+    "Boon of Skill",
+    "Chef",
+    "Crafter",
+    "Heavily Armored",
+    "Keen Mind",
+    "Lightly Armored",
+    "Martial Weapon Training",
+    "Moderately Armored",
+    "Musician",
+    "Observant",
+    "Pact of the Blade",
+    "Poisoner",
+    "Resilient",
+    "Skill Expert",
+    "Skilled",
+    "Tavern Brawler",
+    "Weapon Master",
+  ].map((name) => narrative({ name, source: "XPHB" })),
+  xphbTrait("Keen Senses", XPHB_ELVES),
+  xphbTrait("Skillful", xphb("Human")),
+];
+
 const RECORDS: FeatureMechanics[] = [
   {
     ref: { name: "Alert", source: "PHB" },
@@ -7180,6 +7298,7 @@ const RECORDS: FeatureMechanics[] = [
   ...PLAYERS_HANDBOOK_FEATS,
   ...PLAYERS_HANDBOOK_RACES,
   ...PLAYERS_HANDBOOK_2024_ROLLS,
+  ...PLAYERS_HANDBOOK_2024_PROFICIENCIES,
   ...SWORD_COAST_AND_WILDEMOUNT,
 ];
 
