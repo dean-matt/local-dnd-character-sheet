@@ -912,28 +912,31 @@ describe("deriveCharacter", () => {
       expect(acOf(classic(dual, hold(DAGGER), gripped))).toBe(13);
     });
 
-    it("lets Medium Armor Master admit 3 Dexterity at a score of 16", () => {
-      const HIDE = { name: "Hide Armor", source: "XPHB" };
-      const medium = {
-        ...catalog,
-        weights: new Map([...catalog.weights, [entryKey(HIDE), 12]]),
-        armor: new Map([
-          [entryKey(HIDE), { name: HIDE.name, category: "medium" as const, armorClass: 12 }],
-        ]),
-      };
-      const withFeat = classic(feat("Medium Armor Master"), hold(HIDE));
-      const plain = classic({}, hold(HIDE));
-      expect(deriveCharacter(plain, medium).armorClass.computed).toBe(14);
-      expect(deriveCharacter(withFeat, medium).armorClass.computed).toBe(15);
-      const weak = {
-        abilityScores: { ...definition.abilityScores, dex: 15 },
-      };
-      expect(deriveCharacter({ ...withFeat, ...weak }, medium).armorClass.computed).toBe(14);
-      const light = (def: CharacterDefinition) => ac(def).computed;
-      expect(light(classic(feat("Medium Armor Master"), hold(STUDDED_LEATHER)))).toBe(
-        light(classic({}, hold(STUDDED_LEATHER))),
-      );
-    });
+    it.each(["PHB", "XPHB"])(
+      "lets the %s Medium Armor Master admit 3 Dexterity at a score of 16",
+      (source) => {
+        const HIDE = { name: "Hide Armor", source: "XPHB" };
+        const medium = {
+          ...catalog,
+          weights: new Map([...catalog.weights, [entryKey(HIDE), 12]]),
+          armor: new Map([
+            [entryKey(HIDE), { name: HIDE.name, category: "medium" as const, armorClass: 12 }],
+          ]),
+        };
+        const withFeat = classic(feat("Medium Armor Master", source), hold(HIDE));
+        const plain = classic({}, hold(HIDE));
+        expect(deriveCharacter(plain, medium).armorClass.computed).toBe(14);
+        expect(deriveCharacter(withFeat, medium).armorClass.computed).toBe(15);
+        const weak = {
+          abilityScores: { ...definition.abilityScores, dex: 15 },
+        };
+        expect(deriveCharacter({ ...withFeat, ...weak }, medium).armorClass.computed).toBe(14);
+        const light = (def: CharacterDefinition) => ac(def).computed;
+        expect(light(classic(feat("Medium Armor Master", source), hold(STUDDED_LEATHER)))).toBe(
+          light(classic({}, hold(STUDDED_LEATHER))),
+        );
+      },
+    );
 
     it("gives Dragon Hide an unarmored 13 that a shield keeps and armor ends", () => {
       const dragon = feat("Dragon Hide", "XGE");

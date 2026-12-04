@@ -5760,6 +5760,29 @@ const PLAYERS_HANDBOOK_2024_RESTORES: FeatureMechanics[] = [
   ),
 ];
 
+/**
+ * The 2024 Player's Handbook features that name Armor Class. Narrative are those that add to
+ * it for one attack or until the start of the next turn, which no sheet value holds, and
+ * Gnomish Lineage, whose Armor Class is a clockwork device's; its spells and uses belong to
+ * the spell records. Medium Armor Master keeps the classic cap and minimum, and Glorious
+ * Defense counts its uses by Charisma as the Tasha's Oath of Glory does.
+ */
+const PLAYERS_HANDBOOK_2024_ARMOR_CLASS: FeatureMechanics[] = [
+  {
+    ref: { name: "Medium Armor Master", source: "XPHB" },
+    mechanics: [{ kind: "mediumArmorDexterity", cap: 3, minimum: 16 }],
+  },
+  xphbFeature(paladin24, ["Glory", "XPHB"], "Glorious Defense", 15, [
+    { kind: "uses", count: "cha", reset: "long" },
+  ]),
+  xphbFeature(bard24, ["Valor", "XPHB"], "Combat Inspiration", 3),
+  ...["Bait and Switch", "Defensive Duelist", "Evasive Footwork"].map((name) =>
+    narrative({ name, source: "XPHB" }),
+  ),
+  xphbTrait("Gnomish Lineage", xphb("Gnome")),
+  xphbTrait("Gnomish Lineage (Rock Gnome)", xphb("Gnome; Rock Gnome Lineage")),
+];
+
 const RECORDS: FeatureMechanics[] = [
   {
     ref: { name: "Alert", source: "PHB" },
@@ -7527,6 +7550,7 @@ const RECORDS: FeatureMechanics[] = [
   ...PLAYERS_HANDBOOK_2024_SENSES_SPEEDS_DEFENSES,
   ...PLAYERS_HANDBOOK_2024_ACTIVE_AND_DC,
   ...PLAYERS_HANDBOOK_2024_RESTORES,
+  ...PLAYERS_HANDBOOK_2024_ARMOR_CLASS,
   ...SWORD_COAST_AND_WILDEMOUNT,
 ];
 
