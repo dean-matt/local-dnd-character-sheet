@@ -5687,6 +5687,79 @@ const PLAYERS_HANDBOOK_2024_ACTIVE_AND_DC: FeatureMechanics[] = [
   ),
 ];
 
+/**
+ * The 2024 Player's Handbook features that restore hit points or give temporary hit points.
+ * Narrative are those that heal on an event rather than a use, a pool the player divides, a
+ * ward or a summon, an amount no restore term records (half a level, a die roll doubled, the
+ * ability a feat raised) or a second benefit beside the restore. Elder Champion's restore of
+ * its use by a spell slot, Vitality of the Tree's Life-Giving Force and Celestial Resilience's
+ * five allies are not recorded.
+ */
+const PLAYERS_HANDBOOK_2024_RESTORES: FeatureMechanics[] = [
+  xphbFeature(wizard24, ["Abjurer", "XPHB"], "Arcane Ward", 3),
+  xphbFeature(druid24, ["Stars", "XPHB"], "Chalice", 3),
+  xphbFeature(sorcerer24, ["Clockwork", "XPHB"], "Clockwork Cavalcade", 18),
+  xphbFeature(barbarian24, ["Zealot", "XPHB"], "Warrior of the Gods", 3),
+  xphbFeature(warlock24, ["Celestial", "XPHB"], "Healing Light", 3),
+  xphbFeature(paladin24, ["Glory", "XPHB"], "Inspiring Smite", 3),
+  xphbFeature(bard24, ["Glamour", "XPHB"], "Mantle of Inspiration", 3),
+  xphbFeature(warlock24, ["Great Old One", "XPHB"], "Create Thrall", 14),
+  xphbFeature(cleric24, ["Trickery", "XPHB"], "Improved Duplicity", 17, [
+    { kind: "heal", bonus: ["level"] },
+  ]),
+  xphbFeature(paladin24, ["Ancients", "XPHB"], "Undying Sentinel", 15, [
+    { kind: "heal", bonus: ["level"], times: 3 },
+    LONG_REST_USE,
+  ]),
+  xphbFeature(paladin24, ["Ancients", "XPHB"], "Elder Champion", 20, [
+    { kind: "heal", bonus: [10] },
+    LONG_REST_USE,
+    { kind: "active", rounds: 10 },
+  ]),
+  xphbFeature(monk24, ["Mercy", "XPHB"], "Hand of Healing", 3, [
+    { kind: "heal", dice: { column: "martial_arts" }, bonus: ["wis"] },
+  ]),
+  xphbFeature(warlock24, ["Celestial", "XPHB"], "Searing Vengeance", 14, [
+    { kind: "heal", bonus: ["halfMaximum"] },
+    LONG_REST_USE,
+  ]),
+  // Lands when the character finishes a rest or uses Magical Cunning, not on a use.
+  xphbFeature(warlock24, ["Celestial", "XPHB"], "Celestial Resilience", 10, [
+    { kind: "tempHp", bonus: ["level", "cha"] },
+  ]),
+  xphbFeature(druid24, ["Moon", "XPHB"], "Circle Forms", 3, [
+    { kind: "tempHp", bonus: ["level"], times: 3 },
+  ]),
+  xphbFeature(cleric24, ["Light", "XPHB"], "Improved Warding Flare", 6, [
+    { kind: "tempHp", dice: "2d6", bonus: ["wis"], others: true },
+  ]),
+  xphbFeature(barbarian24, ["World Tree", "XPHB"], "Vitality of the Tree", 3, [
+    { kind: "tempHp", bonus: ["level"] },
+  ]),
+  xphbTrait("Healing Hands", xphb("Aasimar"), [
+    {
+      kind: "heal",
+      dice: "2d4",
+      scales: [
+        { level: 5, dice: "3d4" },
+        { level: 9, dice: "4d4" },
+        { level: 13, dice: "5d4" },
+        { level: 17, dice: "6d4" },
+      ],
+      others: true,
+    },
+    LONG_REST_USE,
+  ]),
+  xphbTrait("Adrenaline Rush", xphb("Orc"), [
+    { kind: "uses", count: "proficiency", reset: "short" },
+    { kind: "tempHp", bonus: ["proficiency"] },
+    ...asBonusAction("Dash"),
+  ]),
+  ...["Boon of Fortitude", "Boon of Recovery", "Healer", "Inspiring Leader", "Rally"].map((name) =>
+    narrative({ name, source: "XPHB" }),
+  ),
+];
+
 const RECORDS: FeatureMechanics[] = [
   {
     ref: { name: "Alert", source: "PHB" },
@@ -7453,6 +7526,7 @@ const RECORDS: FeatureMechanics[] = [
   ...PLAYERS_HANDBOOK_2024_PROFICIENCIES,
   ...PLAYERS_HANDBOOK_2024_SENSES_SPEEDS_DEFENSES,
   ...PLAYERS_HANDBOOK_2024_ACTIVE_AND_DC,
+  ...PLAYERS_HANDBOOK_2024_RESTORES,
   ...SWORD_COAST_AND_WILDEMOUNT,
 ];
 
