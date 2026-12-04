@@ -206,4 +206,18 @@ describe("featureMechanicsSchema", () => {
       if ("subclass" in ref && ref.subclass)
         expect(SUBCLASS_NAMES.has(`${ref.subclass.shortName}|${ref.subclass.source}`)).toBe(true);
   });
+
+  it("records the Eberron and Ravenloft 2024 features' own mechanics, and leaves a feat's row grants out", () => {
+    const record = (name: string, source: string) =>
+      FEATURE_MECHANICS.find(({ ref }) => ref.name === name && ref.source === source);
+    expect(record("Flash of Genius", "EFA")?.mechanics).toEqual([
+      { kind: "uses", count: "int", reset: "long" },
+    ]);
+    expect(record("Shifting (Swiftstride)", "EFA")?.mechanics).toContainEqual({
+      kind: "speed",
+      bonus: 10,
+      while: "active",
+    });
+    expect(record("Aberrant Anatomy", "RHW")?.narrative).toBe(true);
+  });
 });
