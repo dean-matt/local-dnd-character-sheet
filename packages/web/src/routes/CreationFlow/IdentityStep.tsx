@@ -9,6 +9,7 @@ import { BackgroundField } from "./BackgroundField.tsx";
 import { creationForm } from "./creationForm.ts";
 import { DeityField } from "./DeityField.tsx";
 import { EditionField } from "./EditionField.tsx";
+import { RaceFeatField } from "./RaceFeatField.tsx";
 import { RaceField } from "./RaceField.tsx";
 
 /**
@@ -26,6 +27,7 @@ export function IdentityStep() {
         <div className="flex flex-col gap-4">
           <InputField label="Name" placeholder="Character name…" {...name} />
           <RaceField />
+          <RaceFeatField />
         </div>
         <div className="flex flex-col gap-4">
           <BackgroundField />

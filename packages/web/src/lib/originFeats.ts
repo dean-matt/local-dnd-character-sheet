@@ -1,5 +1,5 @@
 import type { FeatRecord } from "@dnd/catalog";
-import { type CharacterDefinition, type EntryRef, entryKey } from "@dnd/character";
+import { type CharacterDefinition, catalogRef, type EntryRef, entryKey } from "@dnd/character";
 import { z } from "zod";
 import type { OfferedFeat } from "./improvementFeats.ts";
 import { searchHitKey, searchHitRef } from "./searchHitKey.ts";
@@ -134,6 +134,23 @@ export function withOriginFeat(
     : next;
 }
 
+/** The row granting a race's feat: a catalog subrace where the character holds one, else the race. */
+export function raceGrantor(
+  race: CharacterDefinition["race"] | undefined,
+  subrace: CharacterDefinition["subrace"],
+): OriginGrantor | undefined {
+  const parent = catalogRef(race);
+  const own = catalogRef(subrace);
+  if (own && parent) return { kind: "subrace", ref: own, race: parent };
+  return race && { kind: "race", ref: race };
+}
+
+/** `feats` without the feat `origin` granted. */
+export const withoutOriginFeat = (feats: Feats, origin: Origin): Feats => {
+  const owned = new Set(heldFrom(feats, origin));
+  return feats.filter((entry) => !owned.has(entry));
+};
+
 /** `withOriginFeat` for the background `background`. */
 export const withBackgroundFeat = (
   feats: Feats,
@@ -150,11 +167,7 @@ export const withBackgroundFeat = (
 /** `feats` with `pick` as the feat `grantor` grants in place of the one its origin granted. */
 export function withOriginPick(feats: Feats, grantor: OriginGrantor, pick: OfferedFeat): Feats {
   const origin: Origin = grantor.kind === "background" ? "background" : "race";
-  const owned = new Set(heldFrom(feats, origin));
-  return [
-    ...feats.filter((entry) => !owned.has(entry)),
-    { ref: searchHitRef(pick), grantedBy: grantor },
-  ];
+  return [...withoutOriginFeat(feats, origin), { ref: searchHitRef(pick), grantedBy: grantor }];
 }
 
 /** `feats` with `pick` as the background's feat in place of the one held. */

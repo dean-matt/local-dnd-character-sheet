@@ -144,6 +144,79 @@ describe("RaceCard's open choices", () => {
     expect(written(fetchMock).raceResistance).toBe("cold");
   });
 
+  /** `highElf` whose subrace grants a feat of the player's choice from `Alert` and `Tough`. */
+  const featful = (url: string) => {
+    if (url.startsWith("/api/feats"))
+      return page(
+        ["Alert", "Tough"].map((name) => ({ ...XPHB(name), edition: "one", json: XPHB(name) })),
+      );
+    return highElf({ feats: [{ any: 1 }] })(url);
+  };
+  const withFeat = () => {
+    const record = identityRecord();
+    record.definition.feats = [
+      {
+        ref: XPHB("Alert"),
+        grantedBy: { kind: "subrace", ref: XPHB("High"), race: XPHB("Elf") },
+      },
+    ];
+    return record;
+  };
+
+  it("asks for the feat the subrace grants and stores it under the subrace", async () => {
+    const fetchMock = stubServer(identityRecord(), featful);
+    renderCard(identityRecord());
+
+    fireEvent.click(await screen.findByRole("combobox", { name: "Race feat" }));
+    fireEvent.click(screen.getByRole("option", { name: "Tough" }));
+
+    await waitFor(() => expect(written(fetchMock)).not.toBeNull());
+    expect(written(fetchMock).feats).toEqual([
+      {
+        ref: XPHB("Tough"),
+        grantedBy: { kind: "subrace", ref: XPHB("High"), race: XPHB("Elf") },
+      },
+    ]);
+  });
+
+  it("takes back the feat the old subrace granted when the subrace changes", async () => {
+    const fetchMock = stubServer(withFeat(), featful);
+    renderCard(withFeat());
+
+    fireEvent.click(await screen.findByRole("combobox", { name: "Subrace" }));
+    fireEvent.click(screen.getByRole("option", { name: "None" }));
+
+    await waitFor(() => expect(written(fetchMock)).not.toBeNull());
+    expect(written(fetchMock).feats).toEqual([]);
+  });
+
+  it("takes back the feat the old race granted when the race changes", async () => {
+    const fetchMock = stubServer(withFeat(), featful);
+    renderCard(withFeat());
+
+    fireEvent.click(screen.getByRole("button", { name: /^Change race/ }));
+    fireEvent.click(await screen.findByRole("option", { name: /Dwarf/ }));
+
+    await waitFor(() => expect(written(fetchMock)).not.toBeNull());
+    expect(written(fetchMock).feats).toEqual([]);
+  });
+
+  it("asks nothing and writes nothing for a feat the subrace grants outright", async () => {
+    const fetchMock = stubServer(identityRecord(), (url) =>
+      url.startsWith("/api/feats")
+        ? page([{ ...XPHB("Alert"), edition: "one", json: XPHB("Alert") }])
+        : highElf({ feats: [{ "alert|xphb": true }] })(url),
+    );
+    renderCard(identityRecord());
+
+    await screen.findByRole("combobox", { name: "Subrace" });
+    await waitFor(() =>
+      expect(fetchMock.mock.calls.some(([u]) => String(u).startsWith("/api/feats"))).toBe(true),
+    );
+    expect(screen.queryByText(/Race feat/)).toBeNull();
+    expect(written(fetchMock)).toBeNull();
+  });
+
   it("saves a size pick", async () => {
     const fetchMock = stubServer(identityRecord(), highElf({ size: ["S", "M"] }));
     renderCard(identityRecord());

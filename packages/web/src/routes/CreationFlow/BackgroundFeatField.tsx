@@ -2,7 +2,12 @@ import { type CharacterDefinition, entryKey } from "@dnd/character";
 import { useEffect } from "react";
 import { useFormContext } from "react-hook-form";
 import { ChoicePills } from "../../components/ChoicePills.tsx";
-import { heldFromBackground, withBackgroundPick, withFeatBlock } from "../../lib/originFeats.ts";
+import {
+  heldFromBackground,
+  withBackgroundFeat,
+  withBackgroundPick,
+  withFeatBlock,
+} from "../../lib/originFeats.ts";
 import { searchHitKey } from "../../lib/searchHitKey.ts";
 import { setRefValue } from "../../lib/setRefValue.ts";
 import { sharedNameLabel } from "../../lib/sharedNameLabel.ts";
@@ -19,7 +24,10 @@ export function BackgroundFeatField() {
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: `next` is `feats` itself until something changes.
   useEffect(() => {
-    if (next !== feats) setRefValue(setValue, "feats", next, { shouldDirty: true });
+    if (!offers || next === feats) return;
+    const held = getValues("feats") ?? [];
+    const latest = withBackgroundFeat(held, background, offers);
+    if (latest !== held) setRefValue(setValue, "feats", latest, { shouldDirty: true });
   }, [next]);
 
   const [only] = offers?.options ?? [];
