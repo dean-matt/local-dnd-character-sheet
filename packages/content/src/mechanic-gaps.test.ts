@@ -25,6 +25,7 @@ const zero: Counts = {
   dc: 0,
   active: 0,
   heal: 0,
+  hitDie: 0,
   tempHp: 0,
   bonus: 0,
   armorClass: 0,

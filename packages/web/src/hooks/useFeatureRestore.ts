@@ -38,14 +38,17 @@ function said({ kind, others }: Restore, amount: number, before: CharacterState)
 }
 
 /** What the player chose for an amount per choice, in the words that follow the restore. */
-const chosenWords = ({ per }: Restore, count: number) =>
-  per?.unit === "slotLevel"
-    ? ` from a level ${count} slot`
-    : per?.unit === "die"
-      ? ` from ${count} ${count === 1 ? "die" : "dice"}`
-      : per
-        ? ` for ${count} creature${count === 1 ? "" : "s"}`
-        : "";
+const plural = (count: number, one: string, many: string) => (count === 1 ? one : many);
+
+const CHOSEN_WORDS = {
+  slotLevel: (count: number) => ` from a level ${count} slot`,
+  die: (count: number) => ` from ${count} ${plural(count, "die", "dice")}`,
+  targetHitDie: (count: number) =>
+    ` for a target with ${count} Hit ${plural(count, "Die", "Dice")}`,
+  creature: (count: number) => ` for ${count} ${plural(count, "creature", "creatures")}`,
+};
+
+const chosenWords = ({ per }: Restore, count: number) => (per ? CHOSEN_WORDS[per.unit](count) : "");
 
 /**
  * What one use of `feature` restores, rolled: each of its restores landed on `state` by

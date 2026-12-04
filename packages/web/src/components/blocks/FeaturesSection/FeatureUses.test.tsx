@@ -317,6 +317,36 @@ describe("FeatureUses", () => {
     );
   });
 
+  it("adds the Hit Dice the player says the target has", async () => {
+    const derived: CharacterDerived = {
+      ...derivedRecord(),
+      featureRestores: [
+        {
+          feature: { name: "Fighting Style", source: "PHB" },
+          kind: "heal",
+          dice: null,
+          bonus: 4,
+          others: true,
+          per: { unit: "targetHitDie", most: null },
+        },
+      ],
+    };
+    const { rolls } = renderFeatures({}, derived);
+    await waitFor(() => expect(row("Fighting Style")).toBeVisible());
+    const style = within(row("Fighting Style"));
+    fireEvent.change(
+      await style.findByRole("combobox", { name: "Hit Dice the target has for Fighting Style" }),
+      { target: { value: "7" } },
+    );
+    fireEvent.click(style.getByRole("button", { name: "Roll Fighting Style" }));
+
+    await waitFor(() => expect(rolls).toHaveLength(1));
+    expect(rolls[0]).toMatchObject({ label: "Fighting Style", total: 11 });
+    expect(style.getByRole("status")).toHaveTextContent(
+      "Fighting Style: 11 hit points to restore to another creature for a target with 7 Hit Dice.",
+    );
+  });
+
   it("offers no spend until the derived block that holds what it restores loads", async () => {
     const { writes } = renderFeatures({}, null);
     await waitFor(() => expect(row("Second Wind")).toHaveTextContent("1 / 1"));

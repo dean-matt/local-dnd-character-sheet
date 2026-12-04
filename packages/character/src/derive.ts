@@ -74,7 +74,7 @@ import { featureBeastCompanions, featureCompanions } from "./featureCompanions.t
 import { featureConversions } from "./featureConversions.ts";
 import { featureDcs } from "./featureDcs.ts";
 import { featureLimitedUses } from "./featureLimitedUses.ts";
-import { featureRestores } from "./featureRestores.ts";
+import { featureHitDieFloor, featureRestores } from "./featureRestores.ts";
 import { featureRolls, rollBonusTerms } from "./featureRolls.ts";
 import { featureSpellModifiers } from "./featureSpellModifiers.ts";
 import { homebrewSpellPicks } from "./featureSpellPicks.ts";
@@ -1469,6 +1469,7 @@ export function deriveCharacter(
         state.hitPointMaximumReduction,
       ),
     }),
+    hitDieFloor: featureHitDieFloor(definition, abilityModifier(scores.con.total)),
     featureConversions: featureConversions(definition, proficiencyBonus.total),
     slotRecoveries: slotRecoveries(definition),
     regains: regains(definition),

@@ -116,10 +116,10 @@ export function hitDiceRecovered(totalsPerDie: readonly number[], edition: Editi
 
 /**
  * What one spent hit die regains: the roll plus the Constitution modifier, never below 0 in
- * the 2014 rules and never below 1 in the 2024 rules.
+ * the 2014 rules and never below 1 in the 2024 rules, nor below the `floor` a feature sets.
  */
-export function hitDieHealing(roll: number, modifier: number, edition: Edition): number {
+export function hitDieHealing(roll: number, modifier: number, edition: Edition, floor = 0): number {
   assertInteger("A hit die roll", roll);
   assertInteger("A Constitution modifier", modifier);
-  return Math.max(edition === "one" ? 1 : 0, roll + modifier);
+  return Math.max(edition === "one" ? 1 : 0, floor, roll + modifier);
 }

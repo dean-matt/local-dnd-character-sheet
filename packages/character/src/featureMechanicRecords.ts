@@ -9112,7 +9112,6 @@ const RECORDS: FeatureMechanics[] = [
       [barbarian, "Tundra", ["Storm Herald", "XGE"], "XGE", 3],
       [bard, "Mote of Potential", ["Creation", "TCE"], "TCE", 3],
       [artificer, "Eldritch Cannon", ["Artillerist", "TCE"], "TCE", 3],
-      [warlock, "Sanctuary Vessel", ["Genie", "TCE"], "TCE", 10],
     ] as const
   ).map(([[className, classSource], name, [shortName, subclassSource], source, level]) =>
     narrative({
@@ -9132,14 +9131,29 @@ const RECORDS: FeatureMechanics[] = [
     level: 2,
   }),
   ...[
-    { name: "Healer", source: "PHB" },
-    { name: "Durable", source: "PHB" },
     { name: "Dwarven Fortitude", source: "XGE" },
-    { name: "Chef", source: "TCE" },
     { name: "Gift of the Ever-Living Ones", source: "XGE" },
     { name: "Gift of the Protectors", source: "TCE" },
     { name: "Homunculus Servant", source: "TCE" },
   ].map(narrative),
+  subclassFeature(warlock, ["Genie", "TCE"], ["Sanctuary Vessel", "TCE"], 10, [
+    { kind: "heal", bonus: ["proficiency"], others: true },
+  ]),
+  {
+    ref: { name: "Healer", source: "PHB" },
+    mechanics: [{ kind: "heal", dice: "1d6", bonus: [4], per: "targetHitDie", others: true }],
+  },
+  {
+    ref: { name: "Durable", source: "PHB" },
+    mechanics: [{ kind: "hitDie", floor: { atLeast: 2, twiceCon: true } }],
+  },
+  {
+    ref: { name: "Chef", source: "TCE" },
+    mechanics: [
+      { kind: "heal", dice: "1d8", others: true },
+      { kind: "tempHp", bonus: ["proficiency"], others: true },
+    ],
+  },
   classFeature(sorcerer, ["Font of Magic", "PHB"], 2, [
     { kind: "convert", pool: "sorcery_points", costs: [2, 3, 5, 6, 7], refund: true },
   ]),

@@ -334,8 +334,9 @@ describe("deathSaveRolledState", () => {
 
 describe("hitDieSpentState", () => {
   const total = (computed: number) => ({ computed, manual: null, terms: [] });
-  const con = (modifier: number) => ({
+  const con = (modifier: number, hitDieFloor = 0) => ({
     ...sheet,
+    hitDieFloor,
     hitDice: [
       { die: 8 as const, total: total(3) },
       { die: 6 as const, total: total(1) },
@@ -363,6 +364,11 @@ describe("hitDieSpentState", () => {
   it("floors at 0 for classic and 1 for 2024", () => {
     expect(hitDieSpentState({ edition: "classic" }, con(-4), held(10), 8, 2)?.regained).toBe(0);
     expect(hitDieSpentState({ edition: "one" }, con(-4), held(10), 8, 2)?.regained).toBe(1);
+  });
+
+  it("raises the regained hit points to the floor a held feature sets", () => {
+    expect(hitDieSpentState({ edition: "classic" }, con(2, 4), held(10), 8, 1)?.regained).toBe(4);
+    expect(hitDieSpentState({ edition: "classic" }, con(2, 4), held(10), 8, 6)?.regained).toBe(8);
   });
 
   it("stops at the maximum and keeps temporary hit points", () => {
