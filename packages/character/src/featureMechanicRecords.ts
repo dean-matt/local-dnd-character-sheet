@@ -5689,19 +5689,28 @@ const PLAYERS_HANDBOOK_2024_ACTIVE_AND_DC: FeatureMechanics[] = [
 
 /**
  * The 2024 Player's Handbook features that restore hit points or give temporary hit points.
- * Narrative are those that heal on an event rather than a use, a pool the player divides, a
- * ward or a summon, an amount no restore term records (half a level, a die roll doubled, the
+ * Narrative are those that heal on an event rather than a use, a ward or a summon, an amount no restore term records (half a level, a die roll doubled, the
  * ability a feat raised) or a second benefit beside the restore. Elder Champion's restore of
  * its use by a spell slot, Vitality of the Tree's Life-Giving Force and Celestial Resilience's
  * five allies are not recorded.
  */
+const HEALING_LIGHT: Mechanic[] = [
+  { kind: "heal", dice: "1d6", per: "die", most: "cha", others: true },
+];
+const INSPIRING_SMITE: Mechanic[] = [
+  { kind: "tempHp", dice: "2d8", bonus: ["level"], others: true },
+];
+
 const PLAYERS_HANDBOOK_2024_RESTORES: FeatureMechanics[] = [
   xphbFeature(wizard24, ["Abjurer", "XPHB"], "Arcane Ward", 3),
   xphbFeature(druid24, ["Stars", "XPHB"], "Chalice", 3),
-  xphbFeature(sorcerer24, ["Clockwork", "XPHB"], "Clockwork Cavalcade", 18),
+  xphbFeature(sorcerer24, ["Clockwork", "XPHB"], "Clockwork Cavalcade", 18, [
+    { kind: "heal", bonus: [100], others: true },
+    LONG_REST_USE,
+  ]),
   xphbFeature(barbarian24, ["Zealot", "XPHB"], "Warrior of the Gods", 3),
-  xphbFeature(warlock24, ["Celestial", "XPHB"], "Healing Light", 3),
-  xphbFeature(paladin24, ["Glory", "XPHB"], "Inspiring Smite", 3),
+  xphbFeature(warlock24, ["Celestial", "XPHB"], "Healing Light", 3, HEALING_LIGHT),
+  xphbFeature(paladin24, ["Glory", "XPHB"], "Inspiring Smite", 3, INSPIRING_SMITE),
   xphbFeature(bard24, ["Glamour", "XPHB"], "Mantle of Inspiration", 3),
   xphbFeature(warlock24, ["Great Old One", "XPHB"], "Create Thrall", 14),
   xphbFeature(cleric24, ["Trickery", "XPHB"], "Improved Duplicity", 17, [
@@ -9069,23 +9078,32 @@ const RECORDS: FeatureMechanics[] = [
       { kind: "active", rounds: 2 },
     ],
   },
+  // The amounts land on another creature, which the sheet shows and the player applies. The
+  // dice a pool spends are the player's to count, as are the creatures that share the temporary
+  // hit points and the 100 hit points of the cavalcade.
+  subclassFeature(warlock, ["Celestial", "XGE"], ["Healing Light", "XGE"], 1, HEALING_LIGHT),
+  subclassFeature(druid, ["Dreams", "XGE"], ["Balm of the Summer Court", "XGE"], 2, [
+    { kind: "heal", dice: "1d6", per: "die", most: "halfLevel", others: true },
+    { kind: "tempHp", bonus: [1], per: "die", most: "halfLevel", others: true },
+  ]),
+  subclassFeature(paladin, ["Glory", "TCE"], ["Inspiring Smite", "TCE"], 3, INSPIRING_SMITE),
+  subclassFeature(sorcerer, ["Clockwork Soul", "TCE"], ["Clockwork Cavalcade", "TCE"], 18, [
+    { kind: "heal", bonus: [100], others: true },
+    LONG_REST_USE,
+  ]),
   // Each narrative record from here to the limited uses heals on an event rather than a use,
-  // restores another creature, a pool the player divides, a ward or a summon's hit points, or
+  // restores another creature, a ward or a summon's hit points, or
   // heals through a spell, a rest's hit dice, a random table, an option picked as it lands, or
   // an amount no restore term records.
   ...(
     [
       [cleric, "Circle of Mortality", ["Grave", "XGE"], "XGE", 1],
       [cleric, "Keeper of Souls", ["Grave", "XGE"], "XGE", 17],
-      [["Druid", "PHB"], "Balm of the Summer Court", ["Dreams", "XGE"], "XGE", 2],
       [["Druid", "PHB"], "Guardian Spirit", ["Shepherd", "XGE"], "XGE", 10],
       [["Druid", "PHB"], "Chalice", ["Stars", "TCE"], "TCE", 2],
       [paladin, "Protective Spirit", ["Redemption", "XGE"], "XGE", 15],
-      [paladin, "Inspiring Smite", ["Glory", "TCE"], "TCE", 3],
-      [warlock, "Healing Light", ["Celestial", "XGE"], "XGE", 1],
       [["Sorcerer", "PHB"], "Wild Magic Surge", ["Wild", "PHB"], "PHB", 1],
       [["Sorcerer", "PHB"], "Hound of Ill Omen", ["Shadow", "XGE"], "XGE", 6],
-      [["Sorcerer", "PHB"], "Clockwork Cavalcade", ["Clockwork Soul", "TCE"], "TCE", 18],
       [["Wizard", "PHB"], "Arcane Ward", ["Abjuration", "PHB"], "PHB", 2],
       [["Wizard", "PHB"], "Master Transmuter", ["Transmutation", "PHB"], "PHB", 14],
       [["Wizard", "PHB"], "Durable Summons", ["Conjuration", "PHB"], "PHB", 14],

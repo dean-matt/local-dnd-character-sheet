@@ -52,6 +52,10 @@ function amount(
   return { dice: rolled ?? null, bonus: sum * times };
 }
 
+/** The most choices an amount per choice takes: an ability's modifier or half the levels, at least one; null where unlimited. */
+const mostChoices = (most: RestoreMechanic["most"], levels: number, sheet: RestoreSheet) =>
+  most ? Math.max(1, most === "halfLevel" ? Math.floor(levels / 2) : sheet.modifier(most)) : null;
+
 export function featureRestores(definition: HoldsFeatures, sheet: RestoreSheet): Restore[] {
   return heldFeatures(definition).flatMap((held) =>
     [...mechanicsOfKind(held.entry, "heal"), ...mechanicsOfKind(held.entry, "tempHp")].flatMap(
@@ -72,7 +76,7 @@ export function featureRestores(definition: HoldsFeatures, sheet: RestoreSheet):
             others: mechanic.others === true,
             on: mechanic.on,
             ...(per && {
-              per: { unit: per, most: most ? Math.max(1, sheet.modifier(most)) : null },
+              per: { unit: per, most: mostChoices(most, levels, sheet) },
             }),
           },
         ];
@@ -83,7 +87,7 @@ export function featureRestores(definition: HoldsFeatures, sheet: RestoreSheet):
 
 const NOTATION = /^(\d+)d(\d+)$/;
 
-/** The dice and bonus of `restore` for `count` slot levels or creatures; unchanged without a `per`. */
+/** The dice and bonus of `restore` for `count` slot levels, creatures or dice; unchanged without a `per`. */
 export function restoreFor(
   { dice, bonus, per }: Pick<Restore, "dice" | "bonus" | "per">,
   count: number,

@@ -286,6 +286,37 @@ describe("FeatureUses", () => {
     );
   });
 
+  it("says the dice the player spends", async () => {
+    const derived: CharacterDerived = {
+      ...derivedRecord(),
+      featureRestores: [
+        {
+          feature: { name: "Relentless Endurance", source: "PHB" },
+          kind: "heal",
+          dice: null,
+          bonus: 3,
+          others: true,
+          per: { unit: "die", most: 2 },
+        },
+      ],
+    };
+    renderFeatures({}, derived);
+    await waitFor(() => expect(row("Relentless Endurance")).toHaveTextContent("2 / 2"));
+    const relentless = within(row("Relentless Endurance"));
+    fireEvent.change(
+      relentless.getByRole("combobox", { name: "Dice to spend for Relentless Endurance" }),
+      { target: { value: "2" } },
+    );
+    fireEvent.click(
+      relentless.getByRole("button", { name: "Spend a use of Relentless Endurance" }),
+    );
+    await waitFor(() =>
+      expect(relentless.getByRole("status")).toHaveTextContent(
+        "Relentless Endurance: 6 hit points to restore to another creature from 2 dice.",
+      ),
+    );
+  });
+
   it("offers no spend until the derived block that holds what it restores loads", async () => {
     const { writes } = renderFeatures({}, null);
     await waitFor(() => expect(row("Second Wind")).toHaveTextContent("1 / 1"));

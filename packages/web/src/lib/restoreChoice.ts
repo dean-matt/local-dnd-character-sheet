@@ -5,9 +5,9 @@ import {
   spellCastOptions,
 } from "@dnd/character";
 
-/** What the player chooses for an amount per choice: the slot level or the creatures, among `values`. */
+/** What the player chooses for an amount per choice: the slot level, the creatures or the dice, among `values`. */
 export type RestoreChoice = {
-  unit: "slotLevel" | "creature";
+  unit: "slotLevel" | "creature" | "die";
   values: number[];
 };
 
