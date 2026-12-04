@@ -5551,8 +5551,8 @@ const DARKVISION_BONUS: Mechanic = { kind: "sense", name: "darkvision", range: 6
  * trait whose effect the race row already gives (Darkvision, Stonecunning's tremorsense, which
  * has no duration to hold) is the narrative mark, as are the feats whose row gives theirs
  * (Blind Fighting, Boon of Truesight, Boon of Energy Resistance), as is Unarmored Movement, whose bonus the sheet
- * reads from the Monk's level. A feature that picks one of several effects (Aspect of the Wilds,
- * The Third Eye) holds none, as no mechanic names a choice. Nature's Ward records its Poisoned
+ * reads from the Monk's level. A feature that picks one of several effects (Aspect of the Wilds)
+ * holds none, as no mechanic names a choice, and The Third Eye holds only its rest use. Nature's Ward records its Poisoned
  * immunity and not the resistance its land type picks, and Aura of Alacrity its own speed and
  * not the ally's.
  */

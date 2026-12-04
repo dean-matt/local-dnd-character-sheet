@@ -4,6 +4,7 @@ import type { CharacterDefinition } from "./definition.ts";
 import { speedWithFeats } from "./featEffects.ts";
 import { featGrants } from "./featGrants.ts";
 import { FEATURE_MECHANICS } from "./featureMechanicRecords.ts";
+import { heldFeatures } from "./heldFeatures.ts";
 import { definition } from "./test/vex.ts";
 
 const catalog = {
@@ -71,6 +72,20 @@ describe("the 2024 Player's Handbook sense, speed and defense features", () => {
     expect(immune(classOf("Warlock", 10, "Archfey Patron"))).toEqual(["charmed"]);
     expect(immune(classOf("Warlock", 9, "Archfey Patron"))).toEqual([]);
     expect(immune(classOf("Druid", 10, "Circle of the Land"))).toEqual(["poisoned"]);
+  });
+
+  it("holds the Warlock DC and long-rest use of Beguiling Defenses and the short-rest use of The Third Eye", () => {
+    const mechanics = (character: CharacterDefinition, name: string) =>
+      heldFeatures(character).find(({ ref }) => ref.name === name)?.entry.mechanics;
+    expect(mechanics(classOf("Warlock", 10, "Archfey Patron"), "Beguiling Defenses")).toEqual(
+      expect.arrayContaining([
+        { kind: "dc", spell: "Warlock" },
+        { kind: "uses", count: 1, reset: "long" },
+      ]),
+    );
+    expect(mechanics(classOf("Wizard", 10, "Diviner"), "The Third Eye")).toEqual([
+      { kind: "uses", count: 1, reset: "short" },
+    ]);
   });
 
   it("gives a 2024 Barbarian 10 feet from level 5 unless heavy armor is worn", () => {
