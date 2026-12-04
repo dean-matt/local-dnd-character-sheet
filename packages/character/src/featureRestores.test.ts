@@ -209,8 +209,8 @@ describe("featureHitDieFloor", () => {
     expect(featureHitDieFloor(took(["Durable", "PHB"]), 0)).toBe(2);
   });
 
-  it("is 1 for Dwarven Fortitude, the most of those held, and 0 for none", () => {
-    expect(featureHitDieFloor(took(["Dwarven Fortitude", "XGE"]), 3)).toBe(1);
+  it("is 0 for Dwarven Fortitude, whose minimum holds only while taking Dodge, and for none", () => {
+    expect(featureHitDieFloor(took(["Dwarven Fortitude", "XGE"]), 3)).toBe(0);
     expect(featureHitDieFloor(took(["Dwarven Fortitude", "XGE"], ["Durable", "PHB"]), 2)).toBe(4);
     expect(featureHitDieFloor(took(), 3)).toBe(0);
   });

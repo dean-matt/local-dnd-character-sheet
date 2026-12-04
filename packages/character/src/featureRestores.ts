@@ -85,7 +85,10 @@ export function featureRestores(definition: HoldsFeatures, sheet: RestoreSheet):
   );
 }
 
-/** The least a spent hit die regains under the held features: the most any of them sets. */
+/**
+ * The least a spent hit die regains under the held features: the most any of them sets. Durable's
+ * minimum is on the total regained, the Constitution modifier included.
+ */
 export function featureHitDieFloor(definition: HoldsFeatures, constitution: number): number {
   return Math.max(
     0,

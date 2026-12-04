@@ -9131,6 +9131,7 @@ const RECORDS: FeatureMechanics[] = [
     level: 2,
   }),
   ...[
+    { name: "Dwarven Fortitude", source: "XGE" },
     { name: "Gift of the Ever-Living Ones", source: "XGE" },
     { name: "Gift of the Protectors", source: "TCE" },
     { name: "Homunculus Servant", source: "TCE" },
@@ -9145,10 +9146,6 @@ const RECORDS: FeatureMechanics[] = [
   {
     ref: { name: "Durable", source: "PHB" },
     mechanics: [{ kind: "hitDie", floor: { atLeast: 2, twiceCon: true } }],
-  },
-  {
-    ref: { name: "Dwarven Fortitude", source: "XGE" },
-    mechanics: [{ kind: "hitDie", floor: { atLeast: 1 } }],
   },
   {
     ref: { name: "Chef", source: "TCE" },
