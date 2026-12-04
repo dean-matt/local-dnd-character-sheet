@@ -59,11 +59,21 @@ describe("the 2024 Player's Handbook heal and tempHp features", () => {
     const hands = FEATURE_MECHANICS.find(
       ({ ref, races }) => ref.name === "Healing Hands" && races?.includes("Aasimar|XPHB"),
     );
-    expect(hands?.mechanics?.[0]).toMatchObject({ kind: "heal", dice: "2d4", others: true });
+    expect(hands?.mechanics?.[0]).toMatchObject({
+      kind: "heal",
+      dice: "2d4",
+      others: true,
+      scales: [
+        { level: 5, dice: "3d4" },
+        { level: 9, dice: "4d4" },
+        { level: 13, dice: "5d4" },
+        { level: 17, dice: "6d4" },
+      ],
+    });
     expect(hands?.mechanics).toContainEqual({ kind: "uses", count: 1, reset: "long" });
   });
 
-  it("gives the Orc's Adrenaline Rush the Proficiency Bonus, restored by either rest", () => {
+  it("gives the Orc's Adrenaline Rush the Proficiency Bonus, restored by a short rest", () => {
     const rush = FEATURE_MECHANICS.find(
       ({ ref, races }) => ref.name === "Adrenaline Rush" && races?.includes("Orc|XPHB"),
     );
