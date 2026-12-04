@@ -5687,13 +5687,6 @@ const PLAYERS_HANDBOOK_2024_ACTIVE_AND_DC: FeatureMechanics[] = [
   ),
 ];
 
-/**
- * The 2024 Player's Handbook features that restore hit points or give temporary hit points.
- * Narrative are those that heal on an event rather than a use, a ward or a summon, an amount no restore term records (half a level, a die roll doubled, the
- * ability a feat raised) or a second benefit beside the restore. Elder Champion's restore of
- * its use by a spell slot, Vitality of the Tree's Life-Giving Force and Celestial Resilience's
- * five allies are not recorded.
- */
 const HEALING_LIGHT: Mechanic[] = [
   { kind: "heal", dice: "1d6", per: "die", most: "cha", others: true },
 ];
@@ -5701,6 +5694,13 @@ const INSPIRING_SMITE: Mechanic[] = [
   { kind: "tempHp", dice: "2d8", bonus: ["level"], others: true },
 ];
 
+/**
+ * The 2024 Player's Handbook features that restore hit points or give temporary hit points.
+ * Narrative are those that heal on an event rather than a use, a ward or a summon, an amount
+ * no restore term records (a die roll doubled, the ability a feat raised) or a second benefit
+ * beside the restore. Elder Champion's restore of its use by a spell slot, Vitality of the
+ * Tree's Life-Giving Force and Celestial Resilience's five allies are not recorded.
+ */
 const PLAYERS_HANDBOOK_2024_RESTORES: FeatureMechanics[] = [
   xphbFeature(wizard24, ["Abjurer", "XPHB"], "Arcane Ward", 3),
   xphbFeature(druid24, ["Stars", "XPHB"], "Chalice", 3),
