@@ -3,6 +3,7 @@ import type { CatalogKind, CharacterDerived, CharacterRecord, ContentRef } from 
 import { featureTypeLabel } from "../../../lib/featureTypeLabel.ts";
 import { heldSource } from "../../../lib/heldSource.ts";
 import { renamedRef } from "../../../lib/renamed.ts";
+import { restoresWithoutUse } from "../../../lib/restoreChoice.ts";
 import { firstLine } from "../../../lib/rulesProse.ts";
 import { FeatureChoiceField } from "../../FeatureChoiceField.tsx";
 import { ListRow } from "../../ListRow/ListRow.tsx";
@@ -14,6 +15,7 @@ import { FeatPicks } from "./FeatPicks.tsx";
 import { FeatureEffect } from "./FeatureEffect.tsx";
 import { FeatureHomebrewEffect } from "./FeatureHomebrewEffect.tsx";
 import { FeaturePicks } from "./FeaturePicks.tsx";
+import { FeatureRestoreUse } from "./FeatureRestoreUse.tsx";
 import { FeatureUses } from "./FeatureUses.tsx";
 
 /** Names a grantor in the modal where the group carries no name of its own. */
@@ -71,6 +73,22 @@ const startsRestore = (
   return startable !== undefined && !!restores?.length && restores.every(({ per }) => !per);
 };
 
+const hasNoOtherControl = (feature: { uses?: unknown }, startable: unknown) =>
+  !feature.uses && !startable;
+
+const ownControls = (
+  derived: CharacterDerived | undefined,
+  feature: { name: string },
+  source: string,
+  plain: boolean,
+) => restoresWithoutUse(derived, feature, source, plain) || hasFeatureDc(derived, feature, source);
+
+const hasFeatureDc = (
+  derived: CharacterDerived | undefined,
+  { name }: { name: string },
+  source: string,
+) => derived?.featureDcs.some(({ feature }) => feature.name === name && feature.source === source);
+
 /**
  * An unresolved feature with no source is a homebrew reference, which names no source. A
  * feature that offers a choice of features carries the control that changes it, and a feat
@@ -125,9 +143,8 @@ export function FeatureRow({
   const homebrew = derived?.homebrewEffects.some(
     (ref) => ref.name === feature.name && ref.source === source,
   );
-  const hasDc = derived?.featureDcs.some(
-    ({ feature: each }) => each.name === feature.name && each.source === held,
-  );
+  const plain = hasNoOtherControl(feature, startable);
+  const hasOwn = ownControls(derived, feature, held, plain);
   return (
     <ListRow
       name={feature.name}
@@ -140,7 +157,7 @@ export function FeatureRow({
       }
       preview={firstLine(feature.entries)}
       controls={
-        (feature.uses || controls || startable || hasDc) && (
+        (feature.uses || controls || startable || hasOwn) && (
           <>
             <FeatureDc character={character} derived={derived} name={feature.name} source={held} />
             {[feature.uses, ...(feature.otherUses ?? [])].map(
@@ -166,6 +183,13 @@ export function FeatureRow({
                 group={group}
               />
             )}
+            <FeatureRestoreUse
+              characterId={character.id}
+              derived={derived}
+              name={feature.name}
+              source={held}
+              plain={plain}
+            />
             {controls}
           </>
         )

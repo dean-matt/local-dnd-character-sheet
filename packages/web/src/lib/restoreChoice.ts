@@ -5,9 +5,9 @@ import {
   spellCastOptions,
 } from "@dnd/character";
 
-/** What the player chooses for an amount per choice: the slot level or the creatures, among `values`. */
+/** What the player chooses for an amount per choice: the slot level, the creatures or the dice, among `values`. */
 export type RestoreChoice = {
-  unit: "slotLevel" | "creature";
+  unit: "slotLevel" | "creature" | "die";
   values: number[];
 };
 
@@ -47,3 +47,15 @@ export const chosenValue = (choice: RestoreChoice | null, picked: number | null)
 /** Why the use is refused: the choice offers no value, which only a slot level can lack. */
 export const choiceBlocked = (choice: RestoreChoice | null) =>
   choice?.values.length === 0 ? "No spell slot left." : null;
+
+/** Whether a feature with no uses and no effect to start restores something the player rolls. */
+export const restoresWithoutUse = (
+  derived: CharacterDerived | undefined,
+  { name }: { name: string },
+  source: string,
+  plain: boolean,
+) =>
+  plain &&
+  !!derived?.featureRestores.some(
+    ({ feature, on }) => feature.name === name && feature.source === source && !on,
+  );

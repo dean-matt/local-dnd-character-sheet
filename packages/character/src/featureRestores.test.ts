@@ -190,6 +190,37 @@ describe("restores the player scales", () => {
     expect(restoreFor(strong[0] as Restore, 3)).toEqual({ dice: null, bonus: 15 });
   });
 
+  it("gives Healing Light a d6 for each die spent, up to the Charisma modifier", () => {
+    const celestial = levelsOf("Warlock", "PHB", 1, { name: "The Celestial", source: "XGE" });
+    const [restore] = restoresOf(celestial, "Healing Light");
+    expect(restore).toMatchObject({ kind: "heal", dice: "1d6", others: true });
+    expect(restore?.per).toEqual({ unit: "die", most: 4 });
+    expect(restoreFor(restore as Restore, 3)).toEqual({ dice: "3d6", bonus: 0 });
+  });
+
+  it("gives Balm of the Summer Court a d6 and a temporary hit point for each die, up to half the druid level", () => {
+    const dreams = levelsOf("Druid", "PHB", 6, { name: "Circle of Dreams", source: "XGE" });
+    const balm = restoresOf(dreams, "Balm of the Summer Court");
+    expect(balm).toMatchObject([
+      { kind: "heal", dice: "1d6", bonus: 0, per: { unit: "die", most: 3 } },
+      { kind: "tempHp", dice: null, bonus: 1, per: { unit: "die", most: 3 } },
+    ]);
+    expect(restoreFor(balm[1] as Restore, 3)).toEqual({ dice: null, bonus: 3 });
+    const first = levelsOf("Druid", "PHB", 2, { name: "Circle of Dreams", source: "XGE" });
+    expect(restoresOf(first, "Balm of the Summer Court")[0]?.per?.most).toBe(1);
+  });
+
+  it("shows Inspiring Smite's temporary hit points and Clockwork Cavalcade's 100 hit points for another creature", () => {
+    const glory = levelsOf("Paladin", "PHB", 5, { name: "Oath of Glory", source: "TCE" });
+    expect(restoresOf(glory, "Inspiring Smite")).toMatchObject([
+      { kind: "tempHp", dice: "2d8", bonus: 5, others: true },
+    ]);
+    const clockwork = levelsOf("Sorcerer", "PHB", 18, { name: "Clockwork Soul", source: "TCE" });
+    expect(restoresOf(clockwork, "Clockwork Cavalcade")).toMatchObject([
+      { kind: "heal", dice: null, bonus: 100, others: true },
+    ]);
+  });
+
   it("gives another creature Rally's superiority die plus the Charisma modifier", () => {
     const rally = { ref: { name: "Rally", source: "PHB" }, featureType: "MV:B" } as never;
     const adept = character({ optionalFeatures: [rally] });

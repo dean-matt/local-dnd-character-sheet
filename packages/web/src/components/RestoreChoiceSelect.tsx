@@ -1,8 +1,12 @@
 import type { RestoreChoice } from "../lib/restoreChoice.ts";
 
-const LABEL = { slotLevel: "Spell slot level to expend", creature: "Creatures that accept" };
+const LABEL = {
+  slotLevel: "Spell slot level to expend",
+  creature: "Creatures that accept",
+  die: "Dice to spend",
+};
 
-/** The slot level or creature count a use's amount scales with, among the values the sheet allows. */
+/** The slot level, creature or die count a use's amount scales with, among the values the sheet allows. */
 export function RestoreChoiceSelect({
   name,
   choice,

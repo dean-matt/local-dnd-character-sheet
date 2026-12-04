@@ -479,7 +479,8 @@ const restoreTermSchema = z.union([
  * character's total level. `dice` may be the size of the dice the class pool keyed `pool`
  * holds, `die` where the character holds none. On `others`, it lands on another creature, so
  * the sheet restores no one. A `per` amount lands once for each level of the spell slot the
- * player expends, or each creature that accepts, at most `most`'s modifier and at least one.
+ * player expends, each creature that accepts, or each die the player spends, at most `most`'s
+ * modifier (or half the levels in the feature's class, where `most` is `halfLevel`) and at least one.
  * `on` names the event a feature waits on instead of a use: `zeroHp`, a creature reduced to 0
  * hit points, which the player says happened by applying the effect from the feature's card.
  */
@@ -505,8 +506,8 @@ const restoreFields = {
     .optional(),
   levelsIn: contentRefSchema.optional(),
   others: z.literal(true).optional(),
-  per: z.enum(["slotLevel", "creature"]).optional(),
-  most: abilitySchema.optional(),
+  per: z.enum(["slotLevel", "creature", "die"]).optional(),
+  most: z.union([abilitySchema, z.literal("halfLevel")]).optional(),
   on: z.literal("zeroHp").optional(),
 };
 
@@ -536,8 +537,8 @@ const restoreRefinements = <T extends z.ZodType<RestoreFields>>(schema: T) =>
         error: "an amount per choice is notation dice or a bonus",
       },
     )
-    .refine(({ most, per }) => most === undefined || per === "creature", {
-      error: "only an amount per creature is limited by an ability",
+    .refine(({ most, per }) => most === undefined || per === "creature" || per === "die", {
+      error: "only an amount per creature or die is limited",
     });
 
 /** Hit points a use of the feature restores. */

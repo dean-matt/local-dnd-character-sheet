@@ -286,6 +286,37 @@ describe("FeatureUses", () => {
     );
   });
 
+  it("rolls what a feature without uses restores, from the dice the player spends", async () => {
+    const derived: CharacterDerived = {
+      ...derivedRecord(),
+      featureRestores: [
+        {
+          feature: { name: "Fighting Style", source: "PHB" },
+          kind: "heal",
+          dice: null,
+          bonus: 3,
+          others: true,
+          per: { unit: "die", most: 2 },
+        },
+      ],
+    };
+    const { writes, rolls } = renderFeatures({}, derived);
+    await waitFor(() => expect(row("Fighting Style")).toBeVisible());
+    const style = within(row("Fighting Style"));
+    fireEvent.change(
+      await style.findByRole("combobox", { name: "Dice to spend for Fighting Style" }),
+      { target: { value: "2" } },
+    );
+    fireEvent.click(style.getByRole("button", { name: "Roll Fighting Style" }));
+
+    await waitFor(() => expect(rolls).toHaveLength(1));
+    expect(rolls[0]).toMatchObject({ label: "Fighting Style", total: 6 });
+    expect(writes[0]?.featureUses).toEqual(stateRecord().state.featureUses);
+    expect(style.getByRole("status")).toHaveTextContent(
+      "Fighting Style: 6 hit points to restore to another creature from 2 dice.",
+    );
+  });
+
   it("offers no spend until the derived block that holds what it restores loads", async () => {
     const { writes } = renderFeatures({}, null);
     await waitFor(() => expect(row("Second Wind")).toHaveTextContent("1 / 1"));

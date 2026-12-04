@@ -41,9 +41,11 @@ function said({ kind, others }: Restore, amount: number, before: CharacterState)
 const chosenWords = ({ per }: Restore, count: number) =>
   per?.unit === "slotLevel"
     ? ` from a level ${count} slot`
-    : per
-      ? ` for ${count} creature${count === 1 ? "" : "s"}`
-      : "";
+    : per?.unit === "die"
+      ? ` from ${count} ${count === 1 ? "die" : "dice"}`
+      : per
+        ? ` for ${count} creature${count === 1 ? "" : "s"}`
+        : "";
 
 /**
  * What one use of `feature` restores, rolled: each of its restores landed on `state` by
