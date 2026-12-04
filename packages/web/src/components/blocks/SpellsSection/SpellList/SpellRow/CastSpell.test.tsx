@@ -874,6 +874,67 @@ describe("CastSpell", () => {
       });
     });
 
+    it("heals the character by the roll, at the level cast, in the one write that spends the slot", async () => {
+      vi.spyOn(Math, "random").mockReturnValue(0);
+      const cure = spell("Cure Wounds", 1, { healingDice: "1d8", healingUpcast: "1d8" });
+      const writes = renderCast(cure, { hitPoints: { current: 5, temporary: 0 } });
+      const dialog = await openDialog("Cure Wounds");
+      fireEvent.click(dialog.getByRole("radio", { name: "Level 2 slot, 2 left" }));
+      fireEvent.click(dialog.getByRole("checkbox", { name: "Heal me" }));
+      fireEvent.click(castButton(dialog));
+
+      await waitFor(() =>
+        expect(screen.getByRole("status")).toHaveTextContent(/regained 2 hit points/),
+      );
+      expect(writes).toHaveLength(1);
+      expect(writes[0]?.hitPoints.current).toBe(7);
+      expect(writes[0]?.spellSlots).toEqual([{ level: 2, total: 2, expended: 1 }]);
+      expect(posted).toMatchObject([{ type: "healing", notation: "2d8" }]);
+    });
+
+    it("leaves the hit points alone where the spell does not target the character", async () => {
+      const cure = spell("Cure Wounds", 1, { healingDice: "1d8" });
+      const writes = renderCast(cure, { hitPoints: { current: 5, temporary: 0 } });
+      const dialog = await openDialog("Cure Wounds");
+      fireEvent.click(castButton(dialog));
+
+      await waitFor(() => expect(writes).toHaveLength(1));
+      expect(writes[0]?.hitPoints.current).toBe(5);
+    });
+
+    it("offers no self target for a healing spell nothing records", async () => {
+      renderCast(spell("Goodberry", 1, { healingDice: "1d4" }));
+      const dialog = await openDialog("Goodberry");
+
+      expect(dialog.queryByRole("checkbox", { name: "Heal me" })).toBeNull();
+    });
+
+    it("grants a temporary hit point spell's rolled amount, keeping the higher of old and new", async () => {
+      vi.spyOn(Math, "random").mockReturnValue(0);
+      const falseLife = spell("False Life", 1, { tempHpDice: "2d4+4", tempHpUpcast: "5" });
+      const writes = renderCast(falseLife, { hitPoints: { current: 5, temporary: 20 } });
+      const dialog = await openDialog("False Life");
+      fireEvent.click(castButton(dialog));
+
+      await waitFor(() =>
+        expect(screen.getByRole("status")).toHaveTextContent(/kept 20 temporary hit points over 6/),
+      );
+      expect(writes[0]?.hitPoints.temporary).toBe(20);
+      expect(posted).toMatchObject([{ type: "temporary-hp", notation: "2d4+4" }]);
+    });
+
+    it("grants a flat temporary hit point amount, raised by the slot level, with no roll", async () => {
+      const armor = spell("Armor of Agathys", 1, { tempHpDice: "5", tempHpUpcast: "5" });
+      const writes = renderCast(armor);
+      const dialog = await openDialog("Armor of Agathys");
+      fireEvent.click(dialog.getByRole("radio", { name: "Level 3 slot, 1 left" }));
+      fireEvent.click(castButton(dialog));
+
+      await waitFor(() => expect(writes).toHaveLength(1));
+      expect(writes[0]?.hitPoints.temporary).toBe(15);
+      expect(posted).toEqual([]);
+    });
+
     it("calls out a natural 20 on the attack as a critical hit", async () => {
       vi.spyOn(Math, "random").mockReturnValue(0.99);
       renderCast(fireBolt, {}, withCaster);

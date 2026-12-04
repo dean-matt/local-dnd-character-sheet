@@ -6,6 +6,7 @@ import {
   derivedValue,
   type EntryRef,
   entryKey,
+  flatAmount,
   resourceLabel,
   type SpellBonus,
   type SpellCastOption,
@@ -15,6 +16,7 @@ import {
   spellDamageDice,
   spellHealingDice,
   spellRoll,
+  spellTempHpDice,
   spellUses,
 } from "@dnd/character";
 import { useQueryClient } from "@tanstack/react-query";
@@ -27,6 +29,7 @@ import { useCharacterState } from "../../../../../hooks/useCharacterState.ts";
 import { useConcentrationName } from "../../../../../hooks/useConcentrationName.ts";
 import { useReplaceDefinitionAndState } from "../../../../../hooks/useReplaceDefinitionAndState.ts";
 import { useRollAndRecord } from "../../../../../hooks/useRollAndRecord.ts";
+import { landedOnSelf, rollsLabel, selfEffectOf } from "../../../../../lib/castRolls.ts";
 import { TOGGLE_PILL } from "../../../../../lib/chipStyles.ts";
 import { editInventoryEntry, type InventoryEntry } from "../../../../../lib/editInventoryEntry.ts";
 import { consumedComponent } from "../../../../../lib/spellFacts.ts";
@@ -38,6 +41,8 @@ import { CastDialog } from "./CastDialog.tsx";
 
 type Choice = Omit<Parameters<typeof spellCast>[2], "spell"> & {
   roll: boolean;
+  /** Whether the healing or temporary hit points land on the character. */
+  self: boolean;
   spendEntry: number | undefined;
   /** The offered bonuses the player took, as `offerKey` keys them. */
   taken: readonly string[];
@@ -45,7 +50,8 @@ type Choice = Omit<Parameters<typeof spellCast>[2], "spell"> & {
 
 const offerKey = (on: "damage" | "healing", { source }: SpellBonus) => `${on}|${source}`;
 
-type Rolled = { total: number; natural20: boolean; logged: boolean };
+/** `logged` is null for a flat amount, which nothing rolls and nothing logs. */
+type Rolled = { total: number; natural20: boolean; logged: boolean | null };
 
 function castWords(name: string, { option, spend }: Choice) {
   if (option.via === "cantrip") return `Cast ${name}`;
@@ -65,6 +71,9 @@ function castWords(name: string, { option, spend }: Choice) {
   const used = option.use ? ", spending a use" : "";
   return `Cast ${name} with ${slot}, ${(option.left ?? 1) - 1} left${used}`;
 }
+
+const named = (label: string, taken: SpellBonus[]) =>
+  taken.length === 0 ? label : `${label} (${taken.map(({ source }) => source).join(", ")})`;
 
 const spellRef = (spell: SheetSpell): EntryRef | undefined => {
   if (spell.source) return { name: spell.name, source: spell.source };
@@ -103,6 +112,8 @@ function attackBonus(derived: CharacterDerived, spell: SheetSpell) {
  * attack is announced as a critical hit and doubles the damage dice.
  * A cast of a spell that summons a creature then opens the summon dialog on that spell at the
  * level cast; the summon is a write of its own, so cancelling leaves the cast spent.
+ * A recorded healing or temporary hit point spell can land on the character: its roll is made
+ * first, and the amount lands with the cast in the one write, so one undo reverses both.
  */
 export function CastSpell({
   characterId,
@@ -135,10 +146,12 @@ export function CastSpell({
   const attackRoll = useRollAndRecord(characterId);
   const damageRoll = useRollAndRecord(characterId);
   const healingRoll = useRollAndRecord(characterId);
+  const tempHpRoll = useRollAndRecord(characterId);
   const bonus = spell.attack ? attackBonus(derived, spell) : undefined;
   const damages = spellDamageDice(spell, spell.level, characterLevel) !== undefined;
   const heals = spellHealingDice(spell, spell.level) !== undefined;
-  const rolls = bonus !== undefined || damages || heals;
+  const selfEffect = selfEffectOf(spell);
+  const rolls = bonus !== undefined || damages || heals || selfEffect === "tempHp";
   const offers = (["damage", "healing"] as const).flatMap((on) =>
     spellBonuses(derived.spellModifiers, bonusFacts(derived, spell), on, spell.level)
       .filter(({ offer }) => offer !== null)
@@ -162,10 +175,14 @@ export function CastSpell({
     hook: typeof attackRoll,
     notation: string,
     label: string,
-    type: "spell-attack" | "spell-damage" | "healing",
+    type: "spell-attack" | "spell-damage" | "healing" | "temporary-hp",
     critical = false,
     terms?: { source: string; value: number }[],
   ) {
+    const flat = flatAmount(notation);
+    if (flat !== undefined) {
+      return Promise.resolve<Rolled>({ total: flat, natural20: false, logged: null });
+    }
     return new Promise<Rolled | undefined>((resolve) => {
       const failed = hook.roll(
         notation,
@@ -181,6 +198,37 @@ export function CastSpell({
     });
   }
 
+  async function rollHealing(level: number, healed: SpellBonus[]) {
+    const base = spellHealingDice(spell, level);
+    if (!base) return undefined;
+    const caster = casterOf(derived, spell);
+    const ability =
+      spell.healingModifier && caster
+        ? [
+            {
+              source: "Spellcasting ability",
+              value: derivedValue(derived.abilityModifiers[caster.ability]),
+            },
+          ]
+        : [];
+    const { notation, terms } = spellRoll(base, healed, ability);
+    return rolled(
+      healingRoll,
+      notation,
+      named(`${spell.name} healing`, healed),
+      "healing",
+      false,
+      terms,
+    );
+  }
+
+  /** The temporary hit points a spell that grants them on the character rolls; none for another spell. */
+  async function rollTempHp(level: number) {
+    const notation = selfEffect === "tempHp" ? spellTempHpDice(spell, level) : undefined;
+    if (!notation) return undefined;
+    return rolled(tempHpRoll, notation, `${spell.name} temporary hit points`, "temporary-hp");
+  }
+
   async function rollParts(choice: Choice) {
     const level = choice.option.level;
     const base = spellDamageDice(spell, level, characterLevel);
@@ -188,8 +236,6 @@ export function CastSpell({
       spellBonuses(derived.spellModifiers, bonusFacts(derived, spell), on, level).filter(
         (each) => each.offer === null || choice.taken.includes(offerKey(on, each)),
       );
-    const named = (label: string, taken: SpellBonus[]) =>
-      taken.length === 0 ? label : `${label} (${taken.map(({ source }) => source).join(", ")})`;
     const hit =
       bonus === undefined
         ? undefined
@@ -206,53 +252,34 @@ export function CastSpell({
           damageRolled.terms,
         )
       : undefined;
-    const healed = applied("healing");
-    const healBase = spellHealingDice(spell, level);
-    const caster = casterOf(derived, spell);
-    const healRolled =
-      healBase &&
-      spellRoll(
-        healBase,
-        healed,
-        spell.healingModifier && caster
-          ? [
-              {
-                source: "Spellcasting ability",
-                value: derivedValue(derived.abilityModifiers[caster.ability]),
-              },
-            ]
-          : [],
-      );
-    const healing = healRolled
-      ? await rolled(
-          healingRoll,
-          healRolled.notation,
-          named(`${spell.name} healing`, healed),
-          "healing",
-          false,
-          healRolled.terms,
-        )
-      : undefined;
+    const healing = await rollHealing(level, applied("healing"));
+    const temporary = await rollTempHp(level);
     const words = (name: string, roll: Rolled | undefined) =>
-      roll && `${name} ${roll.total}${roll.logged ? "" : ", not logged"}`;
-    return [
-      words("attack", hit),
-      hit?.natural20 ? "critical hit" : undefined,
-      words("damage", damage),
-      words("healing", healing),
-    ].filter((part) => part !== undefined);
+      roll && `${name} ${roll.total}${roll.logged === false ? ", not logged" : ""}`;
+    const amount = healing ?? temporary;
+    const landing = selfEffect && amount ? { kind: selfEffect, total: amount.total } : undefined;
+    return {
+      said: [
+        words("attack", hit),
+        hit?.natural20 ? "critical hit" : undefined,
+        words("damage", damage),
+        words("healing", healing),
+        words("temporary hit points", temporary),
+      ].filter((part) => part !== undefined),
+      landing,
+    };
   }
 
   async function announceRolls(choice: Choice, text: string) {
-    const results = await rollParts(choice);
-    if (results.length > 0) replace.announce(`${text}; ${results.join(", ")}`);
+    const { said } = await rollParts(choice);
+    if (said.length > 0) replace.announce(`${text}; ${said.join(", ")}`);
   }
 
   /** The entry at `index` as the sheet drew it and its shown name, or undefined where it is gone. */
   function entryAt(index: number) {
     const drawn = queryClient.getQueryData<CharacterRecord>(characterKey(characterId))?.definition
       .inventory[index];
-    return drawn && { drawn, name: inventory.data?.items[index]?.name ?? "item" };
+    return drawn && { index, drawn, name: inventory.data?.items[index]?.name ?? "item" };
   }
 
   async function writeWithEntry(after: CharacterState, index: number, drawn: InventoryEntry) {
@@ -300,20 +327,33 @@ export function CastSpell({
     setGone(false);
     const { state: after, ended } = spellCast(derived, stored, { spell: ref, ...choice });
     const { spendEntry: index } = choice;
-    const entry = index === undefined ? undefined : entryAt(index);
-    if (index !== undefined && !entry) {
+    const paid = index === undefined ? undefined : entryAt(index);
+    if (index !== undefined && !paid) {
       setGone(true);
       return;
     }
-    const text = castText(choice, ended !== null, entry?.name);
-    const paid = index !== undefined && entry ? { index, drawn: entry.drawn } : undefined;
-    if (await land(after, text, paid)) await landed(choice, text);
+    const said = castText(choice, ended !== null, paid?.name);
+    if (choice.self && selfEffect) return castOnSelf(choice, after, said, paid);
+    if (await land(after, said, paid)) await landed(choice, said);
   }
 
-  async function landed(choice: Choice, text: string) {
+  /** The cast's spend and the rolled amount landing on the character, written once. */
+  async function castOnSelf(
+    choice: Choice,
+    after: CharacterState,
+    said: string,
+    paid: { index: number; drawn: InventoryEntry } | undefined,
+  ) {
+    const { said: rolls, landing } = await rollParts(choice);
+    const result = landing && landedOnSelf(derived, after, landing.kind, landing.total);
+    const text = [said, result?.said, ...rolls].filter((part) => part !== undefined).join("; ");
+    if (await land(result?.state ?? after, text, paid)) await landed(choice, text, false);
+  }
+
+  async function landed(choice: Choice, text: string, rollAfter = true) {
     close();
     if (summons) setSummonAt(choice.option.level);
-    if (choice.roll) await announceRolls(choice, text);
+    if (choice.roll && rollAfter) await announceRolls(choice, text);
   }
 
   if (!ref) return null;
@@ -335,7 +375,8 @@ export function CastSpell({
           level={spell.level}
           concentration={spell.concentration}
           rolls={rolls}
-          rollsLabel={bonus !== undefined || damages ? "Roll attack and damage" : "Roll healing"}
+          rollsLabel={rollsLabel(bonus !== undefined || damages, selfEffect)}
+          selfEffect={selfEffect}
           offers={offers}
           options={options}
           held={held}

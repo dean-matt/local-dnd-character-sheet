@@ -198,6 +198,8 @@ type SpellDamageFacts = {
   damageUpcast?: string;
   healingDice?: string;
   healingUpcast?: string;
+  tempHpDice?: string;
+  tempHpUpcast?: string;
 };
 
 const POOL = /^(\d+)d(\d+)$/;
@@ -233,6 +235,18 @@ export function spellDamageDice(
 /** The notation a cast rolls for the hit points it restores, as `spellDamageDice` does for damage. */
 export function spellHealingDice(spell: SpellDamageFacts, castLevel: number): string | undefined {
   return upcast(spell.healingDice, spell.healingUpcast, castLevel - spell.level);
+}
+
+/** The notation a cast rolls for the temporary hit points it grants, or a flat amount such as "5+5" that starts with no die. */
+export function spellTempHpDice(spell: SpellDamageFacts, castLevel: number): string | undefined {
+  return upcast(spell.tempHpDice, spell.tempHpUpcast, castLevel - spell.level);
+}
+
+/** The total of a notation with no die, such as the "5+5" of a flat amount raised by a slot level; undefined where it holds one. */
+export function flatAmount(notation: string): number | undefined {
+  return /^\d+(\+\d+)*$/.test(notation)
+    ? notation.split("+").reduce((sum, term) => sum + Number(term), 0)
+    : undefined;
 }
 
 type SpellModifier = CharacterDerived["spellModifiers"][number];

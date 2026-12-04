@@ -107,7 +107,7 @@ function damageFacts(json: Record<string, unknown>) {
 }
 
 /** The roll of a spell upstream tags `HL`, read as `damageFacts` reads damage. */
-function healingFacts(json: Record<string, unknown>) {
+export function healingFacts(json: Record<string, unknown>) {
   if (!(Array.isArray(json.miscTags) && json.miscTags.includes("HL"))) return {};
   const text = JSON.stringify(json.entries ?? []);
   const dice = DICE_TAG.exec(text)?.[1];
@@ -119,6 +119,22 @@ function healingFacts(json: Record<string, unknown>) {
     ...(upcast && { healingUpcast: upcast }),
     ...(/spellcasting ability modifier/.test(text) && { healingModifier: true as const }),
   };
+}
+
+const TEMP_HP_AMOUNT =
+  /\{@dice ([^}|]+)\}[^.]{0,40}temporary hit points|gains? (\d+) (?:\{@variantrule )?temporary hit points/i;
+const TEMP_HP_STEP =
+  /(\d+) additional (?:\{@variantrule )?temporary hit points|temporary hit points[^.]{0,60}?increase by (\d+) for each/i;
+
+/** The amount and per-slot-level step of a spell upstream tags `THP`, read from its printed text. */
+export function tempHpFacts(json: Record<string, unknown>) {
+  if (!(Array.isArray(json.miscTags) && json.miscTags.includes("THP"))) return {};
+  const amount = TEMP_HP_AMOUNT.exec(JSON.stringify(json.entries ?? []));
+  const dice = (amount?.[1] ?? amount?.[2])?.replaceAll(" ", "");
+  if (!dice) return {};
+  const step = TEMP_HP_STEP.exec(JSON.stringify(json.entriesHigherLevel ?? []));
+  const upcast = step?.[1] ?? step?.[2];
+  return { tempHpDice: dice, ...(upcast && { tempHpUpcast: upcast }) };
 }
 
 type SpellRow = SpellRowFacts & { name: string };
@@ -183,6 +199,7 @@ function sheetSpell(entry: SpellEntry, row: SpellRow | undefined, grant: Grant =
     ...spellCastingFacts(row.json),
     ...damageFacts(row.json),
     ...healingFacts(row.json),
+    ...tempHpFacts(row.json),
     // Upstream keeps the upcast rule apart, and dropping it makes the text read complete.
     entries: [
       ...(pick(entriesSchema, row.json.entries) ?? []),

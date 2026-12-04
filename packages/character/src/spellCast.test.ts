@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
   defaultCharacterState,
+  flatAmount,
   spellBeams,
   spellCast,
   spellCastOptions,
   spellDamageDice,
+  spellEffect,
+  spellTempHpDice,
   spellUses,
 } from "./index.ts";
 
@@ -393,5 +396,34 @@ describe("spellDamageDice", () => {
   it("rolls the printed dice where nothing scales, and nothing where none print", () => {
     expect(spellDamageDice({ level: 1, damageDice: "1d4 + 1" }, 3, 9)).toBe("1d4 + 1");
     expect(spellDamageDice({ level: 1 }, 3, 9)).toBeUndefined();
+  });
+});
+
+describe("spellTempHpDice", () => {
+  it("adds a dice amount's step once for each slot level above the spell's", () => {
+    const falseLife = { level: 1, tempHpDice: "2d4+4", tempHpUpcast: "5" };
+    expect(spellTempHpDice(falseLife, 1)).toBe("2d4+4");
+    expect(spellTempHpDice(falseLife, 3)).toBe("2d4+4+5+5");
+  });
+
+  it("is undefined where the spell prints no amount", () => {
+    expect(spellTempHpDice({ level: 1 }, 1)).toBeUndefined();
+  });
+});
+
+describe("flatAmount", () => {
+  it("totals an amount that starts with no die", () => {
+    expect(flatAmount("5+5+5")).toBe(15);
+    expect(flatAmount("1d4+4+5")).toBeUndefined();
+  });
+});
+
+describe("spellEffect", () => {
+  it("records what a cast does by name and source", () => {
+    expect(spellEffect({ name: "Cure Wounds", source: "XPHB" })).toBe("heal");
+    expect(spellEffect({ name: "False Life", source: "PHB" })).toBe("tempHp");
+    expect(spellEffect({ name: "Heroism", source: "PHB" })).toBe("narrative");
+    expect(spellEffect({ name: "Fireball", source: "PHB" })).toBeUndefined();
+    expect(spellEffect({ name: "Cure Wounds" })).toBeUndefined();
   });
 });

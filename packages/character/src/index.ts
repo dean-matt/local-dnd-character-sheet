@@ -304,6 +304,7 @@ export {
   type SlotRecoveryPick,
 } from "./slotRecovery.ts";
 export {
+  flatAmount,
   type SpellBonus,
   type SpellCastOption,
   slotSpent,
@@ -314,8 +315,10 @@ export {
   spellDamageDice,
   spellHealingDice,
   spellRoll,
+  spellTempHpDice,
   spellUses,
 } from "./spellCast.ts";
+export { spellEffect } from "./spellEffects.ts";
 export {
   BARDIC_INSPIRATION_DICE,
   type CharacterState,
