@@ -434,7 +434,7 @@ describe("race, subrace and background traits", () => {
     "classic",
     "{}",
   );
-  race.run("Elf", "XPHB", "one", JSON.stringify({ entries: [darkvision] }), null);
+  race.run("Kenku", "XPHB", "one", JSON.stringify({ entries: [darkvision] }), null);
   const subrace = db.prepare(
     "INSERT INTO subraces (name, full_name, source, race_name, race_source, edition, json) VALUES (?, ?, ?, ?, ?, ?, ?)",
   );
@@ -476,7 +476,7 @@ describe("race, subrace and background traits", () => {
     ]);
     expect(gaps.classic?.PHB?.defense).toEqual(["Sturdy (PHB), Dwarf"]);
     expect(gaps.classic?.PHB?.unclassified).not.toContain("Languages (PHB), Dwarf");
-    expect(gaps.one?.XPHB?.sense).toEqual(["Darkvision (XPHB), Elf"]);
+    expect(gaps.one?.XPHB?.sense).toEqual(["Darkvision (XPHB), Kenku"]);
   });
 
   it("counts a subrace's traits only where it adds or changes them", () => {
