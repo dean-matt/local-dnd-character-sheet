@@ -221,4 +221,73 @@ describe("featureRolls", () => {
     const character = { ...levelsOf("Fighter", "PHB", 1), race: { name: "Gnome", source: "PHB" } };
     expect(effectsOnRoll(rolls(character).effects, { roll: "save", ability: "dex" })).toEqual([]);
   });
+
+  it("gives a 2024 Barbarian initiative advantage from level 7, and a 2024 Assassin from level 3", () => {
+    const barbarian = (count: number) => levelsOf("Barbarian", "XPHB", count);
+    expect(effectsOnRoll(rolls(barbarian(7)).effects, { roll: "initiative" })).toEqual([
+      { source: "Feral Instinct", mode: "advantage", roll: "initiative" },
+    ]);
+    expect(effectsOnRoll(rolls(barbarian(6)).effects, { roll: "initiative" })).toEqual([]);
+    const assassin = levelsOf("Rogue", "XPHB", 3);
+    const subclassed = {
+      ...assassin,
+      levels: assassin.levels.map((level) => ({
+        ...level,
+        subclass: { name: "Assassin", source: "XPHB" },
+      })),
+    };
+    expect(
+      effectsOnRoll(rolls(subclassed).effects, { roll: "initiative" }).map(({ source }) => source),
+    ).toEqual(["Assassinate"]);
+  });
+
+  it("gives the 2024 feats their advantage as a condition, Durable's on death saves", () => {
+    const took = (name: string) =>
+      levelsOf("Fighter", "XPHB", 1, { feats: [{ ref: { name, source: "XPHB" } }] });
+    expect(effectsOnRoll(rolls(took("Durable")).effects, { roll: "deathSave" })).toEqual([
+      { source: "Durable", mode: "advantage", roll: "deathSave" },
+    ]);
+    expect(
+      effectsOnRoll(rolls(took("War Caster")).effects, { roll: "save", ability: "con" }),
+    ).toEqual([
+      expect.objectContaining({
+        source: "War Caster",
+        mode: "advantage",
+        condition: "to maintain Concentration",
+      }),
+    ]);
+  });
+
+  it.each([
+    ["Halfling", "Brave", "wis", "Frightened"],
+    ["Elf", "Fey Ancestry", "wis", "Charmed"],
+    ["Elf; Wood Elf Lineage", "Fey Ancestry", "str", "Charmed"],
+    ["Gnome; Rock Gnome Lineage", "Gnomish Cunning", "int", undefined],
+  ] as const)("gives a 2024 %s %s on %s saves", (race, trait, ability, condition) => {
+    const character = { ...levelsOf("Fighter", "XPHB", 1), race: { name: race, source: "XPHB" } };
+    const marked = effectsOnRoll(rolls(character).effects, { roll: "save", ability });
+    expect(marked).toHaveLength(1);
+    expect(marked[0]).toMatchObject({ source: trait, mode: "advantage" });
+    expect(marked[0]?.condition ?? undefined).toEqual(
+      condition && expect.stringContaining(condition),
+    );
+  });
+
+  it("gives a 2024 Goliath advantage on Strength checks only while Large Form runs, from level 5", () => {
+    const goliath = (count: number, started: string[] = []) => ({
+      ...levelsOf("Fighter", "XPHB", count),
+      race: { name: "Goliath; Fire Giant Ancestry", source: "XPHB" },
+      started: new Set(started),
+    });
+    const strength = { roll: "check", ability: "str" } as const;
+    const largeForm = (count: number, started?: string[]) =>
+      effectsOnRoll(rolls(goliath(count, started)).effects, strength).filter(
+        ({ source }) => source === "Large Form",
+      );
+    expect(largeForm(5)).toEqual([]);
+    expect(largeForm(5, ["Large Form"])).toEqual([
+      { source: "Large Form", mode: "advantage", roll: "check", target: "str" },
+    ]);
+    expect(largeForm(4, ["Large Form"])).toEqual([]);
+  });
 });
