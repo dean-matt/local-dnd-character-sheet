@@ -51,6 +51,8 @@ describe("HouseRulesCard", () => {
       "Flanking",
       "Natural 20 and 1 on checks and saves",
       "Natural healing on a long rest",
+      "Healing potions",
+      "Drinking a potion",
     ]);
   });
 

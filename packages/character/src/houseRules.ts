@@ -116,6 +116,16 @@ const houseRulesObject = z
      * counts as printed, so a low modifier leaves no use.
      */
     minimumOneUse: z.boolean().optional(),
+    /**
+     * A healing potion the character drinks restores its maximum, such as 10 for a Potion of
+     * Healing, rather than rolling its dice. Absent, the amount is rolled, as printed.
+     */
+    maximumPotionHealing: z.boolean().optional(),
+    /**
+     * Drinking a potion takes a bonus action, which the Turn Economy marks. Absent, it takes an
+     * action, as the 2014 rules print.
+     */
+    potionBonusAction: z.boolean().optional(),
   })
   .prefault({});
 
@@ -154,6 +164,8 @@ export const PRINTED_RULE: Required<HouseRules> = {
   naturalExtremes: false,
   slowNaturalHealing: false,
   minimumOneUse: false,
+  maximumPotionHealing: false,
+  potionBonusAction: false,
 };
 
 /**

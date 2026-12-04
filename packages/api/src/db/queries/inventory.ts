@@ -10,6 +10,7 @@ import {
   type CharacterInventory,
   itemBonusSchema,
   itemCharges,
+  itemEffect,
   itemEntries,
   type SheetItem,
   weaponTraitSchema,
@@ -20,6 +21,7 @@ import {
   abilityScore,
   type CharacterDefinition,
   classResourcePools,
+  consumableEffect,
   displayName,
   itemKey,
   pickedGrant,
@@ -243,6 +245,17 @@ const OVERRIDE_REASONS = {
   requirements: "This base item does not meet the variant's requirements.",
 } satisfies Record<Exclude<NonNullable<InventoryEntry["variantOverride"]>, string>["code"], string>;
 
+/** What drinking the row does to the drinker, where the sheet records an effect it applies. */
+function effectOf(row: ItemFacts) {
+  const { source } = row.json;
+  const kind = consumableEffect({
+    name: row.name,
+    source: typeof source === "string" ? source : undefined,
+  });
+  const effect = kind === "heal" || kind === "tempHp" ? itemEffect(row.json, kind) : null;
+  return effect ? { effect } : {};
+}
+
 function sheetItem(
   entry: InventoryEntry,
   row: ItemFacts | undefined,
@@ -283,6 +296,7 @@ function sheetItem(
     offers: itemOffers(row),
     grants: itemGrants(entry, row, wearer),
     charges: itemCharges(row.json, chargesMax),
+    ...effectOf(row),
     entries: itemEntries(row.json),
     ...(variantOverride && {
       overridden:

@@ -887,6 +887,99 @@ describe("ItemList", () => {
     });
   });
 
+  describe("drinking a consumable", () => {
+    const drinkable = (name: string, effect: { kind: "heal" | "tempHp"; amount: string }) =>
+      [
+        {
+          ...ITEMS[0],
+          name,
+          weapon: null,
+          quantity: 2,
+          type: { abbreviation: "P", name: "Potion" },
+          effect,
+        } as SheetItem,
+      ] satisfies SheetItem[];
+    const healing = drinkable("Potion of Healing", { kind: "heal", amount: "2d4+2" });
+    const heroism = drinkable("Potion of Heroism", { kind: "tempHp", amount: "10" });
+    const entry = (name: string) => ({ ref: { name, source: "DMG" }, quantity: 2 });
+    const bothPuts = (fetchMock: ReturnType<typeof stubApi>) =>
+      fetchMock.mock.calls.filter(
+        ([url, init]) => url === "/api/characters/1/definition-and-state" && init?.method === "PUT",
+      );
+
+    it("rolls the amount and writes the use, the healing and the logged roll as one request", async () => {
+      const fetchMock = renderList(derivedRecord(), healing, {
+        firstEntry: entry("Potion of Healing"),
+      });
+
+      fireEvent.click(await screen.findByLabelText("Drink Potion of Healing"));
+
+      expect(
+        await screen.findByText(/^Drank Potion of Healing, regained \d+ hit points?, 1 left$/),
+      ).toBeInTheDocument();
+      expect(bothPuts(fetchMock)).toHaveLength(1);
+      const body = JSON.parse(String(bothPuts(fetchMock)[0]?.[1]?.body));
+      expect(body.definition.inventory[0].quantity).toBe(1);
+      expect(body.roll).toMatchObject({
+        type: "healing",
+        label: "Potion of Healing",
+        origin: "Potion of Healing",
+      });
+      expect(body.state.turn).toMatchObject({ action: true, bonusAction: false });
+    });
+
+    it("applies a flat temporary hit point amount without a roll", async () => {
+      const fetchMock = renderList(derivedRecord(), heroism, {
+        firstEntry: entry("Potion of Heroism"),
+      });
+
+      fireEvent.click(await screen.findByLabelText("Drink Potion of Heroism"));
+
+      expect(
+        await screen.findByText("Drank Potion of Heroism, gained 10 temporary hit points, 1 left"),
+      ).toBeInTheDocument();
+      const body = JSON.parse(String(bothPuts(fetchMock)[0]?.[1]?.body));
+      expect(body.state.hitPoints.temporary).toBe(10);
+      expect(body.roll).toBeUndefined();
+    });
+
+    it("restores the maximum and rolls nothing where the house rule says so", async () => {
+      const fetchMock = renderList(derivedRecord(), healing, {
+        firstEntry: entry("Potion of Healing"),
+        houseRules: { maximumPotionHealing: true },
+      });
+
+      fireEvent.click(await screen.findByLabelText("Drink Potion of Healing"));
+
+      expect(
+        await screen.findByText("Drank Potion of Healing, regained 10 hit points, 1 left"),
+      ).toBeInTheDocument();
+      expect(JSON.parse(String(bothPuts(fetchMock)[0]?.[1]?.body)).roll).toBeUndefined();
+    });
+
+    it("spends the bonus action instead where the house rule says so", async () => {
+      const fetchMock = renderList(derivedRecord(), heroism, {
+        firstEntry: entry("Potion of Heroism"),
+        houseRules: { potionBonusAction: true },
+      });
+
+      fireEvent.click(await screen.findByLabelText("Drink Potion of Heroism"));
+
+      await screen.findByText(/^Drank Potion of Heroism/);
+      const body = JSON.parse(String(bothPuts(fetchMock)[0]?.[1]?.body));
+      expect(body.state.turn).toMatchObject({ action: false, bonusAction: true });
+    });
+
+    it("offers no Drink on a consumable with no recorded effect", async () => {
+      renderList(derivedRecord(), [{ ...healing[0], effect: undefined } as SheetItem], {
+        firstEntry: entry("Potion of Healing"),
+      });
+
+      await screen.findByLabelText("Use Potion of Healing");
+      expect(screen.queryByLabelText("Drink Potion of Healing")).toBeNull();
+    });
+  });
+
   describe("an item's charges", () => {
     const wand = (): SheetItem[] => [
       {

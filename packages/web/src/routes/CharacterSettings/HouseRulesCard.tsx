@@ -257,6 +257,31 @@ const OPTIONS: Record<HouseRule, Option> = {
     },
     editions: ["classic"],
   },
+  maximumPotionHealing: {
+    name: "Healing potions",
+    printed: {
+      label: "Roll the healing",
+      description: "A healing potion you drink restores the hit points its dice roll.",
+    },
+    house: {
+      label: "Restore the maximum",
+      description:
+        "A healing potion you drink restores the most its dice can total, such as 10 for a Potion of Healing, and rolls nothing.",
+    },
+    editions: ["classic", "one"],
+  },
+  potionBonusAction: {
+    name: "Drinking a potion",
+    printed: {
+      label: "An action",
+      description: "Drinking a potion takes your action.",
+    },
+    house: {
+      label: "A bonus action",
+      description: "Drinking a potion takes your bonus action, which the Turn Economy marks.",
+    },
+    editions: ["classic", "one"],
+  },
 };
 
 const RULES = Object.keys(OPTIONS) as HouseRule[];
