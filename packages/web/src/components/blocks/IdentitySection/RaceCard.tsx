@@ -30,7 +30,7 @@ import { OriginSpellBlocks } from "./OriginSpellBlocks.tsx";
  * The race, changed through the picker, its subrace where the race has named ones,
  * and what the race leaves open: its size, its resistance, its feat, its increases and which of
  * its spell blocks applies. A new race drops the subrace, the feat the old row granted and any note that the old one
- * was typed past the catalog; what it grants is left for the player to apply.
+ * was typed past the catalog; what it grants is left for the player to apply, a feat it grants outright included.
  */
 export function RaceCard({ character }: { character: CharacterRecord }) {
   const names = useHomebrewNames();
@@ -122,7 +122,7 @@ export function RaceCard({ character }: { character: CharacterRecord }) {
         )}
         <RaceFeatChoice
           feats={definition.feats}
-          offers={feat.grantor ? feat.offers : undefined}
+          offers={feat.grantor && !feat.offers?.fixed ? feat.offers : undefined}
           onChoose={(key) => {
             const grantor = feat.grantor;
             const row = feat.offers?.options.find((each) => searchHitKey(each) === key);

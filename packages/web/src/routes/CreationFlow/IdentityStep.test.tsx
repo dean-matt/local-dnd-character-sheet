@@ -416,6 +416,25 @@ describe("IdentityStep", () => {
     });
   });
 
+  it("keeps a chosen race feat and a background's fixed feat when both land together", async () => {
+    localStorage.setItem("draft:creation", JSON.stringify({ edition: "one" }));
+    renderStep();
+
+    await pick("Race", "hum", /^Human/);
+    fireEvent.click(await screen.findByRole("combobox", { name: "Race feat" }));
+    fireEvent.click(screen.getByRole("option", { name: "Alert" }));
+    await pick("Background", "aco", /Acolyte/);
+
+    await waitFor(() =>
+      expect(
+        values.feats?.map(({ ref, grantedBy }) => ["name" in ref && ref.name, grantedBy?.kind]),
+      ).toEqual([
+        ["Alert", "race"],
+        ["Magic Initiate", "background"],
+      ]),
+    );
+  });
+
   it("takes a race the catalog lacks, noting the departure, and drops the note with it", async () => {
     renderStep();
 

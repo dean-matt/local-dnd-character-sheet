@@ -201,6 +201,22 @@ describe("RaceCard's open choices", () => {
     expect(written(fetchMock).feats).toEqual([]);
   });
 
+  it("asks nothing and writes nothing for a feat the subrace grants outright", async () => {
+    const fetchMock = stubServer(identityRecord(), (url) =>
+      url.startsWith("/api/feats")
+        ? page([{ ...XPHB("Alert"), edition: "one", json: XPHB("Alert") }])
+        : highElf({ feats: [{ "alert|xphb": true }] })(url),
+    );
+    renderCard(identityRecord());
+
+    await screen.findByRole("combobox", { name: "Subrace" });
+    await waitFor(() =>
+      expect(fetchMock.mock.calls.some(([u]) => String(u).startsWith("/api/feats"))).toBe(true),
+    );
+    expect(screen.queryByText(/Race feat/)).toBeNull();
+    expect(written(fetchMock)).toBeNull();
+  });
+
   it("saves a size pick", async () => {
     const fetchMock = stubServer(identityRecord(), highElf({ size: ["S", "M"] }));
     renderCard(identityRecord());
