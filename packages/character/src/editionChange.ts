@@ -2,7 +2,8 @@
  * Moves a definition to the other edition's rules: each catalog row it names becomes the row
  * of the same name that edition prints, or the row the player chose in its place, or goes
  * where the player removed it. What only one edition has goes with it: weapon masteries
- * and known Wild Shape forms leave a classic character, and an Ability Score Improvement becomes the 2024 feat or back.
+ * and known Wild Shape forms leave a classic character, and an Ability Score Improvement
+ * becomes the 2024 feat or back.
  *
  * Pure: the caller finds the counterparts, keyed by `editionPickKey`, and lands what the new
  * rows grant. Spells a row granted leave here, for the caller to add the new rows' own.

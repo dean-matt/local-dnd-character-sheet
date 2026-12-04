@@ -87,7 +87,7 @@ const shapedAs = (
 
 /** What a 2024 shape did to the temporary hit points, in words. */
 const temporaryWords = (held: number, granted: number) =>
-  held > granted
+  held >= granted
     ? `kept ${held} temporary hit points over ${granted}`
     : `gained ${granted} temporary hit points`;
 
