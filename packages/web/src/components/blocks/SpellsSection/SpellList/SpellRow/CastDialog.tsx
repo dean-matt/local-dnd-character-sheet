@@ -3,7 +3,7 @@ import { useId, useState } from "react";
 import { levelLabel } from "../../../../../lib/spellLevel.ts";
 import { Modal } from "../../../../Modal.tsx";
 import { ModalEntry } from "../../../../ModalEntry.tsx";
-import { signed } from "../../../signed.ts";
+import { CastRolls } from "./CastRolls.tsx";
 
 const PRIMARY =
   "min-h-11 rounded-control bg-accent px-3.5 font-semibold text-row text-white hover:bg-accent-hover aria-disabled:cursor-not-allowed aria-disabled:bg-subtle aria-disabled:text-muted";
@@ -16,6 +16,8 @@ type CastChoice = {
   spend: boolean;
   concentrate: boolean;
   roll: boolean;
+  /** Whether the spell's healing or temporary hit points land on the character. */
+  self: boolean;
   /** The index of the inventory entry to spend, or undefined to spend none. */
   spendEntry: number | undefined;
   /** The keys of the offered bonuses taken. */
@@ -64,7 +66,8 @@ function slotLabel(option: SpellCastOption) {
  * and, for a spell that needs concentration, whether it concentrates, naming the held spell it
  * ends; and, for a spell that makes an attack or deals damage, whether to roll them. A cast
  * that consumes a costly component asks which inventory entry pays for it, or to cast
- * without one, before it can go. A cantrip offers no slot. The caller applies the choice and
+ * without one, before it can go. A spell that heals or grants temporary hit points asks
+ * whether it lands on the character, which rolls it. A cantrip offers no slot. The caller applies the choice and
  * closes the dialog once it lands.
  */
 export function CastDialog({
@@ -73,6 +76,7 @@ export function CastDialog({
   concentration,
   rolls,
   rollsLabel,
+  selfEffect,
   offers,
   options,
   held,
@@ -90,6 +94,8 @@ export function CastDialog({
   rolls: boolean;
   /** What the roll checkbox says. */
   rollsLabel: string;
+  /** What the spell does to the character when it targets them, where the sheet applies it. */
+  selfEffect: "heal" | "tempHp" | undefined;
   /** The bonuses a feature offers for the roll, each taken where the player says its condition holds. */
   offers: readonly {
     key: string;
@@ -114,6 +120,7 @@ export function CastDialog({
   const [spend, setSpend] = useState(true);
   const [concentrate, setConcentrate] = useState(concentration);
   const [roll, setRoll] = useState(true);
+  const [self, setSelf] = useState(false);
   const [taken, setTaken] = useState<string[]>([]);
   const [paidBy, setPaidBy] = useState("");
   const usable = (option: SpellCastOption) =>
@@ -132,7 +139,8 @@ export function CastDialog({
       option,
       spend: spend && spendsResource(option),
       concentrate,
-      roll: rolls && roll,
+      roll: rolls && (roll || self),
+      self: self && selfEffect !== undefined,
       taken,
       spendEntry: consumed && paidBy !== NO_ENTRY ? Number(paidBy) : undefined,
     });
@@ -200,31 +208,18 @@ export function CastDialog({
             Concentrate
           </label>
         )}
-        {rolls && (
-          <label className="flex items-center gap-2 text-row">
-            <input type="checkbox" checked={roll} onChange={() => setRoll(!roll)} />
-            {rollsLabel}
-          </label>
-        )}
-        {rolls &&
-          roll &&
-          offers.map(({ key, source, bonus, dice, offer }) => (
-            <label key={key} className="flex items-start gap-2 text-row">
-              <input
-                type="checkbox"
-                className="mt-1"
-                checked={taken.includes(key)}
-                aria-label={`${source} ${[dice, bonus === 0 ? undefined : signed(bonus)].filter(Boolean).join("")}, ${offer}`}
-                onChange={(event) =>
-                  setTaken(event.target.checked ? [...taken, key] : taken.filter((k) => k !== key))
-                }
-              />
-              <span>
-                {source} {dice ?? signed(bonus)}
-                <span className="block text-muted text-label">{offer}</span>
-              </span>
-            </label>
-          ))}
+        <CastRolls
+          rolls={rolls}
+          rollsLabel={rollsLabel}
+          selfEffect={selfEffect}
+          offers={offers}
+          roll={roll}
+          self={self}
+          taken={taken}
+          onRoll={setRoll}
+          onSelf={setSelf}
+          onTaken={setTaken}
+        />
         {concentration && concentrate && held && (
           <p className="text-muted text-row">Ends concentration on {held}.</p>
         )}

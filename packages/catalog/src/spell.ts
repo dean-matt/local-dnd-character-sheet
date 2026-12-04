@@ -222,6 +222,10 @@ const sheetSpellSchema = z.discriminatedUnion("resolved", [
     healingUpcast: z.string().min(1).optional(),
     /** Set where the spell adds the caster's spellcasting ability modifier to the healing. */
     healingModifier: z.literal(true).optional(),
+    /** The temporary hit points a spell tagged as granting them gives: dice, or a flat amount. */
+    tempHpDice: z.string().min(1).optional(),
+    /** What each slot level above the spell's adds to `tempHpDice`. */
+    tempHpUpcast: z.string().min(1).optional(),
     entries: entriesSchema,
   }),
   z.strictObject({ resolved: z.literal(false), ...sheetSpellFields }),
