@@ -121,8 +121,7 @@ export function restoreFor(
 /**
  * The state after `restore` lands for `total`, and the amount, at least 1: hit points healed by `healedState`,
  * or temporary hit points kept at the higher of the old and the new, or set over the old where
- * the restore `replaces`. A restore on another
- * creature leaves the state as it was.
+ * the restore `replaces`. A restore on another creature leaves the state as it was.
  */
 export function restoredState(
   derived: Pick<CharacterDerived, "hitPointMaximum">,

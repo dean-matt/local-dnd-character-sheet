@@ -56,7 +56,7 @@ const chosenWords = ({ per }: Restore, count: number) => (per ? CHOSEN_WORDS[per
  * choice is multiplied by `count`, the slot level or creatures the player chose, and a slot
  * level also spends a slot of that level.
  */
-function featureRestore(
+export function featureRestore(
   derived: CharacterDerived,
   feature: ContentRef,
   state: CharacterState,
