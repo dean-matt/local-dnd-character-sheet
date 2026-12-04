@@ -914,6 +914,7 @@ describe("CastSpell", () => {
       const falseLife = spell("False Life", 1, { tempHpDice: "2d4+4", tempHpUpcast: "5" });
       const writes = renderCast(falseLife, { hitPoints: { current: 5, temporary: 20 } });
       const dialog = await openDialog("False Life");
+      fireEvent.click(dialog.getByRole("checkbox", { name: "Give me the temporary hit points" }));
       fireEvent.click(castButton(dialog));
 
       await waitFor(() =>
@@ -928,11 +929,34 @@ describe("CastSpell", () => {
       const writes = renderCast(armor);
       const dialog = await openDialog("Armor of Agathys");
       fireEvent.click(dialog.getByRole("radio", { name: "Level 3 slot, 1 left" }));
+      fireEvent.click(dialog.getByRole("checkbox", { name: "Give me the temporary hit points" }));
+      expect(dialog.queryByRole("checkbox", { name: "Roll temporary hit points" })).toBeNull();
       fireEvent.click(castButton(dialog));
 
       await waitFor(() => expect(writes).toHaveLength(1));
       expect(writes[0]?.hitPoints.temporary).toBe(15);
       expect(posted).toEqual([]);
+    });
+
+    it("leaves the temporary hit points alone until the spell is aimed at the character", async () => {
+      const armor = spell("Armor of Agathys", 1, { tempHpDice: "5", tempHpUpcast: "5" });
+      const writes = renderCast(armor, { hitPoints: { current: 5, temporary: 2 } });
+      const dialog = await openDialog("Armor of Agathys");
+      fireEvent.click(castButton(dialog));
+
+      await waitFor(() => expect(writes).toHaveLength(1));
+      expect(writes[0]?.hitPoints.temporary).toBe(2);
+    });
+
+    it("casts nothing where the amount to land cannot be rolled", async () => {
+      const cure = spell("Cure Wounds", 1, { healingDice: "not dice" });
+      const writes = renderCast(cure, { hitPoints: { current: 5, temporary: 0 } });
+      const dialog = await openDialog("Cure Wounds");
+      fireEvent.click(dialog.getByRole("checkbox", { name: "Heal me" }));
+      fireEvent.click(castButton(dialog));
+
+      await waitFor(() => expect(dialog.getByText(/could not be rolled/)).toBeTruthy());
+      expect(writes).toEqual([]);
     });
 
     it("calls out a natural 20 on the attack as a critical hit", async () => {

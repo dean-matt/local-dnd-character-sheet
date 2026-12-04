@@ -29,7 +29,12 @@ import { useCharacterState } from "../../../../../hooks/useCharacterState.ts";
 import { useConcentrationName } from "../../../../../hooks/useConcentrationName.ts";
 import { useReplaceDefinitionAndState } from "../../../../../hooks/useReplaceDefinitionAndState.ts";
 import { useRollAndRecord } from "../../../../../hooks/useRollAndRecord.ts";
-import { landedOnSelf, rollsLabel, selfEffectOf } from "../../../../../lib/castRolls.ts";
+import {
+  landedOnSelf,
+  rollsLabel,
+  rollsTempHp,
+  selfEffectOf,
+} from "../../../../../lib/castRolls.ts";
 import { TOGGLE_PILL } from "../../../../../lib/chipStyles.ts";
 import { editInventoryEntry, type InventoryEntry } from "../../../../../lib/editInventoryEntry.ts";
 import { consumedComponent } from "../../../../../lib/spellFacts.ts";
@@ -130,7 +135,7 @@ export function CastSpell({
   spell: Extract<SheetSpell, { resolved: true }>;
 }) {
   const [open, setOpen] = useState(false);
-  const [gone, setGone] = useState(false);
+  const [refused, setRefused] = useState<string>();
   const [summonAt, setSummonAt] = useState<number>();
   const character = useCharacter(characterId).data;
   const summons = summonSpells([spell])[0];
@@ -151,7 +156,7 @@ export function CastSpell({
   const damages = spellDamageDice(spell, spell.level, characterLevel) !== undefined;
   const heals = spellHealingDice(spell, spell.level) !== undefined;
   const selfEffect = selfEffectOf(spell);
-  const rolls = bonus !== undefined || damages || heals || selfEffect === "tempHp";
+  const rolls = bonus !== undefined || damages || heals || rollsTempHp(spell, selfEffect);
   const offers = (["damage", "healing"] as const).flatMap((on) =>
     spellBonuses(derived.spellModifiers, bonusFacts(derived, spell), on, spell.level)
       .filter(({ offer }) => offer !== null)
@@ -324,12 +329,12 @@ export function CastSpell({
   async function cast(choice: Choice) {
     if (!stored || !ref) return;
     both.reset();
-    setGone(false);
+    setRefused(undefined);
     const { state: after, ended } = spellCast(derived, stored, { spell: ref, ...choice });
     const { spendEntry: index } = choice;
     const paid = index === undefined ? undefined : entryAt(index);
     if (index !== undefined && !paid) {
-      setGone(true);
+      setRefused("that item is no longer in the inventory");
       return;
     }
     const said = castText(choice, ended !== null, paid?.name);
@@ -345,9 +350,10 @@ export function CastSpell({
     paid: { index: number; drawn: InventoryEntry } | undefined,
   ) {
     const { said: rolls, landing } = await rollParts(choice);
-    const result = landing && landedOnSelf(derived, after, landing.kind, landing.total);
-    const text = [said, result?.said, ...rolls].filter((part) => part !== undefined).join("; ");
-    if (await land(result?.state ?? after, text, paid)) await landed(choice, text, false);
+    if (!landing) return setRefused("the amount could not be rolled, so nothing was cast");
+    const result = landedOnSelf(derived, after, landing.kind, landing.total);
+    const text = [said, result.said, ...rolls].filter((part) => part !== undefined).join("; ");
+    if (await land(result.state, text, paid)) await landed(choice, text, false);
   }
 
   async function landed(choice: Choice, text: string, rollAfter = true) {
@@ -383,11 +389,7 @@ export function CastSpell({
           consumed={consumed}
           inventory={entries}
           busy={replace.writing}
-          error={
-            gone
-              ? "that item is no longer in the inventory"
-              : (both.error ?? replace.error)?.message
-          }
+          error={refused ?? (both.error ?? replace.error)?.message}
           onCast={cast}
           onClose={close}
         />

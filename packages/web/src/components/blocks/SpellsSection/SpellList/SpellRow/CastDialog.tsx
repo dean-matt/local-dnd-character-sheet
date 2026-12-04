@@ -120,7 +120,7 @@ export function CastDialog({
   const [spend, setSpend] = useState(true);
   const [concentrate, setConcentrate] = useState(concentration);
   const [roll, setRoll] = useState(true);
-  const [self, setSelf] = useState(selfEffect === "tempHp");
+  const [self, setSelf] = useState(false);
   const [taken, setTaken] = useState<string[]>([]);
   const [paidBy, setPaidBy] = useState("");
   const usable = (option: SpellCastOption) =>

@@ -1,6 +1,7 @@
 import {
   type CharacterDerived,
   type CharacterState,
+  flatAmount,
   restoredState,
   spellEffect,
   spellHealingDice,
@@ -15,6 +16,12 @@ export function selfEffectOf(spell: Facts): "heal" | "tempHp" | undefined {
   if (effect === "heal" && spellHealingDice(spell, spell.level) !== undefined) return "heal";
   if (effect === "tempHp" && spellTempHpDice(spell, spell.level) !== undefined) return "tempHp";
   return undefined;
+}
+
+/** Whether a temporary hit point spell has dice to roll; a flat amount has none. */
+export function rollsTempHp(spell: Facts, selfEffect: "heal" | "tempHp" | undefined) {
+  const dice = selfEffect === "tempHp" ? spellTempHpDice(spell, spell.level) : undefined;
+  return dice !== undefined && flatAmount(dice) === undefined;
 }
 
 /** What the cast dialog's roll checkbox says. */
