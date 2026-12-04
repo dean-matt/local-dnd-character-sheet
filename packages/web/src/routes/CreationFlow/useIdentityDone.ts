@@ -1,11 +1,15 @@
 import { type CharacterDefinition, characterDefinitionSchema } from "@dnd/character";
 import { useWatch } from "react-hook-form";
-import { heldFromBackground } from "../../lib/originFeats.ts";
+import { type FeatOffers, heldFrom, heldFromBackground } from "../../lib/originFeats.ts";
 import { raceChoices } from "../../lib/raceChoices.ts";
 import { takenPlain } from "../../lib/subraceItems.ts";
 import { stepOf } from "./creationSteps.ts";
 import { useBackgroundFeats } from "./useBackgroundFeats.ts";
+import { useDraftRaceFeat } from "./useDraftRaceFeat.ts";
 import { useIdentityCatalog } from "./useIdentityCatalog.ts";
+
+const awaitsPick = (offers: FeatOffers | undefined, held: readonly unknown[]) =>
+  offers !== undefined && !offers.fixed && offers.options.length > 0 && held.length === 0;
 
 /**
  * Whether the Identity step is finished: Finish would find no fault in a value it sets, and
@@ -17,20 +21,19 @@ export function useIdentityDone(): boolean {
   const values = useWatch<CharacterDefinition>();
   const { catalogRace, subraces, subraceRow, raceJson, raceRead } = useIdentityCatalog();
   const backgroundFeats = useBackgroundFeats();
+  const raceFeat = useDraftRaceFeat();
   const parsed = characterDefinitionSchema.safeParse(values);
   const faulted = parsed.error?.issues.some(
     (issue) => stepOf(String(issue.path[0] ?? ""))?.slug === "identity",
   );
   if (faulted) return false;
   const { offers, feats } = backgroundFeats;
+  if (awaitsPick(offers, heldFromBackground(feats))) return false;
   if (
-    offers &&
-    !offers.fixed &&
-    offers.options.length > 0 &&
-    heldFromBackground(feats).length === 0
+    !raceRead ||
+    awaitsPick(raceFeat.grantor && raceFeat.offers, heldFrom(raceFeat.feats, "race"))
   )
     return false;
-  if (!raceRead) return false;
   if (
     catalogRace &&
     (values.subrace ? subraceRow === undefined : !takenPlain(subraces.data?.items ?? []))

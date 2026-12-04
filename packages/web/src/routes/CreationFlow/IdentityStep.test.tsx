@@ -8,6 +8,7 @@ import { creationForm } from "./creationForm.ts";
 import { IdentityStep } from "./IdentityStep.tsx";
 
 const PHB = (name: string) => ({ name, source: "PHB" });
+const XPHB = (name: string) => ({ name, source: "XPHB" });
 const page = (items: unknown[]) => ({ items, total: items.length, limit: 200, offset: 0 });
 const hit = (type: string, name: string, source = "PHB", qualifier?: string) => ({
   type,
@@ -114,6 +115,19 @@ const ROWS: Record<string, unknown> = {
     background("Acolyte", {}, [{ "magic initiate; cleric|xphb": true }]),
   ]),
   "/api/races/Elf/PHB/subraces?edition=one&limit=200": page([]),
+  "/api/races/Human/XPHB": {
+    name: "Human",
+    source: "XPHB",
+    edition: "one",
+    json: {
+      name: "Human",
+      source: "XPHB",
+      size: ["M"],
+      speed: 30,
+      feats: [{ anyFromCategory: { category: ["O"], count: 1 } }],
+    },
+  },
+  "/api/races/Human/XPHB/subraces?edition=one&limit=200": page([]),
   "/api/feats?edition=classic&limit=200": page([
     ...["Grappler", "Alert", "Skilled", "Tough"].map((name) => ({
       ...PHB(name),
@@ -126,7 +140,19 @@ const ROWS: Record<string, unknown> = {
       name: "Grappler",
       source: "XPHB",
       edition: "one",
-      json: { name: "Grappler", source: "XPHB" },
+      json: { name: "Grappler", source: "XPHB", category: "O" },
+    },
+    {
+      name: "Alert",
+      source: "XPHB",
+      edition: "one",
+      json: { name: "Alert", source: "XPHB", category: "O" },
+    },
+    {
+      name: "Grappler Plus",
+      source: "XPHB",
+      edition: "one",
+      json: { name: "Grappler Plus", source: "XPHB", category: "G" },
     },
     {
       name: "Magic Initiate",
@@ -181,6 +207,7 @@ const SEARCHES: Record<string, unknown[]> = {
   race: [
     hit("race", "Elf"),
     hit("race", "Verdan", "AI"),
+    { type: "race", name: "Human", source: "XPHB", edition: "one" },
     { type: "race", id: "hr-1", name: "Kenku", edition: "classic" },
   ],
   background: [
@@ -327,6 +354,29 @@ describe("IdentityStep", () => {
     ]);
 
     click("Clear background, Ruined");
+    await waitFor(() => expect(values.feats).toEqual([]));
+  });
+
+  it("asks which origin feat a race grants, and takes it back with the race", async () => {
+    localStorage.setItem("draft:creation", JSON.stringify({ edition: "one" }));
+    renderStep();
+
+    await pick("Race", "hum", /^Human/);
+    const select = await screen.findByRole("combobox", { name: "Race feat" });
+    expect(values.feats ?? []).toEqual([]);
+    fireEvent.click(select);
+    expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual([
+      "Choose a feat",
+      "Grappler",
+      "Alert",
+    ]);
+    fireEvent.click(screen.getByRole("option", { name: "Alert" }));
+
+    expect(values.feats).toEqual([
+      { ref: { name: "Alert", source: "XPHB" }, grantedBy: { kind: "race", ref: XPHB("Human") } },
+    ]);
+
+    click("Clear race, Human");
     await waitFor(() => expect(values.feats).toEqual([]));
   });
 
