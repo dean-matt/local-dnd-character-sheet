@@ -1600,8 +1600,8 @@ describe("AbilitiesSection", () => {
       },
     };
 
-    /** Vex, under the 2014 rules, Wild Shaped into a Wolf, with a Wisdom override stored. */
-    function renderShaped() {
+    /** Vex, under the `edition` rules, Wild Shaped into a Wolf, with a Wisdom override stored. */
+    function renderShaped(edition: "classic" | "one" = "classic") {
       stubRules([]);
       const base = globalThis.fetch;
       let state: CharacterStateRecord = {
@@ -1620,8 +1620,8 @@ describe("AbilitiesSection", () => {
       const own = warlock();
       const record = {
         ...own,
-        edition: "classic" as const,
-        definition: { ...own.definition, edition: "classic" as const },
+        edition,
+        definition: { ...own.definition, edition },
       };
       const derived = derivedFor(record);
       const client = new QueryClient();
@@ -1661,6 +1661,16 @@ describe("AbilitiesSection", () => {
       expect(spoken(tile("Ability Scores", "Dexterity"))).toContain("+2, from Wolf");
       expect(screen.getByRole("textbox", { name: "Wisdom score" })).toHaveValue("18");
       expect(spoken(tile("Ability Scores", "Wisdom"))).not.toContain("from Wolf");
+    });
+
+    it("shows the same under the 2024 rules, which keep the druid's hit points", async () => {
+      renderShaped("one");
+
+      expect(await screen.findByText(NOTE)).toBeInTheDocument();
+      expect(screen.getByRole("textbox", { name: "Strength score" })).toHaveValue("12");
+      expect(screen.getByRole("textbox", { name: "Wisdom score" })).toHaveValue("18");
+      expect(combat("Armor Class")).toBe("Armor Class13, from Wolf");
+      expect(row("Skills", "Stealth")).toBe("Stealth, expertiseDexterity+6, from Wolf");
     });
 
     it("shows the beast's armor class, speed and initiative, and the druid's proficiency bonus", async () => {

@@ -1,6 +1,6 @@
 import type { BeastShape } from "@dnd/catalog";
 import type { CharacterDefinition } from "@dnd/character";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { type BeastLimits, useBeastShapes } from "../hooks/useBeastShapes.ts";
 import { Combobox } from "./Combobox.tsx";
 import { FormField } from "./FormField.tsx";
@@ -28,7 +28,9 @@ const shapeKey = (beast: BeastShape) => `${beast.name}|${beast.source}`;
  * The catalog beasts within `limits`, searched by name and one picked from the list, as a Wild
  * Shape use or a beast companion offers them. Typed text that is no pick takes nothing.
  * `confirm` names the button that takes the pick; the caller saves it and closes the dialog once
- * it lands, and `error` says why it did not.
+ * it lands, and `error` says why it did not. `only` narrows the list to the beasts it keeps,
+ * `empty` words a list with none, `before` is shown above the search, and a `blocked` reason
+ * disables the button.
  */
 export function BeastDialog({
   title,
@@ -37,6 +39,10 @@ export function BeastDialog({
   limits,
   busy,
   error,
+  only,
+  empty = "No beast in the catalog fits these limits.",
+  before,
+  blocked,
   onChoose,
   onClose,
 }: {
@@ -46,15 +52,19 @@ export function BeastDialog({
   limits: BeastLimits;
   busy: boolean;
   error: string | undefined;
+  only?: (beast: BeastShape) => boolean;
+  empty?: string;
+  before?: ReactNode;
+  blocked?: string | null;
   onChoose: (beast: BeastShape) => void;
   onClose: () => void;
 }) {
   const beasts = useBeastShapes(edition, limits);
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState<string | null>(null);
-  const items = beasts.data?.items ?? [];
+  const items = (beasts.data?.items ?? []).filter((each) => only?.(each) ?? true);
   const beast = items.find((each) => shapeKey(each) === picked);
-  const ready = beast !== undefined && !busy;
+  const ready = beast !== undefined && !busy && !blocked;
   const needle = query.trim().toLowerCase();
   const noMatch = needle !== "" && !items.some((each) => each.name.toLowerCase().includes(needle));
 
@@ -76,6 +86,7 @@ export function BeastDialog({
             <button
               type="button"
               aria-disabled={!ready}
+              title={blocked ?? undefined}
               onClick={() => ready && onChoose(beast)}
               className={PRIMARY}
             >
@@ -84,6 +95,7 @@ export function BeastDialog({
           </div>
         }
       >
+        {before}
         {beasts.isPending ? (
           <p className="text-muted text-row">Loading beasts…</p>
         ) : beasts.isError ? (
@@ -91,7 +103,7 @@ export function BeastDialog({
             The beasts could not be loaded: {beasts.error.message}
           </p>
         ) : items.length === 0 ? (
-          <p className="text-muted text-row">No beast in the catalog fits these limits.</p>
+          <p className="text-muted text-row">{empty}</p>
         ) : (
           <FormField
             label="Beast"

@@ -52,7 +52,7 @@ export function AbilitiesSection({
   const ruled = character?.definition ?? { edition: "classic" as const, houseRules: {} };
   const saveConditions = useConditionEffects(character?.id ?? "", ruled, "save");
   const checkConditions = useConditionEffects(character?.id ?? "", ruled, "check");
-  const held = useHeldForm(character?.id ?? "", character?.definition);
+  const held = useHeldForm(character?.id ?? "");
   if (!character || !derived) return <EmptyState>Abilities isn't available yet.</EmptyState>;
   const { definition } = character;
 

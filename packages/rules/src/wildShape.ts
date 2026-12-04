@@ -27,6 +27,34 @@ export function beastShapeLimits(
   return { maxCr, swim: druidLevel >= 4, fly: druidLevel >= 8 };
 }
 
+/**
+ * What a 2024 Wild Shape allows at `druidLevel`, null below 2nd level: the beast limits, how many
+ * forms the druid knows, and the temporary hit points a shape grants. The rating is 1/4, 1/2
+ * from 4th level and 1 from 8th, where flying beasts open too; swimming is never barred. Circle
+ * Forms reads the rating as the druid level divided by 3, rounded down, and the temporary hit
+ * points as three times the level.
+ */
+export function wildShapeForms(
+  druidLevel: number,
+  circleForms: boolean,
+): (BeastShapeLimits & { known: number; temporary: number }) | null {
+  if (druidLevel < 2) return null;
+  const maxCr = circleForms
+    ? Math.floor(druidLevel / 3)
+    : druidLevel >= 8
+      ? 1
+      : druidLevel >= 4
+        ? 1 / 2
+        : 1 / 4;
+  return {
+    maxCr,
+    swim: true,
+    fly: druidLevel >= 8,
+    known: druidLevel >= 8 ? 8 : druidLevel >= 4 ? 6 : 4,
+    temporary: circleForms ? 3 * druidLevel : druidLevel,
+  };
+}
+
 /** Whether a beast of challenge rating `cr` and size `size`, swimming or flying as stated, fits `limits`. */
 export const beastShapeAllowed = (
   limits: BeastShapeLimits,

@@ -165,16 +165,17 @@ describe("changeEdition", () => {
     expect(() => characterDefinitionSchema.parse(removed.definition)).not.toThrow();
   });
 
-  it("drops what a row granted and the weapon masteries a classic character has none of", () => {
+  it("drops what a row granted and the masteries and forms a classic character has none of", () => {
     const one = changeEdition(classic, "one", toOne).definition;
     expect(one.spells.some((spell) => spell.granted)).toBe(false);
 
     const back = changeEdition(
-      { ...one, weaponMasteries: [xphb("Longsword")] },
+      { ...one, weaponMasteries: [xphb("Longsword")], knownForms: [xphb("Wolf")] },
       "classic",
       new Map(),
     );
     expect(back.definition.weaponMasteries).toEqual([]);
+    expect(back.definition.knownForms).toEqual([]);
   });
 
   it("takes a classic improvement as the 2024 feat, and the feat back as the improvement", () => {

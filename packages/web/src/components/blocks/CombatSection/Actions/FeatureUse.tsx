@@ -10,9 +10,9 @@ import {
   type ConversionOption,
   conversionOptions,
   convertedState,
+  isWildShape,
   TURN_LABELS,
   turnMarkSpent,
-  WILD_SHAPE,
 } from "@dnd/character";
 import { useRef, useState } from "react";
 import { useAnnouncedStateWrite } from "../../../../hooks/useAnnouncedStateWrite.ts";
@@ -54,26 +54,42 @@ const waitsOnEvent = (derived: CharacterDerived, feature: { name: string; source
       restore.feature.source === feature.source,
   );
 
-/** The beasts a feature's use can become: a 2014 Wild Shape's limits, null for any other feature. */
+/** The beasts a feature's use can become: a Wild Shape's limits, null for any other feature. */
 const beastShapes = (derived: CharacterDerived, feature: { name: string; source: string }) =>
-  feature.name === WILD_SHAPE.name && feature.source === WILD_SHAPE.source
-    ? derived.wildShape
-    : null;
+  isWildShape(feature) ? derived.wildShape : null;
 
 const becoming = (beast?: BeastShape) => beast && `become ${beast.name}`;
 
-/** `state` as the beast picked, where one was, at its full hit points. */
-const shapedAs = (state: CharacterState, beast?: BeastShape): CharacterState =>
-  beast
-    ? {
-        ...state,
-        wildShape: {
-          name: beast.name,
-          source: beast.source,
-          hitPoints: { current: beast.hp, maximum: beast.hp },
-        },
-      }
-    : state;
+/**
+ * `state` as the beast picked, where one was. A 2014 form has hit points of its own, at full. A
+ * 2024 one has none, and grants `temporary` hit points in place of any fewer held, the druid's
+ * own staying as they were.
+ */
+const shapedAs = (
+  state: CharacterState,
+  beast?: BeastShape,
+  temporary?: number,
+): CharacterState => {
+  if (!beast) return state;
+  const form = { name: beast.name, source: beast.source };
+  if (temporary === undefined) {
+    return {
+      ...state,
+      wildShape: { ...form, hitPoints: { current: beast.hp, maximum: beast.hp } },
+    };
+  }
+  return {
+    ...state,
+    wildShape: form,
+    hitPoints: { ...state.hitPoints, temporary: Math.max(state.hitPoints.temporary, temporary) },
+  };
+};
+
+/** What a 2024 shape did to the temporary hit points, in words. */
+const temporaryWords = (held: number, granted: number) =>
+  held > granted
+    ? `kept ${held} temporary hit points over ${granted}`
+    : `gained ${granted} temporary hit points`;
 
 /**
  * A held feature's resource and its Use control; a feature whose effect waits on an event, such
@@ -83,8 +99,9 @@ const shapedAs = (state: CharacterState, beast?: BeastShape): CharacterState =>
  * feature does, as Action Surge does, and lands what the feature restores,
  * as one announced state write, then logs what it rolled. A feature that trades between a
  * pool and spell slots offers Convert instead, whose pick lands with the spend and the mark in
- * the same one write. A 2014 Wild Shape offers the beasts it allows instead, whose pick lands as
- * the form with the spend and the mark in the same one write. Nothing shows until state loads,
+ * the same one write. A Wild Shape offers the beasts it allows instead, whose pick lands as
+ * the form with the spend and the mark in the same one write; a 2024 one offers the forms the
+ * druid knows and grants the temporary hit points itself. Nothing shows until state loads,
  * since the count left is read from it.
  */
 export function FeatureUse({
@@ -160,7 +177,15 @@ export function FeatureUse({
 
   async function use(beast?: BeastShape) {
     if (disabled) return false;
-    const restored = restore(derived, { name, source }, shapedAs(spent(), beast), count);
+    const temporary = shapes?.temporary;
+    const restored =
+      temporary === undefined
+        ? restore(derived, { name, source }, shapedAs(spent(), beast), count)
+        : {
+            state: shapedAs(spent(), beast, temporary),
+            text: [`${name}: ${temporaryWords(stored.hitPoints.temporary, temporary)}`],
+            log: () => {},
+          };
     const parts = [...(triggered ? [] : usedWords(becoming(beast))), ...restored.text];
     const landed = await replace.write(restored.state, `${parts.join(". ")}.`);
     if (landed) restored.log();

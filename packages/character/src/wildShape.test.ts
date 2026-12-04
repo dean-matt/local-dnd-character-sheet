@@ -25,9 +25,30 @@ describe("wildShapeLimits", () => {
     expect(wildShapeLimits(druid(6, "PHB", MOON))).toEqual({ maxCr: 2, swim: true, fly: false });
   });
 
-  it("allows nothing before Wild Shape, or for a 2024 druid", () => {
+  it("allows nothing before Wild Shape", () => {
     expect(wildShapeLimits(druid(1))).toBeNull();
-    expect(wildShapeLimits(druid(4, "XPHB"))).toBeNull();
+    expect(wildShapeLimits(druid(1, "XPHB"))).toBeNull();
+  });
+
+  it("states the forms known and the temporary hit points for a 2024 druid", () => {
+    expect(wildShapeLimits(druid(4, "XPHB"))).toEqual({
+      maxCr: 1 / 2,
+      swim: true,
+      fly: false,
+      known: 6,
+      temporary: 4,
+    });
+  });
+
+  it("reads the 2024 Circle Forms for a Moon druid", () => {
+    const moon = { name: "Circle of the Moon", source: "XPHB" };
+    expect(wildShapeLimits(druid(6, "XPHB", moon))).toEqual({
+      maxCr: 2,
+      swim: true,
+      fly: false,
+      known: 6,
+      temporary: 18,
+    });
   });
 });
 

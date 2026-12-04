@@ -360,15 +360,14 @@ export function Attacks({
       </label>
     );
   const heldEffects = play.data ? conditionRollEffects(play.data.state, definition, "attack") : [];
-  const held = useHeldForm(character.id, definition);
+  const held = useHeldForm(character.id);
   const attackEffects = (ability: Ability) => [
     ...effectsOnRoll(rollEffects, { roll: "attack", ability }),
     ...heldEffects,
   ];
   const unarmed = derived.unarmedStrike;
   const offHand = derived.offHandAttack;
-  // A held form lists the merged weapons in its locked group; a 2024 Wild Shape, which holds
-  // none, drops them.
+  // A held form lists the merged weapons in its locked group; a Wild Shape holds none and drops them.
   const wielded =
     play.data && !held
       ? withGearMerged(definition.inventory, play.data.state)

@@ -23,7 +23,7 @@ const PROFICIENCY = "Proficiency";
 export type FormComparison = { own: number; form: number };
 
 /**
- * `derived` under a 2014 Wild Shape into `form`: the beast's Strength, Dexterity and
+ * `derived` under a Wild Shape into `form`: the beast's Strength, Dexterity and
  * Constitution, armor class and speed, and the druid's own mental scores, proficiency bonus,
  * features and proficiencies, and gains the beast's. Each save and skill keeps the druid's terms
  * with the beast's physical modifiers in place; where the stat block lists it, the druid is

@@ -1,4 +1,10 @@
-import type { CharacterDerived, CharacterRecord, CharacterState, RollRecord } from "@dnd/character";
+import type {
+  CharacterDefinition,
+  CharacterDerived,
+  CharacterRecord,
+  CharacterState,
+  RollRecord,
+} from "@dnd/character";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -6,12 +12,16 @@ import { characterRecord, derivedRecord, stateRecord } from "../../../../test/re
 import { stubFetchByUrl } from "../../../../test/stubFetch.ts";
 import { Actions } from "./Actions.tsx";
 
-function renderActions(edition: "classic" | "one", derived: CharacterDerived = derivedRecord()) {
+function renderActions(
+  edition: "classic" | "one",
+  derived: CharacterDerived = derivedRecord(),
+  definition: Partial<CharacterDefinition> = {},
+) {
   const base: CharacterRecord = characterRecord("1", "Vex");
   render(
     <QueryClientProvider client={new QueryClient()}>
       <Actions
-        character={{ ...base, definition: { ...base.definition, edition } }}
+        character={{ ...base, definition: { ...base.definition, edition, ...definition } }}
         derived={derived}
       />
     </QueryClientProvider>,
@@ -393,6 +403,7 @@ describe("Actions", () => {
         form = null,
         edition = "one",
         failWrites = false,
+        known = [],
       }: {
         expended?: number;
         maximum?: number;
@@ -405,6 +416,7 @@ describe("Actions", () => {
         form?: CharacterState["wildShape"];
         edition?: "classic" | "one";
         failWrites?: boolean;
+        known?: { name: string; source: string }[];
       } = {},
     ) {
       let stored = stateRecord();
@@ -471,7 +483,7 @@ describe("Actions", () => {
           },
         ],
       };
-      const card = renderActions(edition, derived);
+      const card = renderActions(edition, derived, { knownForms: known });
       return { card, writes, rolls };
     }
 
@@ -514,6 +526,50 @@ describe("Actions", () => {
       ]);
       expect(writes[0]?.turn.action).toBe(true);
       expect(row).toHaveTextContent("Wild Shape used to become Wolf: 1 of 2 left. Action spent.");
+    });
+
+    it("shapes a 2024 druid into a known form, granting temporary hit points and keeping their own", async () => {
+      const { card, writes } = renderUse(
+        { ...WILD_SHAPE, source: "XPHB", uses: { ...WILD_SHAPE.uses, reset: "long" } },
+        {
+          wildShape: { maxCr: 0.25, swim: true, fly: false, known: 4, temporary: 6 },
+          hitPoints: { current: 17, temporary: 2 },
+          known: [{ name: "Wolf", source: "MM" }],
+        },
+      );
+      fireEvent.click(await within(card).findByRole("button", { name: "Use Wild Shape" }));
+
+      const dialog = await screen.findByRole("dialog");
+      fireEvent.click(await within(dialog).findByRole("combobox", { name: "Beast" }));
+      expect(within(dialog).queryByRole("option", { name: /^Cat/ })).toBeNull();
+      fireEvent.click(within(dialog).getByRole("option", { name: /^Wolf/ }));
+      fireEvent.click(within(dialog).getByRole("button", { name: "Transform" }));
+
+      const row = (await within(card).findByText("As Wolf")).closest("li");
+      expect(writes).toHaveLength(1);
+      expect(writes[0]?.wildShape).toEqual({ name: "Wolf", source: "MM" });
+      expect(writes[0]?.hitPoints).toEqual({ current: 17, temporary: 6 });
+      expect(row).toHaveTextContent("Wild Shape used to become Wolf: 1 of 2 left.");
+      expect(row).toHaveTextContent("Wild Shape: gained 6 temporary hit points.");
+    });
+
+    it("keeps the temporary hit points a 2024 druid already holds when they are more", async () => {
+      const { card, writes } = renderUse(
+        { ...WILD_SHAPE, source: "XPHB" },
+        {
+          wildShape: { maxCr: 0.25, swim: true, fly: false, known: 4, temporary: 6 },
+          hitPoints: { current: 17, temporary: 9 },
+          known: [{ name: "Wolf", source: "MM" }],
+        },
+      );
+      fireEvent.click(await within(card).findByRole("button", { name: "Use Wild Shape" }));
+      const dialog = await screen.findByRole("dialog");
+      fireEvent.click(await within(dialog).findByRole("combobox", { name: "Beast" }));
+      fireEvent.click(within(dialog).getByRole("option", { name: /^Wolf/ }));
+      fireEvent.click(within(dialog).getByRole("button", { name: "Transform" }));
+
+      await waitFor(() => expect(writes).toHaveLength(1));
+      expect(writes[0]?.hitPoints.temporary).toBe(9);
     });
 
     it("reverts to the character's own form in one write", async () => {
