@@ -1,0 +1,130 @@
+import { describe, expect, it } from "vitest";
+import type { CharacterCatalog } from "./catalog.ts";
+import type { CharacterDefinition } from "./definition.ts";
+import { speedWithFeats } from "./featEffects.ts";
+import { featGrants } from "./featGrants.ts";
+import { FEATURE_MECHANICS } from "./featureMechanicRecords.ts";
+import { heldFeatures } from "./heldFeatures.ts";
+import { definition } from "./test/vex.ts";
+
+const catalog = {
+  featGrants: new Map(),
+  itemSkills: new Map(),
+  skills: [],
+  raceDefenses: { resistChoice: [] },
+} as unknown as CharacterCatalog;
+
+const classOf = (
+  className: string,
+  count: number,
+  subclass?: string,
+  extra: Partial<CharacterDefinition> = {},
+): CharacterDefinition => ({
+  ...definition,
+  edition: "one",
+  feats: [],
+  optionalFeatures: [],
+  levels: Array.from({ length: count }, (_, index) => ({
+    class: { name: className, source: "XPHB" },
+    ...(index === 0 && subclass ? { subclass: { name: subclass, source: "XPHB" } } : {}),
+  })),
+  ...extra,
+});
+
+const grants = (character: CharacterDefinition) => featGrants(character, catalog);
+const sense = (character: CharacterDefinition, name: string) =>
+  grants(character).senses.find((grant) => grant.from === name);
+
+describe("the 2024 Player's Handbook sense, speed and defense features", () => {
+  it.each([
+    ["Ranger", 18, undefined, "Feral Senses", "blindsight", 30, undefined],
+    ["Ranger", 3, "Gloom Stalker", "Umbral Sight", "darkvision", 60, 60],
+    ["Monk", 3, "Warrior of Shadow", "Darkvision", "darkvision", 60, 60],
+  ] as const)(
+    "gives a level %i %s (%s) %s",
+    (className, level, subclass, name, kind, range, raceBonus) => {
+      expect(sense(classOf(className, level, subclass), name)).toEqual({
+        name: kind,
+        range,
+        from: name,
+        ...(raceBonus && { raceBonus }),
+      });
+      expect(sense(classOf(className, level - 1, subclass), name)).toBeUndefined();
+    },
+  );
+
+  it("gives the Witch Sight invocation truesight out to 30 feet", () => {
+    const witch = classOf("Warlock", 15, undefined, {
+      optionalFeatures: [
+        {
+          featureType: "EI",
+          ref: { name: "Witch Sight", source: "XPHB" },
+          grantedBy: { kind: "class", ref: { name: "Warlock", source: "XPHB" } },
+        },
+      ],
+    });
+    expect(sense(witch, "Witch Sight")).toMatchObject({ name: "truesight", range: 30 });
+  });
+
+  it("makes a Warlock of the Archfey and a Land Druid immune to the condition their feature names", () => {
+    const immune = (character: CharacterDefinition) =>
+      grants(character).defenses.flatMap(({ conditionImmune }) => conditionImmune);
+    expect(immune(classOf("Warlock", 10, "Archfey Patron"))).toEqual(["charmed"]);
+    expect(immune(classOf("Warlock", 9, "Archfey Patron"))).toEqual([]);
+    expect(immune(classOf("Druid", 10, "Circle of the Land"))).toEqual(["poisoned"]);
+  });
+
+  it("holds the Warlock DC and long-rest use of Beguiling Defenses and the short-rest use of The Third Eye", () => {
+    const mechanics = (character: CharacterDefinition, name: string) =>
+      heldFeatures(character).find(({ ref }) => ref.name === name)?.entry.mechanics;
+    expect(mechanics(classOf("Warlock", 10, "Archfey Patron"), "Beguiling Defenses")).toEqual(
+      expect.arrayContaining([
+        { kind: "dc", spell: "Warlock" },
+        { kind: "uses", count: 1, reset: "long" },
+      ]),
+    );
+    expect(mechanics(classOf("Wizard", 10, "Diviner"), "The Third Eye")).toEqual([
+      { kind: "uses", count: 1, reset: "short" },
+    ]);
+  });
+
+  it("gives a 2024 Barbarian 10 feet from level 5 unless heavy armor is worn", () => {
+    const speed = (heavy: boolean, level: number) =>
+      speedWithFeats({ walk: 30 }, classOf("Barbarian", level), heavy ? "heavy" : "medium").speed
+        .walk;
+    expect(speed(false, 5)).toBe(40);
+    expect(speed(true, 5)).toBe(30);
+    expect(speed(false, 4)).toBe(30);
+  });
+
+  it("gives an Oath of Glory Paladin 10 feet from level 7", () => {
+    const speed = (level: number) =>
+      speedWithFeats({ walk: 30 }, classOf("Paladin", level, "Oath of Glory"), undefined).speed
+        .walk;
+    expect(speed(7)).toBe(40);
+    expect(speed(6)).toBe(30);
+  });
+
+  it("marks the species, feat and choice features narrative where the row or the pick holds the effect", () => {
+    const narrative = (name: string) =>
+      FEATURE_MECHANICS.filter(({ ref }) => ref.name === name && ref.source === "XPHB").map(
+        ({ narrative }) => narrative,
+      );
+    for (const name of [
+      "Aspect of the Wilds",
+      "Blind Fighting",
+      "Boon of Energy Resistance",
+      "Boon of Truesight",
+      "Darkvision",
+      "Elven Lineage",
+      "Epic Boon",
+      "Shadow Arts",
+      "Stonecunning",
+      "Unarmored Movement",
+    ]) {
+      const marks = narrative(name);
+      expect(marks.length, name).toBeGreaterThan(0);
+      expect(marks.includes(true), name).toBe(true);
+    }
+  });
+});

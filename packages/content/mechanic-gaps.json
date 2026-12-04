@@ -172,8 +172,8 @@
     },
     "XPHB": {
       "companion": 1,
-      "dc": 11,
-      "active": 19,
+      "dc": 10,
+      "active": 18,
       "heal": 14,
       "tempHp": 11,
       "bonus": 0,
@@ -183,9 +183,9 @@
       "proficiency": 0,
       "pick": 0,
       "halfProficiency": 0,
-      "sense": 38,
-      "defense": 3,
-      "speed": 3,
+      "sense": 0,
+      "defense": 0,
+      "speed": 0,
       "roll": 0,
       "attack": 0,
       "extraDamage": 11,
@@ -198,10 +198,10 @@
       "slotRecovery": 1,
       "regain": 5,
       "turn": 2,
-      "spells": 51,
+      "spells": 48,
       "poolCost": 64,
       "triggered": 0,
-      "uses": 48,
+      "uses": 46,
       "unclassified": 388
     }
   }
