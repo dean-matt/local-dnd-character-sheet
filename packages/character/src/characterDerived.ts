@@ -211,7 +211,7 @@ const spellModifierSchema = z.strictObject({
  * the sheet shows the amount and restores nothing to the character. Under `per`, the dice and
  * bonus land once for each level of the spell slot the player expends or each creature that
  * accepts or each die the player spends, or one for each Hit Die the target has, at most `most` where it is not null. `on` is the event it waits on in
- * place of a use.
+ * place of a use. `replaces` sets temporary hit points over any the character has.
  */
 const featureRestoreSchema = z.strictObject({
   feature: contentRefSchema,
@@ -226,6 +226,7 @@ const featureRestoreSchema = z.strictObject({
     })
     .optional(),
   on: z.literal("zeroHp").optional(),
+  replaces: z.literal(true).optional(),
 });
 
 /**

@@ -61,6 +61,7 @@ export function featureRestores(definition: HoldsFeatures, sheet: RestoreSheet):
     [...mechanicsOfKind(held.entry, "heal"), ...mechanicsOfKind(held.entry, "tempHp")].flatMap(
       (mechanic) => {
         const { levelsIn, per, most } = mechanic;
+        const replaces = mechanic.kind === "tempHp" && mechanic.replaces === true;
         const levels = levelsIn
           ? (classLevels(definition).find(
               (group) => !("homebrewId" in group.class) && refKey(group.class) === refKey(levelsIn),
@@ -75,6 +76,7 @@ export function featureRestores(definition: HoldsFeatures, sheet: RestoreSheet):
             ...restored,
             others: mechanic.others === true,
             on: mechanic.on,
+            ...(replaces && { replaces }),
             ...(per && {
               per: { unit: per, most: mostChoices(most, levels, sheet) },
             }),
@@ -118,18 +120,19 @@ export function restoreFor(
 
 /**
  * The state after `restore` lands for `total`, and the amount, at least 1: hit points healed by `healedState`,
- * or temporary hit points kept at the higher of the old and the new. A restore on another
+ * or temporary hit points kept at the higher of the old and the new, or set over the old where
+ * the restore `replaces`. A restore on another
  * creature leaves the state as it was.
  */
 export function restoredState(
   derived: Pick<CharacterDerived, "hitPointMaximum">,
   state: CharacterState,
-  restore: Pick<Restore, "kind" | "others">,
+  restore: Pick<Restore, "kind" | "others" | "replaces">,
   total: number,
 ): { state: CharacterState; amount: number } {
   const amount = Math.max(1, total);
   if (restore.others) return { state, amount };
   if (restore.kind === "heal") return { state: healedState(derived, state, amount).state, amount };
-  const temporary = Math.max(state.hitPoints.temporary, amount);
+  const temporary = restore.replaces ? amount : Math.max(state.hitPoints.temporary, amount);
   return { state: { ...state, hitPoints: { ...state.hitPoints, temporary } }, amount };
 }

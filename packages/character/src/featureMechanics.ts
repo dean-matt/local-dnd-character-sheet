@@ -547,9 +547,17 @@ const healMechanicSchema = restoreRefinements(
   z.strictObject({ kind: z.literal("heal"), ...restoreFields }),
 );
 
-/** Temporary hit points a use of the feature gives. */
+/**
+ * Temporary hit points a use of the feature gives, which `replaces` any the character already
+ * has instead of keeping the higher.
+ */
 const tempHpMechanicSchema = restoreRefinements(
-  z.strictObject({ kind: z.literal("tempHp"), ...restoreFields, races: sharedRaces }),
+  z.strictObject({
+    kind: z.literal("tempHp"),
+    ...restoreFields,
+    replaces: z.literal(true).optional(),
+    races: sharedRaces,
+  }),
 );
 
 /**
