@@ -47,3 +47,15 @@ export const chosenValue = (choice: RestoreChoice | null, picked: number | null)
 /** Why the use is refused: the choice offers no value, which only a slot level can lack. */
 export const choiceBlocked = (choice: RestoreChoice | null) =>
   choice?.values.length === 0 ? "No spell slot left." : null;
+
+/** Whether a feature with no uses and no effect to start restores something the player rolls. */
+export const restoresWithoutUse = (
+  derived: CharacterDerived | undefined,
+  { name }: { name: string },
+  source: string,
+  plain: boolean,
+) =>
+  plain &&
+  !!derived?.featureRestores.some(
+    ({ feature, on }) => feature.name === name && feature.source === source && !on,
+  );

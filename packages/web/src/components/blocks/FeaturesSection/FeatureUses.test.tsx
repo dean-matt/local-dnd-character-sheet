@@ -286,12 +286,12 @@ describe("FeatureUses", () => {
     );
   });
 
-  it("says the dice the player spends", async () => {
+  it("rolls what a feature without uses restores, from the dice the player spends", async () => {
     const derived: CharacterDerived = {
       ...derivedRecord(),
       featureRestores: [
         {
-          feature: { name: "Relentless Endurance", source: "PHB" },
+          feature: { name: "Fighting Style", source: "PHB" },
           kind: "heal",
           dice: null,
           bonus: 3,
@@ -300,20 +300,20 @@ describe("FeatureUses", () => {
         },
       ],
     };
-    renderFeatures({}, derived);
-    await waitFor(() => expect(row("Relentless Endurance")).toHaveTextContent("2 / 2"));
-    const relentless = within(row("Relentless Endurance"));
+    const { writes, rolls } = renderFeatures({}, derived);
+    await waitFor(() => expect(row("Fighting Style")).toBeVisible());
+    const style = within(row("Fighting Style"));
     fireEvent.change(
-      relentless.getByRole("combobox", { name: "Dice to spend for Relentless Endurance" }),
+      await style.findByRole("combobox", { name: "Dice to spend for Fighting Style" }),
       { target: { value: "2" } },
     );
-    fireEvent.click(
-      relentless.getByRole("button", { name: "Spend a use of Relentless Endurance" }),
-    );
-    await waitFor(() =>
-      expect(relentless.getByRole("status")).toHaveTextContent(
-        "Relentless Endurance: 6 hit points to restore to another creature from 2 dice.",
-      ),
+    fireEvent.click(style.getByRole("button", { name: "Roll Fighting Style" }));
+
+    await waitFor(() => expect(rolls).toHaveLength(1));
+    expect(rolls[0]).toMatchObject({ label: "Fighting Style", total: 6 });
+    expect(writes[0]?.featureUses).toEqual(stateRecord().state.featureUses);
+    expect(style.getByRole("status")).toHaveTextContent(
+      "Fighting Style: 6 hit points to restore to another creature from 2 dice.",
     );
   });
 
