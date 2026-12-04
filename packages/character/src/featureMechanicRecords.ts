@@ -5600,6 +5600,93 @@ const PLAYERS_HANDBOOK_2024_SENSES_SPEEDS_DEFENSES: FeatureMechanics[] = [
   narrative({ name: "Boon of Energy Resistance", source: "XPHB" }),
 ];
 
+const FOR_10_MINUTES: Mechanic = { kind: "active", rounds: 100 };
+const FOR_1_MINUTE_OR_INCAPACITATED: Mechanic = {
+  kind: "active",
+  rounds: 10,
+  endsOn: ["incapacitated"],
+};
+const FOR_10_MINUTES_OR_INCAPACITATED: Mechanic = {
+  kind: "active",
+  rounds: 100,
+  endsOn: ["incapacitated"],
+};
+
+/**
+ * The 2024 Player's Handbook features that last a set time or set a save DC. A restore that
+ * spends a resource (a Psionic Energy Die, a spell slot, Sorcery Points, Bardic Inspiration,
+ * a Focus Point) is no mechanic, so the use records the rest alone. Psychic Blades are no creature, so the companion feature is
+ * the narrative mark.
+ */
+const PLAYERS_HANDBOOK_2024_ACTIVE_AND_DC: FeatureMechanics[] = [
+  xphbFeature(rogue24, ["Soulknife", "XPHB"], "Psychic Blades", 3),
+  xphbFeature(bard24, ["Glamour", "XPHB"], "Beguiling Magic", 3, [
+    SPELLS,
+    { kind: "dc", spell: "Bard" },
+    LONG_REST_USE,
+  ]),
+  xphbFeature(bard24, ["Glamour", "XPHB"], "Unbreakable Majesty", 14, [
+    { kind: "dc", spell: "Bard" },
+    SHORT_REST_USE,
+    FOR_1_MINUTE_OR_INCAPACITATED,
+  ]),
+  xphbFeature(warlock24, ["Fiend", "XPHB"], "Hurl Through Hell", 14, [
+    { kind: "dc", spell: "Warlock" },
+    LONG_REST_USE,
+  ]),
+  xphbFeature(warlock24, ["Archfey", "XPHB"], "Steps of the Fey", 3, [
+    { kind: "dc", spell: "Warlock" },
+    { kind: "uses", count: "cha", reset: "long" },
+  ]),
+  xphbFeature(warlock24, ["Archfey", "XPHB"], "Misty Escape", 6, [
+    { kind: "dc", spell: "Warlock" },
+  ]),
+  xphbClassFeature(monk24, "Monk's Focus", 2, [{ kind: "dc", ability: "wis", label: "Focus" }]),
+  xphbFeature(rogue24, ["Arcane Trickster", "XPHB"], "Spell Thief", 17, [
+    { kind: "dc", spell: "Rogue" },
+    LONG_REST_USE,
+  ]),
+  xphbFeature(ranger24, ["Gloom Stalker", "XPHB"], "Stalker's Flurry", 11, [
+    { kind: "dc", spell: "Ranger" },
+  ]),
+  xphbFeature(sorcerer24, ["Aberrant", "XPHB"], "Warping Implosion", 18, [
+    { kind: "dc", spell: "Sorcerer" },
+    LONG_REST_USE,
+  ]),
+  xphbFeature(druid24, ["Sea", "XPHB"], "Wrath of the Sea", 3, [
+    { kind: "dc", spell: "Druid" },
+    FOR_10_MINUTES_OR_INCAPACITATED,
+  ]),
+  xphbFeature(paladin24, ["Vengeance", "XPHB"], "Avenging Angel", 20, [
+    LONG_REST_USE,
+    FOR_10_MINUTES,
+    { kind: "speed", fly: 60, while: "active" },
+  ]),
+  xphbFeature(fighter24, ["Psi Warrior", "XPHB"], "Bulwark of Force", 15, [
+    LONG_REST_USE,
+    FOR_1_MINUTE_OR_INCAPACITATED,
+  ]),
+  xphbFeature(monk24, ["Shadow", "XPHB"], "Cloak of Shadows", 17, [FOR_1_MINUTE_OR_INCAPACITATED]),
+  xphbFeature(monk24, ["Elements", "XPHB"], "Elemental Attunement", 3, [
+    FOR_10_MINUTES_OR_INCAPACITATED,
+  ]),
+  xphbFeature(rogue24, ["Soulknife", "XPHB"], "Psychic Veil", 13, [
+    LONG_REST_USE,
+    { kind: "active", rounds: 600 },
+  ]),
+  xphbFeature(druid24, ["Stars", "XPHB"], "Starry Form", 3, [FOR_10_MINUTES_OR_INCAPACITATED]),
+  xphbTrait(
+    "Draconic Flight",
+    XPHB_DRAGONBORN,
+    [
+      LONG_REST_USE,
+      FOR_10_MINUTES_OR_INCAPACITATED,
+      { kind: "speed", equalToWalk: ["fly"], while: "active" },
+    ],
+    5,
+  ),
+];
+
 const RECORDS: FeatureMechanics[] = [
   {
     ref: { name: "Alert", source: "PHB" },
@@ -7365,6 +7452,7 @@ const RECORDS: FeatureMechanics[] = [
   ...PLAYERS_HANDBOOK_2024_ROLLS,
   ...PLAYERS_HANDBOOK_2024_PROFICIENCIES,
   ...PLAYERS_HANDBOOK_2024_SENSES_SPEEDS_DEFENSES,
+  ...PLAYERS_HANDBOOK_2024_ACTIVE_AND_DC,
   ...SWORD_COAST_AND_WILDEMOUNT,
 ];
 

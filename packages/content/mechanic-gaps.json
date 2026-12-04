@@ -171,11 +171,11 @@
       "unclassified": 19
     },
     "XPHB": {
-      "companion": 1,
-      "dc": 10,
-      "active": 18,
+      "companion": 0,
+      "dc": 0,
+      "active": 0,
       "heal": 14,
-      "tempHp": 11,
+      "tempHp": 10,
       "bonus": 0,
       "armorClass": 9,
       "unarmoredBase": 1,
@@ -198,10 +198,10 @@
       "slotRecovery": 1,
       "regain": 5,
       "turn": 2,
-      "spells": 48,
-      "poolCost": 64,
+      "spells": 46,
+      "poolCost": 58,
       "triggered": 0,
-      "uses": 46,
+      "uses": 44,
       "unclassified": 388
     }
   }
