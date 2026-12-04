@@ -9096,7 +9096,8 @@ const RECORDS: FeatureMechanics[] = [
     LONG_REST_USE,
   ]),
   // The Tundra aura and the Protector cannon give their temporary hit points to creatures of the
-  // player's choice, which the sheet shows. The cannon's minimum of +1 on the modifier is not
+  // player's choice, which the sheet shows. The cannon amount shows for every cannon the
+  // Artillerist builds, since the sheet does not record which one. The cannon's minimum of +1 on the modifier is not
   // recorded, so a score under 12 shows a lower amount than the book. Spirit Totem records the bear
   // spirit's amount; the unicorn spirit heals on a spell, which the sheet does not follow.
   subclassFeature(barbarian, ["Storm Herald", "XGE"], ["Tundra", "XGE"], 3, [
