@@ -5154,6 +5154,269 @@ const PLAYERS_HANDBOOK_RACES: FeatureMechanics[] = [
   ].map((name) => narrative({ name, source: "PHB" })),
 ];
 
+const xphb = (...owners: string[]) => owners.map((owner) => `${owner}|XPHB`);
+const xphbTrait = bookTrait("XPHB");
+const XPHB_ELVES = xphb(
+  "Elf",
+  "Elf; Drow Lineage",
+  "Elf; High Elf Lineage",
+  "Elf; Wood Elf Lineage",
+);
+const XPHB_GNOMES = xphb("Gnome", "Gnome; Forest Gnome Lineage", "Gnome; Rock Gnome Lineage");
+const XPHB_GOLIATHS = xphb(
+  "Goliath",
+  ...["Cloud", "Fire", "Frost", "Hill", "Stone", "Storm"].map(
+    (giant) => `Goliath; ${giant} Giant Ancestry`,
+  ),
+);
+const MAINTAINING_CONCENTRATION: Mechanic = {
+  kind: "roll",
+  roll: "save",
+  abilities: ["con"],
+  advantage: true,
+  against: "to maintain Concentration",
+};
+const CHARMED_OR_FRIGHTENED_END = "to avoid or end the Charmed or Frightened condition";
+
+/**
+ * The 2024 Player's Handbook features whose effect is a roll, an attack or a bonus. What no
+ * vocabulary term holds stays out of the record, and a feature left with nothing carries the
+ * narrative mark: an effect laid on another creature (Blessing of the Trickster, Rage of the
+ * Wilds' wolf, Zealous Presence's advantage), a bonus the player rolls (Tandem Footwork,
+ * Psi-Bolstered Knack, Tactical Assessment, Ambush), a reroll (Fanatical Focus), an extra turn
+ * (Thief's Reflexes) and a table roll (Wild Magic Surge). A bonus falls on saves or named
+ * skills, so Otherworldly Glamour's lists the four Charisma skills, and Dread Ambusher's
+ * Wisdom bonus to initiative and Improved Circle Forms' Radiant damage are not held.
+ */
+const PLAYERS_HANDBOOK_2024_ROLLS: FeatureMechanics[] = [
+  classFeature(barbarian24, ["Feral Instinct", "XPHB"], 7, [
+    { kind: "roll", roll: "initiative", advantage: true },
+  ]),
+  classFeature(monk24, ["Perfect Focus", "XPHB"], 15, [
+    { kind: "regain", target: "pool", pool: "focus_points", count: 4, on: "initiative" },
+  ]),
+  narrative({
+    name: "Rage of the Wilds",
+    source: "XPHB",
+    className: "Barbarian",
+    classSource: "XPHB",
+    subclass: { shortName: "Wild Heart", source: "XPHB" },
+    level: 3,
+  }),
+  subclassFeature(barbarian24, ["Zealot", "XPHB"], ["Zealous Presence", "XPHB"], 10, [
+    LONG_REST_USE,
+  ]),
+  narrative({
+    name: "Fanatical Focus",
+    source: "XPHB",
+    className: "Barbarian",
+    classSource: "XPHB",
+    subclass: { shortName: "Zealot", source: "XPHB" },
+    level: 6,
+  }),
+  subclassFeature(["Bard", "XPHB"], ["Dance", "XPHB"], ["Dance Virtuoso", "XPHB"], 3, [
+    {
+      kind: "roll",
+      roll: "check",
+      skills: ["performance"],
+      advantage: true,
+      against: "that involves you dancing",
+    },
+  ]),
+  narrative({
+    name: "Tandem Footwork",
+    source: "XPHB",
+    className: "Bard",
+    classSource: "XPHB",
+    subclass: { shortName: "Dance", source: "XPHB" },
+    level: 6,
+  }),
+  narrative({
+    name: "Blessing of the Trickster",
+    source: "XPHB",
+    className: "Cleric",
+    classSource: "XPHB",
+    subclass: { shortName: "Trickery", source: "XPHB" },
+    level: 3,
+  }),
+  subclassFeature(cleric24, ["Trickery", "XPHB"], ["Invoke Duplicity", "XPHB"], 3, [
+    { kind: "active", rounds: 10, endsOn: ["incapacitated"] },
+    {
+      kind: "attack",
+      advantage: true,
+      option: "when you and your illusion are within 5 feet of a creature that can see it",
+      while: "active",
+    },
+  ]),
+  subclassFeature(druid24, ["Moon", "XPHB"], ["Improved Circle Forms", "XPHB"], 6, [
+    {
+      kind: "roll",
+      roll: "save",
+      abilities: ["con"],
+      bonus: "wis",
+      against: "while in a Wild Shape form",
+    },
+  ]),
+  subclassFeature(paladin24, ["Glory", "XPHB"], ["Peerless Athlete", "XPHB"], 3, [
+    { kind: "active", rounds: 600 },
+    {
+      kind: "roll",
+      roll: "check",
+      skills: ["athletics", "acrobatics"],
+      advantage: true,
+      while: "active",
+    },
+  ]),
+  subclassFeature(paladin24, ["Glory", "XPHB"], ["Living Legend", "XPHB"], 20, [
+    LONG_REST_USE,
+    { kind: "active", rounds: 100 },
+    { kind: "roll", roll: "check", abilities: ["cha"], advantage: true, while: "active" },
+  ]),
+  subclassFeature(paladin24, ["Vengeance", "XPHB"], ["Vow of Enmity", "XPHB"], 3, [
+    { kind: "active", rounds: 10 },
+    {
+      kind: "attack",
+      advantage: true,
+      option: "against the creature vowed against",
+      while: "active",
+    },
+  ]),
+  subclassFeature(ranger24, ["Fey Wanderer", "XPHB"], ["Otherworldly Glamour", "XPHB"], 3, [
+    {
+      kind: "pick",
+      fields: ["skills"],
+      count: 1,
+      from: ["deception", "performance", "persuasion"],
+    },
+    {
+      kind: "roll",
+      roll: "check",
+      skills: ["deception", "intimidation", "performance", "persuasion"],
+      bonus: "wis",
+    },
+  ]),
+  subclassFeature(ranger24, ["Fey Wanderer", "XPHB"], ["Beguiling Twist", "XPHB"], 7, [
+    saveAdvantage(CHARMED_OR_FRIGHTENED_END),
+    { kind: "dc", spell: "Ranger" },
+  ]),
+  subclassFeature(ranger24, ["Gloom Stalker", "XPHB"], ["Dread Ambusher", "XPHB"], 3, [
+    { kind: "uses", count: "wis", reset: "long" },
+    {
+      kind: "extraDamage",
+      dice: "2d6",
+      type: "psychic",
+      oncePerTurn: true,
+      option: ON_A_HIT,
+    },
+  ]),
+  subclassFeature(rogue24, ["Assassin", "XPHB"], ["Assassinate", "XPHB"], 3, [
+    { kind: "roll", roll: "initiative", advantage: true },
+    advantageOn("during the first round of a combat, against a creature that hasn't taken a turn"),
+  ]),
+  narrative({
+    name: "Psi-Bolstered Knack",
+    source: "XPHB",
+    className: "Rogue",
+    classSource: "XPHB",
+    subclass: { shortName: "Soulknife", source: "XPHB" },
+    level: 3,
+  }),
+  narrative({
+    name: "Thief's Reflexes",
+    source: "XPHB",
+    className: "Rogue",
+    classSource: "XPHB",
+    subclass: { shortName: "Thief", source: "XPHB" },
+    level: 17,
+  }),
+  subclassFeature(sorcerer24, ["Aberrant", "XPHB"], ["Psychic Defenses", "XPHB"], 6, [
+    PSYCHIC_RESISTANCE,
+    saveAdvantage(CHARMED_OR_FRIGHTENED_END),
+  ]),
+  narrative({
+    name: "Wild Magic Surge",
+    source: "XPHB",
+    className: "Sorcerer",
+    classSource: "XPHB",
+    subclass: { shortName: "Wild Magic", source: "XPHB" },
+    level: 3,
+  }),
+  subclassFeature(warlock24, ["Great Old One", "XPHB"], ["Clairvoyant Combatant", "XPHB"], 6, [
+    SHORT_REST_USE,
+    { kind: "dc", spell: "Warlock" },
+    advantageOn("against the creature you share a telepathic bond with, once it fails its save"),
+  ]),
+  subclassFeature(wizard24, ["Abjurer", "XPHB"], ["Spell Resistance", "XPHB"], 14, [
+    saveAdvantage("against spells"),
+  ]),
+  {
+    ref: { name: "Actor", source: "XPHB" },
+    mechanics: [
+      {
+        kind: "roll",
+        roll: "check",
+        skills: ["deception", "performance"],
+        advantage: true,
+        against: "to convince others you are the person you're disguised as",
+      },
+    ],
+  },
+  {
+    ref: { name: "Durable", source: "XPHB" },
+    mechanics: [{ kind: "roll", roll: "deathSave", advantage: true }],
+  },
+  {
+    ref: { name: "Mounted Combatant", source: "XPHB" },
+    mechanics: [
+      advantageOn("while mounted, against an unmounted creature smaller than your mount"),
+    ],
+  },
+  {
+    ref: { name: "Skulker", source: "XPHB" },
+    mechanics: [
+      { kind: "sense", name: "blindsight", range: 10 },
+      {
+        kind: "roll",
+        roll: "check",
+        skills: ["stealth"],
+        advantage: true,
+        against: "as part of the Hide action during combat",
+      },
+    ],
+  },
+  {
+    ref: { name: "War Caster", source: "XPHB" },
+    mechanics: [MAINTAINING_CONCENTRATION],
+  },
+  {
+    ref: { name: "Eldritch Mind", source: "XPHB" },
+    mechanics: [MAINTAINING_CONCENTRATION],
+  },
+  ...["Ambush", "Tactical Assessment"].map((name) => narrative({ name, source: "XPHB" })),
+  xphbTrait("Brave", xphb("Halfling"), [saveAdvantage("to avoid or end the Frightened condition")]),
+  xphbTrait("Dwarven Resilience", xphb("Dwarf"), [
+    saveAdvantage("to avoid or end the Poisoned condition"),
+  ]),
+  xphbTrait("Fey Ancestry", XPHB_ELVES, [saveAdvantage("to avoid or end the Charmed condition")]),
+  xphbTrait("Gnomish Cunning", XPHB_GNOMES, [
+    { kind: "roll", roll: "save", abilities: ["int", "wis", "cha"], advantage: true },
+  ]),
+  xphbTrait(
+    "Large Form",
+    XPHB_GOLIATHS,
+    [
+      LONG_REST_USE,
+      { kind: "active", rounds: 100 },
+      { kind: "roll", roll: "check", abilities: ["str"], advantage: true, while: "active" },
+      { kind: "speed", bonus: 10, while: "active" },
+    ],
+    5,
+  ),
+  xphbTrait("Powerful Build", XPHB_GOLIATHS, [
+    { kind: "roll", roll: "check", advantage: true, against: "to end the Grappled condition" },
+  ]),
+];
+
 const RECORDS: FeatureMechanics[] = [
   {
     ref: { name: "Alert", source: "PHB" },
@@ -6916,6 +7179,7 @@ const RECORDS: FeatureMechanics[] = [
   ...PLAYERS_HANDBOOK_MONK_SORCERER,
   ...PLAYERS_HANDBOOK_FEATS,
   ...PLAYERS_HANDBOOK_RACES,
+  ...PLAYERS_HANDBOOK_2024_ROLLS,
   ...SWORD_COAST_AND_WILDEMOUNT,
 ];
 

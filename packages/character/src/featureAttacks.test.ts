@@ -331,6 +331,27 @@ describe("featureAttackEffects", () => {
     ]);
   });
 
+  it("offers a 2024 Assassin initiative-round advantage, Mounted Combatant's and Clairvoyant Combatant's", () => {
+    expect(featureAttackEffects(levelsOf("Rogue", "XPHB", 3, "Assassin"))).toEqual([
+      expect.objectContaining({ source: "Assassinate", mode: "advantage", roll: "attack" }),
+    ]);
+    expect(featureAttackEffects(levelsOf("Rogue", "XPHB", 2, "Assassin"))).toEqual([]);
+    expect(featureAttackEffects(withFeat("Mounted Combatant", "XPHB"))).toEqual([
+      expect.objectContaining({ source: "Mounted Combatant", condition: expect.any(String) }),
+    ]);
+    expect(featureAttackEffects(levelsOf("Warlock", "XPHB", 6, "Great Old One Patron"))).toEqual([
+      expect.objectContaining({ source: "Clairvoyant Combatant" }),
+    ]);
+  });
+
+  it("offers a 2024 Vengeance Paladin's vow only while it runs", () => {
+    const paladin = levelsOf("Paladin", "XPHB", 3, "Oath of Vengeance");
+    expect(featureAttackEffects(paladin)).toEqual([]);
+    expect(featureAttackEffects(running(paladin, "Vow of Enmity"))).toEqual([
+      expect.objectContaining({ source: "Vow of Enmity", mode: "advantage" }),
+    ]);
+  });
+
   it("offers Grappler's advantage on every attack", () => {
     const effects = featureAttackEffects(withFeat("Grappler"));
     expect(effectsOnRoll(effects, { roll: "attack", ability: "dex" })).toEqual([
