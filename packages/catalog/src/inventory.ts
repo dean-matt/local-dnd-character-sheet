@@ -2,6 +2,7 @@ import { ABILITIES } from "@dnd/rules";
 import { z } from "zod";
 import { entriesSchema } from "./entry.ts";
 import { itemChargesSchema } from "./item-charges.ts";
+import { itemEffectSchema } from "./item-effect.ts";
 
 const contentRef = z.strictObject({ name: z.string().min(1), source: z.string().min(1) });
 
@@ -112,6 +113,8 @@ const sheetItemSchema = z.discriminatedUnion("resolved", [
     grants: itemGrantsSchema,
     /** Null for an item that prints no charge count. */
     charges: itemChargesSchema.nullable(),
+    /** Absent for an item whose drinking the sheet applies nothing of. */
+    effect: itemEffectSchema.optional(),
     entries: entriesSchema,
     /** The refusal a table overrode to hold this variant on this base item. */
     overridden: z.string().min(1).optional(),

@@ -95,6 +95,7 @@ newer ones, would need a merge of whole-definition snapshots, and nothing offers
 | Decision | Written in | Reversed by |
 |---|---|---|
 | Adding, removing, quantity, placing in a container, Use on a consumable (an undo entry of its own) | `components/blocks/InventorySection/ItemList/ItemList.tsx`, `lib/editInventoryEntry.ts` | Undo, a direct edit |
+| Drink on a consumable that heals or grants temporary hit points: the use, the hit points, the turn mark and the roll are one entry | `ItemList/ItemList.tsx`, `ItemList/drinkItem.ts` | Undo |
 | Equipped, attuned, grip | `ItemList/ResolvedItemRow/EquipToggle.tsx`, `AttuneToggle.tsx`, `GripToggle.tsx` | Undo, toggling back |
 | Coins | `components/blocks/InventorySection/CoinField.tsx` | Undo, a direct edit |
 | An item's ability, proficiency or language pick | `ItemList/ItemPicks.tsx`, beside the entry | Undo, a direct edit |

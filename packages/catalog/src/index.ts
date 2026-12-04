@@ -153,6 +153,7 @@ export {
 export { itemBonusSchema } from "./item-bonus.ts";
 export type { ItemCharges, ItemRegains } from "./item-charges.ts";
 export { itemCharges, rechargesOnLongRest } from "./item-charges.ts";
+export { type ItemEffect, itemEffect } from "./item-effect.ts";
 export { itemEntries } from "./item-entries.ts";
 export type { ItemHitFacts, ItemKind, ToolType } from "./item-kind.ts";
 export {

@@ -51,7 +51,12 @@ describe("HouseRulesCard", () => {
       "Flanking",
       "Natural 20 and 1 on checks and saves",
       "Natural healing on a long rest",
+      "Healing potions",
     ]);
+  });
+
+  it("offers the bonus-action potion only to a classic character", () => {
+    expect(renderCard(classic({})).getByRole("group", { name: "Drinking a potion" })).toBeVisible();
   });
 
   it("saves the waiver of material components", async () => {

@@ -16,6 +16,7 @@ import { useCharacterInventory } from "../../../../hooks/useCharacterInventory.t
 import { useCharacterState } from "../../../../hooks/useCharacterState.ts";
 import { useHeldSave } from "../../../../hooks/useHeldSave.ts";
 import { useReplaceCharacterState } from "../../../../hooks/useReplaceCharacterState.ts";
+import { useReplaceDefinitionAndState } from "../../../../hooks/useReplaceDefinitionAndState.ts";
 import { useRowWrites } from "../../../../hooks/useRowWrites.ts";
 import { useSaveToast } from "../../../../hooks/useSaveToast.ts";
 import { useUpdateCharacterDefinition } from "../../../../hooks/useUpdateCharacterDefinition.ts";
@@ -33,7 +34,9 @@ import { ChipFacet } from "../../../Filter/ChipFacet.tsx";
 import { FilterButton } from "../../../Filter/FilterButton.tsx";
 import { matchesFacets, useFacetPicks } from "../../../Filter/facets.ts";
 import { AddItemButton } from "./AddItemButton.tsx";
+import { drunk } from "./drinkItem.ts";
 import { ItemCharges } from "./ItemCharges.tsx";
+import { ItemDrink } from "./ItemDrink.tsx";
 import { ItemPicks } from "./ItemPicks.tsx";
 import { ItemUse } from "./ItemUse.tsx";
 import { GROUP_FACETS, GROUPS, groupOf } from "./itemGroups.ts";
@@ -173,6 +176,37 @@ export function ItemList({
     setUseFailure(undefined);
     speak(left > 0 ? `Used ${name}, ${left} left` : `Used ${name}, none left`);
   };
+  const both = useReplaceDefinitionAndState(character.id);
+  /** Drinks one on the character: the amount lands, the turn mark is spent and one is used up, in one write and one undo entry with the roll. */
+  const drink = async (index: number, item: Extract<SheetItem, { resolved: true }>) => {
+    const entry = drawn[index];
+    const stored = state.data?.state;
+    if (!entry || !item.effect || !derived || !stored || !settled()) return;
+    let said = "";
+    try {
+      const result = drunk(item.name, item.effect, character.definition, derived);
+      await hold(() =>
+        both.mutateAsync({
+          state: (latest) => {
+            const landed = result.after(latest);
+            said = landed.said;
+            return landed.state;
+          },
+          edit: (latest) =>
+            editInventoryEntry(latest, index, entry, (at) =>
+              at.quantity > 1 ? { ...at, quantity: at.quantity - 1 } : null,
+            ),
+          roll: result.roll,
+        }),
+      );
+    } catch (error) {
+      setUseFailure(`${item.name} was not drunk: ${(error as Error).message}`);
+      speak(`${item.name} was not drunk`);
+      return;
+    }
+    setUseFailure(undefined);
+    speak(entry.quantity > 1 ? `${said}, ${entry.quantity - 1} left` : `${said}, none left`);
+  };
   const add = (entry: Pick<InventoryEntry, "ref" | "variant" | "variantOverride">) =>
     write(`add:${JSON.stringify([entry.ref, entry.variant])}`, (latest) => withItem(latest, entry));
 
@@ -285,7 +319,16 @@ export function ItemList({
                   }
                   use={
                     item.carried && isConsumable(item.type?.abbreviation) ? (
-                      <ItemUse name={item.name} busy={busy} onUse={() => use(index, item.name)} />
+                      <>
+                        {item.effect && (
+                          <ItemDrink
+                            name={item.name}
+                            busy={busy}
+                            onDrink={() => drink(index, item)}
+                          />
+                        )}
+                        <ItemUse name={item.name} busy={busy} onUse={() => use(index, item.name)} />
+                      </>
                     ) : null
                   }
                   placement={placementField(index, item.name)}
