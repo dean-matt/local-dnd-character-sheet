@@ -5614,8 +5614,8 @@ const FOR_10_MINUTES_OR_INCAPACITATED: Mechanic = {
 
 /**
  * The 2024 Player's Handbook features that last a set time or set a save DC. A restore that
- * spends a resource (a Psionic Energy Die, a spell slot, Sorcery Points) is no mechanic, so
- * the use records the rest alone. Psychic Blades are no creature, so the companion feature is
+ * spends a resource (a Psionic Energy Die, a spell slot, Sorcery Points, Bardic Inspiration,
+ * a Focus Point) is no mechanic, so the use records the rest alone. Psychic Blades are no creature, so the companion feature is
  * the narrative mark.
  */
 const PLAYERS_HANDBOOK_2024_ACTIVE_AND_DC: FeatureMechanics[] = [

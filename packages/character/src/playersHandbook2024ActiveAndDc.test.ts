@@ -34,17 +34,10 @@ describe("the 2024 Player's Handbook active and dc features", () => {
     ["Monk", "Shadow", 17, "Cloak of Shadows", 10, INCAPACITATED],
     ["Paladin", "Vengeance", 20, "Avenging Angel", 100, []],
     ["Rogue", "Soulknife", 13, "Psychic Veil", 600, []],
-  ])(
-    "lists a level %#: %s %s %i %s as startable for %s rounds",
-    (cls, sub, level, name, rounds, endsOn) => {
-      const holder = classOf(cls, level, sub);
-      expect(startable(holder, name)).toEqual(expect.objectContaining({ name, rounds, endsOn }));
-      expect(startable(classOf(cls, level - 1, sub), name)).toBeUndefined();
-    },
-  );
-
-  it("runs Avenging Angel for 10 minutes where the 2014 feature runs an hour", () => {
-    expect(startable(classOf("Paladin", 20, "Vengeance"), "Avenging Angel")?.rounds).toBe(100);
+  ])("lists %s %s %i %s as startable for %s rounds", (cls, sub, level, name, rounds, endsOn) => {
+    const holder = classOf(cls, level, sub);
+    expect(startable(holder, name)).toEqual(expect.objectContaining({ name, rounds, endsOn }));
+    expect(startable(classOf(cls, level - 1, sub), name)).toBeUndefined();
   });
 
   const dc = (computed: number) => ({ computed, manual: null, terms: [] });
