@@ -326,6 +326,12 @@ export {
 } from "./spellCast.ts";
 export { spellEffect } from "./spellEffects.ts";
 export {
+  ONGOING_EFFECT_NAMES,
+  ongoingEffectOf,
+  SPELLS_WITH_ONGOING_EFFECTS,
+  spellOngoingEffects,
+} from "./spellOngoingEffects.ts";
+export {
   BARDIC_INSPIRATION_DICE,
   type CharacterState,
   type CharacterStateRecord,
@@ -372,6 +378,7 @@ export {
   actionAddedBy,
   addedActionToggled,
   featuresUsed,
+  grantedActionToggled,
   TURN_LABELS,
   turnMarkSpent,
   turnMarkToggled,

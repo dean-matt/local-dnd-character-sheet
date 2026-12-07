@@ -84,6 +84,7 @@ function applySpeedMechanic(
     speed[mode] = to;
   };
   const { bonus = 0, alsoOn = [], fly = 0 } = mechanic;
+  if (mechanic.double) raise("walk", speed.walk * 2);
   if (bonus > 0) raise("walk", speed.walk + bonus);
   for (const mode of alsoOn) if (speed[mode]) raise(mode, speed[mode] + bonus);
   if ((speed.fly ?? 0) < fly) raise("fly", fly);

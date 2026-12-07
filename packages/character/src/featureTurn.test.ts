@@ -25,6 +25,7 @@ describe("featureTurn", () => {
       pactAttacks: null,
       conditionalAttacks: [],
       addsAction: [{ name: "Action Surge", source: "PHB" }],
+      grantedActions: [],
       bonusActions: [],
     });
   });

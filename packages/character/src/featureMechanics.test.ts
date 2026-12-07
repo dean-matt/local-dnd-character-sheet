@@ -252,3 +252,39 @@ describe("featureMechanicsSchema", () => {
     expect(parse({ kind: "heal", dice: "1d4", bonusAtLeast: 1 })).toBe(false);
   });
 });
+
+describe("the mechanics a spell's ongoing effect records", () => {
+  const ref = { name: "Haste", source: "PHB" };
+  const parse = (mechanic: object) =>
+    featureMechanicsSchema.safeParse({ ref, mechanics: [mechanic] }).success;
+
+  it("refuses an armor class mechanic that adds and sets a minimum, adds nothing, or limits a minimum", () => {
+    expect(parse({ kind: "armorClass", minimum: 16 })).toBe(true);
+    expect(parse({ kind: "armorClass", value: 2 })).toBe(true);
+    expect(parse({ kind: "armorClass", value: 2, minimum: 16 })).toBe(false);
+    expect(parse({ kind: "armorClass" })).toBe(false);
+    expect(parse({ kind: "armorClass", minimum: 16, when: "armor" })).toBe(false);
+  });
+
+  it("accepts a doubled speed, and a size moved one step either way and no further", () => {
+    expect(parse({ kind: "speed", double: true })).toBe(true);
+    expect(parse({ kind: "size", change: 1 })).toBe(true);
+    expect(parse({ kind: "size", change: -1 })).toBe(true);
+    expect(parse({ kind: "size", change: 2 })).toBe(false);
+  });
+
+  it("takes dice on a save or any check, naming when, and refuses them on initiative or unconditioned", () => {
+    expect(parse({ kind: "roll", roll: "save", dice: "1d4", against: "any save" })).toBe(true);
+    expect(parse({ kind: "roll", roll: "check", dice: "1d4", against: "one check" })).toBe(true);
+    expect(parse({ kind: "roll", roll: "check", dice: "1d4" })).toBe(false);
+    expect(parse({ kind: "roll", roll: "initiative", dice: "1d4", against: "always" })).toBe(false);
+  });
+
+  it("takes a limited extra action as a turn mechanic of its own", () => {
+    expect(
+      parse({ kind: "turn", limitedAction: { only: ["Dash"], unless: "hasteAnyAction" } }),
+    ).toBe(true);
+    expect(parse({ kind: "turn", limitedAction: { only: [] } })).toBe(false);
+    expect(parse({ kind: "turn", action: true, limitedAction: { only: ["Dash"] } })).toBe(false);
+  });
+});

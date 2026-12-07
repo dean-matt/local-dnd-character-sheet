@@ -58,6 +58,20 @@ export const addedActionToggled = (state: CharacterState, index: number): Charac
   },
 });
 
+/**
+ * The state with the extra action `feature` grants every turn, as Haste does, flipped between
+ * spent and available. It is held among the features used this turn, so a new turn frees it.
+ */
+export const grantedActionToggled = (state: CharacterState, feature: string): CharacterState => ({
+  ...state,
+  turn: {
+    ...state.turn,
+    features: state.turn.features.includes(feature)
+      ? state.turn.features.filter((used) => used !== feature)
+      : [...state.turn.features, feature],
+  },
+});
+
 /** Whether a once-a-turn feature is used this turn; outside an encounter no turn is tracked, so never. */
 export const usedThisTurn = (state: CharacterState, feature: string): boolean =>
   state.encounter !== null && state.turn.features.includes(feature);

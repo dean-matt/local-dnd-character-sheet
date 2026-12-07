@@ -81,6 +81,7 @@ import {
   type RestoreSheet,
 } from "./featureRestores.ts";
 import { featureRolls, rollBonusTerms } from "./featureRolls.ts";
+import { sizeWithFeatures } from "./featureSize.ts";
 import { featureSpellModifiers } from "./featureSpellModifiers.ts";
 import { homebrewSpellPicks } from "./featureSpellPicks.ts";
 import { featureTurn } from "./featureTurn.ts";
@@ -337,7 +338,8 @@ function heldMeleeWeapons(definition: CharacterDefinition, catalog: CharacterCat
  * base of 10.
  *
  * A 2024 shield used without training adds no bonus (Armor Training), yet still counts as
- * held for an unarmored base, which a shield can also end.
+ * held for an unarmored base, which a shield can also end. A minimum a held feature sets, such
+ * as Barkskin's, raises the total to it with a term naming the source, whatever armor is worn.
  */
 function derivedArmorClass(
   definition: CharacterDefinition,
@@ -383,7 +385,22 @@ function derivedArmorClass(
         : undefined,
     bonus,
   });
-  return { computed: result.total, manual: null, terms: result.terms };
+  return withMinimum(result, effects.minimum);
+}
+
+/** The armor class `result` totals, raised to `minimum` with a term naming its source where that is more. */
+function withMinimum(
+  result: { total: number; terms: Term<TermReference>[] },
+  minimum: Term<TermReference> | undefined,
+): ComputedField<number> {
+  if (!minimum || minimum.value <= result.total)
+    return { computed: result.total, manual: null, terms: result.terms };
+  const raised = {
+    ...minimum,
+    label: `${minimum.label} (minimum ${minimum.value})`,
+    value: minimum.value - result.total,
+  };
+  return { computed: minimum.value, manual: null, terms: [...result.terms, raised] };
 }
 
 /**
@@ -1222,10 +1239,14 @@ export function deriveCharacter(
   names?: HomebrewNames,
 ): CharacterDerived {
   const started = new Set(state.activeEffects.map(({ name }) => name));
+  const cast = state.activeEffects.flatMap(({ name, spell }) =>
+    spell && "source" in spell ? [{ name, spell }] : [],
+  );
   const stored = {
     ...input,
     inventory: withGearMerged(input.inventory, state),
     started,
+    cast,
     homebrewFeatures: catalog.homebrewFeatures,
     homebrewGranted: catalog.homebrewGranted,
     homebrewEffects: catalog.homebrewEffects,
@@ -1234,6 +1255,7 @@ export function deriveCharacter(
   const definition = {
     ...withFeatGrants(stored, feats.granted, feats.itemSkills),
     started,
+    cast,
     homebrewFeatures: catalog.homebrewFeatures,
     homebrewGranted: catalog.homebrewGranted,
     homebrewEffects: catalog.homebrewEffects,
@@ -1362,7 +1384,8 @@ export function deriveCharacter(
       ComputedField<number>
     >;
 
-  const { burdened, ...carrying } = load(definition, catalog);
+  const sized = sizeWithFeatures(raceSize(definition, catalog), definition);
+  const { burdened, ...carrying } = load(definition, catalog, sized.size);
   const abilityCheck = (ability: Ability, modifier: number) =>
     fromBreakdown(
       breakdown<TermReference>([
@@ -1408,7 +1431,7 @@ export function deriveCharacter(
     ),
     hitPointMaximum: maximum,
     hitDice: hitDicePools(definition, catalog.hitDice),
-    size: { computed: raceSize(definition, catalog), manual: null, terms: [] },
+    size: { computed: sized.size, manual: null, terms: sized.terms },
     speed: { computed: speed.speed, manual: null, terms: speed.terms },
     proficiencyBonus: fromBreakdown(proficiencyBonus),
     savingThrows,
@@ -1526,9 +1549,8 @@ function raceSize(definition: CharacterDefinition, catalog: CharacterCatalog): S
   );
 }
 
-function load(definition: CharacterDefinition, catalog: CharacterCatalog) {
+function load(definition: CharacterDefinition, catalog: CharacterCatalog, size: Size) {
   const strength = scoreOf(definition, catalog, "str");
-  const size = raceSize(definition, catalog);
   const weight = carriedWeight(definition, catalog.weights, catalog.containers);
   const overflows = containerOverflows(definition, catalog.weights, catalog.containers);
   const penalty = houseRule(definition, "encumbrance")

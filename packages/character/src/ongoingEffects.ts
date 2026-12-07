@@ -2,6 +2,8 @@
 
 import type { CharacterDefinition } from "./definition.ts";
 import type { EffectEnd } from "./featureMechanics.ts";
+import { entryKey } from "./keys.ts";
+import type { EntryRef } from "./refs.ts";
 import type { CharacterState } from "./state.ts";
 
 type Effects = Pick<CharacterState, "activeEffects"> & Partial<Pick<CharacterState, "encounter">>;
@@ -39,15 +41,22 @@ export const effectDurations = (
 export const effectRunning = (state: Effects, name: string) =>
   state.activeEffects.some((effect) => effect.name === name);
 
-/** The state with the effect begun, in the encounter round it began in where one runs; a running one is unchanged. */
-export const effectStarted = <S extends Effects>(state: S, name: string): S =>
+/**
+ * The state with the effect begun, in the encounter round it began in where one runs, and the
+ * spell cast on the character that began it where `spell` is given; a running one is unchanged.
+ */
+export const effectStarted = <S extends Effects>(state: S, name: string, spell?: EntryRef): S =>
   effectRunning(state, name)
     ? state
     : {
         ...state,
         activeEffects: [
           ...state.activeEffects,
-          state.encounter ? { name, round: state.encounter.round } : { name },
+          {
+            name,
+            ...(spell && { spell }),
+            ...(state.encounter && { round: state.encounter.round }),
+          },
         ],
       };
 
@@ -75,7 +84,7 @@ export const effectsLapsed = <S extends Effects>(
 /** The state with no effect holding an encounter round, which the encounter's end makes meaningless. */
 export const effectRoundsForgotten = <S extends Effects>(state: S): S => ({
   ...state,
-  activeEffects: state.activeEffects.map(({ name }) => ({ name })),
+  activeEffects: state.activeEffects.map(({ round: _round, ...effect }) => effect),
 });
 
 /** The state with the effect ended and nothing it spent restored. */
@@ -109,3 +118,11 @@ export function effectBlockedBy(
   const blocking = endsOn.find((end) => worn.includes(end));
   return blocking ? (WORN[blocking] ?? null) : null;
 }
+
+/** The state with each effect the spell `spell` started ended, as its concentration ending ends them. */
+export const spellEffectsEnded = <S extends Effects>(state: S, spell: EntryRef): S => ({
+  ...state,
+  activeEffects: state.activeEffects.filter(
+    (effect) => !effect.spell || entryKey(effect.spell) !== entryKey(spell),
+  ),
+});

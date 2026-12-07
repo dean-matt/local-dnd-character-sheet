@@ -32,6 +32,8 @@
       "spells": 44,
       "poolCost": 49,
       "triggered": 0,
+      "size": 0,
+      "spellEffect": 0,
       "uses": 38,
       "unclassified": 386
     }

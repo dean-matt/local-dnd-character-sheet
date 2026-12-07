@@ -1,19 +1,21 @@
 import { concentrationSaveDc } from "@dnd/rules";
 import type { CharacterDerived } from "./characterDerived.ts";
 import type { CharacterDefinition } from "./definition.ts";
+import { spellEffectsEnded } from "./ongoingEffects.ts";
 import { derivedValue } from "./resolve.ts";
 import type { CharacterState, Concentration } from "./state.ts";
 
 /**
  * The state holding `concentration`, and the concentration that ended to make room, or null
- * where none was held. Starting never refuses: a caster may drop one spell for another.
+ * where none was held, with the effects the ended spell had on the character. Starting never
+ * refuses: a caster may drop one spell for another.
  */
 export const concentrationStarted = (
   state: CharacterState,
   concentration: Pick<Concentration, "spell" | "level">,
 ) => ({
   state: {
-    ...state,
+    ...(state.concentration ? spellEffectsEnded(state, state.concentration.spell) : state),
     concentration: {
       ...concentration,
       ...(state.encounter && { round: state.encounter.round }),
@@ -31,9 +33,9 @@ export function concentrationRounds(state: CharacterState): number | null {
   return state.encounter.round - (state.concentration.round ?? 1);
 }
 
-/** The state with no concentration held and nothing else changed, whatever broke it. */
+/** The state with no concentration held and the effects that spell had on the character ended, whatever broke it. */
 export const concentrationEnded = (state: CharacterState): CharacterState => ({
-  ...state,
+  ...(state.concentration ? spellEffectsEnded(state, state.concentration.spell) : state),
   concentration: null,
 });
 

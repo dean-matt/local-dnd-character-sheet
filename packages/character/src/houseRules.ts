@@ -127,6 +127,11 @@ const houseRulesObject = z
      * has nothing to bend.
      */
     potionBonusAction: z.boolean().optional(),
+    /**
+     * The extra action Haste grants can be any action. Absent, it is limited to Attack (one
+     * weapon attack only), Dash, Disengage, Hide or Use an Object, as printed.
+     */
+    hasteAnyAction: z.boolean().optional(),
   })
   .prefault({});
 
@@ -167,6 +172,7 @@ export const PRINTED_RULE: Required<HouseRules> = {
   minimumOneUse: false,
   maximumPotionHealing: false,
   potionBonusAction: false,
+  hasteAnyAction: false,
 };
 
 /**

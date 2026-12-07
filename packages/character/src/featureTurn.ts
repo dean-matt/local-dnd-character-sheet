@@ -2,10 +2,12 @@
 import type { CharacterDerived } from "./characterDerived.ts";
 import { mechanicsOfKind } from "./featureMechanics.ts";
 import { type HoldsFeatures, heldFeatures } from "./heldFeatures.ts";
+import { houseRule } from "./resolve.ts";
 
 /**
  * Extra Attack never stacks, so the most attacks any held feature allows is the count; the
- * attacks a feature adds come on top. A mechanic held `while: "raging"` counts only while
+ * attacks a feature adds come on top. A limited action a feature grants every turn names the
+ * actions it allows, or `null` where the house rule it names lifts the limit. A mechanic held `while: "raging"` counts only while
  * `raging`, which is false in heavy armor. A count under a condition is named, not counted.
  */
 export function featureTurn(definition: HoldsFeatures, raging: boolean): CharacterDerived["turn"] {
@@ -35,6 +37,14 @@ export function featureTurn(definition: HoldsFeatures, raging: boolean): Charact
         : [];
     }),
     addsAction: held.filter(({ turn }) => turn.action).map(({ ref }) => ref),
+    grantedActions: held.flatMap(({ ref, turn }) => {
+      const { limitedAction } = turn;
+      if (!limitedAction) return [];
+      const lifted =
+        limitedAction.unless !== undefined &&
+        houseRule({ houseRules: definition.houseRules ?? {} }, limitedAction.unless);
+      return [{ feature: ref.name, only: lifted ? null : limitedAction.only }];
+    }),
     bonusActions: [...bonusActions].map(([action, features]) => ({ action, features })),
   };
 }

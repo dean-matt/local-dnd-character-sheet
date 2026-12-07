@@ -132,6 +132,8 @@ export const MAX_ROUND = 999;
  */
 const activeEffectSchema = z.strictObject({
   name: z.string().min(1),
+  /** The spell cast on the character that started it, which its recorded effect is read from and which ends it with concentration. */
+  spell: entryRefSchema.optional(),
   /** The encounter round it began in; absent where none was running, which leaves it until the player ends it. */
   round: z.int().min(1).max(MAX_ROUND).optional(),
 });

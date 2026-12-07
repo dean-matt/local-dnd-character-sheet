@@ -50,12 +50,13 @@ const bonusValue = (
   return typeof bonus === "number" ? bonus : Math.max(1, modifier(bonus));
 };
 
-/** Adds the die a mechanic gives, as an option on each skill it names. */
+/** Adds the die a mechanic gives, as an option on each skill it names, on every check where it names none, or on the saves it names. */
 function addDice(into: FeatureRolls, source: string, dice: string, mechanic: RollMechanic) {
   const { against: condition } = mechanic;
   if (condition === undefined) return;
+  const roll = mechanic.roll === "save" ? "save" : mechanic.skills ? "skill" : "check";
   for (const { target } of targetsOf(mechanic))
-    into.options.push({ source, dice, roll: "skill", ...(target && { target }), condition });
+    into.options.push({ source, dice, roll, ...(target && { target }), condition });
 }
 
 /** Adds what one mechanic of the held feature `held` gives to `into`. */

@@ -1,6 +1,11 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { spellEffect } from "@dnd/character";
+import {
+  FEATURE_MECHANICS,
+  ONGOING_EFFECT_NAMES,
+  SPELLS_WITH_ONGOING_EFFECTS,
+  spellEffect,
+} from "@dnd/character";
 import { describe, expect, it } from "vitest";
 import { healingFacts, tempHpFacts } from "./character-spells.ts";
 
@@ -8,13 +13,14 @@ const SPELLS = join(import.meta.dirname, "../../../../../vendor/5etools/data/spe
 
 type Row = { name: string; source: string; miscTags?: string[] } & Record<string, unknown>;
 
-const tagged = (tag: string) =>
+const all = (): Row[] =>
   existsSync(SPELLS)
     ? readdirSync(SPELLS)
         .filter((file) => /^spells-.*\.json$/.test(file))
         .flatMap((file) => JSON.parse(readFileSync(join(SPELLS, file), "utf8")).spell as Row[])
-        .filter(({ miscTags }) => miscTags?.includes(tag))
     : [];
+
+const tagged = (tag: string) => all().filter(({ miscTags }) => miscTags?.includes(tag));
 
 describe("tempHpFacts", () => {
   it("reads a dice amount and its per-slot-level step", () => {
@@ -72,3 +78,20 @@ describe.skipIf(!existsSync(SPELLS))(
     });
   },
 );
+
+describe.skipIf(!existsSync(SPELLS))("every ongoing effect a spell records", () => {
+  it("names a catalog spell wherever it records an ongoing effect", () => {
+    const held = new Set(all().map(({ name, source }) => `${name}|${source}`));
+    const absent = SPELLS_WITH_ONGOING_EFFECTS.filter(
+      ([name, source]) => !held.has(`${name}|${source}`),
+    ).map(([name, source]) => `${name} ${source}`);
+    expect(absent).toEqual([]);
+  });
+});
+
+describe("the ongoing effects a spell records", () => {
+  it("share no name with a feature, whose effect the same name would start", () => {
+    const features = new Set(FEATURE_MECHANICS.map(({ ref }) => ref.name));
+    expect(ONGOING_EFFECT_NAMES.filter((name) => features.has(name))).toEqual([]);
+  });
+});

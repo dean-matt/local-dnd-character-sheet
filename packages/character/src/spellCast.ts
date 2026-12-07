@@ -2,8 +2,10 @@ import type { CharacterDerived } from "./characterDerived.ts";
 import { namesPool, resourceLabel, withClassResource } from "./classResources.ts";
 import { concentrationStarted } from "./concentration.ts";
 import { classResourceKey } from "./keys.ts";
+import { effectEnded, effectStarted } from "./ongoingEffects.ts";
 import type { EntryRef } from "./refs.ts";
 import { sheetState } from "./rest.ts";
+import { ongoingEffectOf } from "./spellOngoingEffects.ts";
 import {
   type CharacterState,
   type Concentration,
@@ -135,18 +137,34 @@ export function spellCastOptions(
 /**
  * The state after casting `spell` by `option`: the slot spent where `spend` is set, and
  * concentration on the spell at the option's level where `concentrate` is set, with the
- * concentration that ended to make room, or null. Throws a RangeError where a spend finds no
- * slot left.
+ * concentration that ended to make room, or null. Where `effect` names one of the spell's
+ * ongoing effects, it runs on the character, begun afresh if it already ran. Throws a
+ * RangeError where a spend finds no slot left or the spell records no such effect.
  */
 export function spellCast(
   derived: Sheet,
   state: CharacterState,
-  cast: { spell: EntryRef; option: SpellCastOption; spend: boolean; concentrate: boolean },
+  cast: {
+    spell: EntryRef;
+    option: SpellCastOption;
+    spend: boolean;
+    concentrate: boolean;
+    effect?: string;
+  },
 ): { state: CharacterState; ended: Concentration | null } {
-  const { option } = cast;
+  const { option, spell, effect } = cast;
+  if (effect !== undefined && !("source" in spell && ongoingEffectOf(spell, effect))) {
+    throw new RangeError(`${effect} is no effect of this spell`);
+  }
   const spent = cast.spend ? slotSpent(derived, state, option) : state;
-  if (!cast.concentrate) return { state: spent, ended: null };
-  return concentrationStarted(spent, { spell: cast.spell, level: option.level });
+  const concentrating = cast.concentrate
+    ? concentrationStarted(spent, { spell, level: option.level })
+    : { state: spent, ended: null };
+  if (effect === undefined) return concentrating;
+  return {
+    ...concentrating,
+    state: effectStarted(effectEnded(concentrating.state, effect), effect, spell),
+  };
 }
 
 /** The state with one slot of `option`, its pool's points or one of its feature's uses spent; a ritual or cantrip spends none. Throws a RangeError where too few are left. */

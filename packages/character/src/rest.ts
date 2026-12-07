@@ -110,7 +110,7 @@ function longRestEnded(state: CharacterState): CharacterState {
  * others keep what was spent. Each feature in `features` whose reset the rest meets has no
  * use spent. A long rest returns `regained` charges to each of `itemRecharges`, never past
  * what was spent. A rest drops the charges of an entry the inventory no longer lists. Any rest
- * ends a rage, each running effect of a held feature, and each temporary modifier that ends
+ * ends a rage, each running effect of a held feature or of a spell cast on the character, except that a spell lasting 8 hours or more outlasts a short rest, and each temporary modifier that ends
  * on it, lowering current hit points to the maximum that leaves; a long rest also ends
  * concentration, restores every companion's hit points, and clears a reduction to the hit point maximum that a long rest clears.
  */
@@ -129,9 +129,10 @@ export function restedState(
     picked,
   });
   // A short rest takes an hour, which outlasts every recorded effect but the 2014 Dragon
-  // Wings, whose restart spends nothing.
+  // Wings, whose restart spends nothing, and the spells that last 8 hours or more.
   const effectsEnded = derived.startableFeatures.reduce(
-    (ending, { name }) => effectEnded(ending, name),
+    (ending, { name, lasts }) =>
+      lasts === "long" && length === "short" ? ending : effectEnded(ending, name),
     rageEnded(rested),
   );
   const ended = modifiersEnded(effectsEnded, length);
