@@ -1,6 +1,5 @@
-import { type ItemActivation, itemActivation } from "./itemActivations.ts";
-import { featureUsesKey } from "./keys.ts";
-import { effectRemoved, itemEffectStarted } from "./ongoingEffects.ts";
+import { type ItemActivation, itemActivation, itemUsesKey } from "./itemActivations.ts";
+import { effectRemoved, effectTimeCharged, itemEffectStarted } from "./ongoingEffects.ts";
 import type { ContentRef } from "./refs.ts";
 import {
   type CharacterState,
@@ -9,10 +8,6 @@ import {
   withFeatureUse,
   withItemChargesSpent,
 } from "./state.ts";
-
-/** An item activation's entry in the state's `featureUses`, shared by every copy of the item. */
-export const itemUsesKey = (item: { name: string; source: string }): string =>
-  featureUsesKey(["item", item.source], item.name);
 
 /** Whether a worn item's effect is on: equipped, and attuned where the activation says it must be. */
 export const itemWorn = (
@@ -40,7 +35,7 @@ export function itemActivated(
   const activation = itemActivation(item);
   if (!activation) throw new RangeError(`${item.name} records no effect on its user`);
   if (!itemWorn(activation, entry)) throw new RangeError(`${item.name} is not worn`);
-  let spent = state;
+  let spent = effectTimeCharged(state, activation.name);
   if (activation.charges !== undefined) {
     if (entry.chargesMax === null) throw new RangeError(`${item.name} counts no charges`);
     const used = itemChargesSpent(state, entry.id, entry.chargesMax) + activation.charges;
@@ -51,7 +46,7 @@ export function itemActivated(
     const key = itemUsesKey(item);
     const used = featureUsesSpent(spent, key, activation.uses.count);
     if (used >= activation.uses.count) throw new RangeError(`${item.name} has no use left`);
-    spent = withFeatureUse(spent, key, used + 1);
+    if (!activation.uses.byRound) spent = withFeatureUse(spent, key, used + 1);
   }
   return itemEffectStarted(effectRemoved(spent, activation.name), activation.name, item);
 }

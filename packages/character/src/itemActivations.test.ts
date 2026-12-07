@@ -6,6 +6,8 @@ import {
   concentrationEnded,
   defaultCharacterState,
   effectEnded,
+  effectRoundsLeft,
+  encounterEnded,
   itemActivated,
   itemActivation,
   itemChargesSpent,
@@ -95,6 +97,37 @@ describe("itemActivated", () => {
       [{ key, reset: "long" }],
     );
     expect(rested.featureUses).toEqual([]);
+  });
+
+  it("sums the rounds a budgeted effect runs across its activations until none are left", () => {
+    const BOOTS = { name: "Boots of Speed", source: "DMG" };
+    const worn = entry("boots", ["boots"], null);
+    const at = (round: number, from: CharacterState) => ({
+      ...from,
+      encounter: { round, initiative: null },
+    });
+    const first = itemActivated(at(1, state), BOOTS, worn);
+    expect(first.featureUses).toEqual([]);
+    expect(effectRoundsLeft(at(31, first), "Boots of Speed", 100)).toBe(70);
+    const ended = effectEnded(at(31, first), "Boots of Speed");
+    expect(ended.featureUses).toEqual([{ key: itemUsesKey(BOOTS), expended: 30 }]);
+    const second = itemActivated(at(40, ended), BOOTS, worn);
+    expect(effectRoundsLeft(at(40, second), "Boots of Speed", 100)).toBe(70);
+    expect(effectRoundsLeft(at(110, second), "Boots of Speed", 100)).toBe(0);
+    const spentUp = effectEnded(at(110, second), "Boots of Speed");
+    expect(spentUp.featureUses).toEqual([{ key: itemUsesKey(BOOTS), expended: 100 }]);
+    expect(() => itemActivated(spentUp, BOOTS, worn)).toThrow("no use left");
+  });
+
+  it("charges a budgeted effect's rounds when its encounter ends", () => {
+    const BOOTS = { name: "Boots of Speed", source: "DMG" };
+    const running = itemActivated(
+      { ...state, encounter: { round: 2, initiative: null } },
+      BOOTS,
+      entry("boots", ["boots"], null),
+    );
+    const after = encounterEnded({ ...running, encounter: { round: 7, initiative: null } });
+    expect(after.featureUses).toEqual([{ key: itemUsesKey(BOOTS), expended: 5 }]);
   });
 
   it("refuses a worn item that is not equipped or not attuned, changing nothing", () => {

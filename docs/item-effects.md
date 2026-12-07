@@ -16,13 +16,21 @@ item's `ability.static` already follows. A record marked `printedSpeedWhileActiv
 speed change its row prints until the effect runs: Boots of Speed double the walk only once
 clicked. Without a record the row's printed bonuses apply as before.
 
+A record whose `uses` has `byRound` draws the effect's rounds from a budget of `count` a rest, kept
+in `featureUses` under `itemUsesKey`: Boots of Speed hold 100 rounds, which every activation shares.
+The rounds an effect has run are added when it ends, by the player, by lapsing, by the encounter
+ending or by a short rest, at least one a use, and the effect lapses when what is left runs out.
+Outside an encounter no rounds pass and none are charged (#1794). A long rest returns the budget.
+
 **The coverage report counts the rest.** `itemEffectOnUser` (`packages/catalog/src/item-effect.ts`)
-matches an item that prints a sentence naming a duration, the user and something gained, with no
-saving throw forced on another creature, which is 93 of the 2,428 items at v2.34.1. The report counts
-each as an `itemEffect` until a record or the `NARRATIVE` list in `itemActivations.ts` names it; a
-narrative one lands on others, is a state the mechanics cannot say (invisibility, a form, a charm),
-or ends on a trigger the sheet does not watch. The pattern misses an effect worded another way. An
-item that casts a spell has its effect through the spell, so the pattern leaves it out.
+matches an item with a sentence that names a duration and the user, with no saving throw forced on
+another creature, no wait to use the item again and no time merely spent, or a sentence that
+carries on from one naming the user ("This effect lasts 10 minutes."). The report counts each as an
+`itemEffect` until a record or the `NARRATIVE` list in `itemActivations.ts` names it; a narrative
+one lands on others, is a state the mechanics cannot say (invisibility, a form, a charm), a random
+table or a creature the item becomes, or ends on a trigger the sheet does not watch. The pattern
+misses an effect worded another way. An item that casts a spell has its effect through the spell,
+so the pattern leaves it out.
 
 ## Spells an item casts
 

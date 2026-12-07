@@ -6,18 +6,20 @@
  * the sheet holds. A homebrew item has no record.
  *
  * `consumes` uses one up, `charges` expends that many of the item's charges, and `uses` limits
- * the activation to `count` between rests. `worn` offers it only while the item is equipped and
+ * the activation to `count` between rests, or with `byRound` gives the effect `count` rounds a
+ * rest, summed across its activations as an encounter's rounds pass. `worn` offers it only while the item is equipped and
  * attuned where `attunes` says it must be. `abilityScores` are scores the effect sets, each counting only where
  * higher, as a worn item's do. `printedSpeedWhileActive` holds the speed change the item's row
  * prints back until the effect runs.
  */
+import { featureUsesKey } from "./keys.ts";
 import type { Ability } from "./refs.ts";
 import { type OngoingEffect, spellOngoingEffects } from "./spellOngoingEffects.ts";
 
 export type ItemActivation = OngoingEffect & {
   consumes?: true;
   charges?: number;
-  uses?: { count: number; reset: "short" | "long" };
+  uses?: { count: number; reset: "short" | "long"; byRound?: true };
   worn?: true;
   /** A worn item that requires attunement offers it only while attuned. */
   attunes?: true;
@@ -188,8 +190,38 @@ const RECORDS: ActivationRecord[] = [
       worn: true,
       attunes: true,
       rounds: 100,
+      uses: { count: 100, reset: "long", byRound: true },
       printedSpeedWhileActive: true,
       mechanics: [{ kind: "speed", double: true }],
+    },
+  },
+  ...["Black", "Blue", "Green", "Red", "White"].map(
+    (colour): ActivationRecord => ({
+      item: `${colour} Dragon Mask`,
+      sources: [colour === "Black" ? "HotDQ" : "RoTOS"],
+      activation: {
+        name: `${colour} Dragon Mask`,
+        worn: true,
+        attunes: true,
+        rounds: 50,
+        uses: { count: 1, reset: "long" },
+        mechanics: [{ kind: "sense", name: "blindsight", range: 30 }],
+      },
+    }),
+  ),
+  consumed("Pixie Dust", ["WBtW"], {
+    rounds: MINUTE,
+    mechanics: [{ kind: "speed", fly: 30 }],
+  }),
+  {
+    item: "Wings of Flying",
+    sources: BOTH,
+    activation: {
+      name: "Wings of Flying",
+      worn: true,
+      attunes: true,
+      rounds: HOUR,
+      mechanics: [{ kind: "speed", fly: 60 }],
     },
   },
   {
@@ -257,40 +289,99 @@ const RECORDS: ActivationRecord[] = [
  * creature, or one that ends on a trigger the sheet does not watch.
  */
 const NARRATIVE: readonly (readonly [string, readonly string[]])[] = [
+  ["+1 All-Purpose Tool", ["TCE"]],
+  ["+2 All-Purpose Tool", ["TCE"]],
+  ["+3 All-Purpose Tool", ["TCE"]],
   ["Accounting and Valuation of All Things", ["CoA"]],
+  ["Amulet of the Black Skull", ["ToA"]],
   ["Animated Shield", BOTH],
   ["Antigravity Belt", ["QftIS"]],
+  ["Azorius Keyrune", ["GGR"]],
+  ["Baba Yaga's Mortar and Pestle", ["TCE"]],
+  ["Bag of Beans", BOTH],
+  ["Banner of the Krig Rune", ["SKT"]],
+  ["Black Sap", ["EGW"]],
   ["Blasted Goggles", ["BMT"]],
+  ["Blight Ichor", ["EGW"]],
   ["Cap of Vanishing", ["WttHC"]],
   ["Cape of Enlargement", ["PaBTSO"]],
   ["Cloak of Billowing", ["WttHC", "XDMG"]],
+  ["Cloak of Displacement", BOTH],
   ["Cloak of Invisibility", ["XDMG"]],
+  ["Clockwork Dog", ["SKT"]],
+  ["Condensed Order", ["CoA"]],
+  ["Cube of Force", ["DMG"]],
+  ["Cuddly Strixhaven Mascot", ["SCC"]],
+  ["Danoth's Visor (Awakened)", ["EGW"]],
   ["Deck of Wild Cards", ["BMT"]],
   ["Devotee's Censer", ["TCE"]],
   ["Dimensional Loop", ["AI"]],
+  ["Dust of Deliciousness", ["EGW"]],
+  ["Dust of Disappearance", BOTH],
   ["Eldritch Claw Tattoo", ["TCE"]],
+  ["Eldritch Staff", ["WBtW"]],
+  ["Elemental Essence Shard (Earth)", ["TCE"]],
+  ["Faerie Dust", ["SKT"]],
+  ["Fates Card", ["BMT"]],
+  ["Feather of Diatryma Summoning", ["WDH"]],
+  ["Gauntlets of Rage", ["CoA"]],
   ["Ghost Step Tattoo", ["TCE"]],
+  ["Gold Canary Figurine of Wondrous Power", ["FTD"]],
+  ["Hat of Vortexes", ["NF"]],
+  ["Holy Symbol of Ravenkind", ["CoS"]],
   ["Horror Trinket", ["VRGR"]],
+  ["House of Cards", ["BMT"]],
   ["Illuminator's Tattoo", ["TCE"]],
+  ["Infernal Tack", ["MTF"]],
+  ["Insect Repellent (greasy salve)", ["ToA"]],
+  ["Iron Flask", BOTH],
+  ["Knight Card", ["BMT"]],
+  ["Kyrzin's Ooze", ["ERLW"]],
   ["Leather Golem Armor", ["LLK"]],
   ["Mace of Disruption", ["XDMG"]],
+  ["Mask of Changed Appearance", ["NF"]],
+  ["Medal of the Horizonback", ["CRCotN"]],
   ["Medal of the Maze", ["CRCotN"]],
+  ["Medal of the Wetlands", ["CRCotN"]],
+  ["Moodmark Paint", ["GGR"]],
+  ["Moon Card", ["BMT"]],
+  ["Moonblade", ["DMG"]],
   ["Mythallar Bracelet", ["NF"]],
+  ["Mythallar Cloak", ["NF"]],
+  ["Nightfall Pearl", ["EGW"]],
+  ["Nimbus Coronet", ["BGG"]],
   ["Perfume", ["XPHB"]],
+  ["Perfume of Bewitching", ["XDMG", "XGE"]],
   ["Philter of Love", BOTH],
+  ["Platinum Scarf", ["FTD"]],
   ["Potion of Comprehension", ["WDMM"]],
+  ["Potion of Dragon's Majesty", ["FTD"]],
   ["Potion of Giant Size", ["SKT"]],
   ["Potion of Greater Invisibility", ["XDMG"]],
   ["Potion of Invisibility", BOTH],
+  ["Potion of Polychromy", ["DitLCoT"]],
+  ["Potion of Vitality", BOTH],
   ["Potion of Watchful Rest", ["WDMM"]],
   ["Potion of Water Breathing", BOTH],
+  ["Powered Armor", ["LLK"]],
   ["Ring of Mind Shielding", BOTH],
   ["Ring of Red Fury", ["CRCotN"]],
+  ["Ring of the Orator", ["PaBTSO"]],
   ["Ring of X-ray Vision", BOTH],
+  ["Robe of Eyes", BOTH],
+  ["Robe of Scintillating Colors", BOTH],
+  ["Ruby Weave Gem", ["FTD"]],
+  ["Ruin's Wake (Exalted)", ["EGW"]],
+  ["Sapphire Buckler", ["FTD"]],
+  ["Scarab of Protection", ["DMG"]],
   ["Shadowfell Shard", ["TCE"]],
   ["Shard of Xeluan", ["KftGV"]],
   ["Shield of the Blazing Dreadnought", ["BGG"]],
+  ["Shield of the Cavalier", ["XDMG"]],
+  ["Shrieking Greaves", ["BMT"]],
   ["Sinda berries (10)", ["ToA"]],
+  ["Soothsalts", ["EGW"]],
+  ["Spaceship Trinket", ["QftIS"]],
   ["Spies' Murmur", ["GGR"]],
   ["Staff of the Adder", BOTH],
   ["Staff of the Python", ["XDMG"]],
@@ -298,10 +389,18 @@ const NARRATIVE: readonly (readonly [string, readonly string[]])[] = [
   ["Stormgirdle (Dormant)", ["EGW"]],
   ["Theki Root", ["EGW"]],
   ["Trinket", ["CoS"]],
+  ["Wand of Enemy Detection", BOTH],
+  ["War Horn of Valor", ["BGG"]],
   ["Will of the Talon (Awakened)", ["EGW"]],
   ["Will of the Talon (Dormant)", ["EGW"]],
   ["Will of the Talon (Exalted)", ["EGW"]],
+  ["Winged Boots", ["DMG"]],
+  ["Wyrmreaver Gauntlets", ["BGG"]],
 ];
+
+/** An item activation's entry in the state's `featureUses`, shared by every copy of the item. */
+export const itemUsesKey = (item: { name: string; source: string }): string =>
+  featureUsesKey(["item", item.source], item.name);
 
 const key = (name: string, source: string) => `${name}|${source}`;
 
