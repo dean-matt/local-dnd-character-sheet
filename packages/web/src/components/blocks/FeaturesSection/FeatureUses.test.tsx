@@ -373,6 +373,25 @@ describe("FeatureUses", () => {
       expect(options(again)).toHaveLength(0);
     });
 
+    it("spends the dice once when the feature restores twice", async () => {
+      const [first] = derived.featureRestores;
+      if (!first) throw new Error("no restore");
+      const twice: CharacterDerived = {
+        ...derived,
+        featureRestores: [first, { ...first, kind: "tempHp" }],
+      };
+      const { writes, rolls } = renderFeatures(pool(0), twice);
+      await waitFor(() => expect(row("Fighting Style")).toBeVisible());
+      const style = within(row("Fighting Style"));
+      fireEvent.change(await style.findByRole("combobox"), { target: { value: "2" } });
+      fireEvent.click(style.getByRole("button", { name: "Roll Fighting Style" }));
+
+      await waitFor(() => expect(rolls).toHaveLength(2));
+      expect(writes[0]?.classResources).toEqual([
+        { class: warlock, key: "healing_light", maximum: 5, expended: 2 },
+      ]);
+    });
+
     it("offers only the dice that remain", async () => {
       renderFeatures(pool(3), derived);
       await waitFor(() => expect(row("Fighting Style")).toBeVisible());

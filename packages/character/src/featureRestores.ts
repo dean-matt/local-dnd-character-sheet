@@ -2,7 +2,6 @@
  * What a use of each held feature restores, read from its recorded `heal` and `tempHp`
  * mechanics, and the state a rolled amount leaves.
  */
-
 import type { CharacterDerived } from "./characterDerived.ts";
 import { withClassResource } from "./classResources.ts";
 import { type Mechanic, mechanicsOfKind } from "./featureMechanics.ts";
