@@ -1,26 +1,26 @@
 import { TOGGLE_PILL } from "../../../../lib/chipStyles.ts";
 
-/** Drinks a carried consumable on the character, applying its healing or temporary hit points. */
-export function ItemDrink({
+/** Uses an item's recorded effect on the character: the effect runs and what the use spends is spent. */
+export function ItemActivate({
   name,
   busy,
-  onDrink,
+  onActivate,
 }: {
   name: string;
   busy: boolean;
-  onDrink: () => void;
+  onActivate: () => void;
 }) {
   return (
     <button
       type="button"
-      aria-label={`Drink ${name}`}
+      aria-label={`Activate ${name}`}
       aria-disabled={busy || undefined}
       onClick={() => {
-        if (!busy) onDrink();
+        if (!busy) onActivate();
       }}
       className={`${TOGGLE_PILL} border-border bg-surface text-ink`}
     >
-      Drink
+      Activate
     </button>
   );
 }

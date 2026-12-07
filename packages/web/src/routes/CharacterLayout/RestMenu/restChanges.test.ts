@@ -96,6 +96,48 @@ describe("featureUses", () => {
       { name: "Darkness", key: "spell|race|PHB|Drow|Darkness", count: 1, reset: "long" },
     ]);
   });
+
+  it("lists a spell an item casts a limited number of times, and an item whose activation is limited", () => {
+    const spells = {
+      spells: [
+        {
+          resolved: false,
+          name: "Dimension Door",
+          prepared: true,
+          itemCasts: [
+            {
+              item: "Cape of the Mountebank",
+              entry: 0,
+              level: 4,
+              spend: { kind: "uses", key: "Cape|daily|1", count: 1, reset: "long" },
+            },
+            { item: "Wand", entry: 1, level: 4, spend: { kind: "charges", cost: 1, max: 3 } },
+          ],
+        },
+      ],
+    } as unknown as CharacterSpells;
+    const inventory = {
+      items: [
+        { resolved: true, name: "Armor of Invulnerability", source: "DMG" },
+        { resolved: true, name: "Gem of Seeing", source: "DMG" },
+        { resolved: false, name: "Armor of Invulnerability", source: "DMG" },
+      ],
+    } as unknown as CharacterInventory;
+    expect(featureUses({ groups: [] }, spells, inventory)).toEqual([
+      {
+        name: "Cape of the Mountebank, Dimension Door",
+        key: "Cape|daily|1",
+        count: 1,
+        reset: "long",
+      },
+      {
+        name: "Armor of Invulnerability",
+        key: "item|DMG|Armor of Invulnerability",
+        count: 1,
+        reset: "long",
+      },
+    ]);
+  });
 });
 
 describe("the catalog's limited uses", () => {

@@ -129,12 +129,15 @@ export type {
   HomebrewItem,
   HomebrewItemInput,
   HomebrewItemRecord,
+  ItemCastSpend,
   ItemRecord,
+  ItemSpellCast,
 } from "./item.ts";
 export {
   ammunitionTraitSchema,
   armorBurdenSchema,
   armorTraitSchema,
+  attachedSpellCasts,
   attachedSpellsByDeityAlignmentSchema,
   attachedSpellsSchema,
   containerTraitSchema,
@@ -143,6 +146,8 @@ export {
   homebrewItemRecordSchema,
   homebrewItemSchema,
   itemRecordSchema,
+  itemSpellDc,
+  itemUpcastCharges,
   weaponTraitSchema,
 } from "./item.ts";
 export {
@@ -153,7 +158,7 @@ export {
 export { itemBonusSchema } from "./item-bonus.ts";
 export type { ItemCharges, ItemRegains } from "./item-charges.ts";
 export { itemCharges, rechargesOnLongRest } from "./item-charges.ts";
-export { type ItemEffect, itemEffect } from "./item-effect.ts";
+export { type ItemEffect, itemEffect, itemEffectOnUser } from "./item-effect.ts";
 export { itemEntries } from "./item-entries.ts";
 export type { ItemHitFacts, ItemKind, ToolType } from "./item-kind.ts";
 export {
@@ -250,6 +255,7 @@ export type {
   CharacterSpells,
   HomebrewSpellInput,
   HomebrewSpellRecord,
+  ItemCast,
   SheetSpell,
   SpellEntry,
   SpellRecord,

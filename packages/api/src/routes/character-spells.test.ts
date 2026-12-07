@@ -90,8 +90,37 @@ const item = (name: string, attachedSpells: unknown, requiresAttunement: 0 | 1 =
   json: JSON.stringify({ name, source: "DMG", attachedSpells }),
 });
 
+const wand = (name: string, attachedSpells: unknown, charges?: number, upcast?: string) => ({
+  ...item(name, attachedSpells),
+  json: JSON.stringify({
+    name,
+    source: "DMG",
+    attachedSpells,
+    ...(charges && { charges, recharge: "dawn" }),
+    entries: [
+      "While holding it, you can cast a spell from it (save {@dc 15}).",
+      ...(upcast ? [upcast] : []),
+    ],
+  }),
+});
+
 const ITEMS: ItemFixtureRow[] = [
   item("Ring of Shielding", { will: ["shield"] }),
+  wand("Wand of Warding", { charges: { "2": ["shield|PHB#3"] } }, 7),
+  wand("Cape of Warding", { daily: { "1": ["shield|PHB"] } }),
+  wand("Rod of Warding", { charges: { "1": ["shield|PHB"] } }),
+  wand(
+    "Wand of Raising",
+    { charges: { "1": ["shield|PHB"] } },
+    7,
+    "You can expend no more than 3 charges. You can increase the spell's level by 1 for each additional charge you expend.",
+  ),
+  wand(
+    "Wand of Mounting",
+    { charges: { "1": ["shield|PHB#8"] } },
+    7,
+    "You can increase the spell slot level by one for each additional charge.",
+  ),
   item("Cloak of Shade", ["darkness|PHB"]),
   item("Ring of Warding", ["shield|PHB"]),
   item("Staff of Seeing", ["Detect Magic|PHB", "no such spell"], 1),
@@ -1150,6 +1179,91 @@ describe("characterSpellsRoutes", () => {
         }),
       ]);
       expect((await spells())[0]).not.toHaveProperty("homebrewId");
+    });
+
+    describe("how the item casts it", () => {
+      it("lists the charges a cast spends, the level and the DC the item prints", async () => {
+        store(withSpells([], [{ ...held("Wand of Warding", { equipped: true }), id: "wand" }]));
+        expect((await spells())[0]?.itemCasts).toEqual([
+          {
+            item: "Wand of Warding",
+            entry: 0,
+            id: "wand",
+            level: 3,
+            dc: 15,
+            spend: { kind: "charges", cost: 2, max: 7 },
+          },
+        ]);
+      });
+
+      it("takes the maximum the entry states over the printed one", async () => {
+        store(withSpells([], [{ ...held("Wand of Warding", { equipped: true }), chargesMax: 9 }]));
+        expect((await spells())[0]?.itemCasts?.[0]?.spend).toEqual({
+          kind: "charges",
+          cost: 2,
+          max: 9,
+        });
+      });
+
+      it("lets each extra charge raise the level, to the cap the item prints", async () => {
+        store(withSpells([], [held("Wand of Raising", { equipped: true })]));
+        expect((await spells())[0]?.itemCasts?.[0]?.spend).toEqual({
+          kind: "charges",
+          cost: 1,
+          max: 7,
+          extra: 2,
+        });
+      });
+
+      it("stops the extra charges at level 9 where the item prints no cap", async () => {
+        store(withSpells([], [held("Wand of Mounting", { equipped: true })]));
+        expect((await spells())[0]?.itemCasts?.[0]).toMatchObject({
+          level: 8,
+          spend: { kind: "charges", cost: 1, max: 7, extra: 1 },
+        });
+      });
+
+      it("counts the casts a day returns, keyed by the item", async () => {
+        store(withSpells([], [held("Cape of Warding", { equipped: true })]));
+        expect((await spells())[0]?.itemCasts?.[0]).toEqual({
+          item: "Cape of Warding",
+          entry: 0,
+          level: 1,
+          dc: 15,
+          spend: { kind: "uses", key: "Cape of Warding|daily|1", count: 1, reset: "long" },
+        });
+      });
+
+      it("casts free what the item states no charges for", async () => {
+        store(withSpells([], [held("Rod of Warding", { equipped: true })]));
+        expect((await spells())[0]?.itemCasts?.[0]?.spend).toEqual({ kind: "free" });
+      });
+
+      it("casts free what the item casts at will", async () => {
+        store(withSpells([], [held("Ring of Shielding", { equipped: true })]));
+        expect((await spells())[0]?.itemCasts?.[0]).toMatchObject({
+          level: 1,
+          spend: { kind: "free" },
+        });
+      });
+
+      it("rides on the entry of a spell the character picked, listing no row beside it", async () => {
+        store(
+          withSpells(
+            [{ ref: SHIELD_REF, origin: WIZARD }],
+            [held("Ring of Shielding", { equipped: true })],
+          ),
+        );
+        const listed = await spells();
+        expect(listed).toHaveLength(1);
+        expect(listed[0]?.itemCasts).toHaveLength(1);
+        expect(listed[0]).not.toHaveProperty("fromItem");
+      });
+
+      it("names no DC where the item prints none", async () => {
+        store(withSpells([], [held("Cloak of Shade", { equipped: true })]));
+        expect((await spells())[0]?.itemCasts?.[0]).not.toHaveProperty("dc");
+      });
     });
 
     it("drops it once the item is unequipped", async () => {

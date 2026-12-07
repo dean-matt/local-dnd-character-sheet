@@ -1,5 +1,6 @@
 import type { SheetSpell } from "@dnd/catalog";
 import {
+  type CharacterDefinition,
   type CharacterDerived,
   type CharacterRecord,
   type CharacterState,
@@ -59,19 +60,33 @@ const offerKey = (on: "damage" | "healing", { source }: SpellBonus) => `${on}|${
 /** `logged` is null for a flat amount, which nothing rolls and nothing logs. */
 type Rolled = { total: number; natural20: boolean; logged: boolean | null };
 
+function itemCastWords(name: string, option: SpellCastOption, spend: boolean) {
+  const from = `from ${option.item?.name} at level ${option.level}`;
+  if (!spend || !option.item?.charges) return `Cast ${name} ${from}`;
+  const { cost } = option.item.charges;
+  return `Cast ${name} ${from}, spending ${cost} ${cost === 1 ? "charge" : "charges"}, ${(option.left ?? 0) - cost} left`;
+}
+
+function poolCastWords(
+  name: string,
+  { amount, key }: { amount: number; key: string },
+  left: number | null,
+  spend: boolean,
+) {
+  const points = resourceLabel(key).toLowerCase();
+  if (!spend) return `Cast ${name}, spending no ${points}`;
+  return `Cast ${name} spending ${amount} ${points}${left === null ? "" : `, ${left - amount} left`}`;
+}
+
 function castWords(name: string, { option, spend }: Choice) {
   if (option.via === "cantrip") return `Cast ${name}`;
+  if (option.via === "item") return itemCastWords(name, option, spend);
   if (option.via === "ritual") return `Cast ${name} as a ritual`;
   if (option.via === "use") {
     if (!spend) return `Cast ${name}, spending no use`;
     return `Cast ${name} spending a use, ${(option.left ?? 1) - 1} left`;
   }
-  if (option.pool) {
-    const { amount, key } = option.pool;
-    const points = resourceLabel(key).toLowerCase();
-    if (!spend) return `Cast ${name}, spending no ${points}`;
-    return `Cast ${name} spending ${amount} ${points}${option.left === null ? "" : `, ${option.left - amount} left`}`;
-  }
+  if (option.pool) return poolCastWords(name, option.pool, option.left, spend);
   const slot = option.via === "pact" ? "the pact slot" : `a level ${option.level} slot`;
   if (!spend) return `Cast ${name} at level ${option.level}, spending no slot`;
   const used = option.use ? ", spending a use" : "";
@@ -105,6 +120,47 @@ function bonusFacts<T extends SheetSpell>(derived: CharacterDerived, spell: T) {
 function attackBonus(derived: CharacterDerived, spell: SheetSpell) {
   const caster = casterOf(derived, spell);
   return caster && derivedValue(caster.attackBonus);
+}
+
+type Edit = (definition: CharacterDefinition) => CharacterDefinition;
+
+/** The inventory edits a cast writes with its state: the consumed component used up, and the id an item's charges are kept under. */
+function inventoryEdits(
+  paid: { index: number; drawn: InventoryEntry } | undefined,
+  identified: Edit | undefined,
+): Edit[] {
+  const spent: Edit[] = paid
+    ? [
+        (latest) =>
+          editInventoryEntry(latest, paid.index, paid.drawn, (entry) =>
+            entry.quantity > 1 ? { ...entry, quantity: entry.quantity - 1 } : null,
+          ),
+      ]
+    : [];
+  return identified ? [...spent, identified] : spent;
+}
+
+/**
+ * An item entry that counts charges has no `id` until one is spent, so a cast that spends them
+ * gives it one in the same write: the option carrying it, and the edit that stores it.
+ */
+function itemIdentity(
+  { option, spend }: Choice,
+  entryAt: (index: number) => { drawn: InventoryEntry } | undefined,
+) {
+  const { item } = option;
+  if (option.via !== "item" || !item?.charges || item.id || !spend) return undefined;
+  const drawn = entryAt(item.entry)?.drawn;
+  if (!drawn) return undefined;
+  const id = crypto.randomUUID();
+  return {
+    option: { ...option, item: { ...item, id } },
+    identified: ((latest) =>
+      editInventoryEntry(latest, item.entry, drawn, (entry) => ({
+        ...entry,
+        id: entry.id ?? id,
+      }))) satisfies Edit,
+  };
 }
 
 /**
@@ -291,15 +347,13 @@ export function CastSpell({
     return drawn && { index, drawn, name: inventory.data?.items[index]?.name ?? "item" };
   }
 
-  async function writeWithEntry(after: CharacterState, index: number, drawn: InventoryEntry) {
+  /** Writes `after` and each inventory edit in one request and one undo entry. */
+  async function writeEdited(after: CharacterState, edits: readonly Edit[]) {
     if (replace.writing) return false;
     try {
       await both.mutateAsync({
         state: after,
-        edit: (latest) =>
-          editInventoryEntry(latest, index, drawn, (entry) =>
-            entry.quantity > 1 ? { ...entry, quantity: entry.quantity - 1 } : null,
-          ),
+        edit: (latest) => edits.reduce((definition, edit) => edit(definition), latest),
       });
     } catch {
       return false;
@@ -316,13 +370,9 @@ export function CastSpell({
     return parts.join("; ");
   }
 
-  async function land(
-    after: CharacterState,
-    text: string,
-    paid: { index: number; drawn: InventoryEntry } | undefined,
-  ) {
-    if (paid) {
-      if (!(await writeWithEntry(after, paid.index, paid.drawn))) return false;
+  async function land(after: CharacterState, text: string, edits: readonly Edit[]) {
+    if (edits.length > 0) {
+      if (!(await writeEdited(after, edits))) return false;
       replace.announce(text);
       return true;
     }
@@ -335,7 +385,12 @@ export function CastSpell({
     if (!stored || !ref) return;
     both.reset();
     setRefused(undefined);
-    const { state: after, ended } = spellCast(derived, stored, { spell: ref, ...choice });
+    const identity = itemIdentity(choice, entryAt);
+    const { state: after, ended } = spellCast(derived, stored, {
+      spell: ref,
+      ...choice,
+      option: identity?.option ?? choice.option,
+    });
     const { spendEntry: index } = choice;
     const paid = index === undefined ? undefined : entryAt(index);
     if (index !== undefined && !paid) {
@@ -343,8 +398,9 @@ export function CastSpell({
       return;
     }
     const said = castText(choice, ended !== null, paid?.name);
-    if (choice.self && selfEffect) return castOnSelf(choice, after, said, paid);
-    if (await land(after, said, paid)) await landed(choice, said);
+    const edits = inventoryEdits(paid, identity?.identified);
+    if (choice.self && selfEffect) return castOnSelf(choice, after, said, edits);
+    if (await land(after, said, edits)) await landed(choice, said);
   }
 
   /** The cast's spend and the rolled amount landing on the character, written once. */
@@ -352,13 +408,13 @@ export function CastSpell({
     choice: Choice,
     after: CharacterState,
     said: string,
-    paid: { index: number; drawn: InventoryEntry } | undefined,
+    edits: readonly Edit[],
   ) {
     const { said: rolls, landing } = await rollParts(choice);
     if (!landing) return setRefused("the amount could not be rolled, so nothing was cast");
     const result = landedOnSelf(derived, after, landing.kind, landing.total);
     const text = [said, result.said, ...rolls].filter((part) => part !== undefined).join("; ");
-    if (await land(result.state, text, paid)) await landed(choice, text, false);
+    if (await land(result.state, text, edits)) await landed(choice, text, false);
   }
 
   async function landed(choice: Choice, text: string, rollAfter = true) {

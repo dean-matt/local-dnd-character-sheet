@@ -2687,6 +2687,109 @@ describe("deriveCharacter", () => {
     });
   });
 
+  describe("a used item's effect on its user", () => {
+    const BOOTS = { name: "Boots of Speed", source: "DMG" };
+    const POTION = { name: "Potion of Hill Giant Strength", source: "DMG" };
+    const GAUNTLETS = { name: "Gauntlets of Ogre Power", source: "DMG" };
+    const FIRE = { name: "Potion of Fire Resistance", source: "DMG" };
+    const worn = (ref: EntryRef) => ({
+      ref,
+      quantity: 1,
+      carried: true,
+      equipped: true,
+      attuned: true,
+    });
+    const itemCatalog = {
+      ...catalog,
+      weights: new Map([
+        ...catalog.weights,
+        [entryKey(BOOTS), 0],
+        [entryKey(POTION), 0],
+        [entryKey(GAUNTLETS), 0],
+      ]),
+      itemBonuses: new Map<string, ItemBonusTrait>([
+        [
+          entryKey(BOOTS),
+          {
+            name: BOOTS.name,
+            requiresAttunement: true,
+            ac: 0,
+            save: 0,
+            concentration: 0,
+            spellAttack: 0,
+            spellSaveDc: 0,
+            spellDamage: 0,
+            ...noEffects,
+            speed: { multiply: { walk: 2 } },
+          },
+        ],
+      ]),
+      itemAbilities: new Map<string, ItemAbilityTrait>([
+        [
+          entryKey(GAUNTLETS),
+          { name: GAUNTLETS.name, requiresAttunement: true, static: { str: 19 }, bonus: {} },
+        ],
+      ]),
+    };
+    const running = (item: { name: string; source: string }): CharacterState["activeEffects"] => [
+      { name: item.name, item },
+    ];
+    const derive = (
+      inventory: CharacterDefinition["inventory"],
+      effects: CharacterState["activeEffects"] = [],
+    ) =>
+      deriveCharacter({ ...equipped, inventory }, itemCatalog, {
+        activeEffects: effects,
+        hitPointMaximumReduction: null,
+        temporaryModifiers: [],
+      });
+
+    it("holds back the speed Boots of Speed print until their effect runs", () => {
+      expect(derive([worn(BOOTS)]).speed.computed).toEqual({ walk: 30 });
+      const active = derive([worn(BOOTS)], running(BOOTS));
+      expect(active.speed.computed).toEqual({ walk: 60 });
+      expect(active.speed.terms.map(({ label }) => label)).toContain(
+        "Boots of Speed: walk 30 to 60",
+      );
+    });
+
+    it("ends the effect of worn boots once they are taken off", () => {
+      const off = { ...worn(BOOTS), equipped: false };
+      expect(derive([off], running(BOOTS)).speed.computed).toEqual({ walk: 30 });
+    });
+
+    it("ends the effect of worn boots that are not attuned", () => {
+      const unattuned = { ...worn(BOOTS), attuned: false };
+      expect(derive([unattuned], running(BOOTS)).speed.computed).toEqual({ walk: 30 });
+    });
+
+    it("sets a score for a potion's effect, named by the potion, where it is the higher", () => {
+      const base = derive([]).abilityScores.str.computed;
+      expect(base).toBeLessThan(21);
+      const block = derive([], running(POTION));
+      expect(block.abilityScores.str.computed).toBe(21);
+      expect(block.abilityScores.str.terms.at(-1)).toEqual({
+        label: POTION.name,
+        value: 21 - base,
+      });
+    });
+
+    it("leaves a higher score alone, whether the potion or the worn item sets the lower", () => {
+      const worn19 = derive([worn(GAUNTLETS)], running(POTION));
+      expect(worn19.abilityScores.str.computed).toBe(21);
+      expect(worn19.abilityScores.str.terms.map(({ label }) => label)).toEqual([
+        "Base",
+        GAUNTLETS.name,
+        POTION.name,
+      ]);
+    });
+
+    it("applies a consumable's resistance for as long as the effect runs, with no entry left", () => {
+      const block = derive([], running(FIRE));
+      expect(block.defenses.computed.resistances).toEqual([{ name: "fire", from: [FIRE.name] }]);
+    });
+  });
+
   describe("armor class and saves from items", () => {
     const noSpell = { spellAttack: 0, spellSaveDc: 0, spellDamage: 0, ...noEffects };
     const RING = { name: "Ring of Protection", source: "DMG" };
@@ -2875,7 +2978,7 @@ describe("deriveCharacter", () => {
   });
 
   describe("traits from items", () => {
-    const BOOTS = { name: "Boots of Speed", source: "DMG" };
+    const BOOTS = { name: "Boots of Doubling", source: "HB" };
     const CLOAK = { name: "Cloak of the Manta Ray", source: "DMG" };
     const PENNANT = { name: "Pennant of the Vind Rune", source: "FRHoF" };
     const MASTERY = { name: "Ioun Stone, Mastery", source: "DMG" };
@@ -2980,7 +3083,7 @@ describe("deriveCharacter", () => {
       const block = withItems([worn(BOOTS), worn(CLOAK)]);
       expect(block.speed.computed).toEqual({ walk: 60, swim: 60, fly: 60 });
       expect(block.speed.terms).toEqual([
-        { label: "Boots of Speed: walk 30 to 60", value: 30 },
+        { label: "Boots of Doubling: walk 30 to 60", value: 30 },
         { label: "Cloak of the Manta Ray: swim 0 to 60", value: 60 },
         { label: "Cloak of the Manta Ray: fly 0 to 60", value: 60 },
       ]);
@@ -3004,7 +3107,7 @@ describe("deriveCharacter", () => {
         "Roving: walk 30 to 35",
         "Roving: climb 0 to 35",
         "Roving: swim 0 to 35",
-        "Boots of Speed: walk 35 to 70",
+        "Boots of Doubling: walk 35 to 70",
         "Roving: climb 35 to 70",
         "Roving: swim 35 to 70",
       ]);

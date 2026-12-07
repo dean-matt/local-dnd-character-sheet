@@ -2,13 +2,14 @@
 
 import type { CharacterDefinition } from "./definition.ts";
 import type { EffectEnd } from "./featureMechanics.ts";
+import { itemActivation, itemUsesKey } from "./itemActivations.ts";
 import { entryKey } from "./keys.ts";
-import type { EntryRef } from "./refs.ts";
+import type { ContentRef, EntryRef } from "./refs.ts";
 import { ongoingEffectOf } from "./spellOngoingEffects.ts";
 import type { CharacterState } from "./state.ts";
 
 type Effects = Pick<CharacterState, "activeEffects"> &
-  Partial<Pick<CharacterState, "encounter" | "conditions" | "customConditions">>;
+  Partial<Pick<CharacterState, "encounter" | "conditions" | "customConditions" | "featureUses">>;
 
 /** The name a rage goes by in the state's `activeEffects`. */
 export const RAGE = "Rage";
@@ -48,28 +49,70 @@ export const effectRunning = (state: Effects, name: string) =>
  * spell cast on the character that began it where `spell` is given; a running one is unchanged.
  */
 export const effectStarted = <S extends Effects>(state: S, name: string, spell?: EntryRef): S =>
+  effectBegun(state, name, spell && { spell });
+
+/** The state with the effect begun by using `item`, as `effectStarted` begins one a spell started; a running one is unchanged. */
+export const itemEffectStarted = <S extends Effects>(state: S, name: string, item: ContentRef): S =>
+  effectBegun(state, name, { item });
+
+const effectBegun = <S extends Effects>(
+  state: S,
+  name: string,
+  by: { spell: EntryRef } | { item: ContentRef } | undefined,
+): S =>
   effectRunning(state, name)
     ? state
     : {
         ...state,
         activeEffects: [
           ...state.activeEffects,
-          {
-            name,
-            ...(spell && { spell }),
-            ...(state.encounter && { round: state.encounter.round }),
-          },
+          { name, ...by, ...(state.encounter && { round: state.encounter.round }) },
         ],
       };
 
+type Running = Effects["activeEffects"][number];
+
+/** Where a running item effect's rounds are drawn from a budget its activation shares across uses, and how much it holds. */
+function roundBudget({ item }: Running): { key: string; count: number } | null {
+  const uses = item && itemActivation(item)?.uses;
+  return item && uses?.byRound ? { key: itemUsesKey(item), count: uses.count } : null;
+}
+
+const budgetSpent = (state: Effects, { key, count }: { key: string; count: number }): number =>
+  Math.min(state.featureUses?.find((use) => use.key === key)?.expended ?? 0, count);
+
 /**
- * The rounds the running effect has left of `rounds`, or null where it is not running, began
- * outside an encounter or has no encounter running, which leaves it until the player ends it.
+ * The rounds the running effect has left of `rounds`, less what earlier uses took from a budget
+ * its activation shares, or null where it is not running, began outside an encounter or has no
+ * encounter running, which leaves it until the player ends it.
  */
 export function effectRoundsLeft(state: Effects, name: string, rounds: number): number | null {
-  const started = state.activeEffects.find((effect) => effect.name === name)?.round;
-  if (started === undefined || !state.encounter) return null;
-  return Math.max(0, started + rounds - state.encounter.round);
+  const running = state.activeEffects.find((effect) => effect.name === name);
+  if (running?.round === undefined || !state.encounter) return null;
+  const budget = roundBudget(running);
+  const allowed = budget ? Math.min(rounds, budget.count - budgetSpent(state, budget)) : rounds;
+  return Math.max(0, running.round + allowed - state.encounter.round);
+}
+
+/**
+ * The state with the rounds a running effect has used since it began added to the budget its
+ * activation shares across uses, at least one a use; any other effect, or one begun outside an
+ * encounter, leaves it as given.
+ */
+export function effectTimeCharged<S extends Effects>(state: S, name: string): S {
+  const running = state.activeEffects.find((effect) => effect.name === name);
+  const budget = running && roundBudget(running);
+  if (!running || !budget || running.round === undefined || !state.encounter || !state.featureUses)
+    return state;
+  const elapsed = Math.max(1, state.encounter.round - running.round);
+  const expended = Math.min(budget.count, budgetSpent(state, budget) + elapsed);
+  return {
+    ...state,
+    featureUses: [
+      ...state.featureUses.filter((use) => use.key !== budget.key),
+      { key: budget.key, expended },
+    ],
+  };
 }
 
 /** The state with each effect of `durations` that has run its rounds ended. */
@@ -84,10 +127,16 @@ export const effectsLapsed = <S extends Effects>(
   );
 
 /** The state with no effect holding an encounter round, which the encounter's end makes meaningless. */
-export const effectRoundsForgotten = <S extends Effects>(state: S): S => ({
-  ...state,
-  activeEffects: state.activeEffects.map(({ round: _round, ...effect }) => effect),
-});
+export const effectRoundsForgotten = <S extends Effects>(state: S): S => {
+  const charged = state.activeEffects.reduce(
+    (each, { name }) => effectTimeCharged(each, name),
+    state,
+  );
+  return {
+    ...charged,
+    activeEffects: charged.activeEffects.map(({ round: _round, ...effect }) => effect),
+  };
+};
 
 /** The state with the effect dropped, as a rest or a fresh start does, and nothing it left behind applied. */
 export const effectRemoved = <S extends Effects>(state: S, name: string): S => ({
@@ -101,9 +150,11 @@ export const effectRemoved = <S extends Effects>(state: S, name: string): S => (
  */
 export function effectEnded<S extends Effects>(state: S, name: string): S {
   const running = state.activeEffects.find((effect) => effect.name === name);
-  const ended = effectRemoved(state, name);
-  const spell = running?.spell;
-  const after = spell && "source" in spell && ongoingEffectOf(spell, name)?.after;
+  const ended = effectRemoved(effectTimeCharged(state, name), name);
+  const { spell, item } = running ?? {};
+  const after =
+    (spell && "source" in spell && ongoingEffectOf(spell, name)?.after) ||
+    (item && itemActivation(item)?.after);
   if (!after || !ended.conditions || !ended.customConditions) return ended;
   const { conditions, customConditions } = ended;
   return {

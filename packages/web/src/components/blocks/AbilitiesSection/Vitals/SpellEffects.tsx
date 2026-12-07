@@ -3,7 +3,7 @@ import { X } from "lucide-react";
 import { PILL } from "../../../../lib/chipStyles.ts";
 
 /**
- * The effects of spells cast on the character that still run: a chip each, with the rounds it
+ * The effects of spells cast on the character and of items used on them that still run: a chip each, with the rounds it
  * has left in the encounter where it counts them, and a control that ends it. The caller
  * writes the ending.
  */
@@ -18,10 +18,12 @@ export function SpellEffects({
   busy: boolean;
   onEnd: (name: string) => void;
 }) {
-  const running = state.activeEffects.filter(({ spell }) => spell !== undefined);
+  const running = state.activeEffects.filter(
+    ({ spell, item }) => spell !== undefined || item !== undefined,
+  );
   if (running.length === 0) return null;
   return (
-    <ul aria-label="Spell effects" className="mt-2 flex flex-wrap gap-1">
+    <ul aria-label="Status effects" className="mt-2 flex flex-wrap gap-1">
       {running.map(({ name }) => {
         const rounds = startable.find((effect) => effect.name === name)?.rounds;
         const left = rounds === undefined ? null : effectRoundsLeft(state, name, rounds);

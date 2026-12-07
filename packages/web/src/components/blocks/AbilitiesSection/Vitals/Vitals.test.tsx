@@ -174,7 +174,7 @@ describe("Vitals", () => {
       expect(status.getByText(/Active effects:/).parentElement).toHaveTextContent(
         "Active effects: Rage",
       );
-      expect(status.getByRole("list", { name: "Spell effects" })).toHaveTextContent("Bless");
+      expect(status.getByRole("list", { name: "Status effects" })).toHaveTextContent("Bless");
     });
 
     it("ends the effect in one write that leaves the others, and announces it", async () => {
@@ -184,13 +184,27 @@ describe("Vitals", () => {
       await waitFor(() => expect(writes).toHaveLength(1));
       expect(writes[0]?.activeEffects).toEqual([{ name: "Rage" }]);
       await waitFor(() => expect(announced()).toHaveTextContent("Bless ended"));
-      expect(screen.queryByRole("list", { name: "Spell effects" })).toBeNull();
+      expect(screen.queryByRole("list", { name: "Status effects" })).toBeNull();
+    });
+
+    it("lists the effect of an item used on the character beside the spells, and ends it the same way", async () => {
+      const { writes } = renderWriting({
+        activeEffects: [{ name: "Gem of Seeing", item: { name: "Gem of Seeing", source: "DMG" } }],
+      });
+      const list = await screen.findByRole("list", { name: "Status effects" });
+      expect(list).toHaveTextContent("Gem of Seeing");
+      expect(screen.queryByText(/Active effects:/)).toBeNull();
+
+      fireEvent.click(screen.getByRole("button", { name: "End Gem of Seeing" }));
+
+      await waitFor(() => expect(writes).toHaveLength(1));
+      expect(writes[0]?.activeEffects).toEqual([]);
     });
 
     it("shows no list while no spell effect runs", async () => {
       renderVitals({ activeEffects: [{ name: "Rage" }] });
       await card("Status Effects");
-      expect(screen.queryByRole("list", { name: "Spell effects" })).toBeNull();
+      expect(screen.queryByRole("list", { name: "Status effects" })).toBeNull();
     });
   });
 

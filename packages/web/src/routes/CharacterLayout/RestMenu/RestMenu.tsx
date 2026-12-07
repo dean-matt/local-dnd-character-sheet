@@ -37,7 +37,11 @@ export function RestMenu({ character }: { character: CharacterRecord }) {
   const [applied, setApplied] = useState<string>();
   const button = useReturnFocus<HTMLButtonElement>(resting !== undefined);
   const menuId = useId();
-  const uses = features.data && spells.data && featureUses(features.data, spells.data);
+  const uses =
+    features.data &&
+    spells.data &&
+    inventory.data &&
+    featureUses(features.data, spells.data, inventory.data);
   const items =
     inventory.data &&
     state.data &&

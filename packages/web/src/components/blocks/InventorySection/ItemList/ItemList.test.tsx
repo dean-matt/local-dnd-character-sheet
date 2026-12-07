@@ -258,7 +258,7 @@ function stubApi({
 }
 
 function renderList(
-  derived: CharacterDerived = derivedRecord(),
+  derived: CharacterDerived | null = derivedRecord(),
   inventory?: CharacterInventory["items"],
   stub: Parameters<typeof stubApi>[0] = {},
 ) {
@@ -268,7 +268,7 @@ function renderList(
   client.setQueryData(characterKey(character.id), character);
   render(
     <QueryClientProvider client={client}>
-      <ItemList character={character} derived={derived} />
+      <ItemList character={character} derived={derived ?? undefined} />
       <SaveToasts />
     </QueryClientProvider>,
   );
@@ -894,7 +894,7 @@ describe("ItemList", () => {
     });
   });
 
-  describe("drinking a consumable", () => {
+  describe("activating a healing or temporary hit point consumable", () => {
     const drinkable = (name: string, effect: { kind: "heal" | "tempHp"; amount: string }) =>
       [
         {
@@ -920,10 +920,10 @@ describe("ItemList", () => {
         edition: "classic",
       });
 
-      fireEvent.click(await screen.findByLabelText("Drink Potion of Healing"));
+      fireEvent.click(await screen.findByLabelText("Activate Potion of Healing"));
 
       expect(
-        await screen.findByText(/^Drank Potion of Healing, regained \d+ hit points?, 1 left$/),
+        await screen.findByText(/^Activated Potion of Healing, regained \d+ hit points?, 1 left$/),
       ).toBeInTheDocument();
       expect(bothPuts(fetchMock)).toHaveLength(1);
       const body = JSON.parse(String(bothPuts(fetchMock)[0]?.[1]?.body));
@@ -941,10 +941,12 @@ describe("ItemList", () => {
         firstEntry: entry("Potion of Heroism"),
       });
 
-      fireEvent.click(await screen.findByLabelText("Drink Potion of Heroism"));
+      fireEvent.click(await screen.findByLabelText("Activate Potion of Heroism"));
 
       expect(
-        await screen.findByText("Drank Potion of Heroism, gained 10 temporary hit points, 1 left"),
+        await screen.findByText(
+          "Activated Potion of Heroism, gained 10 temporary hit points, 1 left",
+        ),
       ).toBeInTheDocument();
       const body = JSON.parse(String(bothPuts(fetchMock)[0]?.[1]?.body));
       expect(body.state.hitPoints.temporary).toBe(10);
@@ -957,10 +959,10 @@ describe("ItemList", () => {
         houseRules: { maximumPotionHealing: true },
       });
 
-      fireEvent.click(await screen.findByLabelText("Drink Potion of Healing"));
+      fireEvent.click(await screen.findByLabelText("Activate Potion of Healing"));
 
       expect(
-        await screen.findByText("Drank Potion of Healing, regained 10 hit points, 1 left"),
+        await screen.findByText("Activated Potion of Healing, regained 10 hit points, 1 left"),
       ).toBeInTheDocument();
       expect(JSON.parse(String(bothPuts(fetchMock)[0]?.[1]?.body)).roll).toBeUndefined();
     });
@@ -970,9 +972,9 @@ describe("ItemList", () => {
         firstEntry: entry("Potion of Heroism"),
       });
 
-      fireEvent.click(await screen.findByLabelText("Drink Potion of Heroism"));
+      fireEvent.click(await screen.findByLabelText("Activate Potion of Heroism"));
 
-      await screen.findByText(/^Drank Potion of Heroism/);
+      await screen.findByText(/^Activated Potion of Heroism/);
       const body = JSON.parse(String(bothPuts(fetchMock)[0]?.[1]?.body));
       expect(body.state.turn).toMatchObject({ action: false, bonusAction: true });
     });
@@ -984,20 +986,194 @@ describe("ItemList", () => {
         houseRules: { potionBonusAction: true },
       });
 
-      fireEvent.click(await screen.findByLabelText("Drink Potion of Heroism"));
+      fireEvent.click(await screen.findByLabelText("Activate Potion of Heroism"));
 
-      await screen.findByText(/^Drank Potion of Heroism/);
+      await screen.findByText(/^Activated Potion of Heroism/);
       const body = JSON.parse(String(bothPuts(fetchMock)[0]?.[1]?.body));
       expect(body.state.turn).toMatchObject({ action: false, bonusAction: true });
     });
 
-    it("offers no Drink on a consumable with no recorded effect", async () => {
+    it("offers Activate and no Use on a consumable with a recorded effect", async () => {
+      renderList(derivedRecord(), healing, { firstEntry: entry("Potion of Healing") });
+
+      await screen.findByLabelText("Activate Potion of Healing");
+      expect(screen.queryByLabelText("Use Potion of Healing")).toBeNull();
+    });
+
+    it("offers Use and no Activate on a consumable with no recorded effect", async () => {
       renderList(derivedRecord(), [{ ...healing[0], effect: undefined } as SheetItem], {
         firstEntry: entry("Potion of Healing"),
       });
 
       await screen.findByLabelText("Use Potion of Healing");
-      expect(screen.queryByLabelText("Drink Potion of Healing")).toBeNull();
+      expect(screen.queryByLabelText("Activate Potion of Healing")).toBeNull();
+    });
+
+    it("disables Activate while the derived sheet is unavailable, writing nothing", async () => {
+      const fetchMock = renderList(null, healing, { firstEntry: entry("Potion of Healing") });
+
+      const button = await screen.findByLabelText("Activate Potion of Healing");
+      expect(button).toHaveAttribute("aria-disabled", "true");
+      fireEvent.click(button);
+      expect(bothPuts(fetchMock)).toEqual([]);
+    });
+
+    it("spends one of the item when an activation that does not consume it also heals", async () => {
+      const both = [
+        {
+          ...ITEMS[0],
+          name: "Gem of Seeing",
+          source: "DMG",
+          weapon: null,
+          quantity: 2,
+          requiresAttunement: false,
+          charges: { max: 3, printedMax: 3, recharge: "dawn", regains: { kind: "all" } },
+          effect: { kind: "heal", amount: "5" },
+        } as SheetItem,
+      ];
+      const fetchMock = renderList(derivedRecord(), both, {
+        firstEntry: { ref: { name: "Gem of Seeing", source: "DMG" }, quantity: 2 },
+        edition: "classic",
+      });
+
+      fireEvent.click(await screen.findByLabelText("Activate Gem of Seeing"));
+
+      await screen.findByText(/, 1 left$/);
+      const body = JSON.parse(String(bothPuts(fetchMock)[0]?.[1]?.body));
+      expect(body.definition.inventory[0].quantity).toBe(1);
+      expect(body.definition.inventory[0].id).toEqual(expect.any(String));
+      expect(body.state.itemCharges).toEqual([
+        { id: body.definition.inventory[0].id, expended: 1 },
+      ]);
+    });
+
+    it("offers Use on a carried consumable whose activation is blocked", async () => {
+      renderList(
+        derivedRecord(),
+        [
+          {
+            ...ITEMS[0],
+            name: "Boots of Speed",
+            source: "DMG",
+            weapon: null,
+            quantity: 2,
+            equipped: false,
+            attuned: false,
+            requiresAttunement: true,
+            type: { abbreviation: "P", name: "Potion" },
+          } as SheetItem,
+        ],
+        { firstEntry: { ref: { name: "Boots of Speed", source: "DMG" }, quantity: 2 } },
+      );
+
+      await screen.findByLabelText("Use Boots of Speed");
+      expect(screen.queryByLabelText("Activate Boots of Speed")).toBeNull();
+    });
+  });
+
+  describe("using an item's effect on the character", () => {
+    const seeing = (flags: object = {}): SheetItem[] => [
+      {
+        ...ITEMS[0],
+        name: "Gem of Seeing",
+        source: "DMG",
+        weapon: null,
+        requiresAttunement: false,
+        charges: { max: 3, printedMax: 3, recharge: "dawn", regains: { kind: "all" } },
+        ...flags,
+      } as SheetItem,
+    ];
+    const fire = (): SheetItem[] => [
+      {
+        ...ITEMS[0],
+        name: "Potion of Fire Resistance",
+        source: "DMG",
+        weapon: null,
+        quantity: 2,
+        type: { abbreviation: "P", name: "Potion" },
+      } as SheetItem,
+    ];
+    const boots = (flags: object): SheetItem[] => [
+      {
+        ...ITEMS[0],
+        name: "Boots of Speed",
+        source: "DMG",
+        weapon: null,
+        requiresAttunement: true,
+        ...flags,
+      } as SheetItem,
+    ];
+    const bothPuts = (fetchMock: ReturnType<typeof stubApi>) =>
+      fetchMock.mock.calls
+        .filter(
+          ([url, init]) =>
+            url === "/api/characters/1/definition-and-state" && init?.method === "PUT",
+        )
+        .map(([, init]) => JSON.parse(String(init?.body)));
+
+    it("starts the effect and spends the charge in one request, giving the entry its id", async () => {
+      const fetchMock = renderList(derivedRecord(), seeing(), {
+        firstEntry: { ref: { name: "Gem of Seeing", source: "DMG" } },
+      });
+
+      fireEvent.click(await screen.findByLabelText("Activate Gem of Seeing"));
+
+      expect(
+        await screen.findByText("Activated Gem of Seeing, Gem of Seeing running on you"),
+      ).toBeInTheDocument();
+      const [body, ...rest] = bothPuts(fetchMock);
+      expect(rest).toEqual([]);
+      const id = body.definition.inventory[0].id;
+      expect(id).toEqual(expect.any(String));
+      expect(body.state.itemCharges).toEqual([{ id, expended: 1 }]);
+      expect(body.state.activeEffects).toEqual([
+        { name: "Gem of Seeing", item: { name: "Gem of Seeing", source: "DMG" } },
+      ]);
+    });
+
+    it("uses a consumable up with the effect it starts", async () => {
+      const fetchMock = renderList(derivedRecord(), fire(), {
+        firstEntry: { ref: { name: "Potion of Fire Resistance", source: "DMG" }, quantity: 2 },
+      });
+
+      fireEvent.click(await screen.findByLabelText("Activate Potion of Fire Resistance"));
+
+      await screen.findByText(/^Activated Potion of Fire Resistance/);
+      const [body] = bothPuts(fetchMock);
+      expect(body.definition.inventory[0].quantity).toBe(1);
+      expect(body.state.activeEffects[0]).toMatchObject({ name: "Potion of Fire Resistance" });
+    });
+
+    it("offers worn gear its Activate only while it is worn and attuned", async () => {
+      renderList(derivedRecord(), boots({ equipped: true, attuned: false }));
+      await screen.findByText("Boots of Speed");
+      expect(screen.queryByLabelText("Activate Boots of Speed")).toBeNull();
+    });
+
+    it("offers it once the gear is worn and attuned", async () => {
+      renderList(derivedRecord(), boots({ equipped: true, attuned: true }));
+      expect(await screen.findByLabelText("Activate Boots of Speed")).toBeInTheDocument();
+    });
+
+    it("offers none on an item that records no effect", async () => {
+      renderList();
+      await screen.findByText("Longsword");
+      expect(screen.queryByLabelText("Activate Longsword")).toBeNull();
+    });
+
+    it("toasts a use the item cannot pay, writing nothing", async () => {
+      const fetchMock = renderList(derivedRecord(), seeing({ charges: null }), {
+        firstEntry: { ref: { name: "Gem of Seeing", source: "DMG" } },
+      });
+
+      fireEvent.click(await screen.findByLabelText("Activate Gem of Seeing"));
+
+      expect(
+        await saveToasts().findByText(
+          /Gem of Seeing was not activated: Gem of Seeing counts no charges/,
+        ),
+      ).toBeInTheDocument();
+      expect(bothPuts(fetchMock)).toEqual([]);
     });
   });
 

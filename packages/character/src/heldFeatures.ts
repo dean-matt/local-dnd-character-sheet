@@ -4,6 +4,8 @@
  * feature is recorded under its subclass's short name, so `SUBCLASS_NAMES` maps it to the
  * full name a level stores.
  */
+
+import { type CastEffect, castEffectOf } from "./castEffects.ts";
 import type { HomebrewFeature, HomebrewGranted } from "./catalog.ts";
 import type { CharacterDefinition } from "./definition.ts";
 import { FEATURE_MECHANICS } from "./featureMechanicRecords.ts";
@@ -20,7 +22,6 @@ import {
 import { classFeatureUsesKey, entryKey, featureKey, featureUsesKey, refKey } from "./keys.ts";
 import { type Ability, type ContentRef, catalogRef, type FeatureKey } from "./refs.ts";
 import { houseRule as houseRuleOf } from "./resolve.ts";
-import { ongoingEffectOf } from "./spellOngoingEffects.ts";
 import { classLevels, totalLevel } from "./summaries.ts";
 
 export const SUBCLASS_NAMES = new Map([
@@ -361,8 +362,8 @@ export type HoldsFeatures = Partial<Pick<CharacterDefinition, "featureChoices" |
   Pick<CharacterDefinition, "feats" | "optionalFeatures" | "race" | "subrace" | "levels"> & {
     /** The names of the features whose effect runs, as the state's `activeEffects` holds them; none where absent. */
     started?: ReadonlySet<string>;
-    /** The effects of spells cast on the character that run, as the state's `activeEffects` holds them; none where absent. */
-    cast?: readonly { name: string; spell: { name: string; source: string } }[];
+    /** The effects of spells cast on the character and of items used on them that run, as the state's `activeEffects` holds them; none where absent. */
+    cast?: readonly CastEffect[];
     /** The recorded mechanics of each homebrew feat and option the character holds, keyed by `homebrewId`. */
     homebrewFeatures?: ReadonlyMap<string, HomebrewFeature>;
     /** The homebrew class and subclass features and race traits the character holds that record mechanics. */
@@ -533,19 +534,19 @@ export function heldFeatures(definition: HoldsFeatures): Held[] {
   ];
 }
 
-/** The recorded effects of the spells cast on the character that still run, each held as a feature named for the effect. */
+/** The recorded effects of the spells cast on the character and the items used on them that still run, each held as a feature named for the effect. */
 function castEffects(definition: HoldsFeatures, levels: number): Held[] {
-  return (definition.cast ?? []).flatMap(({ name, spell }) => {
-    const effect = ongoingEffectOf(spell, name);
-    if (!effect) return [];
-    const ref = { name: effect.name, source: spell.source };
+  return (definition.cast ?? []).flatMap((cast) => {
+    const found = castEffectOf(cast);
+    if (!found) return [];
+    const ref = { name: found.effect.name, source: found.grantor.source };
     return [
       {
         ref,
         origin: "spell" as const,
-        entry: { ref, mechanics: effect.mechanics },
+        entry: { ref, mechanics: found.effect.mechanics },
         levels,
-        usesKey: featureUsesKey(["spell", spell.source], spell.name),
+        usesKey: featureUsesKey(["spell", found.grantor.source], found.grantor.name),
       },
     ];
   });
@@ -566,16 +567,16 @@ export const startableFeatures = (
       ...(rounds !== undefined && { rounds }),
     })),
   ),
-  ...(definition.cast ?? []).flatMap(({ name, spell }) => {
-    const effect = ongoingEffectOf(spell, name);
-    return effect
+  ...(definition.cast ?? []).flatMap((cast) => {
+    const found = castEffectOf(cast);
+    return found
       ? [
           {
-            name: effect.name,
-            source: spell.source,
+            name: found.effect.name,
+            source: found.grantor.source,
             endsOn: [],
-            ...(effect.rounds !== undefined && { rounds: effect.rounds }),
-            ...(effect.lasts && { lasts: effect.lasts }),
+            ...(found.effect.rounds !== undefined && { rounds: found.effect.rounds }),
+            ...(found.effect.lasts && { lasts: found.effect.lasts }),
           },
         ]
       : [];

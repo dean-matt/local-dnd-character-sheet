@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { buildContent, resolveContentDb } from "./build-db.ts";
 import { characterOptions } from "./load/character-options.ts";
 import { classes } from "./load/classes.ts";
+import { items } from "./load/items.ts";
 import { races } from "./load/races.ts";
 import { spells } from "./load/spells.ts";
 import {
@@ -55,6 +56,7 @@ const zero: Counts = {
   triggered: 0,
   size: 0,
   spellEffect: 0,
+  itemEffect: 0,
   uses: 0,
   unclassified: 0,
 };
@@ -605,6 +607,44 @@ describe("mechanicGaps over spells", () => {
   });
 });
 
+describe("mechanicGaps over items", () => {
+  const db = new Database(":memory:");
+  db.exec(CONTENT_SCHEMA);
+  const item = db.prepare(
+    "INSERT INTO items (name, source, edition, kind, requires_attunement, json) VALUES (?, ?, ?, 'item', 0, ?)",
+  );
+  const printing = (text: string, extra: object = {}) =>
+    JSON.stringify({ entries: [text], ...extra });
+  const resistance = "When you drink this potion, you gain resistance to fire damage for 1 hour.";
+  item.run("Potion of Fire Resistance", "XDMG", "one", printing(resistance));
+  item.run(
+    "Potion of Watchful Rest",
+    "WDMM",
+    "classic",
+    printing("You gain these benefits for the next 8 hours."),
+  );
+  item.run("Mystery Draught", "XDMG", "one", printing(resistance));
+  item.run(
+    "Wand of Wonder",
+    "DMG",
+    "classic",
+    printing(resistance, { attachedSpells: ["fireball"] }),
+  );
+  item.run("Plain Cloak", "DMG", "classic", printing("A cloak."));
+  const counts = countGaps(mechanicGaps(db));
+
+  it("counts an item with an effect lasting on its user until an activation or the narrative mark records it", () => {
+    expect(counts.one?.XDMG).toEqual({ ...zero, itemEffect: 1 });
+    expect(counts.classic).toBeUndefined();
+  });
+
+  it("names the item in the report", () => {
+    const lines = reportGaps(mechanicGaps(db), {});
+    expect(lines).toContain("      Mystery Draught (XDMG), item");
+    expect(lines.join("\n")).not.toContain("Wand of Wonder");
+  });
+});
+
 describe.skipIf(!existsSync(join(VENDOR, "data/class")))("against vendor/", () => {
   let workspace = "";
 
@@ -619,7 +659,7 @@ describe.skipIf(!existsSync(join(VENDOR, "data/class")))("against vendor/", () =
     buildContent({
       vendorDir: VENDOR,
       contentDir,
-      loaders: [classes, characterOptions, races, spells],
+      loaders: [classes, characterOptions, races, spells, items],
       meta: {},
     });
     const db = new Database(resolveContentDb(contentDir), { readonly: true });
