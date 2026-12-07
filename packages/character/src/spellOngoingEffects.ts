@@ -3,13 +3,14 @@
  * mechanics the sheet applies while it lasts. A spell with several to choose from, such as
  * Protection from Energy's damage types, records one effect per choice. What a record leaves
  * out is the table's: a benefit on another creature, a trigger, or a rule the mechanics cannot
- * say. `rounds` is the duration the sheet counts down in an encounter, ten to the minute, so
+ * say, except what a spell leaves when it ends (`after`). `rounds` is the duration the sheet counts down in an encounter, ten to the minute, so
  * an hour is 600; `lasts: "long"` keeps an effect through a short rest.
  *
  * A resistance to nonmagical damage names `nonmagical` and the type, or `nonmagical` alone for
  * every type, which damage entry applies unless the damage is marked magical.
  */
 import type { Mechanic } from "./featureMechanics.ts";
+import type { ContentRef } from "./refs.ts";
 
 export type OngoingEffect = {
   /** What the running effect is called in the state and on the values it changes. */
@@ -19,6 +20,8 @@ export type OngoingEffect = {
   rounds?: number;
   lasts?: "long";
   mechanics: Mechanic[];
+  /** What the spell leaves on the character when the effect ends, held as conditions until the player clears them. */
+  after?: { conditions?: ContentRef[]; custom?: string[] };
 };
 
 type SpellRecord = { spell: string; sources: readonly string[]; effects: OngoingEffect[] };
@@ -125,9 +128,14 @@ const hasteActions = (attack: string, object: string) => ({
   },
 });
 
-const haste = (attack: string, object: string): OngoingEffect[] =>
+const haste = (
+  attack: string,
+  object: string,
+  after: NonNullable<OngoingEffect["after"]>,
+): OngoingEffect[] =>
   one("Haste", {
     rounds: 10,
+    after,
     mechanics: [
       armorClass(2),
       { kind: "speed", double: true },
@@ -180,9 +188,18 @@ const RECORDS: SpellRecord[] = [
   {
     spell: "Haste",
     sources: ["PHB"],
-    effects: haste("Attack (one weapon attack only)", "Use an Object"),
+    effects: haste("Attack (one weapon attack only)", "Use an Object", {
+      custom: ["Haste lethargy: can't move or act until after its next turn"],
+    }),
   },
-  { spell: "Haste", sources: ["XPHB"], effects: haste("Attack (one attack only)", "Utilize") },
+  {
+    spell: "Haste",
+    sources: ["XPHB"],
+    effects: haste("Attack (one attack only)", "Utilize", {
+      conditions: [{ name: "Incapacitated", source: "XPHB" }],
+      custom: ["Haste lethargy: Speed 0 until the end of its next turn"],
+    }),
+  },
   {
     spell: "Longstrider",
     sources: BOTH,

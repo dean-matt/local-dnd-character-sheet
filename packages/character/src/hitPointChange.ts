@@ -91,10 +91,19 @@ function defensesAgainst(
   ];
 }
 
-/** Whether the sheet holds a resistance or immunity that only nonmagical damage meets. */
-export const holdsNonmagicalDefense = (derived: Pick<CharacterDerived, "defenses">): boolean => {
+/** Whether the sheet holds, granted or added by hand, a resistance or immunity that only nonmagical damage meets. */
+export const holdsNonmagicalDefense = (
+  definition: Pick<CharacterDefinition, "addedDefenses">,
+  derived: Pick<CharacterDerived, "defenses">,
+): boolean => {
   const { resistances, damageImmunities } = derivedValue(derived.defenses);
-  return [...resistances, ...damageImmunities].some(({ name }) => name.startsWith("nonmagical"));
+  const { addedDefenses: added } = definition;
+  return [
+    ...resistances.map(({ name }) => name),
+    ...damageImmunities.map(({ name }) => name),
+    ...(added.resistances ?? []),
+    ...(added.damageImmunities ?? []),
+  ].some((name) => name.startsWith("nonmagical"));
 };
 
 type Form = NonNullable<CharacterState["polymorph"]>;

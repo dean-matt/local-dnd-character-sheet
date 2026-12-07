@@ -141,8 +141,14 @@ describe("damagedState", () => {
     });
 
     it("is told from a plain resistance, which magical damage meets too", () => {
-      expect(holdsNonmagicalDefense(stoneskin)).toBe(true);
-      expect(holdsNonmagicalDefense(defended)).toBe(false);
+      expect(holdsNonmagicalDefense(unhurt, stoneskin)).toBe(true);
+      expect(holdsNonmagicalDefense(unhurt, defended)).toBe(false);
+      const byHand = {
+        ...unhurt,
+        addedDefenses: { ...unhurt.addedDefenses, resistances: ["nonmagical piercing"] },
+      };
+      expect(holdsNonmagicalDefense(byHand, defended)).toBe(true);
+      expect(damagedState(byHand, defended, state(null), 11, { type: "piercing" }).amount).toBe(5);
       expect(taken(defended, "acid", true)).toBe(5);
     });
   });

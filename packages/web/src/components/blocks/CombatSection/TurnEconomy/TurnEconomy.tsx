@@ -9,11 +9,11 @@ import {
   turnReset,
 } from "@dnd/character";
 import { Info } from "lucide-react";
+import { useId } from "react";
 import { useAnnouncedStateWrite } from "../../../../hooks/useAnnouncedStateWrite.ts";
 import { useCharacterState } from "../../../../hooks/useCharacterState.ts";
 import { Announcer } from "../../../Announcer.tsx";
 import { Card } from "../../../Card.tsx";
-import { Popover } from "../../../Popover.tsx";
 
 const BUTTON =
   "h-8 rounded-control border border-border bg-surface px-3 font-semibold text-row hover:bg-subtle aria-disabled:cursor-not-allowed aria-disabled:opacity-50";
@@ -45,6 +45,7 @@ export function TurnEconomy({
   characterId: string;
   derived: Pick<CharacterDerived, "turn">;
 }) {
+  const tooltipId = useId();
   const play = useCharacterState(characterId);
   const replace = useAnnouncedStateWrite(characterId);
   if (!play.data) return null;
@@ -103,25 +104,27 @@ export function TurnEconomy({
     >
       <ul className="flex flex-wrap gap-2">
         {toggles.map((item) => (
-          <li key={item.key} className="flex items-center gap-1">
+          <li key={item.key} className="group relative">
             <button
               type="button"
               aria-pressed={item.spent}
               aria-disabled={busy}
+              aria-describedby={item.note ? `${tooltipId}-${item.key}` : undefined}
               onClick={() => toggle(item)}
               className={`${BUTTON} ${item.spent ? "text-muted line-through" : ""}`}
             >
               {item.label}
               <span className="ml-1.5 font-normal">{item.spent ? "spent" : "available"}</span>
+              {item.note && <Info aria-hidden="true" size={14} className="ml-1.5 inline" />}
             </button>
             {item.note && (
-              <Popover
-                trigger={<Info aria-hidden="true" size={14} />}
-                triggerLabel={`What ${item.label} allows`}
-                label={`${item.label} action`}
+              <span
+                id={`${tooltipId}-${item.key}`}
+                role="tooltip"
+                className="absolute top-full left-0 z-10 mt-1 hidden w-max max-w-64 rounded-control border border-border bg-surface px-2 py-1 text-row shadow group-focus-within:block group-hover:block"
               >
-                <span className="text-row">{item.note}</span>
-              </Popover>
+                {item.note}
+              </span>
             )}
           </li>
         ))}

@@ -4,9 +4,11 @@ import type { CharacterDefinition } from "./definition.ts";
 import type { EffectEnd } from "./featureMechanics.ts";
 import { entryKey } from "./keys.ts";
 import type { EntryRef } from "./refs.ts";
+import { ongoingEffectOf } from "./spellOngoingEffects.ts";
 import type { CharacterState } from "./state.ts";
 
-type Effects = Pick<CharacterState, "activeEffects"> & Partial<Pick<CharacterState, "encounter">>;
+type Effects = Pick<CharacterState, "activeEffects"> &
+  Partial<Pick<CharacterState, "encounter" | "conditions" | "customConditions">>;
 
 /** The name a rage goes by in the state's `activeEffects`. */
 export const RAGE = "Rage";
@@ -87,11 +89,39 @@ export const effectRoundsForgotten = <S extends Effects>(state: S): S => ({
   activeEffects: state.activeEffects.map(({ round: _round, ...effect }) => effect),
 });
 
-/** The state with the effect ended and nothing it spent restored. */
-export const effectEnded = <S extends Effects>(state: S, name: string): S => ({
+/** The state with the effect dropped, as a rest or a fresh start does, and nothing it left behind applied. */
+export const effectRemoved = <S extends Effects>(state: S, name: string): S => ({
   ...state,
   activeEffects: state.activeEffects.filter((effect) => effect.name !== name),
 });
+
+/**
+ * The state with the effect ended and nothing it spent restored, and with what its spell leaves
+ * behind when it ends, such as Haste's lethargy, held as the conditions the player clears.
+ */
+export function effectEnded<S extends Effects>(state: S, name: string): S {
+  const running = state.activeEffects.find((effect) => effect.name === name);
+  const ended = effectRemoved(state, name);
+  const spell = running?.spell;
+  const after = spell && "source" in spell && ongoingEffectOf(spell, name)?.after;
+  if (!after || !ended.conditions || !ended.customConditions) return ended;
+  const { conditions, customConditions } = ended;
+  return {
+    ...ended,
+    conditions: [
+      ...conditions,
+      ...(after.conditions ?? []).filter(
+        (held) => !conditions.some(({ name: heldName }) => heldName === held.name),
+      ),
+    ],
+    customConditions: [
+      ...customConditions,
+      ...(after.custom ?? []).filter(
+        (held) => !customConditions.some((each) => each.toLowerCase() === held.toLowerCase()),
+      ),
+    ],
+  };
+}
 
 /** The state with each running effect of `startable` that `cause` ends early ended. */
 export const effectsEndedBy = <S extends Effects>(
@@ -119,10 +149,16 @@ export function effectBlockedBy(
   return blocking ? (WORN[blocking] ?? null) : null;
 }
 
-/** The state with each effect the spell `spell` started ended, as its concentration ending ends them. */
-export const spellEffectsEnded = <S extends Effects>(state: S, spell: EntryRef): S => ({
+/** The state with each effect the spell `spell` started dropped, as a fresh cast of it does, and nothing left behind applied. */
+export const spellEffectsDropped = <S extends Effects>(state: S, spell: EntryRef): S => ({
   ...state,
   activeEffects: state.activeEffects.filter(
     (effect) => !effect.spell || entryKey(effect.spell) !== entryKey(spell),
   ),
 });
+
+/** The state with each effect the spell `spell` started ended, as its concentration ending ends them. */
+export const spellEffectsEnded = <S extends Effects>(state: S, spell: EntryRef): S =>
+  state.activeEffects
+    .filter((effect) => effect.spell && entryKey(effect.spell) === entryKey(spell))
+    .reduce((ending, { name }) => effectEnded(ending, name), state);

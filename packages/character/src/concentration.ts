@@ -1,7 +1,8 @@
 import { concentrationSaveDc } from "@dnd/rules";
 import type { CharacterDerived } from "./characterDerived.ts";
 import type { CharacterDefinition } from "./definition.ts";
-import { spellEffectsEnded } from "./ongoingEffects.ts";
+import { entryKey } from "./keys.ts";
+import { spellEffectsDropped, spellEffectsEnded } from "./ongoingEffects.ts";
 import { derivedValue } from "./resolve.ts";
 import type { CharacterState, Concentration } from "./state.ts";
 
@@ -15,7 +16,11 @@ export const concentrationStarted = (
   concentration: Pick<Concentration, "spell" | "level">,
 ) => ({
   state: {
-    ...(state.concentration ? spellEffectsEnded(state, state.concentration.spell) : state),
+    ...(state.concentration
+      ? (entryKey(state.concentration.spell) === entryKey(concentration.spell)
+          ? spellEffectsDropped
+          : spellEffectsEnded)(state, state.concentration.spell)
+      : state),
     concentration: {
       ...concentration,
       ...(state.encounter && { round: state.encounter.round }),

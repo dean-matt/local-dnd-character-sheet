@@ -250,7 +250,7 @@ export function HitPointChange({
         >
           <span aria-hidden="true">− </span>Damage
         </button>
-        {damageType !== UNTYPED && holdsNonmagicalDefense(derived) && (
+        {damageType !== UNTYPED && holdsNonmagicalDefense(character.definition, derived) && (
           <label className="flex items-center gap-1.5 text-row">
             <input
               type="checkbox"

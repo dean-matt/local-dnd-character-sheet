@@ -5,7 +5,7 @@ import { concentrationEnded } from "./concentration.ts";
 import type { CharacterDefinition } from "./definition.ts";
 import type { Derived } from "./derivedField.ts";
 import { classResourceKey, entryKey } from "./keys.ts";
-import { effectEnded } from "./ongoingEffects.ts";
+import { effectRemoved } from "./ongoingEffects.ts";
 import { rageEnded } from "./rage.ts";
 import { derivedValue, houseRule } from "./resolve.ts";
 import { type CharacterState, itemChargesSpent } from "./state.ts";
@@ -132,7 +132,7 @@ export function restedState(
   // Wings, whose restart spends nothing, and the spells that last 8 hours or more.
   const effectsEnded = derived.startableFeatures.reduce(
     (ending, { name, lasts }) =>
-      lasts === "long" && length === "short" ? ending : effectEnded(ending, name),
+      lasts === "long" && length === "short" ? ending : effectRemoved(ending, name),
     rageEnded(rested),
   );
   const held = state.concentration?.spell;

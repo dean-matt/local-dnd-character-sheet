@@ -5,6 +5,7 @@ import {
   concentrationLapsed,
   defaultCharacterState,
   effectDurations,
+  effectEnded,
   encounterEnded,
   encounterStarted,
   ongoingEffectOf,
@@ -148,6 +149,55 @@ describe("an effect that lasts its rounds", () => {
     const after = encounterEnded(cast(encounterStarted(state), BLESS, "Bless"));
     expect(after.activeEffects).toEqual([{ name: "Bless", spell: BLESS }]);
     expect(concentrationEnded(after).activeEffects).toEqual([]);
+  });
+});
+
+describe("what Haste leaves when it ends", () => {
+  const running = cast(state, HASTE, "Haste");
+  const lethargy = "Haste lethargy: Speed 0 until the end of its next turn";
+
+  it("holds the lethargy as conditions however the effect ends but a rest", () => {
+    for (const ended of [
+      concentrationEnded(running),
+      effectEnded(running, "Haste"),
+      roundAdvanced(
+        { ...encounterStarted(state), ...cast(encounterStarted(state), HASTE, "Haste") },
+        effectDurations("one", [{ name: "Haste", rounds: 1 }]),
+      ),
+    ]) {
+      expect(ended.activeEffects).toEqual([]);
+      expect(ended.conditions).toContainEqual({ name: "Incapacitated", source: "XPHB" });
+      expect(ended.customConditions).toEqual([lethargy]);
+    }
+  });
+
+  it("holds the classic lethargy as a custom condition alone, and never twice", () => {
+    const classic = cast(state, { name: "Haste", source: "PHB" }, "Haste");
+    const ended = effectEnded(classic, "Haste");
+    expect(ended.conditions).toEqual([]);
+    expect(ended.customConditions).toHaveLength(1);
+    expect(
+      effectEnded({ ...ended, activeEffects: classic.activeEffects }, "Haste").customConditions,
+    ).toHaveLength(1);
+  });
+
+  it("leaves none where a cast restarts it or a rest ends it", () => {
+    expect(cast(running, HASTE, "Haste").customConditions).toEqual([]);
+    const derived = {
+      ...sheet,
+      hitPointMaximum: { computed: 30, manual: null, terms: [] },
+      startableFeatures: [
+        { name: "Haste", source: "XPHB", endsOn: [], rounds: 10, blockedBy: null },
+      ],
+    };
+    const rested = restedState(
+      { edition: "one" as const, houseRules: {}, inventory: [], overrides: {} },
+      derived,
+      running,
+      "long",
+    );
+    expect(rested.activeEffects).toEqual([]);
+    expect(rested.customConditions).toEqual([]);
   });
 });
 

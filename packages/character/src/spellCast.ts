@@ -2,7 +2,7 @@ import type { CharacterDerived } from "./characterDerived.ts";
 import { namesPool, resourceLabel, withClassResource } from "./classResources.ts";
 import { concentrationStarted } from "./concentration.ts";
 import { classResourceKey } from "./keys.ts";
-import { effectEnded, effectStarted } from "./ongoingEffects.ts";
+import { effectRemoved, effectStarted } from "./ongoingEffects.ts";
 import type { EntryRef } from "./refs.ts";
 import { sheetState } from "./rest.ts";
 import { ongoingEffectOf } from "./spellOngoingEffects.ts";
@@ -163,7 +163,7 @@ export function spellCast(
   if (effect === undefined) return concentrating;
   return {
     ...concentrating,
-    state: effectStarted(effectEnded(concentrating.state, effect), effect, spell),
+    state: effectStarted(effectRemoved(concentrating.state, effect), effect, spell),
   };
 }
 
