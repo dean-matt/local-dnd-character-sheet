@@ -266,8 +266,8 @@ describe("restores the player scales", () => {
     const dreams = levelsOf("Druid", "PHB", 6, { name: "Circle of Dreams", source: "XGE" });
     const balm = restoresOf(dreams, "Balm of the Summer Court");
     expect(balm).toMatchObject([
-      { kind: "heal", dice: "1d6", bonus: 0, per: { unit: "die", most: 3 } },
-      { kind: "tempHp", dice: null, bonus: 1, per: { unit: "die", most: 3 } },
+      { kind: "heal", dice: "1d6", bonus: 0, per: { unit: "die", most: 3, pool: "fey_energy" } },
+      { kind: "tempHp", dice: null, bonus: 1, per: { unit: "die", most: 3, pool: "fey_energy" } },
     ]);
     expect(restoreFor(balm[1] as Restore, 3)).toEqual({ dice: null, bonus: 3 });
     const first = levelsOf("Druid", "PHB", 2, { name: "Circle of Dreams", source: "XGE" });
