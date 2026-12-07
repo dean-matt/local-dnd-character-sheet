@@ -25,6 +25,7 @@ import { Announcer } from "../../../Announcer.tsx";
 import { Card } from "../../../Card.tsx";
 import { EmptyNote } from "../../../EmptyNote.tsx";
 import { RollEffectChip } from "../../RollEffectChip.tsx";
+import { InitiativeOptions } from "./InitiativeOptions.tsx";
 
 const BUTTON =
   "h-8 rounded-control border border-border bg-surface px-3 font-semibold text-row hover:bg-subtle aria-disabled:cursor-not-allowed aria-disabled:opacity-50";
@@ -34,7 +35,8 @@ const BUTTON =
  * with controls that start, advance and end it. Each change is one state write, announced once
  * it lands. Rolling initiative logs the roll in the same write, so one undo takes both back,
  * and starts an encounter where none runs. While Polymorphed, initiative rolls with the form's
- * bonus.
+ * bonus. A die a held feature offers on initiative, such as Gift of Alacrity's, is added where
+ * its box is ticked.
  */
 export function Encounter({
   character,
@@ -52,6 +54,8 @@ export function Encounter({
   const effects = effectsOnRoll([...derivedValue(derived.rollEffects), ...conditions], {
     roll: "initiative",
   });
+  const options = effectsOnRoll(derivedValue(derived.rollOptions), { roll: "initiative" });
+  const [taken, setTaken] = useState<string[]>([]);
   const start = useRef<HTMLButtonElement>(null);
   const next = useRef<HTMLButtonElement>(null);
   // The control that took focus unmounts on press, so focus moves to the one that replaces it.
@@ -74,7 +78,12 @@ export function Encounter({
   async function rollInitiative() {
     if (busy) return;
     const bonus = derivedValue(derived.initiative);
-    const notation = bonus === 0 ? "1d20" : `1d20${bonus < 0 ? "-" : "+"}${Math.abs(bonus)}`;
+    const flat = bonus === 0 ? "" : `${bonus < 0 ? "-" : "+"}${Math.abs(bonus)}`;
+    const added = options
+      .filter(({ source }) => taken.includes(source))
+      .map(({ dice, value }) => `+${dice ?? value}`)
+      .join("");
+    const notation = `1d20${flat}${added}`;
     const net = netRollEffect(effects.filter(({ condition }) => condition === undefined));
     const mode = net && net.mode !== "cancel" ? net.mode : undefined;
     const rolled = rollDice(notation, { mode });
@@ -144,6 +153,7 @@ export function Encounter({
         <button type="button" aria-disabled={busy} onClick={rollInitiative} className={BUTTON}>
           {encounter?.initiative == null ? "Roll initiative" : "Reroll initiative"}
         </button>
+        <InitiativeOptions options={options} taken={taken} onTaken={setTaken} />
         <RollEffectChip roll="Initiative" effects={effects} />
         {encounter && (
           <>

@@ -540,6 +540,16 @@ const RECORDS: SpellRecord[] = [
     }),
   },
   {
+    spell: "Gift of Alacrity",
+    sources: ["EGW"],
+    effects: one("Gift of Alacrity", {
+      lasts: "long",
+      mechanics: [
+        { kind: "roll", roll: "initiative", dice: "1d8", against: "every initiative roll" },
+      ],
+    }),
+  },
+  {
     spell: "Kinetic Jaunt",
     sources: ["SCC"],
     effects: one("Kinetic Jaunt", { rounds: 10, mechanics: [{ kind: "speed", bonus: 10 }] }),

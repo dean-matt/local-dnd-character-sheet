@@ -4085,6 +4085,17 @@ describe("deriveCharacter", () => {
       });
     });
 
+    it("offers Gift of Alacrity's die on initiative", () => {
+      const options = derive(unarmored, running("Gift of Alacrity", "Gift of Alacrity", "EGW"))
+        .rollOptions.computed;
+      expect(options).toContainEqual({
+        source: "Gift of Alacrity",
+        dice: "1d8",
+        roll: "initiative",
+        condition: "every initiative roll",
+      });
+    });
+
     it("moves the size a category, naming the spell, and the capacity with it", () => {
       const before = derive(unarmored);
       const large = derive(unarmored, running("Enlarge/Reduce (Enlarge)", "Enlarge/Reduce"));

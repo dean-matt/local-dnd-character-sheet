@@ -180,7 +180,6 @@ const NARRATIVE_ONGOING: readonly (readonly [string, readonly string[]])[] = [
   ["Gate Seal", ["SatO"]],
   ["Gentle Repose", BOTH],
   ["Giant Insect", BOTH],
-  ["Gift of Alacrity", ["EGW"]],
   ["Glibness", BOTH],
   ["Globe of Invulnerability", BOTH],
   ["Greater Invisibility", BOTH],

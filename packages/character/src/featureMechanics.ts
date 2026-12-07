@@ -251,9 +251,9 @@ const speedMechanicSchema = z
  * `abilities` named, or of every one, and for a check of the `skills` named alone. A bonus is
  * a number, an ability's modifier of at least +1, the levels in the feature's class, or the
  * character's proficiency bonus, and falls on saves or named skills. `dice` is a die the player
- * adds to a check of the named skills, to any check where none are named, or to a save.
- * `against` says when it holds, and the roll offers it rather than applying it; a `dice`
- * mechanic always names it. `races` keeps it to those of a shared trait's races that
+ * adds to a check of the named skills, to any check where none are named, to a save or to
+ * initiative. `against` says when it holds, and the roll offers it rather than applying it; a
+ * `dice` mechanic always names it. `races` keeps it to those of a shared trait's races that
  * name it. `of` adds the names the player picked into that field to the condition.
  */
 const rollMechanicSchema = z
@@ -283,11 +283,11 @@ const rollMechanicSchema = z
       [advantage, bonus, dice].filter((given) => given !== undefined).length === 1,
     { error: "a roll mechanic gives advantage, a bonus or dice, never more than one or none" },
   )
-  .refine(({ dice, against, roll }) => dice === undefined || (against && roll !== "initiative"), {
-    error: "dice fall on a save or a check and name when they apply",
+  .refine(({ dice, against }) => dice === undefined || against, {
+    error: "dice name when they apply",
   })
-  .refine(({ dice, roll }) => dice === undefined || roll === "save" || roll === "check", {
-    error: "dice fall on a save or a check",
+  .refine(({ dice, roll }) => dice === undefined || roll !== "deathSave", {
+    error: "dice fall on a save, a check or initiative",
   })
   .refine(
     ({ roll, skills, abilities }) =>

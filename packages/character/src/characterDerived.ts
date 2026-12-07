@@ -127,7 +127,7 @@ const rollOptionSchema = z
     source: z.string().min(1),
     value: z.int().min(1).optional(),
     dice: z.string().min(1).optional(),
-    roll: z.enum(["save", "skill", "check"]),
+    roll: z.enum(["save", "skill", "check", "initiative"]),
     target: z.string().min(1).optional(),
     condition: z.string().min(1),
   })
