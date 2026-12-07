@@ -5666,6 +5666,21 @@ const PLAYERS_HANDBOOK_2024_ACTIVE_AND_DC: FeatureMechanics[] = [
     FOR_10_MINUTES,
     { kind: "speed", fly: 60, while: "active" },
   ]),
+  xphbFeature(barbarian24, ["Berserker", "XPHB"], "Intimidating Presence", 14, [
+    { kind: "uses", count: 1, reset: "long", refresh: { pool: "rages", count: 1 } },
+  ]),
+  xphbFeature(fighter24, ["Psi Warrior", "XPHB"], "Telekinetic Movement", 3, [
+    { kind: "uses", count: 1, reset: "short", refresh: { pool: "energy_die_number", count: 1 } },
+  ]),
+  xphbFeature(fighter24, ["Psi Warrior", "XPHB"], "Psi-Powered Leap", 7, [
+    { kind: "uses", count: 1, reset: "short", refresh: { pool: "energy_die_number", count: 1 } },
+  ]),
+  xphbFeature(fighter24, ["Psi Warrior", "XPHB"], "Telekinetic Master", 18, [
+    { kind: "uses", count: 1, reset: "long", refresh: { pool: "energy_die_number", count: 1 } },
+  ]),
+  xphbFeature(rogue24, ["Soulknife", "XPHB"], "Rend Mind", 17, [
+    { kind: "uses", count: 1, reset: "long", refresh: { pool: "energy_die_number", count: 3 } },
+  ]),
   xphbFeature(fighter24, ["Psi Warrior", "XPHB"], "Bulwark of Force", 15, [
     { kind: "uses", count: 1, reset: "long", refresh: { pool: "energy_die_number", count: 1 } },
     FOR_1_MINUTE_OR_INCAPACITATED,
@@ -7936,6 +7951,7 @@ const RECORDS: FeatureMechanics[] = [
     saveAdvantage("against a spell a fiend or undead casts, while Holy Nimbus lasts"),
   ]),
   subclassFeature(paladin24, ["Devotion", "XPHB"], ["Holy Nimbus", "XPHB"], 20, [
+    { kind: "uses", count: 1, reset: "long", refresh: { slot: 5 } },
     saveAdvantage("against a fiend or undead, while Holy Nimbus lasts"),
   ]),
   subclassFeature(fighter24, ["Champion", "XPHB"], ["Remarkable Athlete", "XPHB"], 3, [

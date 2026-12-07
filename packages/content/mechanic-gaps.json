@@ -4,6 +4,7 @@
       "companion": 0,
       "dc": 0,
       "active": 0,
+      "hitDie": 0,
       "heal": 0,
       "tempHp": 0,
       "bonus": 0,
@@ -28,11 +29,11 @@
       "slotRecovery": 1,
       "regain": 5,
       "turn": 1,
-      "spells": 45,
-      "poolCost": 52,
+      "spells": 44,
+      "poolCost": 49,
       "triggered": 0,
-      "uses": 39,
-      "unclassified": 388
+      "uses": 38,
+      "unclassified": 386
     }
   }
 }
