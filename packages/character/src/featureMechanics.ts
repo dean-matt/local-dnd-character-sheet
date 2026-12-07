@@ -147,7 +147,7 @@ const pickMechanicSchema = z
     { error: "a pick of saving throws names abilities and nothing else" },
   )
   .refine((pick) => !pick.ifProficientIn || pick.fields.includes("savingThrows"), {
-    error: "only a pick of saving throws is offered by a saving throw",
+    error: "only a pick of saving throws names ifProficientIn",
   });
 
 /** Half the proficiency bonus on `abilities` checks that do not already use proficiency, rounded as the feature says. */

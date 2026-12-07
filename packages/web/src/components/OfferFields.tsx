@@ -111,9 +111,9 @@ export interface OfferFieldsProps {
 }
 
 /**
- * One control for each slot of each offer open to the character's saving throws, filled from `picks`. A name another slot of the same
- * field holds is not offered again, and a pick stays shown while the list it came from loads or
- * after it leaves it.
+ * One control for each slot of each offer open to the character's saving throws, filled from
+ * `picks`. A name another slot of the same field holds is not offered again, and a pick stays
+ * shown while the list it came from loads or after it leaves it.
  */
 export function OfferFields({
   name,

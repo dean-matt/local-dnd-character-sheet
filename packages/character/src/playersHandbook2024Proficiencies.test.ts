@@ -4,6 +4,7 @@ import type { CharacterDefinition } from "./definition.ts";
 import { featGrants } from "./featGrants.ts";
 import { FEATURE_MECHANICS } from "./featureMechanicRecords.ts";
 import { featurePickOffers } from "./heldFeatures.ts";
+import { entryKey } from "./keys.ts";
 import { definition } from "./test/vex.ts";
 
 const SKILLS = [
@@ -118,6 +119,45 @@ describe("the 2024 Player's Handbook proficiency features", () => {
         "cha",
       ]);
       expect(names(granted(stalker(proficient())).savingThrows)).toEqual(["wis"]);
+    });
+
+    it("takes Wisdom saves from a feat, and from another feature, to unlock the pick", () => {
+      const WARY = { name: "Wary", source: "XPHB" };
+      const wary = {
+        savingThrows: ["wis"],
+        skills: [],
+        expertise: [],
+        tools: [],
+        languages: [],
+        armor: [],
+        weapons: [],
+        resist: [],
+        immune: [],
+        conditionImmune: [],
+        senses: [],
+        offers: [],
+      };
+      const withFeat = {
+        ...catalog,
+        featGrants: new Map([[entryKey(WARY), { name: WARY.name, ...wary }]]),
+      } as unknown as CharacterCatalog;
+      const none = { proficiencies: { ...definition.proficiencies, savingThrows: [] } };
+      const feat = stalker({ ...picking("cha"), ...none, feats: [{ ref: WARY }] });
+      expect(names(featGrants(feat, withFeat).granted.savingThrows)).toEqual(["wis", "cha"]);
+
+      const rogue = {
+        ...stalker({ ...picking("cha"), ...none }),
+        levels: [...classOf("Rogue", 15).levels, ...classOf("Ranger", 7, "Gloom Stalker").levels],
+      };
+      expect(names(granted(rogue).savingThrows)).toContain("cha");
+    });
+
+    it("does not let Iron Mind's own Wisdom grant unlock its pick", () => {
+      const held = stalker({
+        ...picking("cha"),
+        proficiencies: { ...definition.proficiencies, savingThrows: [] },
+      });
+      expect(names(granted(held).savingThrows)).not.toContain("cha");
     });
 
     it("refuses a pick of an ability outside the set", () => {
