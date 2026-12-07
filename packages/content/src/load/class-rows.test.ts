@@ -273,4 +273,80 @@ describe("the class, subclass and feature rows", () => {
       /a table group names .*Soulknife.*, not its owner/,
     );
   });
+
+  describe("a subclass reprinted under a remade class", () => {
+    const feature = (name: string, level: number, entries: unknown[] = ["Elided."]) => ({
+      name,
+      source: "TST",
+      className: "Cleric",
+      classSource: "PHB",
+      subclassShortName: "Test",
+      subclassSource: "TST",
+      level,
+      entries,
+    });
+    const reprinting = (listed: string[], features: unknown[]) => ({
+      class: ["PHB", "XPHB"].map((source) => ({
+        name: "Cleric",
+        source,
+        hd: { number: 1, faces: 8 },
+      })),
+      subclass: ["PHB", "XPHB"].map((classSource) => ({
+        name: "Test Domain",
+        shortName: "Test",
+        source: "TST",
+        className: "Cleric",
+        classSource,
+        subclassFeatures: classSource === "PHB" ? ["Alpha|Cleric||Test|TST|3"] : listed,
+      })),
+      subclassFeature: features,
+    });
+    const filed = (vendorDir: string) => {
+      build(vendorDir);
+      const db = open();
+      const rows = db
+        .prepare(
+          "SELECT name, class_source, level FROM subclass_features ORDER BY name, class_source",
+        )
+        .all();
+      db.close();
+      return rows;
+    };
+
+    it("files a feature the reprint moves, and one its feature refers to, at the reprint's level", () => {
+      const beta = { type: "refSubclassFeature", subclassFeature: "Beta|Cleric||Test|TST|3" };
+      const vendorDir = vendorHolding(
+        "class-cleric.json",
+        reprinting(
+          ["Alpha|Cleric||Test|TST|4"],
+          [feature("Alpha", 3, [{ type: "options", entries: [beta] }]), feature("Beta", 3)],
+        ),
+      );
+
+      expect(filed(vendorDir)).toEqual([
+        { name: "Alpha", class_source: "PHB", level: 3 },
+        { name: "Alpha", class_source: "XPHB", level: 4 },
+        { name: "Beta", class_source: "PHB", level: 3 },
+        { name: "Beta", class_source: "XPHB", level: 4 },
+      ]);
+    });
+
+    it("refuses a listed feature no row holds", () => {
+      const vendorDir = vendorHolding(
+        "class-cleric.json",
+        reprinting(["Gamma|Cleric||Test|TST|4"], [feature("Alpha", 3)]),
+      );
+
+      expect(refusal(vendorDir)).toMatch(/Gamma\|Cleric\|\|Test\|TST\|4 names no feature/);
+    });
+
+    it.each(["", "x", "0"])("refuses a listed feature whose level is %j", (level) => {
+      const vendorDir = vendorHolding(
+        "class-cleric.json",
+        reprinting([`Alpha|Cleric||Test|TST|${level}`], [feature("Alpha", 3)]),
+      );
+
+      expect(refusal(vendorDir)).toMatch(/names no level/);
+    });
+  });
 });

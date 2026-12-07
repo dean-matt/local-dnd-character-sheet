@@ -9303,6 +9303,9 @@ const REMADE_CLASS_SOURCE: Record<string, string> = { PHB: "XPHB", TCE: "EFA" };
  * it at the remade class's 3rd level, so a classic subclass feature's record also holds under
  * the remade class. A twin of a feature the reprint drops names no row and is never read. A
  * record the remade class holds already stands.
+ *
+ * Ceiling: the twin's level is the classic level, floored at the remade 3rd, so a feature a
+ * reprint moves to any other level keeps its record unread until one is written for that level.
  */
 function withRemadeTwins(records: FeatureMechanics[]): FeatureMechanics[] {
   const held = new Set(records.map(featureMechanicsKey));

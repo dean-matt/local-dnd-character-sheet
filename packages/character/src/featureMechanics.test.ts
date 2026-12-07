@@ -291,4 +291,13 @@ describe("the mechanics a spell's ongoing effect records", () => {
     expect(parse({ kind: "turn", limitedAction: { only: [] } })).toBe(false);
     expect(parse({ kind: "turn", action: true, limitedAction: { only: ["Dash"] } })).toBe(false);
   });
+
+  it("holds a classic subclass feature's record under the remade class, floored at its 3rd level", () => {
+    const levels = (name: string) =>
+      FEATURE_MECHANICS.flatMap(({ ref }) =>
+        ref.name === name && "className" in ref ? [`${ref.classSource}:${ref.level}`] : [],
+      ).sort();
+    expect(levels("Visions of the Past")).toEqual(["PHB:17", "XPHB:17"]);
+    expect(levels("Symbiotic Entity")).toEqual(["PHB:2", "XPHB:3"]);
+  });
 });

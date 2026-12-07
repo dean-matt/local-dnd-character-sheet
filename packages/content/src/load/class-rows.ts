@@ -224,6 +224,45 @@ export function addFeatures(
   }
 }
 
+/** The first row of each listing key, which names a feature by everything but its level. */
+function listedFeatures(rows: Row[]): Map<string, Row> {
+  const byListing = new Map<string, Row>();
+  for (const row of rows) {
+    const key = listingKey(
+      row.name,
+      row.source,
+      row.class_name,
+      row.class_source,
+      row.subclass_short_name,
+      row.subclass_source,
+    );
+    if (!byListing.has(key)) byListing.set(key, row);
+  }
+  return byListing;
+}
+
+const listingKey = (...parts: unknown[]) => parts.map(String).join("|");
+
+/** A `subclassFeatures` ref's lookup key and level; blank parts take upstream's defaults. */
+function parseListing(ref: string, context: string) {
+  const [
+    name = "",
+    className = "",
+    classSource = "",
+    short = "",
+    subSource = "",
+    level = "",
+    source = "",
+  ] = ref.split("|");
+  const from = classSource || "PHB";
+  if (!/^[1-9]\d*$/.test(level)) throw new Error(`${context}: ${ref} names no level`);
+  return {
+    key: listingKey(name, source || subSource || "PHB", className, from, short, subSource || "PHB"),
+    classSource: from,
+    level: Number(level),
+  };
+}
+
 /**
  * A subclass reprinted under a remade class lists the features it keeps with a blank class
  * source, which upstream reads as the class it was first printed under: the 2024 Cleric's
@@ -247,6 +286,7 @@ export function addReprintedFeatures(out: Tables, claims: Map<Row, string>): voi
       .map(String)
       .join("|");
   const held = new Map(out.subclass_features.map((row) => [identity(row, row.class_source), row]));
+  const byListing = listedFeatures(out.subclass_features);
   const follow = (row: Row, context: string) => {
     for (const ref of referencedFeatures(row)) {
       if (ref.classSource === row.class_source) continue;
@@ -271,29 +311,12 @@ export function addReprintedFeatures(out: Tables, claims: Map<Row, string>): voi
   for (const subclass of out.subclasses) {
     const refs = (JSON.parse(String(subclass.json)) as Entry).subclassFeatures;
     for (const ref of Array.isArray(refs) ? refs : []) {
-      const [
-        name = "",
-        className = "",
-        classSource = "",
-        short = "",
-        subSource = "",
-        level = "",
-        source = "",
-      ] = String(ref).split("|");
-      const from = classSource || "PHB";
-      if (from === subclass.class_source) continue;
       const context = `${String(subclass.name)} (${String(subclass.source)}) subclassFeatures`;
-      const found = [...held.values()].find(
-        (row) =>
-          row.name === name &&
-          row.source === (source || subSource || "PHB") &&
-          row.class_name === className &&
-          row.class_source === from &&
-          row.subclass_short_name === short &&
-          row.subclass_source === (subSource || "PHB"),
-      );
+      const { key, classSource, level } = parseListing(String(ref), context);
+      if (classSource === subclass.class_source) continue;
+      const found = byListing.get(key);
       if (!found) throw new Error(`${context}: ${String(ref)} names no feature`);
-      copy(found, String(subclass.class_source), Number(level), context);
+      copy(found, String(subclass.class_source), level, context);
     }
   }
   for (const row of [...out.subclass_features]) follow(row, claims.get(row) ?? "");
