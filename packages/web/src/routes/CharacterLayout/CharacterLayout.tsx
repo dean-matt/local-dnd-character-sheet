@@ -8,6 +8,7 @@ import { OnRolled, RollingFor } from "../../components/rollerContext.ts";
 import { useCharacter } from "../../hooks/useCharacter.ts";
 import { useListedPages } from "../../hooks/useListedPages.ts";
 import { useReturnFocus } from "../../hooks/useReturnFocus.ts";
+import { useRolling } from "../../hooks/useRolling.ts";
 import { SidebarFrame } from "../SidebarFrame.tsx";
 import { CharacterHeader } from "./CharacterHeader.tsx";
 import { CharacterSidebar } from "./CharacterSidebar.tsx";
@@ -32,7 +33,8 @@ export function CharacterLayout() {
   const [latestRoll, setLatestRoll] = useState<z.infer<typeof rollLogEntrySchema> | null>(null);
   const [rollsCollapsed, setRollsCollapsed] = useState(false);
   const historyOpen = panel === "history";
-  const rollsOpen = panel === "rolls";
+  const rolling = useRolling();
+  const rollsOpen = panel === "rolls" && rolling;
   const historyButtonRef = useReturnFocus<HTMLButtonElement>(historyOpen);
   const rollsButtonRef = useReturnFocus<HTMLButtonElement>(rollsOpen);
   const closePanel = () => {
@@ -86,12 +88,14 @@ export function CharacterLayout() {
                     open={historyOpen}
                     onToggle={toggle("history")}
                   />
-                  <RollLogButton
-                    ref={rollsButtonRef}
-                    panelId={dockId}
-                    open={rollsOpen}
-                    onToggle={toggle("rolls")}
-                  />
+                  {rolling && (
+                    <RollLogButton
+                      ref={rollsButtonRef}
+                      panelId={dockId}
+                      open={rollsOpen}
+                      onToggle={toggle("rolls")}
+                    />
+                  )}
                   <NavLink
                     to={`/characters/${id}/settings`}
                     title="Character settings"
@@ -112,7 +116,7 @@ export function CharacterLayout() {
             </RollingFor>
           </div>
         </div>
-        {panel && (
+        {(historyOpen || rollsOpen) && (
           <Dock id={dockId} label="Side panel" onClose={closePanel} collapsed={rollsCollapsed}>
             {historyOpen ? (
               <UndoHistory characterId={id} />

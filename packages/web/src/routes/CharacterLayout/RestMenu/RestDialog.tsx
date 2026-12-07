@@ -5,6 +5,7 @@ import {
   type CharacterState,
   longRestHitDicePick,
   type RestLength,
+  type RollRecord,
 } from "@dnd/character";
 import { useState } from "react";
 import { Modal } from "../../../components/Modal.tsx";
@@ -13,6 +14,7 @@ import { useRecordRoll } from "../../../hooks/useRecordRoll.ts";
 import { useReplaceCharacterState } from "../../../hooks/useReplaceCharacterState.ts";
 import { ChangeList } from "./ChangeList.tsx";
 import { HitDicePicks } from "./HitDicePicks.tsx";
+import { RechargeResults } from "./RechargeResults.tsx";
 import { RestFooter } from "./RestFooter.tsx";
 import {
   type ChargedItem,
@@ -21,15 +23,23 @@ import {
   LONG_REST_REFUSAL,
   offersHitDice,
   type RestChange,
-  rechargeOf,
   restPreview,
   spendBase,
   spentState,
 } from "./restChanges.ts";
 import { largestFirst, pickedDice } from "./restPicks.ts";
 import { SpendHitDice } from "./SpendHitDice.tsx";
+import { useRecharges } from "./useRecharges.ts";
 
 const TITLE: Record<RestLength, string> = { short: "Short rest", long: "Long rest" };
+
+/** The rolls the rest logs: each spend's and each recharge's, none for what was typed in place of a roll. */
+function loggedRolls(
+  spends: readonly { roll?: RollRecord }[],
+  recharges: readonly { roll?: RollRecord }[],
+) {
+  return [...spends, ...recharges].flatMap(({ roll }) => (roll ? [roll] : []));
+}
 
 function appliedSummary(length: RestLength, changes: RestChange[]) {
   const moved = changes.map((change) => `${change.label} ${change.after}`).join(", ");
@@ -88,7 +98,8 @@ export function RestDialog({
   const { definition } = character;
   const replace = useReplaceCharacterState(character.id);
   const record = useRecordRoll(character.id);
-  const [recharges] = useState(() => (length === "long" ? items.map(rechargeOf) : []));
+  const entering = useRecharges(length, items);
+  const { recharges, waiting } = entering;
   const [spends, setSpends] = useState<DialogSpend[]>([]);
   const [committing, setCommitting] = useState(false);
   const busy = replace.writing || committing;
@@ -97,7 +108,7 @@ export function RestDialog({
   const picked = pick ? pickedDice(pick, typed) : undefined;
   const [taken, setTaken] = useState<{ summary: string; unlogged: string }>();
   const refused = length === "long" && !benefitsFromLongRest(state.hitPoints.current);
-  const ready = !refused && (!pick || picked !== undefined);
+  const ready = !refused && !waiting && (!pick || picked !== undefined);
   const base = ready
     ? spendBase(definition, derived, state, features, length, picked, recharges)
     : state;
@@ -121,10 +132,7 @@ export function RestDialog({
       setCommitting(false);
       return;
     }
-    const logged = [
-      ...spent.applied.map((spend) => spend.roll),
-      ...recharges.flatMap((item) => item.roll ?? []),
-    ];
+    const logged = loggedRolls(spent.applied, recharges);
     // The landed state already holds the spends; kept, they would be counted twice.
     setSpends([]);
     let unlogged = 0;
@@ -181,6 +189,7 @@ export function RestDialog({
             onChange={setSpends}
           />
         )}
+        <RechargeResults items={items} entering={entering} done={taken !== undefined} />
         {taken === undefined && pick && pick.spent.length > 1 && (
           <HitDicePicks pick={pick} typed={typed} onChange={setTyped} />
         )}

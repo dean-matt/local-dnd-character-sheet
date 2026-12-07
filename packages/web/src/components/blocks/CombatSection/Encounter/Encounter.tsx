@@ -24,11 +24,34 @@ import { formShown } from "../../../../lib/formShown.ts";
 import { Announcer } from "../../../Announcer.tsx";
 import { Card } from "../../../Card.tsx";
 import { EmptyNote } from "../../../EmptyNote.tsx";
-import { RollEffectChip } from "../../RollEffectChip.tsx";
-import { InitiativeOptions } from "./InitiativeOptions.tsx";
+import { InitiativeRoll } from "./InitiativeRoll.tsx";
 
 const BUTTON =
   "h-8 rounded-control border border-border bg-surface px-3 font-semibold text-row hover:bg-subtle aria-disabled:cursor-not-allowed aria-disabled:opacity-50";
+
+/** The initiative total and the roll to log: `typed` is a total made at the table, which logs none. */
+function initiativeResult(
+  notation: string,
+  mode: "advantage" | "disadvantage" | undefined,
+  typed: number | undefined,
+) {
+  if (typed !== undefined) return { total: typed, roll: undefined };
+  const rolled = rollDice(notation, { mode });
+  return {
+    total: rolled.total,
+    roll: {
+      label: "Initiative",
+      type: "check" as const,
+      origin: "Initiative",
+      mode,
+      notation: rolled.notation,
+      total: rolled.total,
+      dice: rolled.dice,
+      modifier: rolled.modifier,
+      critical: rolled.critical,
+    },
+  };
+}
 
 /**
  * The Encounter card: the round of the character's encounter and the initiative rolled for it,
@@ -75,7 +98,7 @@ export function Encounter({
     if (!busy) replace.write(after, text);
   }
 
-  async function rollInitiative() {
+  async function rollInitiative(typed?: number) {
     if (busy) return;
     const bonus = derivedValue(derived.initiative);
     const flat = bonus === 0 ? "" : `${bonus < 0 ? "-" : "+"}${Math.abs(bonus)}`;
@@ -86,34 +109,24 @@ export function Encounter({
     const notation = `1d20${flat}${added}`;
     const net = netRollEffect(effects.filter(({ condition }) => condition === undefined));
     const mode = net && net.mode !== "cancel" ? net.mode : undefined;
-    const rolled = rollDice(notation, { mode });
+    const { total, roll } = initiativeResult(notation, mode, typed);
     let regained: string[] = [];
     try {
       await both.mutateAsync({
         state: (latest) => {
           const pass = initiativeRegained(derived, initiativeRestored(derived, latest));
           regained = pass.features;
-          return initiativeRolled(pass.state, rolled.total);
+          return initiativeRolled(pass.state, total);
         },
         edit: (latest) => latest,
-        roll: {
-          label: "Initiative",
-          type: "check",
-          origin: "Initiative",
-          mode,
-          notation: rolled.notation,
-          total: rolled.total,
-          dice: rolled.dice,
-          modifier: rolled.modifier,
-          critical: rolled.critical,
-        },
+        roll,
       });
     } catch (error) {
       replace.announce(`Initiative was not rolled: ${(error as Error).message}`);
       return;
     }
     replace.announce(
-      [`Initiative ${rolled.total}`, ...regained.map((name) => `${name} regained`)].join(". "),
+      [`Initiative ${total}`, ...regained.map((name) => `${name} regained`)].join(". "),
     );
   }
 
@@ -150,11 +163,16 @@ export function Encounter({
             Start encounter
           </button>
         )}
-        <button type="button" aria-disabled={busy} onClick={rollInitiative} className={BUTTON}>
-          {encounter?.initiative == null ? "Roll initiative" : "Reroll initiative"}
-        </button>
-        <InitiativeOptions options={options} taken={taken} onTaken={setTaken} />
-        <RollEffectChip roll="Initiative" effects={effects} />
+        <InitiativeRoll
+          set={encounter?.initiative != null}
+          busy={busy}
+          className={BUTTON}
+          options={options}
+          taken={taken}
+          onTaken={setTaken}
+          effects={effects}
+          onRoll={rollInitiative}
+        />
         {encounter && (
           <>
             <button

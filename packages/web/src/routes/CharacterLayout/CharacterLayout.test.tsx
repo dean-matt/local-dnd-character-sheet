@@ -1,11 +1,12 @@
 import type { CharacterDerived, CharacterPageRecord, CharacterState } from "@dnd/character";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AddSummon } from "../../components/blocks/AddSummon/AddSummon.tsx";
 import { RulesText } from "../../components/RulesText/RulesText.tsx";
 import { characterDerivedKey, characterStateKey } from "../../hooks/characterKeys.ts";
+import { setRolling } from "../../lib/rolling.ts";
 import {
   characterRecord,
   derivedRecord,
@@ -50,6 +51,16 @@ describe("CharacterLayout header actions", () => {
     expect(names[2]).toMatch(/Undo Changes/);
     expect(names[3]).toMatch(/Roll Log/);
     expect(names[4]).toBe("Character settings");
+  });
+
+  it("leaves the Roll Log out with rolling off, and puts it back once rolling is on", async () => {
+    setRolling(false);
+    const row = await renderHeaderButtons();
+
+    expect(within(row).queryByRole("button", { name: "Roll Log" })).not.toBeInTheDocument();
+
+    act(() => setRolling(true));
+    expect(within(row).getByRole("button", { name: "Roll Log" })).toBeInTheDocument();
   });
 
   it("puts every action in one non-wrapping row under a single gap", async () => {

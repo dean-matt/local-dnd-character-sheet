@@ -46,6 +46,7 @@ import { useHeldForm } from "../../../../hooks/useHeldForm.ts";
 import { useHomebrewNames } from "../../../../hooks/useHomebrewNames.ts";
 import type { StateWrite } from "../../../../hooks/useReplaceCharacterState.ts";
 import { useReplaceDefinitionAndState } from "../../../../hooks/useReplaceDefinitionAndState.ts";
+import { useRollingFor } from "../../../../hooks/useRollingFor.ts";
 import { editInventoryEntry } from "../../../../lib/editInventoryEntry.ts";
 import { beastSpellsCovers, formLimits } from "../../../../lib/formLimits.ts";
 import { rollTerms } from "../../../../lib/rollTerms.ts";
@@ -313,7 +314,8 @@ export function Attacks({
   derived: CharacterDerived;
 }) {
   const names = useHomebrewNames();
-  const rolling = useContext(RollingFor) !== null;
+  const open = useContext(RollingFor) !== null;
+  const rolling = useRollingFor() !== null;
   const inventory = useCharacterInventory(character.id);
   const { definition } = character;
   const rollEffects = derivedValue(derived.rollEffects);
@@ -737,7 +739,7 @@ export function Attacks({
         ),
       });
       const { cleaveModifier, damage } = attack;
-      if (!rolling || !cleaveModifier || !damage) return [row];
+      if (!open || !cleaveModifier || !damage) return [row];
       return [
         row,
         strikeRow({

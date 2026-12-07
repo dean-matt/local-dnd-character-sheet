@@ -9,6 +9,7 @@ import { focusManager } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useCharacterState } from "../../../hooks/useCharacterState.ts";
+import { setRolling } from "../../../lib/rolling.ts";
 import { characterRecord, derivedRecord, stateRecord } from "../../../test/records.ts";
 import { renderWithClient } from "../../../test/renderWithClient.tsx";
 import { RestMenu } from "./RestMenu.tsx";
@@ -620,6 +621,27 @@ describe("RestMenu", () => {
       });
     });
 
+    it("takes the recharge dice typed with rolling off, returning that many charges and logging nothing", async () => {
+      setRolling(false);
+      const writes = renderLive(used, {
+        character: holder,
+        inventory: wand({ kind: "roll", notation: "1d6+1" }),
+      });
+      const dialog = await open("Long rest");
+      const take = dialog.getByRole("button", { name: "Take the long rest" });
+      expect(take).toHaveAttribute("aria-disabled", "true");
+
+      fireEvent.change(dialog.getByRole("spinbutton", { name: "Wand of Wonder recharge result" }), {
+        target: { value: "3" },
+      });
+      expect(listed(dialog)).toEqual(["Wand of Wonder charges: 2/7 → 6/7"]);
+      fireEvent.click(take);
+
+      await waitFor(() => expect(writes).toHaveLength(1));
+      expect(writes[0]?.itemCharges).toEqual([{ id: "wand", expended: 1 }]);
+      expect(rolls).toEqual([]);
+    });
+
     it("returns every charge where the item prints no amount, and rolls nothing", async () => {
       const writes = renderLive(used, { character: holder, inventory: wand({ kind: "all" }) });
       const dialog = await open("Long rest");
@@ -760,6 +782,37 @@ describe("RestMenu", () => {
       expect(writes).toEqual([]);
       expect(rolls).toEqual([]);
       expect(sheet()).toHaveTextContent("12 hp; 1/3 d8");
+    });
+
+    it("takes the face typed with rolling off, healing as the roll would, with nothing logged", async () => {
+      setRolling(false);
+      const writes = renderLive(spent(), { character: classic() });
+      const dialog = await openShort();
+      expect(dialog.queryByRole("button", { name: /^Roll d8/ })).not.toBeInTheDocument();
+
+      fireEvent.change(dialog.getByRole("spinbutton", { name: "d8 result" }), {
+        target: { value: "5" },
+      });
+      fireEvent.click(dialog.getByRole("button", { name: "Spend d8, 1 of 3 left" }));
+      expect(dialog.getByText(`+${regained} HP`)).toBeInTheDocument();
+      fireEvent.click(dialog.getByRole("button", { name: "Take the short rest" }));
+
+      await waitFor(() => expect(writes).toHaveLength(1));
+      expect(writes[0]?.hitPoints.current).toBe(12 + regained);
+      expect(rolls).toEqual([]);
+    });
+
+    it("refuses a face the die cannot show", async () => {
+      setRolling(false);
+      renderLive(spent(), { character: classic() });
+      const dialog = await openShort();
+
+      fireEvent.change(dialog.getByRole("spinbutton", { name: "d8 result" }), {
+        target: { value: "9" },
+      });
+      fireEvent.click(dialog.getByRole("button", { name: "Spend d8, 1 of 3 left" }));
+
+      expect(dialog.getByText("d8 · 1 of 3 left")).toBeInTheDocument();
     });
 
     describe("under a condition a held feature records", () => {

@@ -1,12 +1,12 @@
 import { parseTags, renderText } from "@dnd/tags";
-import { type ReactNode, useContext, useRef, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { useRollAndRecord } from "../../hooks/useRollAndRecord.ts";
+import { useRollingFor } from "../../hooks/useRollingFor.ts";
 import { rowFor, tableDie } from "../../lib/rollableTable.ts";
 import { RulesText } from "../RulesText/RulesText.tsx";
-import { RollingFor } from "../rollerContext.ts";
 
 /**
- * A 5etools table. Where a character's sheet is open and the first column names a die, that
+ * A 5etools table. Where a character's sheet is open, Display has rolling on and the first column names a die, that
  * column's header is a button that rolls the die into the roll log, highlights the row the
  * total lands in and announces the row's text.
  */
@@ -21,7 +21,7 @@ export function RulesTable({
   rows: readonly unknown[];
   renderCell: (cell: unknown, key: string) => ReactNode;
 }) {
-  const characterId = useContext(RollingFor);
+  const characterId = useRollingFor();
   const { roll, failed } = useRollAndRecord(characterId ?? "");
   const [rolledRow, setRolledRow] = useState<number>();
   const [announcement, setAnnouncement] = useState({ text: "", rolls: 0 });

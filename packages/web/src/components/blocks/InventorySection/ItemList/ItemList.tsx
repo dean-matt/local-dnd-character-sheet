@@ -182,14 +182,18 @@ export function ItemList({
    * points land with their roll and turn mark, and the charge, use or item is spent, in one write
    * and one undo entry.
    */
-  const activate = async (index: number, item: Extract<SheetItem, { resolved: true }>) => {
+  const activate = async (
+    index: number,
+    item: Extract<SheetItem, { resolved: true }>,
+    typed?: number,
+  ) => {
     const entry = drawn[index];
     const found = activationOf(item);
     if (!entry || found?.blocked || !(found || item.effect) || !settled()) return;
     if (item.effect && !(derived && state.data)) return;
     let said = "";
     try {
-      const use = used(item, found, drawn, entry, character.definition, derived);
+      const use = used(item, found, drawn, entry, character.definition, derived, typed);
       await hold(() =>
         both.mutateAsync({
           state: (latest) => {
@@ -262,8 +266,10 @@ export function ItemList({
         {activatable && (
           <ItemActivate
             name={item.name}
+            effect={item.effect}
+            definition={character.definition}
             busy={busy || (item.effect !== undefined && !(derived && state.data))}
-            onActivate={() => activate(index, item)}
+            onActivate={(typed) => activate(index, item, typed)}
           />
         )}
         {consumable && !activatable && (

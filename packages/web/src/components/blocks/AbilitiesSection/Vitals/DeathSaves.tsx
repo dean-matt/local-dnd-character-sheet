@@ -14,8 +14,7 @@ import { useAnnouncedStateWrite } from "../../../../hooks/useAnnouncedStateWrite
 import { parseExtraDie } from "../../../../lib/extraDie.ts";
 import { Announcer } from "../../../Announcer.tsx";
 import { Card } from "../../../Card.tsx";
-import { ExtraDieInput } from "../../../ExtraDieInput.tsx";
-import { RollEffectChip } from "../../RollEffectChip.tsx";
+import { DeathSaveControls } from "./DeathSaveControls.tsx";
 
 type Column = keyof CharacterState["deathSaves"];
 
@@ -120,6 +119,16 @@ export function DeathSaves({
     return landed;
   }
 
+  async function land(d20: number, granted: number, added: string, how: string) {
+    const rolled = deathSaveRolledState(derived, state, d20, granted);
+    const after = rolled.state;
+    const result = rolled.outcome === "conscious" ? "Conscious at 1 hit point" : summary(after);
+    const said = `${spokenRoll(d20, granted, added)}${how}`;
+    if (await write(after, `Rolled ${said}: ${verdict(d20, state, rolled)}. ${result}.`)) {
+      setLastRoll(said);
+    }
+  }
+
   async function roll() {
     if (replace.writing) return;
     if (extraDie.error) {
@@ -129,14 +138,7 @@ export function DeathSaves({
     const added = extraDie.notation;
     const dice = rollDice(`1d20${added}`, { mode });
     const d20 = dice.dice.find((die) => die.kept)?.value ?? 0;
-    const granted = dice.total - d20;
-    const rolled = deathSaveRolledState(derived, state, d20, granted);
-    const after = rolled.state;
-    const result = rolled.outcome === "conscious" ? "Conscious at 1 hit point" : summary(after);
-    const said = `${spokenRoll(d20, granted, added)}${mode ? ` with ${mode}` : ""}`;
-    if (await write(after, `Rolled ${said}: ${verdict(d20, state, rolled)}. ${result}.`)) {
-      setLastRoll(said);
-    }
+    await land(d20, dice.total - d20, added, mode ? ` with ${mode}` : "");
   }
 
   function mark(column: Column, index: number) {
@@ -184,16 +186,15 @@ export function DeathSaves({
       {/* Below the marks, so it never moves them when it comes or goes. */}
       {status === "dying" && (
         <div className="mt-1.5 flex items-center gap-2">
-          <button type="button" aria-disabled={replace.writing} onClick={roll} className={BUTTON}>
-            Roll death save
-          </button>
-          <RollEffectChip roll="Death save" effects={effects} />
-          <ExtraDieInput
-            label="Death save"
-            value={extra}
-            onChange={setExtra}
-            error={extraDie.error}
-            describedBy="death-save-extra-error"
+          <DeathSaveControls
+            busy={replace.writing}
+            className={BUTTON}
+            effects={effects}
+            extra={extra}
+            extraError={extraDie.error}
+            onExtra={setExtra}
+            onRoll={roll}
+            onEnter={(d20, bonus) => land(d20, bonus, bonus === 0 ? "" : String(bonus), "")}
           />
           {lastRoll !== undefined && <span className="text-muted text-row">Rolled {lastRoll}</span>}
         </div>

@@ -1,13 +1,13 @@
 import { netRollEffect, type RollEffectEntry, type RollOption } from "@dnd/character";
-import { type ComponentProps, type ReactNode, useContext, useId, useState } from "react";
+import { type ComponentProps, type ReactNode, useId, useState } from "react";
 import { useCharacterState } from "../hooks/useCharacterState.ts";
 import { useReplaceCharacterState } from "../hooks/useReplaceCharacterState.ts";
+import { useRollingFor } from "../hooks/useRollingFor.ts";
 import { parseExtraDie } from "../lib/extraDie.ts";
 import { optionKey, withTerms } from "../lib/rollOption.ts";
 import { DiceOptions } from "./DiceOptions.tsx";
 import { ExtraDieInput } from "./ExtraDieInput.tsx";
 import { RollBonusButton } from "./RollBonusButton.tsx";
-import { RollingFor } from "./rollerContext.ts";
 
 type Mode = NonNullable<ComponentProps<typeof RollBonusButton>["mode"]>;
 
@@ -48,7 +48,7 @@ export function ModeRoll({
   modeLabel?: string;
   children?: ReactNode;
 }) {
-  const characterId = useContext(RollingFor);
+  const characterId = useRollingFor();
   const sources = useId();
   const extraError = useId();
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());

@@ -1,10 +1,10 @@
 import type { RollRecord } from "@dnd/character";
 import type { rollDice } from "@dnd/dice";
 import { Dices } from "lucide-react";
-import { useContext, useState } from "react";
+import { useState } from "react";
 import { useRollAndRecord } from "../hooks/useRollAndRecord.ts";
+import { useRollingFor } from "../hooks/useRollingFor.ts";
 import { extraTotal, parseExtraDie } from "../lib/extraDie.ts";
-import { RollingFor } from "./rollerContext.ts";
 
 function included(
   dice: Parameters<typeof extraTotal>[0],
@@ -15,7 +15,7 @@ function included(
 
 /**
  * Rolls `dice` (a d20 unless told otherwise) plus `bonus` and records it under `label`, `type`
- * and `origin`; nothing where no character's sheet is open to record to. Its status region
+ * and `origin`; nothing where no character's sheet is open to record to or Display has rolling off. Its status region
  * speaks what was rolled and the total without moving focus, and says so when the roll could
  * not be logged. `beforeRoll` runs first and rolls nothing when it resolves false.
  * A `mode` rolls with advantage or disadvantage and says so.
@@ -60,7 +60,7 @@ export function RollBonusButton({
   onRolled?: (hit: boolean, logged: boolean, rolled: ReturnType<typeof rollDice>) => void;
   beforeRoll?: () => Promise<boolean>;
 }) {
-  const characterId = useContext(RollingFor);
+  const characterId = useRollingFor();
   const { roll } = useRollAndRecord(characterId ?? "");
   const [heard, setHeard] = useState("");
   if (characterId === null) return null;

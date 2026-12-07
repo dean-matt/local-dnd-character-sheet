@@ -1,6 +1,7 @@
 import { averageHitPoints, type HitDie } from "@dnd/character";
 import { rollDice } from "@dnd/dice";
 import { useId, useState } from "react";
+import { useRolling } from "../../../hooks/useRolling.ts";
 import { InputField } from "../../InputField.tsx";
 import { signed } from "../signed.ts";
 import { type HitPointMethod, typedFace } from "./hitPointPick.ts";
@@ -30,6 +31,7 @@ export function HitPointChoice({
   onChange,
 }: HitPointChoiceProps) {
   const headingId = useId();
+  const rolling = useRolling();
   const [typed, setTyped] = useState(rolled === undefined ? "" : String(rolled));
   const average = averageHitPoints(die);
   const face = method === "average" ? average : method === undefined ? undefined : rolled;
@@ -53,14 +55,16 @@ export function HitPointChoice({
         >
           Average ({average})
         </button>
-        <button
-          type="button"
-          aria-pressed={method === "roll"}
-          onClick={() => onChange("roll", rollDice(`1d${die}`).total)}
-          className={BUTTON}
-        >
-          {method === "roll" ? "Reroll" : "Roll"} (d{die})
-        </button>
+        {rolling && (
+          <button
+            type="button"
+            aria-pressed={method === "roll"}
+            onClick={() => onChange("roll", rollDice(`1d${die}`).total)}
+            className={BUTTON}
+          >
+            {method === "roll" ? "Reroll" : "Roll"} (d{die})
+          </button>
+        )}
         <button
           type="button"
           aria-pressed={method === "custom"}

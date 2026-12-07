@@ -125,6 +125,7 @@ the old id and refuses a name another row now holds.
 | Importing a character | `components/CharacterActions.tsx` | Deleting it |
 | Deleting a character | `routes/CharacterSettings/DeleteCharacterDialog.tsx` | A snapshot in `data/backups/`, by hand: `docs/reviving.md` |
 | Theme and accent | `theme.ts`, `accent.ts`, from `routes/DisplaySettings.tsx` | A direct edit |
+| Rolling on or off | `lib/rolling.ts`, from `routes/DisplaySettings.tsx` | Toggling it |
 | The rail collapsed or open | `routes/Rail.tsx` | Toggling it |
 | A character's sources turned off | `routes/CharacterSettings/SourcesCard.tsx` | Undo, toggling back |
 | Sources turned off | `lib/disabledSources.ts`, from `routes/SourcesSettings/SourcesSettings.tsx` | A direct edit |

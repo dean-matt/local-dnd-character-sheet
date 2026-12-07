@@ -5,6 +5,7 @@ import {
   hitPointSource,
 } from "@dnd/character";
 import { rollDice } from "@dnd/dice";
+import { useRolling } from "../../../hooks/useRolling.ts";
 import { draftedGain, type GainDraft, typedGainMessage } from "../../../lib/levelGain.ts";
 import { InputField } from "../../InputField.tsx";
 
@@ -51,6 +52,7 @@ export function LevelGainEdit({
   /** Set once Apply found the typed text no gain. */
   refused: boolean;
 }) {
+  const rolling = useRolling();
   if (level === 1) {
     return (
       <p className="text-label text-muted">Highest face of the d{die}; a roll cannot change it.</p>
@@ -74,14 +76,16 @@ export function LevelGainEdit({
         >
           Average ({average})
         </button>
-        <button
-          type="button"
-          aria-pressed={source === "rolled"}
-          onClick={() => onDraft({ kind: "roll", face: rollDice(`1d${die}`).total })}
-          className={BUTTON}
-        >
-          {source === "rolled" ? "Reroll" : "Roll"} (d{die})
-        </button>
+        {rolling && (
+          <button
+            type="button"
+            aria-pressed={source === "rolled"}
+            onClick={() => onDraft({ kind: "roll", face: rollDice(`1d${die}`).total })}
+            className={BUTTON}
+          >
+            {source === "rolled" ? "Reroll" : "Roll"} (d{die})
+          </button>
+        )}
         <InputField
           label={`Level ${level} typed gain`}
           labelHidden
