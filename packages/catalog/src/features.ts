@@ -54,6 +54,7 @@ const featurePicksSchema = z.strictObject({
               "languages",
               "enemy",
               "terrain",
+              "option",
             ]),
           )
           .min(1),

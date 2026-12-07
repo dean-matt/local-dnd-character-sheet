@@ -30,6 +30,7 @@ const FIELD_LABEL: Record<FeatPick["field"], string> = {
   resist: "resistance",
   enemy: "favored enemy",
   terrain: "favored terrain",
+  option: "option",
 };
 
 const option = (pick: FeatPick, label: string): Option => ({ value: pickValue(pick), label });
@@ -74,6 +75,7 @@ function pool(
     case "resist":
     case "enemy":
     case "terrain":
+    case "option":
       return [];
   }
 }

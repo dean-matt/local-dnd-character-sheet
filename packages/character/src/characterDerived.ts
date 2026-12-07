@@ -210,7 +210,8 @@ const spellModifierSchema = z.strictObject({
 /**
  * What one use of a held feature restores: hit points for `heal`, temporary hit points for
  * `tempHp`, of `dice` rolled plus `bonus`, at least 1. `others` falls on another creature, so
- * the sheet shows the amount and restores nothing to the character. Under `per`, the dice and
+ * the sheet shows the amount and restores nothing to the character; `all` is every hit point of
+ * that creature, with no dice or bonus. Under `per`, the dice and
  * bonus land once for each level of the spell slot the player expends, each creature that
  * accepts, each die the player spends from the class pool keyed `pool` (`die` only), or each
  * Hit Die the target has, at most `most` where it is not null. `on` is the event it waits on
@@ -222,6 +223,7 @@ const featureRestoreSchema = z.strictObject({
   dice: z.string().min(1).nullable(),
   bonus: z.int(),
   others: z.boolean(),
+  all: z.literal(true).optional(),
   per: z
     .strictObject({
       unit: z.enum(["slotLevel", "creature", "die", "targetHitDie"]),

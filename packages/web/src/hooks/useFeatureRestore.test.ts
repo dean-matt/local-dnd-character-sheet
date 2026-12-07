@@ -34,3 +34,18 @@ describe("featureRestore temporary hit points", () => {
     expect(text).toEqual(["Defensive Field: gained 4 temporary hit points"]);
   });
 });
+
+describe("featureRestore all hit points", () => {
+  it("says all of another creature's hit points, rolls nothing and leaves the state", () => {
+    const transmuter = { name: "Master Transmuter", source: "PHB" };
+    const derived = {
+      featureRestores: [
+        { feature: transmuter, kind: "heal", others: true, dice: null, bonus: 0, all: true },
+      ],
+    } as unknown as CharacterDerived;
+    const { state, text, rolls } = featureRestore(derived, transmuter, held, 1, roll);
+    expect(state).toEqual(held);
+    expect(rolls).toEqual([]);
+    expect(text).toEqual(["Master Transmuter: all hit points to restore to another creature"]);
+  });
+});

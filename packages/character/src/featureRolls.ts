@@ -6,10 +6,9 @@
 import { proficiencyBonusBreakdown, type Term } from "@dnd/rules";
 import type { RollEffectEntry, RollOption } from "./characterDerived.ts";
 import type { TermReference } from "./derivedField.ts";
-import { allocatePicks } from "./featGrants.ts";
-import { featureOffers, type Mechanic, mechanicsOfKind } from "./featureMechanics.ts";
+import { pickedNamesOf } from "./featGrants.ts";
+import { type Mechanic, mechanicsOfKind } from "./featureMechanics.ts";
 import { type Held, type HoldsFeatures, heldFeatures } from "./heldFeatures.ts";
-import { featureKey } from "./keys.ts";
 import type { Ability } from "./refs.ts";
 import { totalLevel } from "./summaries.ts";
 
@@ -37,15 +36,7 @@ type FeatureRolls = {
 
 /** The names the player picked into `field` across the features held, in the order the features are held. */
 function pickedNames(definition: HoldsFeatures, field: "enemy" | "terrain"): string[] {
-  return heldFeatures(definition).flatMap(({ entry }) => {
-    if (!("className" in entry.ref)) return [];
-    const key = featureKey(entry.ref);
-    const stored = definition.featureChoices?.find((choice) => featureKey(choice.feature) === key);
-    return allocatePicks(featureOffers(entry), stored?.picks)
-      .flat()
-      .filter((pick) => pick.field === field)
-      .map((pick) => pick.name);
-  });
+  return heldFeatures(definition).flatMap(({ entry }) => pickedNamesOf(definition, entry, field));
 }
 
 const bonusValue = (

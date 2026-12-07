@@ -4,8 +4,9 @@
  */
 import type { CharacterDerived } from "./characterDerived.ts";
 import { withClassResource } from "./classResources.ts";
+import { pickedNamesOf } from "./featGrants.ts";
 import { type Mechanic, mechanicsOfKind } from "./featureMechanics.ts";
-import { type HoldsFeatures, heldFeatures } from "./heldFeatures.ts";
+import { type Held, type HoldsFeatures, heldFeatures } from "./heldFeatures.ts";
 import { healedState } from "./hitPointChange.ts";
 import { refKey } from "./keys.ts";
 import type { Ability } from "./refs.ts";
@@ -37,7 +38,8 @@ function amount(
     bonus = [],
     times = 1,
     scales = [],
-  }: Pick<RestoreMechanic, "dice" | "bonus" | "times" | "scales">,
+    bonusAtLeast = 0,
+  }: Pick<RestoreMechanic, "dice" | "bonus" | "times" | "scales" | "bonusAtLeast">,
   levels: number,
   sheet: RestoreSheet,
 ): Pick<Restore, "dice" | "bonus"> | null {
@@ -57,40 +59,49 @@ function amount(
     if (term === "halfMaximum") return total + Math.floor(sheet.hitPointMaximum / 2);
     return total + sheet.modifier(term);
   }, 0);
-  return { dice: rolled ?? null, bonus: sum * times };
+  return { dice: rolled ?? null, bonus: Math.max(sum, bonusAtLeast) * times };
 }
 
 /** The most choices an amount per choice takes: an ability's modifier or half the levels, at least one; null where unlimited. */
 const mostChoices = (most: RestoreMechanic["most"], levels: number, sheet: RestoreSheet) =>
   most ? Math.max(1, most === "halfLevel" ? Math.floor(levels / 2) : sheet.modifier(most)) : null;
 
+/** The restore a held feature's `mechanic` gives; none where its option is not the one picked, or its class has no levels. */
+function restoreOf(
+  definition: HoldsFeatures,
+  held: Held,
+  mechanic: RestoreMechanic,
+  sheet: RestoreSheet,
+): Restore[] {
+  const { levelsIn, per, most, pool, option } = mechanic;
+  if (option && !pickedNamesOf(definition, held.entry, "option").includes(option)) return [];
+  const levels = levelsIn
+    ? (classLevels(definition).find(
+        (group) => !("homebrewId" in group.class) && refKey(group.class) === refKey(levelsIn),
+      )?.level ?? 0)
+    : held.levels;
+  const restored = levelsIn && levels === 0 ? null : amount(mechanic, levels, sheet);
+  if (!restored) return [];
+  return [
+    {
+      feature: held.ref,
+      kind: mechanic.kind,
+      ...restored,
+      others: mechanic.others === true,
+      ...(mechanic.kind === "heal" && mechanic.all && { all: true as const }),
+      on: mechanic.on,
+      ...(mechanic.kind === "tempHp" && mechanic.replaces === true && { replaces: true as const }),
+      ...(per && {
+        per: { unit: per, most: mostChoices(most, levels, sheet), ...(pool && { pool }) },
+      }),
+    },
+  ];
+}
+
 export function featureRestores(definition: HoldsFeatures, sheet: RestoreSheet): Restore[] {
   return heldFeatures(definition).flatMap((held) =>
     [...mechanicsOfKind(held.entry, "heal"), ...mechanicsOfKind(held.entry, "tempHp")].flatMap(
-      (mechanic) => {
-        const { levelsIn, per, most, pool } = mechanic;
-        const replaces = mechanic.kind === "tempHp" && mechanic.replaces === true;
-        const levels = levelsIn
-          ? (classLevels(definition).find(
-              (group) => !("homebrewId" in group.class) && refKey(group.class) === refKey(levelsIn),
-            )?.level ?? 0)
-          : held.levels;
-        const restored = levelsIn && levels === 0 ? null : amount(mechanic, levels, sheet);
-        if (!restored) return [];
-        return [
-          {
-            feature: held.ref,
-            kind: mechanic.kind,
-            ...restored,
-            others: mechanic.others === true,
-            on: mechanic.on,
-            ...(replaces && { replaces }),
-            ...(per && {
-              per: { unit: per, most: mostChoices(most, levels, sheet), ...(pool && { pool }) },
-            }),
-          },
-        ];
-      },
+      (mechanic) => restoreOf(definition, held, mechanic, sheet),
     ),
   );
 }
