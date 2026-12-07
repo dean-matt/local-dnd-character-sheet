@@ -9294,4 +9294,40 @@ const RECORDS: FeatureMechanics[] = [
   ...LATER_2024_SOURCES,
 ];
 
-export const FEATURE_MECHANICS = withSaveDcs(RECORDS, SAVE_DCS);
+/** The remade class each classic class's subclasses are offered under. */
+const REMADE_CLASS_SOURCE: Record<string, string> = { PHB: "XPHB", TCE: "EFA" };
+
+/**
+ * A subclass a remade class offers keeps the classic features its reprint lists, at the levels
+ * the classic class grants them, and a feature the reprint's first feature refers to arrives with
+ * it at the remade class's 3rd level, so a classic subclass feature's record also holds under
+ * the remade class. A twin of a feature the reprint drops names no row and is never read. A
+ * record the remade class holds already stands.
+ */
+function withRemadeTwins(records: FeatureMechanics[]): FeatureMechanics[] {
+  const held = new Set(records.map(featureMechanicsKey));
+  const remade = (key: FeatureKey): FeatureKey | undefined => {
+    const classSource = REMADE_CLASS_SOURCE[key.classSource];
+    return classSource === undefined
+      ? undefined
+      : { ...key, classSource, level: Math.max(key.level, 3) };
+  };
+  const twins = records.flatMap((entry): FeatureMechanics[] => {
+    const { ref, offeredBy } = entry;
+    if (!("className" in ref) || !ref.subclass) return [];
+    const twin = remade(ref);
+    if (!twin) return [];
+    const copy: FeatureMechanics = {
+      ...entry,
+      ref: twin,
+      ...(offeredBy && { offeredBy: remade(offeredBy) ?? offeredBy }),
+    };
+    const key = featureMechanicsKey(copy);
+    if (held.has(key)) return [];
+    held.add(key);
+    return [copy];
+  });
+  return [...records, ...twins];
+}
+
+export const FEATURE_MECHANICS = withRemadeTwins(withSaveDcs(RECORDS, SAVE_DCS));

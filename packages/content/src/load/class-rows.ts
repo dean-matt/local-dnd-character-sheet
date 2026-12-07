@@ -5,6 +5,7 @@
 import { countsAgree, optionalFeatures, typesOffered } from "./class-optional-features.ts";
 import { tableGroups } from "./class-table.ts";
 import { type Edition, editionOf } from "./edition.ts";
+import { referencedFeatures } from "./feature-choices.ts";
 import { fluffKey, withFluff } from "./fluff.ts";
 import type { Row } from "./index.ts";
 import { type Entry, isRecord, text } from "./json.ts";
@@ -221,6 +222,81 @@ export function addFeatures(
     const context = `${path} subclassFeature[${index}]`;
     keep(subclassFeatureRow(entry, context, fromSource), out.subclass_features, context);
   }
+}
+
+/**
+ * A subclass reprinted under a remade class lists the features it keeps with a blank class
+ * source, which upstream reads as the class it was first printed under: the 2024 Cleric's
+ * Twilight Domain names `Steps of Night|Cleric||Twilight|TCE|6`, held only under the 2014
+ * Cleric. A reader finds features by the class a character holds, so each such feature is
+ * also written under the reprint's class, at the level the reprint grants it, and so is each
+ * feature a held row refers to by a blank class source, at that row's level. A listed feature
+ * no row holds is refused, since its absence would go unreported.
+ */
+export function addReprintedFeatures(out: Tables, claims: Map<Row, string>): void {
+  const identity = (row: Row, classSource: unknown) =>
+    [
+      row.name,
+      row.source,
+      row.class_name,
+      classSource,
+      row.subclass_short_name,
+      row.subclass_source,
+      row.level,
+    ]
+      .map(String)
+      .join("|");
+  const held = new Map(out.subclass_features.map((row) => [identity(row, row.class_source), row]));
+  const follow = (row: Row, context: string) => {
+    for (const ref of referencedFeatures(row)) {
+      if (ref.classSource === row.class_source) continue;
+      const [, , short = "", subSource = "", at = ""] = ref.owner.split("|");
+      const target = held.get(
+        [ref.name, ref.source, row.class_name, ref.classSource, short, subSource, at].join("|"),
+      );
+      if (target) copy(target, String(row.class_source), Number(row.level), context);
+    }
+  };
+  const copy = (from: Row, classSource: string, level: number, context: string) => {
+    const row: Row = { ...from, class_source: classSource, level };
+    const id = identity(row, classSource);
+    if (held.has(id)) return;
+    const entry = { ...(JSON.parse(String(from.json)) as Entry), classSource, level };
+    row.json = JSON.stringify(entry);
+    held.set(id, row);
+    out.subclass_features.push(row);
+    claims.set(row, context);
+    follow(row, context);
+  };
+  for (const subclass of out.subclasses) {
+    const refs = (JSON.parse(String(subclass.json)) as Entry).subclassFeatures;
+    for (const ref of Array.isArray(refs) ? refs : []) {
+      const [
+        name = "",
+        className = "",
+        classSource = "",
+        short = "",
+        subSource = "",
+        level = "",
+        source = "",
+      ] = String(ref).split("|");
+      const from = classSource || "PHB";
+      if (from === subclass.class_source) continue;
+      const context = `${String(subclass.name)} (${String(subclass.source)}) subclassFeatures`;
+      const found = [...held.values()].find(
+        (row) =>
+          row.name === name &&
+          row.source === (source || subSource || "PHB") &&
+          row.class_name === className &&
+          row.class_source === from &&
+          row.subclass_short_name === short &&
+          row.subclass_source === (subSource || "PHB"),
+      );
+      if (!found) throw new Error(`${context}: ${String(ref)} names no feature`);
+      copy(found, String(subclass.class_source), Number(level), context);
+    }
+  }
+  for (const row of [...out.subclass_features]) follow(row, claims.get(row) ?? "");
 }
 
 /** The class a row names, as the key the class and feature tables agree on. */

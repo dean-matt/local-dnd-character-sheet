@@ -381,6 +381,41 @@
           "page": true
         }
       }
+    },
+    {
+      "name": "Visions of the Past",
+      "source": "PHB",
+      "page": 59,
+      "className": "Cleric",
+      "classSource": "PHB",
+      "subclassShortName": "Knowledge",
+      "subclassSource": "PHB",
+      "level": 17,
+      "header": 2,
+      "entries": [
+        "Elided. {@status concentration} Elided.",
+        "Elided.",
+        {
+          "type": "entries",
+          "entries": [
+            {
+              "type": "entries",
+              "name": "Object Reading",
+              "entries": ["Elided."]
+            }
+          ]
+        },
+        {
+          "type": "entries",
+          "entries": [
+            {
+              "type": "entries",
+              "name": "Area Reading",
+              "entries": ["Elided."]
+            }
+          ]
+        }
+      ]
     }
   ]
 }

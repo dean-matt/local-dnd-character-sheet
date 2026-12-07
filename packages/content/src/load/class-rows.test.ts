@@ -118,6 +118,13 @@ describe("the class, subclass and feature rows", () => {
     // that lost class_source would file both under whichever came first.
     expect(rows).toEqual([
       { name: "Death Domain", short_name: "Death", class_source: "PHB", level: 2, features: 1 },
+      {
+        name: "Knowledge Domain",
+        short_name: "Knowledge",
+        class_source: "PHB",
+        level: 17,
+        features: 1,
+      },
       ...[3, 6].map((level) => ({
         name: "Path of the Storm Herald",
         short_name: "Storm Herald",
@@ -134,6 +141,29 @@ describe("the class, subclass and feature rows", () => {
       },
       { name: "Armorer", short_name: "Armorer", class_source: "TCE", level: 3, features: 8 },
       { name: "Death Domain", short_name: "Death", class_source: "XPHB", level: 3, features: 1 },
+      {
+        name: "Knowledge Domain",
+        short_name: "Knowledge",
+        class_source: "XPHB",
+        level: 17,
+        features: 1,
+      },
+    ]);
+  });
+
+  it("files a reprinted subclass's feature, listed with no class source, under the remade class", () => {
+    build(FIXTURE_VENDOR);
+
+    const db = open();
+    const at = db.prepare(
+      "SELECT class_source, level FROM subclass_features WHERE name = ? AND subclass_short_name = ? ORDER BY class_source",
+    );
+    const reprinted = at.all("Visions of the Past", "Knowledge");
+    db.close();
+
+    expect(reprinted).toEqual([
+      { class_source: "PHB", level: 17 },
+      { class_source: "XPHB", level: 17 },
     ]);
   });
 

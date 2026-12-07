@@ -228,13 +228,16 @@ describe("featureMechanicsSchema", () => {
   });
 
   it("keeps the narrative mark on features whose healing is a table result or an event, unless a save DC replaces it", () => {
-    const restores = (name: string, source: string) =>
-      FEATURE_MECHANICS.filter(({ ref }) => ref.name === name && ref.source === source).flatMap(
-        ({ narrative, mechanics = [] }) => [
-          ...(narrative ? ["narrative"] : []),
-          ...mechanics.filter(({ kind }) => kind === "heal" || kind === "tempHp"),
-        ],
-      );
+    const restores = (name: string, source: string) => [
+      ...new Set(
+        FEATURE_MECHANICS.filter(({ ref }) => ref.name === name && ref.source === source).flatMap(
+          ({ narrative, mechanics = [] }) => [
+            ...(narrative ? ["narrative"] : []),
+            ...mechanics.filter(({ kind }) => kind === "heal" || kind === "tempHp"),
+          ],
+        ),
+      ),
+    ];
     expect(restores("Gift of the Protectors", "TCE")).toEqual(["narrative"]);
     expect(restores("Wild Magic Surge", "PHB")).toEqual(["narrative"]);
     // Its save DC replaces the mark, and it records no restore.

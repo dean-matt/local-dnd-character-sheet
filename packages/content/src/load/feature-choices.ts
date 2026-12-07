@@ -46,10 +46,12 @@ type Option = { name: string; source: string; owner: string };
 
 /**
  * A feature reference's name, source and owner. Blank parts take upstream's defaults: a
- * class or subclass source of `PHB`, and a feature source of its subclass's, or its
- * class's where it has no subclass.
+ * class or subclass source of `PHB`, and a feature source of its subclass's, or its class's
+ * where it has no subclass. A subclass feature's option is the offering's class's own, whatever
+ * class source its ref spells, since a reprint lists the features it keeps from the class it
+ * was first printed under.
  */
-function option(ref: string, subclass: boolean): Option {
+function option(ref: string, subclass: boolean, offeringClassSource: string): Option {
   const part = (index: number, fallback = "PHB") => ref.split("|")[index] || fallback;
   if (!subclass) {
     const classSource = part(2);
@@ -63,7 +65,7 @@ function option(ref: string, subclass: boolean): Option {
   return {
     name: part(0, ""),
     source: part(6, subclassSource),
-    owner: [part(1, ""), part(2), part(3, ""), subclassSource, part(5, "")].join("|"),
+    owner: [part(1, ""), offeringClassSource, part(3, ""), subclassSource, part(5, "")].join("|"),
   };
 }
 
@@ -96,11 +98,32 @@ function choiceBlocks(node: unknown, uncounted: boolean): Entry[] {
   return isChoice ? [node, ...nested] : nested;
 }
 
+/**
+ * Each subclass feature the row's entries refer to, at any depth, with the class source its
+ * reference names, `PHB` where it names none.
+ */
+export function referencedFeatures(row: Row): (Option & { classSource: string })[] {
+  const walk = (node: unknown): (Option & { classSource: string })[] => {
+    if (Array.isArray(node)) return node.flatMap(walk);
+    if (!isRecord(node)) return [];
+    const nested = Object.values(node).flatMap(walk);
+    if (node.type !== "refSubclassFeature") return nested;
+    const ref = String(node.subclassFeature);
+    const classSource = ref.split("|")[2] || "PHB";
+    return [{ ...option(ref, true, String(row.class_source)), classSource }, ...nested];
+  };
+  return walk(JSON.parse(String(row.json)));
+}
+
 /** The row an option names, refused unless it shares its offering's owner and level. */
 function optionRow(offering: Row, entry: Entry, byKey: Map<string, Row>, context: string): Row {
   const field = REF_FIELDS[entry.type as keyof typeof REF_FIELDS];
   const ref = String(entry[field]);
-  const { name, source, owner } = option(ref, field === "subclassFeature");
+  const { name, source, owner } = option(
+    ref,
+    field === "subclassFeature",
+    String(offering.class_source),
+  );
   const row = owner === ownerOf(offering) ? byKey.get(rowKey(owner, name, source)) : undefined;
   if (!row) throw new Error(`${context}: option ${ref} names no feature beside it`);
   if (row.offered_by_name !== undefined) {
