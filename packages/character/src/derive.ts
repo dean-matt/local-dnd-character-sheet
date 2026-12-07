@@ -96,6 +96,7 @@ import { withGearMerged } from "./mergedGear.ts";
 import { effectBlockedBy } from "./ongoingEffects.ts";
 import { applyOverrides } from "./overrides.ts";
 import { rageBenefits, rageDamageTerms } from "./rage.ts";
+import { refreshes } from "./refresh.ts";
 import { type Ability, type ContentRef, catalogRef, type EntryRef } from "./refs.ts";
 import { regains } from "./regain.ts";
 import { exhaustionRuleset, houseRule } from "./resolve.ts";
@@ -1473,6 +1474,7 @@ export function deriveCharacter(
     featureConversions: featureConversions(definition, proficiencyBonus.total),
     slotRecoveries: slotRecoveries(definition),
     regains: regains(definition),
+    refreshes: refreshes(definition),
     turn: featureTurn(definition, rage !== null),
     limitedUses: featureLimitedUses(definition, (term) =>
       term === "proficiency" ? proficiencyBonus.total : abilityModifier(scores[term].total),

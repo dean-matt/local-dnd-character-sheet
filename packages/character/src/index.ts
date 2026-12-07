@@ -277,6 +277,7 @@ export {
   catalogReferences,
   characterReferencesSchema,
 } from "./references.ts";
+export { refreshedState, refreshWords } from "./refresh.ts";
 export {
   type Ability,
   type ContentRef,

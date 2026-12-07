@@ -16,6 +16,7 @@ import { chosenValue, restoreChoice } from "../../../lib/restoreChoice.ts";
 import { Announcer } from "../../Announcer.tsx";
 import { PoolButton } from "../../PoolButton.tsx";
 import { RestoreChoiceSelect } from "../../RestoreChoiceSelect.tsx";
+import { RefreshButton } from "./RefreshButton.tsx";
 import { RegainButton } from "./RegainButton.tsx";
 import { SlotRecoveryDialog } from "./SlotRecoveryDialog.tsx";
 
@@ -155,6 +156,17 @@ export function FeatureUses({
           expended={expended}
           writing={replace.writing}
           onRegain={replace.write}
+        />
+      )}
+      {derived && (
+        <RefreshButton
+          derived={derived}
+          stored={stored}
+          name={name}
+          source={source}
+          uses={uses}
+          writing={replace.writing}
+          onRefresh={replace.write}
         />
       )}
       {derived && recovery && recovering && (

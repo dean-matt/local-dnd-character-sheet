@@ -49,6 +49,7 @@ const ELEMENT_KEY: {
   featureConversions: (conversion) => refKey(conversion.feature),
   slotRecoveries: (recovery) => refKey(recovery.feature),
   regains: (regain) => refKey(regain.feature),
+  refreshes: (refresh) => refKey(refresh.feature),
   attacks: (attack, { inventory }) => {
     const earlier = inventory.slice(0, attack.entry + 1).map(itemKey);
     const item = earlier.pop() ?? "";

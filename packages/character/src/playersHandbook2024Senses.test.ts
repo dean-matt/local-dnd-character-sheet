@@ -74,13 +74,13 @@ describe("the 2024 Player's Handbook sense, speed and defense features", () => {
     expect(immune(classOf("Druid", 10, "Circle of the Land"))).toEqual(["poisoned"]);
   });
 
-  it("holds the Warlock DC and long-rest use of Beguiling Defenses and the short-rest use of The Third Eye", () => {
+  it("holds the Warlock DC and long-rest use, restored by a pact slot, of Beguiling Defenses and the short-rest use of The Third Eye", () => {
     const mechanics = (character: CharacterDefinition, name: string) =>
       heldFeatures(character).find(({ ref }) => ref.name === name)?.entry.mechanics;
     expect(mechanics(classOf("Warlock", 10, "Archfey Patron"), "Beguiling Defenses")).toEqual(
       expect.arrayContaining([
         { kind: "dc", spell: "Warlock" },
-        { kind: "uses", count: 1, reset: "long" },
+        { kind: "uses", count: 1, reset: "long", refresh: { pact: true } },
       ]),
     );
     expect(mechanics(classOf("Wizard", 10, "Diviner"), "The Third Eye")).toEqual([

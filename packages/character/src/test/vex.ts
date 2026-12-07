@@ -94,6 +94,7 @@ export const derivedInput = (traits: object = {}) => ({
   featureConversions: [],
   slotRecoveries: [],
   regains: [],
+  refreshes: [],
   turn: { attacks: 1, pactAttacks: null, conditionalAttacks: [], addsAction: [], bonusActions: [] },
   limitedUses: [],
   startableFeatures: [],

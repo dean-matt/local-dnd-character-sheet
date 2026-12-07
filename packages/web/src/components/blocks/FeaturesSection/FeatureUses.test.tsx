@@ -561,6 +561,99 @@ describe("FeatureUses", () => {
     });
   });
 
+  describe("refresh", () => {
+    const IMPLOSION = "feature|Sorcerer|XPHB|Aberrant|XPHB|18|XPHB|Warping Implosion";
+    const OWNER = { name: "Sorcerer", source: "XPHB" };
+    const features: CharacterFeatures = {
+      groups: [
+        {
+          origin: "subclass",
+          name: "Aberrant Sorcery",
+          features: [
+            {
+              resolved: true,
+              name: "Warping Implosion",
+              source: "XPHB",
+              level: 18,
+              entries: [],
+              uses: { key: IMPLOSION, count: 1, reset: "long" },
+            },
+          ],
+        },
+      ],
+    };
+    const derived: CharacterDerived = {
+      ...derivedRecord(),
+      classResources: [
+        {
+          class: OWNER,
+          key: "sorcery_points",
+          maximum: { computed: 18, manual: null, terms: [] },
+          resets: "long",
+        },
+      ] as CharacterDerived["classResources"],
+      limitedUses: [
+        {
+          feature: { name: "Warping Implosion", source: "XPHB" },
+          origin: "subclass",
+          level: 18,
+          key: IMPLOSION,
+          count: 1,
+          reset: "long",
+        },
+      ],
+      refreshes: [
+        {
+          feature: { name: "Warping Implosion", source: "XPHB" },
+          class: OWNER,
+          spends: { pool: "sorcery_points", count: 5 },
+        },
+      ],
+    };
+    const pool = (expended: number) => ({
+      class: OWNER,
+      key: "sorcery_points",
+      maximum: 18,
+      expended,
+    });
+    const button = () => screen.findByRole("button", { name: /^Restore Warping Implosion with/ });
+
+    it("restores the use and spends the points in one write", async () => {
+      const { writes } = renderFeatures(
+        { featureUses: [{ key: IMPLOSION, expended: 1 }], classResources: [pool(2)] },
+        derived,
+        features,
+      );
+      fireEvent.click(await button());
+
+      await waitFor(() => expect(writes).toHaveLength(1));
+      expect(writes[0]?.featureUses).toEqual([{ key: IMPLOSION, expended: 0 }]);
+      expect(writes[0]?.classResources).toEqual([pool(7)]);
+    });
+
+    it("offers no restore without the points to pay, or with no use spent", async () => {
+      const broke = renderFeatures(
+        { featureUses: [{ key: IMPLOSION, expended: 1 }], classResources: [pool(16)] },
+        derived,
+        features,
+      );
+      const poor = await button();
+      expect(poor).toHaveAttribute("aria-disabled", "true");
+      expect(poor).toHaveAttribute("title", "Sorcery points: 2 left, 5 needed");
+      expect(poor).toHaveAccessibleDescription("Sorcery points: 2 left, 5 needed");
+      fireEvent.click(poor);
+      expect(broke.writes).toHaveLength(0);
+    });
+
+    it("offers no restore while no use is spent", async () => {
+      const { writes } = renderFeatures({}, derived, features);
+      const unspent = await button();
+      expect(unspent).toHaveAttribute("aria-disabled", "true");
+      fireEvent.click(unspent);
+      expect(writes).toHaveLength(0);
+    });
+  });
+
   describe("a homebrew feat or optional feature", () => {
     const STREAK = "feat|HB|Lucky Streak";
     const BARGAIN = "optionalFeature|HB|Patron's Bargain";

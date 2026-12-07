@@ -16,6 +16,7 @@ import {
   spellPickSchema,
   USES_PARTS,
   USES_RESTORED_BY,
+  usesRefreshSchema,
 } from "./featureMechanics.ts";
 import {
   abilitySchema,
@@ -316,6 +317,16 @@ const regainSchema = z.strictObject({
 });
 
 /**
+ * What restoring a spent use of a held feature spends beside it: `spends` from the pool of
+ * `class`, or for a feature with no class, the first class's with that key.
+ */
+const refreshSchema = z.strictObject({
+  feature: contentRefSchema,
+  class: contentRefSchema.optional(),
+  spends: usesRefreshSchema,
+});
+
+/**
  * The uses a held feature counts, computed from the character where the content build reads no
  * count from its text: `origin` is the features section's group it shows in, `level` is a class
  * or subclass feature's, null for a feat or trait, and `key` is its entry in the state's
@@ -576,6 +587,8 @@ export const characterDerivedSchema = z.strictObject({
   slotRecoveries: z.array(slotRecoverySchema),
   /** The pool, pact slot and use regains held features make, in the order the features are held. */
   regains: z.array(regainSchema),
+  /** The spends that restore a spent use of a held feature, in the order the features are held. */
+  refreshes: z.array(refreshSchema),
   /**
    * What held features change about a turn. `attacks`: the attacks the Attack action allows;
    * `pactAttacks`: the count with the pact weapon where it is higher, else null;
