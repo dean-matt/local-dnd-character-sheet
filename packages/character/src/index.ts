@@ -161,6 +161,7 @@ export {
 } from "./featureConversions.ts";
 export { FEATURE_MECHANICS } from "./featureMechanicRecords.ts";
 export {
+  type HitDieCondition,
   type Mechanic,
   mechanicListSchema,
   offersFor,
@@ -189,7 +190,9 @@ export {
   damagedState,
   deathSaveRolledState,
   deathSaveStatus,
+  type HitDieSpendTerms,
   healedState,
+  hitDieSpendNotation,
   hitDieSpentState,
   polymorphEndedState,
   polymorphedState,

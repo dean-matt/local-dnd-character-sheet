@@ -12,6 +12,7 @@ import {
 import type { CharacterDerived } from "./characterDerived.ts";
 import { concentrationLapsed } from "./concentration.ts";
 import type { CharacterDefinition } from "./definition.ts";
+import type { HitDieCondition } from "./featureMechanics.ts";
 import { effectsEndedBy } from "./ongoingEffects.ts";
 import { rageEnded } from "./rage.ts";
 import { derivedValue, houseRule } from "./resolve.ts";
@@ -23,8 +24,38 @@ type Sheet = Pick<CharacterDerived, "hitPointMaximum">;
 type HitDiceSheet = Sheet &
   Pick<
     CharacterDerived,
-    "hitDice" | "spellSlots" | "pactSlots" | "classResources" | "abilityModifiers" | "hitDieFloor"
+    | "hitDice"
+    | "spellSlots"
+    | "pactSlots"
+    | "classResources"
+    | "abilityModifiers"
+    | "hitDieFloor"
+    | "hitDieConditions"
   >;
+
+/** What a hit die spend states about itself, which the held features' conditions apply to. */
+export type HitDieSpendTerms = { conditions?: readonly HitDieCondition[]; extra?: number };
+
+const stated = (
+  derived: Pick<CharacterDerived, "hitDieConditions">,
+  conditions: readonly HitDieCondition[] = [],
+) => derived.hitDieConditions.filter(({ when }) => conditions.includes(when));
+
+/**
+ * The notation a hit die spend of `die` rolls: the die, the extra dice of each held feature
+ * whose condition the spend states, and the Constitution modifier with their bonuses.
+ */
+export function hitDieSpendNotation(
+  derived: Pick<CharacterDerived, "hitDieConditions" | "abilityModifiers">,
+  die: HitDie,
+  conditions: readonly HitDieCondition[] = [],
+): string {
+  const active = stated(derived, conditions);
+  const modifier =
+    derivedValue(derived.abilityModifiers.con) + active.reduce((sum, { bonus }) => sum + bonus, 0);
+  const dice = active.flatMap(({ dice }) => (dice ? [`+${dice}`] : []));
+  return `1d${die}${dice.join("")}${modifier === 0 ? "" : `${modifier < 0 ? "-" : "+"}${Math.abs(modifier)}`}`;
+}
 
 const NO_SAVES = { successes: 0, failures: 0 };
 
@@ -263,6 +294,8 @@ export function deathSaveRolledState(
  * the sheet does not track, so the character's own pool is not spent on it. The pool
  * loses one die and the hit points gain the roll plus the Constitution modifier the sheet
  * shows, raised to the floor a held feature sets, by `hitDieHealing` and `healedState`, in the one state.
+ * The spend's `conditions` add what the held features give under each, and `extra` is the total
+ * of the extra dice rolled with them; `added` is that sum with their bonuses.
  */
 export function hitDieSpentState(
   definition: Pick<CharacterDefinition, "edition">,
@@ -270,7 +303,8 @@ export function hitDieSpentState(
   state: CharacterState,
   die: HitDie,
   roll: number,
-): { state: CharacterState; regained: number; modifier: number } | undefined {
+  { conditions, extra = 0 }: HitDieSpendTerms = {},
+): { state: CharacterState; regained: number; modifier: number; added: number } | undefined {
   if (deathSaveStatus(derived, state) === "dead") return undefined;
   if (countedForm(state)) return undefined;
   if (atHitPointMaximum(derived, state)) return undefined;
@@ -278,12 +312,22 @@ export function hitDieSpentState(
   const pool = held.hitDice.find((candidate) => candidate.die === die);
   if (!pool || pool.remaining < 1) return undefined;
   const modifier = derivedValue(derived.abilityModifiers.con);
-  const regained = hitDieHealing(roll, modifier, definition.edition, derived.hitDieFloor);
+  const active = stated(derived, conditions);
+  const added = active.reduce((sum, { bonus }) => sum + bonus, active.length > 0 ? extra : 0);
+  const floor = Math.max(derived.hitDieFloor, ...active.map((each) => each.floor));
+  const regained = hitDieHealing(roll, modifier, definition.edition, floor, added);
   const spent = {
     ...held,
     hitDice: held.hitDice.map((each) =>
       each.die === die ? { ...each, remaining: each.remaining - 1 } : each,
     ),
   };
-  return { state: healedState(derived, spent, regained).state, regained, modifier };
+  const healed = healedState(derived, spent, regained).state;
+  const temporary = Math.max(healed.hitPoints.temporary, ...active.map((each) => each.temporary));
+  return {
+    state: { ...healed, hitPoints: { ...healed.hitPoints, temporary } },
+    regained,
+    modifier,
+    added,
+  };
 }

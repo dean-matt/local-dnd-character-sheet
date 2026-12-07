@@ -5520,7 +5520,6 @@ const PLAYERS_HANDBOOK_2024_PROFICIENCIES: FeatureMechanics[] = [
   ]),
   ...[
     "Boon of Skill",
-    "Chef",
     "Crafter",
     "Heavily Armored",
     "Keen Mind",
@@ -9183,13 +9182,12 @@ const RECORDS: FeatureMechanics[] = [
     level: 2,
   }),
   ...[
-    { name: "Dwarven Fortitude", source: "XGE" },
     { name: "Gift of the Ever-Living Ones", source: "XGE" },
     { name: "Gift of the Protectors", source: "TCE" },
     { name: "Homunculus Servant", source: "TCE" },
   ].map(narrative),
   subclassFeature(warlock, ["Genie", "TCE"], ["Sanctuary Vessel", "TCE"], 10, [
-    { kind: "heal", bonus: ["proficiency"], others: true },
+    { kind: "hitDie", bonus: ["proficiency"], when: "vessel" },
   ]),
   {
     ref: { name: "Healer", source: "PHB" },
@@ -9199,12 +9197,20 @@ const RECORDS: FeatureMechanics[] = [
     ref: { name: "Durable", source: "PHB" },
     mechanics: [{ kind: "hitDie", floor: { atLeast: 2, twiceCon: true } }],
   },
-  {
-    ref: { name: "Chef", source: "TCE" },
+  ...["TCE", "XPHB"].map((source) => ({
+    ref: { name: "Chef", source },
     mechanics: [
-      { kind: "heal", dice: "1d8", others: true },
-      { kind: "tempHp", bonus: ["proficiency"], others: true },
+      {
+        kind: "hitDie" as const,
+        dice: "1d8",
+        tempHp: ["proficiency" as const],
+        when: "meal" as const,
+      },
     ],
+  })),
+  {
+    ref: { name: "Dwarven Fortitude", source: "XGE" },
+    mechanics: [{ kind: "hitDie", floor: { atLeast: 1 }, when: "dodge" }],
   },
   classFeature(sorcerer, ["Font of Magic", "PHB"], 2, [
     { kind: "convert", pool: "sorcery_points", costs: [2, 3, 5, 6, 7], refund: true },

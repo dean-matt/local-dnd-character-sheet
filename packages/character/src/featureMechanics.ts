@@ -581,13 +581,32 @@ const tempHpMechanicSchema = restoreRefinements(
 );
 
 /**
- * The least a spent hit die regains: `atLeast` hit points, or twice the Constitution modifier
- * where `twiceCon`, whichever is more.
+ * What a hit die spent under the held feature regains beyond the roll and the Constitution
+ * modifier: at least `floor`, where `atLeast` hit points or twice the Constitution modifier
+ * where `twiceCon`, whichever is more, plus `dice` rolled, a `bonus` and `tempHp`, the temporary hit points the spend gives, kept where higher. Under `when` the spend
+ * says it holds: the character takes the Dodge action, eats a cooked meal or is in a vessel the
+ * feature opens. Without `when` a floor holds always, and extra dice and a bonus need one.
  */
-const hitDieMechanicSchema = z.strictObject({
-  kind: z.literal("hitDie"),
-  floor: z.strictObject({ atLeast: z.int().min(1), twiceCon: z.literal(true).optional() }),
-});
+export const HIT_DIE_CONDITIONS = ["dodge", "meal", "vessel"] as const;
+export type HitDieCondition = (typeof HIT_DIE_CONDITIONS)[number];
+
+const hitDieMechanicSchema = z
+  .strictObject({
+    kind: z.literal("hitDie"),
+    floor: z
+      .strictObject({ atLeast: z.int().min(1), twiceCon: z.literal(true).optional() })
+      .optional(),
+    dice: diceSchema.optional(),
+    bonus: z.array(restoreTermSchema).min(1).optional(),
+    tempHp: z.array(restoreTermSchema).min(1).optional(),
+    when: z.enum(HIT_DIE_CONDITIONS).optional(),
+  })
+  .refine(({ floor, dice, bonus, tempHp }) => floor || dice || bonus || tempHp, {
+    error: "a hit die feature sets a floor, dice, a bonus or temporary hit points",
+  })
+  .refine(({ dice, bonus, tempHp, when }) => when !== undefined || (!dice && !bonus && !tempHp), {
+    error: "extra hit die healing holds under a condition",
+  });
 
 const resetSchema = z.enum(["short", "long", "manual"]);
 

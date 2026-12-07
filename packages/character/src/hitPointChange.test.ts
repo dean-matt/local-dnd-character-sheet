@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
+import type { CharacterDerived } from "./characterDerived.ts";
 import {
   damagedState,
   deathSaveRolledState,
   deathSaveStatus,
   defaultCharacterState,
   healedState,
+  hitDieSpendNotation,
   hitDieSpentState,
   polymorphEndedState,
   polymorphedState,
@@ -337,6 +339,7 @@ describe("hitDieSpentState", () => {
   const con = (modifier: number, hitDieFloor = 0) => ({
     ...sheet,
     hitDieFloor,
+    hitDieConditions: [],
     hitDice: [
       { die: 8 as const, total: total(3) },
       { die: 6 as const, total: total(1) },
@@ -369,6 +372,70 @@ describe("hitDieSpentState", () => {
   it("raises the regained hit points to the floor a held feature sets", () => {
     expect(hitDieSpentState({ edition: "classic" }, con(2, 4), held(10), 8, 1)?.regained).toBe(4);
     expect(hitDieSpentState({ edition: "classic" }, con(2, 4), held(10), 8, 6)?.regained).toBe(8);
+  });
+
+  describe("under a stated condition", () => {
+    const dodge: CharacterDerived["hitDieConditions"][number] = {
+      feature: { name: "Dwarven Fortitude", source: "XGE" },
+      when: "dodge",
+      floor: 1,
+      dice: null,
+      bonus: 0,
+      temporary: 0,
+    };
+    const meal = { ...dodge, when: "meal" as const, floor: 0, dice: "1d8", temporary: 3 };
+    const vessel = { ...meal, when: "vessel" as const, dice: null, bonus: 3 };
+    const held3 = (...conditions: (typeof dodge)[]) => ({
+      ...con(-3),
+      hitDieConditions: conditions,
+    });
+    const spend = (
+      conditions: ("dodge" | "meal" | "vessel")[],
+      terms = {},
+      sheetHeld = held3(dodge, meal, vessel),
+    ) =>
+      hitDieSpentState({ edition: "classic" }, sheetHeld, held(10), 8, 1, { conditions, ...terms });
+
+    it("raises the heal to the minimum only for the spend that states it", () => {
+      expect(spend(["dodge"])?.regained).toBe(1);
+      expect(spend([])?.regained).toBe(0);
+    });
+
+    it("adds the extra dice rolled and the bonus once for the spend", () => {
+      expect(spend(["meal"], { extra: 5 })?.regained).toBe(5);
+      expect(spend(["vessel"])?.regained).toBe(3);
+      expect(spend(["vessel", "meal"], { extra: 4 })?.regained).toBe(7);
+      expect(spend(["vessel"], {}, held3(dodge))?.regained).toBe(0);
+    });
+
+    it("gives the temporary hit points only to a spend that states the condition, keeping any higher", () => {
+      expect(spend(["meal"])?.state.hitPoints.temporary).toBe(3);
+      expect(spend([])?.state.hitPoints.temporary).toBe(0);
+      const padded = { ...held(10), hitPoints: { current: 10, temporary: 5 } };
+      const kept = hitDieSpentState({ edition: "classic" }, held3(meal), padded, 8, 1, {
+        conditions: ["meal"],
+      });
+      expect(kept?.state.hitPoints.temporary).toBe(5);
+    });
+
+    it("heals as it does with no condition stated", () => {
+      expect(spend([], { extra: 5 })?.regained).toBe(0);
+      expect(spend([])?.state).toEqual(
+        hitDieSpentState({ edition: "classic" }, con(-3), held(10), 8, 1)?.state,
+      );
+    });
+
+    it("rolls the extra dice and the bonuses of the stated conditions", () => {
+      const sheet = held3(dodge, meal, vessel);
+      expect(hitDieSpendNotation(sheet, 8, [])).toBe("1d8-3");
+      expect(hitDieSpendNotation(sheet, 8, ["meal", "vessel"])).toBe("1d8+1d8");
+      expect(
+        hitDieSpendNotation({ ...con(1), hitDieConditions: sheet.hitDieConditions }, 8, [
+          "meal",
+          "vessel",
+        ]),
+      ).toBe("1d8+1d8+4");
+    });
   });
 
   it("stops at the maximum and keeps temporary hit points", () => {

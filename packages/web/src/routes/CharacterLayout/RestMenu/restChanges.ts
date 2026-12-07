@@ -15,6 +15,7 @@ import {
   displayName,
   featureUsesSpent,
   type HitDie,
+  type HitDieSpendTerms,
   hitDieSpentState,
   hitPointMaximumUnder,
   houseRule,
@@ -197,7 +198,7 @@ function restChanges(
   return rows.filter((row) => row.before !== row.after);
 }
 
-type HitDieSpend = { die: HitDie; face: number };
+type HitDieSpend = HitDieSpendTerms & { die: HitDie; face: number };
 
 /** A tentative spend in the Short rest dialog: the face it rolled and the roll it logs once the rest is taken. */
 export type DialogSpend = HitDieSpend & { roll: RollRecord };
@@ -207,6 +208,7 @@ export type AppliedSpend<Spend extends HitDieSpend> = Spend & {
   amount: number;
   regained: number;
   modifier: number;
+  added: number;
 };
 
 /**
@@ -224,11 +226,17 @@ export function spentState<Spend extends HitDieSpend>(
   const applied: AppliedSpend<Spend>[] = [];
   let held = state;
   for (const spend of spends) {
-    const result = hitDieSpentState(definition, derived, held, spend.die, spend.face);
+    const result = hitDieSpentState(definition, derived, held, spend.die, spend.face, spend);
     if (!result) continue;
     const amount =
       (result.state.hitPoints.current ?? maximum) - (held.hitPoints.current ?? maximum);
-    applied.push({ ...spend, amount, regained: result.regained, modifier: result.modifier });
+    applied.push({
+      ...spend,
+      amount,
+      regained: result.regained,
+      modifier: result.modifier,
+      added: result.added,
+    });
     held = result.state;
   }
   return { state: held, applied };
