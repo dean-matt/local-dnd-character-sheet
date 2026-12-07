@@ -76,6 +76,10 @@ export function featureRestore(
         : state;
   return restores.reduce<{ state: CharacterState; text: string[]; rolls: RollRecord[] }>(
     (into, restore) => {
+      if (restore.all) {
+        into.text.push(`${feature.name}: all hit points to restore to another creature`);
+        return into;
+      }
       const record = roll({ ...restore, ...restoreFor(restore, count) });
       const landed = restoredState(derived, into.state, restore, record.total);
       return {

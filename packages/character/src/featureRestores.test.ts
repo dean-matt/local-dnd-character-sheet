@@ -166,6 +166,20 @@ describe("featureRestores", () => {
     ]);
   });
 
+  it("keeps a negative modifier's penalty where the feature records no minimum", () => {
+    const leader = character({
+      levels: [
+        { class: { name: "Fighter", source: "PHB" } },
+        { class: { name: "Fighter", source: "PHB" } },
+        { class: { name: "Wizard", source: "PHB" } },
+      ],
+      feats: [{ ref: { name: "Inspiring Leader", source: "PHB" } }],
+    });
+    expect(restoresOf(leader, "Inspiring Leader", { ...SHEET, modifier: () => -5 })).toMatchObject([
+      { kind: "tempHp", bonus: -2 },
+    ]);
+  });
+
   it("gives a Half-Orc's Relentless Endurance 1 hit point", () => {
     const orc = character({ race: { name: "Half-Orc", source: "PHB" }, subrace: undefined });
     expect(restoresOf(orc, "Relentless Endurance")).toMatchObject([
@@ -332,7 +346,7 @@ describe("restores the player scales", () => {
     ]);
   });
 
-  it("shows another creature the temporary hit points of Tundra, Spirit Totem and the Protector cannon and the Experimental Elixir's healing", () => {
+  it("shows another creature the temporary hit points of Tundra and the Experimental Elixir's healing", () => {
     const int = { ...SHEET, modifier: (ability: string) => (ability === "int" ? 3 : 0) };
     const storm = (count: number) =>
       levelsOf("Barbarian", "PHB", count, { name: "Path of the Storm Herald", source: "XGE" });
@@ -344,17 +358,77 @@ describe("restores the player scales", () => {
     );
     // The record is held for every Storm Herald; the Features row filters by the chosen environment.
     expect(restoresOf(storm(3), "Tundra")).toHaveLength(1);
-    const shepherd = levelsOf("Druid", "PHB", 6, { name: "Circle of the Shepherd", source: "XGE" });
-    expect(restoresOf(shepherd, "Spirit Totem")).toMatchObject([
-      { kind: "tempHp", dice: null, bonus: 11, others: true },
-    ]);
-    expect(restoresOf(shepherd, "Spirit Totem")[0]?.on).toBeFalsy();
-    const artificer = (name: string) => levelsOf("Artificer", "TCE", 3, { name, source: "TCE" });
-    expect(restoresOf(artificer("Artillerist"), "Eldritch Cannon", int)).toMatchObject([
-      { kind: "tempHp", dice: "1d8", bonus: 3, others: true },
-    ]);
-    expect(restoresOf(artificer("Alchemist"), "Experimental Elixir", int)).toMatchObject([
+    const alchemist = levelsOf("Artificer", "TCE", 3, { name: "Alchemist", source: "TCE" });
+    expect(restoresOf(alchemist, "Experimental Elixir", int)).toMatchObject([
       { kind: "heal", dice: "2d4", bonus: 3, others: true },
+    ]);
+  });
+
+  describe("the Eldritch Cannon built", () => {
+    const feature = {
+      name: "Eldritch Cannon",
+      source: "TCE",
+      className: "Artificer",
+      classSource: "TCE",
+      subclass: { shortName: "Artillerist", source: "TCE" },
+      level: 3,
+    };
+    const artillerist = (option?: string) =>
+      character({
+        ...levelsOf("Artificer", "TCE", 3, { name: "Artillerist", source: "TCE" }),
+        featureChoices: option ? [{ feature, options: [], picks: { option: [option] } }] : [],
+      });
+    const modifier = (int: number) => ({ ...SHEET, modifier: () => int });
+
+    it("shows the Protector's amount only when the Protector is built", () => {
+      expect(restoresOf(artillerist("protector"), "Eldritch Cannon", modifier(3))).toMatchObject([
+        { kind: "tempHp", dice: "1d8", bonus: 3, others: true },
+      ]);
+      expect(restoresOf(artillerist("flamethrower"), "Eldritch Cannon")).toEqual([]);
+      expect(restoresOf(artillerist("force ballista"), "Eldritch Cannon")).toEqual([]);
+      expect(restoresOf(artillerist(), "Eldritch Cannon")).toEqual([]);
+    });
+
+    it("takes at least +1 for the Intelligence modifier", () => {
+      const bonusAt = (int: number) =>
+        restoresOf(artillerist("protector"), "Eldritch Cannon", modifier(int))[0]?.bonus;
+      expect([bonusAt(-1), bonusAt(0), bonusAt(1), bonusAt(3)]).toEqual([1, 1, 1, 3]);
+    });
+  });
+
+  describe("the Spirit Totem summoned", () => {
+    const feature = {
+      name: "Spirit Totem",
+      source: "XGE",
+      className: "Druid",
+      classSource: "PHB",
+      subclass: { shortName: "Shepherd", source: "XGE" },
+      level: 2,
+    };
+    const shepherd = (option?: string) =>
+      character({
+        ...levelsOf("Druid", "PHB", 6, { name: "Circle of the Shepherd", source: "XGE" }),
+        featureChoices: option ? [{ feature, options: [], picks: { option: [option] } }] : [],
+      });
+
+    it("shows the bear's 5 plus the druid level, and nothing for another spirit or none", () => {
+      expect(restoresOf(shepherd("bear"), "Spirit Totem")).toMatchObject([
+        { kind: "tempHp", dice: null, bonus: 11, others: true },
+      ]);
+      expect(restoresOf(shepherd("bear"), "Spirit Totem")[0]?.on).toBeFalsy();
+      expect(restoresOf(shepherd("hawk"), "Spirit Totem")).toEqual([]);
+      expect(restoresOf(shepherd("unicorn"), "Spirit Totem")).toEqual([]);
+      expect(restoresOf(shepherd(), "Spirit Totem")).toEqual([]);
+    });
+  });
+
+  it("shows Master Transmuter as restoring all of another creature's hit points", () => {
+    const transmuter = levelsOf("Wizard", "PHB", 14, {
+      name: "School of Transmutation",
+      source: "PHB",
+    });
+    expect(restoresOf(transmuter, "Master Transmuter")).toMatchObject([
+      { kind: "heal", dice: null, bonus: 0, others: true, all: true },
     ]);
   });
 

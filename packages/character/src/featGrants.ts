@@ -38,6 +38,7 @@ const FIELDS: readonly FeatPickField[] = [
   "resist",
   "enemy",
   "terrain",
+  "option",
 ];
 
 export type FeatPick = { field: FeatPickField; name: string };
@@ -69,6 +70,21 @@ export function allocatePicks(offers: readonly FeatOffer[], picks: Picks): FeatP
     }
     return taken;
   });
+}
+
+/** The names the picks stored for the held feature `entry` take into `field`; none for a feature with no class key. */
+export function pickedNamesOf(
+  definition: Partial<Pick<CharacterDefinition, "featureChoices">>,
+  entry: FeatureMechanics,
+  field: FeatPickField,
+): string[] {
+  if (!("className" in entry.ref)) return [];
+  const key = featureKey(entry.ref);
+  const stored = definition.featureChoices?.find((choice) => featureKey(choice.feature) === key);
+  return allocatePicks(featureOffers(entry), stored?.picks)
+    .flat()
+    .filter((pick) => pick.field === field)
+    .map((pick) => pick.name);
 }
 
 function acceptedPicks(offers: readonly FeatOffer[], picks: Picks): Picked {
@@ -117,7 +133,8 @@ function pickedBy(
   const picked = Object.fromEntries(FIELDS.map((field) => [field, []])) as unknown as Picked;
   offers.forEach((offer, at) => {
     for (const { field, name } of taken[at] ?? []) {
-      if (field === "resist" || field === "enemy" || field === "terrain") continue;
+      if (field === "resist" || field === "enemy" || field === "terrain" || field === "option")
+        continue;
       picked[field].push(name);
       if (offer.expertise) picked.expertise.push(name);
     }

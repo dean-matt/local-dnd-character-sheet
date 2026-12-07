@@ -105,7 +105,9 @@ const proficiencyMechanicSchema = z
  * names them and from the field's own pool where it does not. A tool pick restricted to
  * `types` takes only those kinds. `expertise` doubles the proficiency of each skill picked, as
  * the Knowledge domain does. An `enemy` or `terrain` pick has no pool, so it names `from`; a
- * `roll` mechanic with `of` names what it picked. A pick of saving throws names its abilities in
+ * `roll` mechanic with `of` names what it picked, and an `option` pick names the options a feature
+ * offers that no catalog row stands for, such as an Eldritch Cannon, which a restore's `option`
+ * reads. A pick of saving throws names its abilities in
  * `from`, and `ifProficientIn` offers it only to a character already proficient in that saving
  * throw. The picks live on the character's `featureChoices`.
  */
@@ -114,7 +116,16 @@ const pickMechanicSchema = z
     kind: z.literal("pick"),
     fields: z
       .array(
-        z.enum(["savingThrows", "skills", "expertise", "tools", "languages", "enemy", "terrain"]),
+        z.enum([
+          "savingThrows",
+          "skills",
+          "expertise",
+          "tools",
+          "languages",
+          "enemy",
+          "terrain",
+          "option",
+        ]),
       )
       .min(1),
     count: z.int().min(1),
@@ -131,9 +142,11 @@ const pickMechanicSchema = z
     error: "only a pick of skills can carry expertise",
   })
   .refine(
-    (pick) => pick.from || !pick.fields.some((field) => field === "enemy" || field === "terrain"),
+    (pick) =>
+      pick.from ||
+      !pick.fields.some((field) => field === "enemy" || field === "terrain" || field === "option"),
     {
-      error: "a pick of an enemy or a terrain names what it picks from",
+      error: "a pick of an enemy, a terrain or an option names what it picks from",
     },
   )
   .refine((pick) => !pick.types || pick.fields.includes("tools"), {
@@ -500,6 +513,8 @@ const restoreTermSchema = z.union([
  * than it still holds.
  * `on` names the event a feature waits on instead of a use: `zeroHp`, a creature reduced to 0
  * hit points, which the player says happened by applying the effect from the feature's card.
+ * `bonusAtLeast` raises the sum of `bonus` to at least that, as "minimum of +1" does. `option`
+ * keeps the restore to a character whose `option` pick on the feature names it.
  */
 const restoreFields = {
   dice: z
@@ -527,14 +542,22 @@ const restoreFields = {
   most: z.union([abilitySchema, z.literal("halfLevel")]).optional(),
   pool: poolKeySchema.optional(),
   on: z.literal("zeroHp").optional(),
+  bonusAtLeast: z.int().min(1).optional(),
+  option: z.string().min(1).optional(),
 };
 
-type RestoreFields = z.infer<z.ZodObject<typeof restoreFields>>;
+type RestoreFields = z.infer<z.ZodObject<typeof restoreFields>> & { all?: true };
 
 const restoreRefinements = <T extends z.ZodType<RestoreFields>>(schema: T) =>
   schema
-    .refine(({ dice, bonus }) => dice !== undefined || bonus !== undefined, {
-      error: "a feature restores dice, a bonus or both",
+    .refine(({ dice, bonus, all }) => dice !== undefined || bonus !== undefined || all, {
+      error: "a feature restores dice, a bonus, all hit points or both of the first two",
+    })
+    .refine(({ all, dice, bonus, others }) => !all || (others && !dice && !bonus), {
+      error: "all hit points restores another creature's, with no dice or bonus",
+    })
+    .refine(({ bonusAtLeast, bonus }) => bonusAtLeast === undefined || bonus !== undefined, {
+      error: "only a bonus has a minimum",
     })
     .refine(({ times, bonus }) => times === undefined || bonus !== undefined, {
       error: "only a bonus is multiplied",
@@ -562,9 +585,9 @@ const restoreRefinements = <T extends z.ZodType<RestoreFields>>(schema: T) =>
       error: "only an amount per die draws from a pool",
     });
 
-/** Hit points a use of the feature restores. */
+/** Hit points a use of the feature restores; `all` restores every one of another creature's. */
 const healMechanicSchema = restoreRefinements(
-  z.strictObject({ kind: z.literal("heal"), ...restoreFields }),
+  z.strictObject({ kind: z.literal("heal"), ...restoreFields, all: z.literal(true).optional() }),
 );
 
 /**

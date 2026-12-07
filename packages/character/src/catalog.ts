@@ -71,7 +71,8 @@ export type FeatPickField =
   | "languages"
   | "resist"
   | "enemy"
-  | "terrain";
+  | "terrain"
+  | "option";
 
 /**
  * One pick a feat offers: `count` names, each landing in one of `fields`. `from` holds the

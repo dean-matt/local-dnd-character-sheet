@@ -137,4 +137,23 @@ describe("FeaturePicks", () => {
       ]),
     );
   });
+
+  it("saves the Eldritch Cannon built under the feature's key", async () => {
+    const record = base();
+    const writes = stubApi(record);
+    const cannon = { ...EXPERTISE, name: "Eldritch Cannon", className: "Artificer" };
+    renderSeeded(record, "Eldritch Cannon", {
+      feature: cannon,
+      offers: [
+        { fields: ["option"], count: 1, from: ["flamethrower", "force ballista", "protector"] },
+      ],
+    });
+
+    await pick("Eldritch Cannon option", "Protector");
+    await waitFor(() =>
+      expect(writes.at(-1)?.featureChoices).toEqual([
+        { feature: cannon, options: [], picks: { option: ["protector"] } },
+      ]),
+    );
+  });
 });

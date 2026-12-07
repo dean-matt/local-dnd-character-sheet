@@ -226,4 +226,29 @@ describe("featureMechanicsSchema", () => {
     });
     expect(record("Aberrant Anatomy", "RHW")?.narrative).toBe(true);
   });
+
+  it("keeps the narrative mark on features whose healing is a table result or an event, unless a save DC replaces it", () => {
+    const restores = (name: string, source: string) =>
+      FEATURE_MECHANICS.filter(({ ref }) => ref.name === name && ref.source === source).flatMap(
+        ({ narrative, mechanics = [] }) => [
+          ...(narrative ? ["narrative"] : []),
+          ...mechanics.filter(({ kind }) => kind === "heal" || kind === "tempHp"),
+        ],
+      );
+    expect(restores("Gift of the Protectors", "TCE")).toEqual(["narrative"]);
+    expect(restores("Wild Magic Surge", "PHB")).toEqual(["narrative"]);
+    // Its save DC replaces the mark, and it records no restore.
+    expect(restores("Wild Surge", "TCE")).toEqual([]);
+  });
+
+  it("refuses all hit points without another creature, or beside dice", () => {
+    const ref = { name: "X", source: "PHB" };
+    const parse = (mechanic: object) =>
+      featureMechanicsSchema.safeParse({ ref, mechanics: [mechanic] }).success;
+    expect(parse({ kind: "heal", all: true, others: true })).toBe(true);
+    expect(parse({ kind: "heal", all: true })).toBe(false);
+    expect(parse({ kind: "heal", all: true, others: true, dice: "1d4" })).toBe(false);
+    expect(parse({ kind: "heal", bonus: [1], bonusAtLeast: 1 })).toBe(true);
+    expect(parse({ kind: "heal", dice: "1d4", bonusAtLeast: 1 })).toBe(false);
+  });
 });

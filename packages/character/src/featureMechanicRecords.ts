@@ -513,7 +513,8 @@ const ONGOING_EFFECTS: FeatureMechanics[] = [
   ]),
   subclassFeature(["Druid", "PHB"], ["Shepherd", "XGE"], ["Spirit Totem", "XGE"], 2, [
     SHORT_REST_USE,
-    { kind: "tempHp", bonus: [5, "level"], others: true },
+    { kind: "pick", fields: ["option"], count: 1, from: ["bear", "hawk", "unicorn"] },
+    { kind: "tempHp", bonus: [5, "level"], others: true, option: "bear" },
     { kind: "active", rounds: 10, endsOn: ["incapacitated"] },
   ]),
   subclassFeature(["Artificer", "TCE"], ["Alchemist", "TCE"], ["Experimental Elixir", "TCE"], 3, [
@@ -9124,10 +9125,8 @@ const RECORDS: FeatureMechanics[] = [
     LONG_REST_USE,
   ]),
   // The Tundra aura and the Protector cannon give their temporary hit points to creatures of the
-  // player's choice, which the sheet shows. The cannon amount shows for every cannon the
-  // Artillerist builds, since the sheet does not record which one. The cannon's minimum of +1 on the modifier is not
-  // recorded, so a score under 12 shows a lower amount than the book. Spirit Totem records the bear
-  // spirit's amount; the unicorn spirit heals on a spell, which the sheet does not follow.
+  // player's choice, which the sheet shows. The cannon built and the spirit summoned are picks.
+  // The unicorn spirit heals on a spell, which the sheet does not follow.
   subclassFeature(barbarian, ["Storm Herald", "XGE"], ["Tundra", "XGE"], 3, [
     {
       kind: "tempHp",
@@ -9142,12 +9141,29 @@ const RECORDS: FeatureMechanics[] = [
     },
   ]),
   subclassFeature(artificer, ["Artillerist", "TCE"], ["Eldritch Cannon", "TCE"], 3, [
-    { kind: "tempHp", dice: "1d8", bonus: ["int"], others: true },
+    {
+      kind: "pick",
+      fields: ["option"],
+      count: 1,
+      from: ["flamethrower", "force ballista", "protector"],
+    },
+    {
+      kind: "tempHp",
+      dice: "1d8",
+      bonus: ["int"],
+      bonusAtLeast: 1,
+      others: true,
+      option: "protector",
+    },
+  ]),
+  subclassFeature(wizard, ["Transmutation", "PHB"], ["Master Transmuter", "PHB"], 14, [
+    { kind: "heal", all: true, others: true },
+    LONG_REST_USE,
   ]),
   // Each narrative record from here to the limited uses heals on an event rather than a use,
-  // restores another creature, a ward or a summon's hit points, or
-  // heals through a spell, a rest's hit dice, a random table, an option picked as it lands, or
-  // an amount no restore term records.
+  // restores a ward or a summon's hit points, or heals through a spell, a rest's hit dice, a
+  // random table, an option picked as it lands, or an amount no restore term records. Wild
+  // Magic Surge and Wild Surge heal by a table result, and Gift of the Protectors by an event.
   ...(
     [
       [cleric, "Circle of Mortality", ["Grave", "XGE"], "XGE", 1],
@@ -9158,7 +9174,6 @@ const RECORDS: FeatureMechanics[] = [
       [["Sorcerer", "PHB"], "Wild Magic Surge", ["Wild", "PHB"], "PHB", 1],
       [["Sorcerer", "PHB"], "Hound of Ill Omen", ["Shadow", "XGE"], "XGE", 6],
       [["Wizard", "PHB"], "Arcane Ward", ["Abjuration", "PHB"], "PHB", 2],
-      [["Wizard", "PHB"], "Master Transmuter", ["Transmutation", "PHB"], "PHB", 14],
       [["Wizard", "PHB"], "Durable Summons", ["Conjuration", "PHB"], "PHB", 14],
       [barbarian, "Form of the Beast", ["Beast", "TCE"], "TCE", 3],
       [barbarian, "Wild Surge", ["Wild Magic", "TCE"], "TCE", 3],

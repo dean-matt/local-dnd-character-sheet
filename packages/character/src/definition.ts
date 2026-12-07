@@ -348,6 +348,7 @@ const featPicksSchema = z.strictObject({
   resist: pickedNamesSchema,
   enemy: pickedNamesSchema,
   terrain: pickedNamesSchema,
+  option: pickedNamesSchema,
   ability: z
     .array(
       z.strictObject({
