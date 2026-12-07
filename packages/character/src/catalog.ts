@@ -83,6 +83,8 @@ export type FeatOffer = {
   count: number;
   from: readonly string[] | null;
   types?: readonly string[];
+  /** A pick of saving throws offered only to a character already proficient in this one. */
+  ifProficientIn?: Ability;
 };
 
 /**

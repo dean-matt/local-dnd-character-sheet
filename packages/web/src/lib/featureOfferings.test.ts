@@ -53,4 +53,18 @@ describe("featurePickings", () => {
       { fields: ["expertise"], count: 4, from: null },
     ]);
   });
+
+  it("offers Iron Mind's pick only to a character proficient in Wisdom saves", () => {
+    const stalker = { className: "Ranger", classSource: "XPHB" };
+    const ironMind = { name: "Iron Mind", source: "XPHB", level: 7 } as never;
+    const offered = (held: readonly ("wis" | "str")[]) =>
+      featurePickings(
+        [ironMind],
+        { ...stalker, subclass: { shortName: "Gloom Stalker", source: "XPHB" } },
+        undefined,
+        held,
+      ).length;
+    expect(offered(["wis"])).toBe(1);
+    expect(offered(["str"])).toBe(0);
+  });
 });

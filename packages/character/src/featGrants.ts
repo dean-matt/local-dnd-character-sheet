@@ -15,7 +15,12 @@ import type {
 } from "./catalog.ts";
 import type { CharacterDerived, FeatGrants } from "./characterDerived.ts";
 import type { CharacterDefinition } from "./definition.ts";
-import { type FeatureMechanics, featureOffers, mechanicsOfKind } from "./featureMechanics.ts";
+import {
+  type FeatureMechanics,
+  featureOffers,
+  mechanicsOfKind,
+  offersFor,
+} from "./featureMechanics.ts";
 import { heldFeatures } from "./heldFeatures.ts";
 import { entryKey, featureKey, itemKey, refKey } from "./keys.ts";
 import type { Ability, ContentRef } from "./refs.ts";
@@ -96,10 +101,15 @@ const grantTrait = (name: string, grant: Partial<FeatGrantTrait> = {}): FeatGran
 /**
  * The picks a held feature offers, taken from what the definition stores for it. A pick of
  * skills that carries expertise lands in `expertise` as well, which lands only on a skill the
- * character is proficient in, and the pick just made is.
+ * character is proficient in, and the pick just made is. `savingThrows` are those the character
+ * holds without this feature, which a pick offered only to the proficient reads.
  */
-function pickedBy(definition: CharacterDefinition, entry: FeatureMechanics): Held[] {
-  const offers = featureOffers(entry);
+function pickedBy(
+  definition: CharacterDefinition,
+  entry: FeatureMechanics,
+  savingThrows: readonly Ability[],
+): Held[] {
+  const offers = offersFor(featureOffers(entry), savingThrows);
   if (offers.length === 0 || !("className" in entry.ref)) return [];
   const key = featureKey(entry.ref);
   const stored = definition.featureChoices.find(({ feature }) => featureKey(feature) === key);
@@ -107,13 +117,7 @@ function pickedBy(definition: CharacterDefinition, entry: FeatureMechanics): Hel
   const picked = Object.fromEntries(FIELDS.map((field) => [field, []])) as unknown as Picked;
   offers.forEach((offer, at) => {
     for (const { field, name } of taken[at] ?? []) {
-      if (
-        field === "savingThrows" ||
-        field === "resist" ||
-        field === "enemy" ||
-        field === "terrain"
-      )
-        continue;
+      if (field === "resist" || field === "enemy" || field === "terrain") continue;
       picked[field].push(name);
       if (offer.expertise) picked.expertise.push(name);
     }
@@ -121,10 +125,15 @@ function pickedBy(definition: CharacterDefinition, entry: FeatureMechanics): Hel
   return [{ trait: grantTrait(entry.ref.name), picked }];
 }
 
-/** The proficiencies each class, subclass or race feature records, read like a feat's traits and cited by the feature's name. */
-function featureTraits(definition: CharacterDefinition): Held[] {
-  return heldFeatures(definition).flatMap(({ ref, entry }) => [
-    ...mechanicsOfKind(entry, "proficiency").map((grant) => ({
+/**
+ * The proficiencies each class, subclass or race feature records, read like a feat's traits and
+ * cited by the feature's name. `feats` are the feats' own, which a feature's pick offered to the
+ * proficient reads beside the stored saving throws and every other feature's.
+ */
+function featureTraits(definition: CharacterDefinition, feats: readonly Held[]): Held[] {
+  const features = heldFeatures(definition);
+  const fixed = features.flatMap(({ ref, entry }) =>
+    mechanicsOfKind(entry, "proficiency").map((grant) => ({
       picked: NO_PICKS,
       trait: grantTrait(ref.name, {
         savingThrows: grant.savingThrows ?? [],
@@ -135,8 +144,17 @@ function featureTraits(definition: CharacterDefinition): Held[] {
         weapons: grant.weapons ?? [],
       }),
     })),
-    ...pickedBy(definition, entry),
-  ]);
+  );
+  const heldWithout = (name: string): Ability[] => [
+    ...definition.proficiencies.savingThrows,
+    ...[...feats, ...fixed]
+      .filter(({ trait }) => trait.name !== name)
+      .flatMap(({ trait }) => trait.savingThrows.filter(isAbility)),
+  ];
+  return [
+    ...fixed,
+    ...features.flatMap(({ ref, entry }) => pickedBy(definition, entry, heldWithout(ref.name))),
+  ];
 }
 
 /** Each name once, in the order first granted, with every feat that grants it. */
@@ -266,14 +284,12 @@ export function featGrants(
   senses: (SenseGrant & { from: string; raceBonus?: number })[];
   itemSkills: FeatGrants["skills"];
 } {
-  const held = [
-    ...definition.feats.flatMap(({ ref, picks }): Held[] => {
-      const trait = catalog.featGrants.get(entryKey(ref));
-      return trait ? [{ trait, picked: acceptedPicks(trait.offers, picks) }] : [];
-    }),
-    ...featureTraits(definition),
-  ];
-  const feats = held.map(featSource);
+  const feats = definition.feats.flatMap(({ ref, picks }): Held[] => {
+    const trait = catalog.featGrants.get(entryKey(ref));
+    return trait ? [{ trait, picked: acceptedPicks(trait.offers, picks) }] : [];
+  });
+  const held = [...feats, ...featureTraits(definition, feats)];
+  const sources = held.map(featSource);
   const pick = definition.raceResistance;
   const racePick =
     pick !== undefined && catalog.raceDefenses.resistChoice.includes(pick) ? [pick] : [];
@@ -286,7 +302,7 @@ export function featGrants(
         ...trait.savingThrows,
         ...picked.savingThrows,
       ]).flatMap(({ name, from }) => (isAbility(name) ? [{ name, from }] : [])),
-      skills: grantedSkills(definition, catalog, feats, items),
+      skills: grantedSkills(definition, catalog, sources, items),
       tools: named("tools"),
       languages: named("languages"),
       armor: gathered(held, ({ trait }) => trait.armor),
@@ -322,7 +338,7 @@ export function featGrants(
         })),
       ),
     ],
-    itemSkills: grantedSkills(definition, catalog, items, feats),
+    itemSkills: grantedSkills(definition, catalog, items, sources),
   };
 }
 

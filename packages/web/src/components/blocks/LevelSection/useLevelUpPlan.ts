@@ -1,4 +1,5 @@
 import {
+  type Ability,
   type CharacterDefinition,
   type ContentRef,
   type EntryRef,
@@ -107,7 +108,7 @@ export function useLevelUpPlan(
   const improvement = grant && improvementAt(draft, grant.level);
   const featRows = featList.rows;
   const offerings = offeringsAt(target);
-  const pickings = pickingsAt(target, effects);
+  const pickings = pickingsAt(target, effects, proficiencies.savingThrows);
   const chosen = (offering: FeatureOffering) =>
     takenOption(featureChoices, offering.feature, offering.options);
 
@@ -250,12 +251,13 @@ export function useLevelUpPlan(
 function pickingsAt(
   target: ReturnType<typeof useLevelUpClass>,
   effects: ReturnType<typeof useHomebrewEffects>,
+  savingThrows: readonly Ability[],
 ) {
   const cls = target.catalog;
   if (!cls) return [];
   const owner = { className: cls.name, classSource: cls.source };
   const row = target.subclassRow;
-  const own = featurePickings(target.after?.features ?? [], owner, effects).filter(
+  const own = featurePickings(target.after?.features ?? [], owner, effects, savingThrows).filter(
     ({ feature }) => feature.level === target.next,
   );
   if (!row) return own;
@@ -263,6 +265,7 @@ function pickingsAt(
     target.subclassAfter?.features ?? [],
     { ...owner, subclass: { shortName: row.shortName, source: row.source } },
     effects,
+    savingThrows,
   ).filter(({ feature }) => feature.level >= target.subclassFrom && feature.level <= target.next);
   return [...own, ...subclass];
 }

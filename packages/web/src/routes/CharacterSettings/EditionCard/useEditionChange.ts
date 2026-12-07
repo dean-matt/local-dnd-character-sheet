@@ -174,7 +174,7 @@ export function useEditionChange(
     feats.background,
   );
   const race = useOriginFeat("race", edition, moved, after.race, feats.race);
-  const asks = featureAsks(after.owned, useHomebrewEffects());
+  const asks = featureAsks(after.owned, useHomebrewEffects(), moved?.proficiencies.savingThrows);
   const chosenFeatures = withFeatureDecisions(moved?.featureChoices ?? [], featureChoices, asks);
   const limit = edition === "one" ? masteryLimit(after.owned) : 0;
 

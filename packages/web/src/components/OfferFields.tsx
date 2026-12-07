@@ -7,6 +7,7 @@ import {
   type CharacterDerived,
   derivedValue,
   type FeatPick,
+  offersFor,
 } from "@dnd/character";
 import { useCatalogSearch } from "../hooks/useCatalogSearch.ts";
 import { pickSlots, pickValue, withPick } from "../lib/featPicks.ts";
@@ -103,26 +104,27 @@ export interface OfferFieldsProps {
   edition: CharacterDefinition["edition"];
   proficiencies: CharacterDefinition["proficiencies"];
   derived: CharacterDerived | undefined;
-  offers: readonly FeatOffer[];
+  offers: readonly (FeatOffer & { ifProficientIn?: Ability })[];
   picks: Picks;
   /** Called with a key naming the slot, for a save that tells slots apart, and the change to `picks`. */
   onChange: (slot: string, change: (picks: Picks) => Picks) => void;
 }
 
 /**
- * One control for each slot of each offer, filled from `picks`. A name another slot of the same
- * field holds is not offered again, and a pick stays shown while the list it came from loads or
- * after it leaves it.
+ * One control for each slot of each offer open to the character's saving throws, filled from
+ * `picks`. A name another slot of the same field holds is not offered again, and a pick stays
+ * shown while the list it came from loads or after it leaves it.
  */
 export function OfferFields({
   name,
   edition,
   proficiencies,
   derived,
-  offers,
+  offers: offered,
   picks,
   onChange,
 }: OfferFieldsProps) {
+  const offers = offersFor(offered, proficiencies.savingThrows);
   const wants = (field: FeatPick["field"]) =>
     offers.some((offer) => offer.fields.includes(field) && (offer.from === null || offer.types));
   const search = { edition, query: "", limit: 200 };
