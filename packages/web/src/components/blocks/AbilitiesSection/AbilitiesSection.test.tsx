@@ -1302,6 +1302,30 @@ describe("AbilitiesSection", () => {
       await waitFor(() => expect(posts[1]?.notation).toBe("1d20+1d4+7"));
     });
 
+    it("offers a die on every ability check, as Guidance gives one", async () => {
+      const record = warlock();
+      const derived = derivedFor(record);
+      const { posts } = renderRolling(201, record, {
+        ...derived,
+        rollOptions: {
+          computed: [
+            {
+              source: "Guidance",
+              dice: "1d4",
+              roll: "check",
+              condition: "one ability check",
+            },
+          ],
+          manual: null,
+          terms: [],
+        },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Strength check dice options" }));
+      fireEvent.click(screen.getByRole("checkbox", { name: "Guidance: +1d4 one ability check" }));
+      fireEvent.click(screen.getByRole("button", { name: "Roll Strength check" }));
+      await waitFor(() => expect(posts[0]?.notation).toMatch(/^1d20\+1d4/));
+    });
+
     it("rolls with an override in place of the computed bonus", async () => {
       const record = warlock();
       const derived = derivedFor(record);

@@ -15,6 +15,7 @@ import {
   spellCastOptions,
   spellDamageDice,
   spellHealingDice,
+  spellOngoingEffects,
   spellRoll,
   spellTempHpDice,
   spellUses,
@@ -118,7 +119,9 @@ function attackBonus(derived: CharacterDerived, spell: SheetSpell) {
  * A cast of a spell that summons a creature then opens the summon dialog on that spell at the
  * level cast; the summon is a write of its own, so cancelling leaves the cast spent.
  * A recorded healing or temporary hit point spell can land on the character: its roll is made
- * first, and the amount lands with the cast in the one write, so one undo reverses both.
+ * first, and the amount lands with the cast in the one write, so one undo reverses both. A spell
+ * with a recorded ongoing effect can be cast on the character too: the effect starts in that one
+ * write, ending with the concentration it holds.
  */
 export function CastSpell({
   characterId,
@@ -156,6 +159,7 @@ export function CastSpell({
   const damages = spellDamageDice(spell, spell.level, characterLevel) !== undefined;
   const heals = spellHealingDice(spell, spell.level) !== undefined;
   const selfEffect = selfEffectOf(spell);
+  const effects = spellOngoingEffects(spell);
   const rolls = bonus !== undefined || damages || heals || rollsTempHp(spell, selfEffect);
   const offers = (["damage", "healing"] as const).flatMap((on) =>
     spellBonuses(derived.spellModifiers, bonusFacts(derived, spell), on, spell.level)
@@ -306,6 +310,7 @@ export function CastSpell({
   function castText(choice: Choice, ended: boolean, spentName: string | undefined) {
     const parts = [castWords(spell.name, choice)];
     if (choice.concentrate) parts.push(`concentrating on ${spell.name}`);
+    if (choice.effect) parts.push(`${choice.effect} running on you`);
     if (ended && held) parts.push(`${held} ended`);
     if (spentName) parts.push(`spent one ${spentName}`);
     return parts.join("; ");
@@ -383,6 +388,7 @@ export function CastSpell({
           rolls={rolls}
           rollsLabel={rollsLabel(bonus !== undefined || damages, selfEffect)}
           selfEffect={selfEffect}
+          effects={effects}
           offers={offers}
           options={options}
           held={held}

@@ -8,6 +8,7 @@ import {
   healedState,
   hitDieSpendNotation,
   hitDieSpentState,
+  holdsNonmagicalDefense,
   polymorphEndedState,
   polymorphedState,
 } from "./index.ts";
@@ -93,6 +94,63 @@ describe("damagedState", () => {
     const after = damagedState(unhurt, defended, state(null), 11, { type });
     expect(after).toMatchObject({ amount, applied });
     expect(after.state.hitPoints.current).toBe(amount === 0 ? null : 30 - amount);
+  });
+
+  describe("a resistance to nonmagical damage", () => {
+    const stoneskin = {
+      ...defended,
+      defenses: {
+        ...defended.defenses,
+        computed: {
+          ...defended.defenses.computed,
+          resistances: [
+            grant("nonmagical bludgeoning", "Stoneskin"),
+            grant("nonmagical piercing", "Stoneskin"),
+            grant("nonmagical slashing", "Stoneskin"),
+          ],
+          damageImmunities: [] as ReturnType<typeof grant>[],
+          vulnerabilities: [] as ReturnType<typeof grant>[],
+        },
+      },
+    };
+    const gaseous = {
+      ...stoneskin,
+      defenses: {
+        ...stoneskin.defenses,
+        computed: {
+          ...stoneskin.defenses.computed,
+          resistances: [grant("nonmagical", "Gaseous Form")],
+        },
+      },
+    };
+    const taken = (derived: typeof defended, type: string, magical?: boolean) =>
+      damagedState(unhurt, derived, state(null), 11, { type, magical }).amount;
+
+    it("halves nonmagical damage of its types and no other", () => {
+      expect(taken(stoneskin, "slashing")).toBe(5);
+      expect(taken(stoneskin, "fire")).toBe(11);
+    });
+
+    it("leaves magical damage whole", () => {
+      expect(taken(stoneskin, "slashing", true)).toBe(11);
+    });
+
+    it("halves nonmagical damage of every type where it names none", () => {
+      expect(taken(gaseous, "fire")).toBe(5);
+      expect(taken(gaseous, "fire", true)).toBe(11);
+    });
+
+    it("is told from a plain resistance, which magical damage meets too", () => {
+      expect(holdsNonmagicalDefense(unhurt, stoneskin)).toBe(true);
+      expect(holdsNonmagicalDefense(unhurt, defended)).toBe(false);
+      const byHand = {
+        ...unhurt,
+        addedDefenses: { ...unhurt.addedDefenses, resistances: ["nonmagical piercing"] },
+      };
+      expect(holdsNonmagicalDefense(byHand, defended)).toBe(true);
+      expect(damagedState(byHand, defended, state(null), 11, { type: "piercing" }).amount).toBe(5);
+      expect(taken(defended, "acid", true)).toBe(5);
+    });
   });
 
   it("counts two death save failures for a critical hit at 0", () => {

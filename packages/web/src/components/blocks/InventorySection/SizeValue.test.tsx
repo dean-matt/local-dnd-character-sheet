@@ -48,6 +48,20 @@ describe("SizeValue", () => {
     expect(save).toHaveBeenCalledTimes(1);
   });
 
+  it("names what moved the size, even off the character page", () => {
+    render(
+      <SizeValue
+        size={{
+          computed: "large",
+          manual: null,
+          terms: [{ label: "Enlarge/Reduce (Enlarge)", value: 1 }],
+        }}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Size Large" }));
+    expect(screen.getByText("Moved by Enlarge/Reduce (Enlarge).")).toBeInTheDocument();
+  });
+
   it("is the bare size off the character page", () => {
     render(<SizeValue size={medium} />);
     expect(screen.getByText("Medium")).toBeInTheDocument();

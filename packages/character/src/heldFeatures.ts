@@ -20,6 +20,7 @@ import {
 import { classFeatureUsesKey, entryKey, featureKey, featureUsesKey, refKey } from "./keys.ts";
 import { type Ability, type ContentRef, catalogRef, type FeatureKey } from "./refs.ts";
 import { houseRule as houseRuleOf } from "./resolve.ts";
+import { ongoingEffectOf } from "./spellOngoingEffects.ts";
 import { classLevels, totalLevel } from "./summaries.ts";
 
 export const SUBCLASS_NAMES = new Map([
@@ -223,8 +224,8 @@ export const SUBCLASS_NAMES = new Map([
   ["Wu Jen|UATheMysticClass", "Order of the Wu Jen|UATheMysticClass"],
 ]);
 
-/** The features section's group a held feature shows in. */
-type HeldOrigin = "class" | "subclass" | "race" | "feat" | "optionalFeature";
+/** The features section's group a held feature shows in; an effect of a spell cast on the character shows in none. */
+type HeldOrigin = "class" | "subclass" | "race" | "feat" | "optionalFeature" | "spell";
 
 export type Held = {
   ref: ContentRef;
@@ -360,6 +361,8 @@ export type HoldsFeatures = Partial<Pick<CharacterDefinition, "featureChoices" |
   Pick<CharacterDefinition, "feats" | "optionalFeatures" | "race" | "subrace" | "levels"> & {
     /** The names of the features whose effect runs, as the state's `activeEffects` holds them; none where absent. */
     started?: ReadonlySet<string>;
+    /** The effects of spells cast on the character that run, as the state's `activeEffects` holds them; none where absent. */
+    cast?: readonly { name: string; spell: { name: string; source: string } }[];
     /** The recorded mechanics of each homebrew feat and option the character holds, keyed by `homebrewId`. */
     homebrewFeatures?: ReadonlyMap<string, HomebrewFeature>;
     /** The homebrew class and subclass features and race traits the character holds that record mechanics. */
@@ -524,17 +527,57 @@ export function heldFeatures(definition: HoldsFeatures): Held[] {
       withHomebrewEffect(feature, definition.homebrewEffects),
     );
   const started = definition.started ?? new Set();
-  return [...held.values()].map((feature) => asStarted(feature, started));
+  return [
+    ...[...held.values()].map((feature) => asStarted(feature, started)),
+    ...castEffects(definition, levels),
+  ];
 }
 
-/** The held features whose effect the player starts and ends, with what ends each early. */
+/** The recorded effects of the spells cast on the character that still run, each held as a feature named for the effect. */
+function castEffects(definition: HoldsFeatures, levels: number): Held[] {
+  return (definition.cast ?? []).flatMap(({ name, spell }) => {
+    const effect = ongoingEffectOf(spell, name);
+    if (!effect) return [];
+    const ref = { name: effect.name, source: spell.source };
+    return [
+      {
+        ref,
+        origin: "spell" as const,
+        entry: { ref, mechanics: effect.mechanics },
+        levels,
+        usesKey: featureUsesKey(["spell", spell.source], spell.name),
+      },
+    ];
+  });
+}
+
+/**
+ * The held features whose effect the player starts and ends, with what ends each early, and the
+ * effects of spells cast on the character that still run, which a short rest ends unless they
+ * `lasts` long.
+ */
 export const startableFeatures = (
   definition: HoldsFeatures,
-): (ContentRef & { endsOn: EffectEnd[]; rounds?: number })[] =>
-  heldFeatures(definition).flatMap(({ ref, entry }) =>
+): (ContentRef & { endsOn: EffectEnd[]; rounds?: number; lasts?: "long" })[] => [
+  ...heldFeatures(definition).flatMap(({ ref, entry }) =>
     mechanicsOfKind(entry, "active").map(({ endsOn = [], rounds }) => ({
       ...ref,
       endsOn,
       ...(rounds !== undefined && { rounds }),
     })),
-  );
+  ),
+  ...(definition.cast ?? []).flatMap(({ name, spell }) => {
+    const effect = ongoingEffectOf(spell, name);
+    return effect
+      ? [
+          {
+            name: effect.name,
+            source: spell.source,
+            endsOn: [],
+            ...(effect.rounds !== undefined && { rounds: effect.rounds }),
+            ...(effect.lasts && { lasts: effect.lasts }),
+          },
+        ]
+      : [];
+  }),
+];

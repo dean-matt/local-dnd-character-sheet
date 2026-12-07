@@ -45,14 +45,23 @@ const sharedRaces = z.array(z.string().min(1)).min(1).optional();
 /**
  * Armor class added, a number or an ability's modifier of at least +1, while `when` holds:
  * any armor worn, heavy armor worn, or a melee weapon in each hand; always where absent.
+ * `minimum` instead sets the least the armor class can be, whatever armor is worn.
  */
-const armorClassMechanicSchema = z.strictObject({
-  kind: z.literal("armorClass"),
-  value: z.union([z.int().min(1), abilitySchema]),
-  when: z.enum(["armor", "heavyArmor", "dualWield"]).optional(),
-  while: whileActive,
-  races: sharedRaces,
-});
+const armorClassMechanicSchema = z
+  .strictObject({
+    kind: z.literal("armorClass"),
+    value: z.union([z.int().min(1), abilitySchema]).optional(),
+    minimum: z.int().min(1).optional(),
+    when: z.enum(["armor", "heavyArmor", "dualWield"]).optional(),
+    while: whileActive,
+    races: sharedRaces,
+  })
+  .refine(({ value, minimum }) => (value === undefined) !== (minimum === undefined), {
+    error: "an armor class mechanic adds a value or sets a minimum, one of them",
+  })
+  .refine(({ minimum, when }) => minimum === undefined || when === undefined, {
+    error: "a minimum armor class holds whatever is worn",
+  });
 
 /**
  * An unarmored base of 10 plus `value`, a flat number or an ability's modifier, which a shield
@@ -212,12 +221,14 @@ const SPEED_MODES = z
  * `whileArmored` while no armor is. `alsoOn` gives the same increase to those speeds where the
  * character already has them; `equalToWalk` gives the character those speeds at the final
  * walking speed, after every later bonus, where it has less, and `fly` a flying speed of that
- * many feet where it has less. `races` keeps it to those of a shared trait's races that name it.
+ * many feet where it has less. `double` doubles the walking speed instead. `races` keeps it to
+ * those of a shared trait's races that name it.
  */
 const speedMechanicSchema = z
   .strictObject({
     kind: z.literal("speed"),
     bonus: z.int().min(1).optional(),
+    double: z.literal(true).optional(),
     unlessHeavyArmor: z.literal(true).optional(),
     whileArmored: z.literal(true).optional(),
     alsoOn: SPEED_MODES,
@@ -227,9 +238,10 @@ const speedMechanicSchema = z
     while: whileActive,
     races: sharedRaces,
   })
-  .refine(({ bonus, equalToWalk, fly }) => bonus !== undefined || equalToWalk || fly, {
-    error: "a speed mechanic raises a speed",
-  })
+  .refine(
+    ({ bonus, double, equalToWalk, fly }) => bonus !== undefined || double || equalToWalk || fly,
+    { error: "a speed mechanic raises a speed" },
+  )
   .refine(({ bonus, alsoOn }) => bonus !== undefined || !alsoOn, {
     error: "only a bonus falls on other speeds",
   });
@@ -238,8 +250,9 @@ const speedMechanicSchema = z
  * Advantage, or a bonus, on saving throws, ability checks, initiative or death saves: of the
  * `abilities` named, or of every one, and for a check of the `skills` named alone. A bonus is
  * a number, an ability's modifier of at least +1, the levels in the feature's class, or the
- * character's proficiency bonus, and falls on saves or named skills. `dice` is a die the player adds to a check of the named
- * skills. `against` says when it holds, and the roll offers it rather than applying it; a
+ * character's proficiency bonus, and falls on saves or named skills. `dice` is a die the player
+ * adds to a check of the named skills, to any check where none are named, to a save or to
+ * initiative. `against` says when it holds, and the roll offers it rather than applying it; a
  * `dice` mechanic always names it. `races` keeps it to those of a shared trait's races that
  * name it. `of` adds the names the player picked into that field to the condition.
  */
@@ -270,8 +283,11 @@ const rollMechanicSchema = z
       [advantage, bonus, dice].filter((given) => given !== undefined).length === 1,
     { error: "a roll mechanic gives advantage, a bonus or dice, never more than one or none" },
   )
-  .refine(({ dice, against, skills }) => dice === undefined || (against && skills), {
-    error: "dice fall on named skills and name when they apply",
+  .refine(({ dice, against }) => dice === undefined || against, {
+    error: "dice name when they apply",
+  })
+  .refine(({ dice, roll }) => dice === undefined || roll !== "deathSave", {
+    error: "dice fall on a save, a check or initiative",
   })
   .refine(
     ({ roll, skills, abilities }) =>
@@ -792,10 +808,20 @@ const BONUS_ACTION_ACTIONS = [
 export type BonusActionAction = (typeof BONUS_ACTION_ACTIONS)[number];
 
 /**
+ * An extra action on each of the character's turns that can be used only for the actions in
+ * `only`, as Haste's is. The house rule `unless` names lifts the limit, so any action will do.
+ */
+const limitedActionSchema = z.strictObject({
+  only: z.array(z.string().min(1)).min(1),
+  unless: z.literal("hasteAnyAction").optional(),
+});
+
+/**
  * What a feature changes about the character's turn, one of: the `attacks` the Attack action
  * allows, with the pact weapon alone where `pact` says so; `more` attacks added to whatever
  * count the character holds; an action a use of the feature adds to the current turn; or the
- * standard actions it lets the character take as a bonus action. An attack count carrying an
+ * standard actions it lets the character take as a bonus action; or an extra action on every turn
+ * that allows only the actions it names. An attack count carrying an
  * `option` holds only under that condition, so it is named and never added to the count. `while`
  * holds the mechanic only during a rage or while the feature's effect runs.
  */
@@ -808,14 +834,16 @@ const turnMechanicSchema = z
     option: z.string().min(1).optional(),
     action: z.literal(true).optional(),
     bonusAction: z.array(z.enum(BONUS_ACTION_ACTIONS)).min(1).optional(),
+    limitedAction: limitedActionSchema.optional(),
     while: whileSchema,
   })
   .refine(
-    ({ attacks, more, action, bonusAction }) =>
-      [attacks !== undefined, more, action, bonusAction].filter(Boolean).length === 1,
+    ({ attacks, more, action, bonusAction, limitedAction }) =>
+      [attacks !== undefined, more, action, bonusAction, limitedAction].filter(Boolean).length ===
+      1,
     {
       error:
-        "a turn mechanic sets attacks, adds attacks, adds an action or names bonus actions, one of them",
+        "a turn mechanic sets attacks, adds attacks, adds an action, names bonus actions or grants a limited action, one of them",
     },
   )
   .refine(({ pact, attacks }) => !pact || attacks !== undefined, {
@@ -920,7 +948,14 @@ const companionMechanicSchema = z.union([
   }),
 ]);
 
+/** The character's size category raised, or lowered, by one step, within the sizes there are. */
+const sizeMechanicSchema = z.strictObject({
+  kind: z.literal("size"),
+  change: z.union([z.literal(1), z.literal(-1)]),
+});
+
 const mechanicSchema = z.union([
+  sizeMechanicSchema,
   companionMechanicSchema,
   dcMechanicSchema,
   activeMechanicSchema,

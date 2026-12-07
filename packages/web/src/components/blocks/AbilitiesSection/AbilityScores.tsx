@@ -249,6 +249,10 @@ export function AbilityScores({
                     ...effectsOnRoll(derivedValue(derived.rollEffects), { roll: "check", ability }),
                     ...checkExhaustion,
                   ]}
+                  options={effectsOnRoll(derivedValue(derived.rollOptions), {
+                    roll: "check",
+                    ability,
+                  })}
                 />
               </span>
             </StatTile>

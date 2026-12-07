@@ -22,6 +22,8 @@ export type ArmorClassEffects = {
   unarmoredBase: Term<TermReference> | undefined;
   /** Whether the best unarmored base leaves Dexterity out. */
   unarmoredBaseFixed: boolean;
+  /** The least armor class the best floor sets, whatever is worn; the term names its source. */
+  minimum: Term<TermReference> | undefined;
   mediumDexterityCap: number | undefined;
 };
 
@@ -64,20 +66,37 @@ const best = (effects: ArmorClassEffects, stance: ArmorStance) =>
     ? total(stance, effects.unarmoredBase, effects.unarmoredBaseFixed)
     : Number.NEGATIVE_INFINITY;
 
+function competeUnarmoredBase(
+  effects: ArmorClassEffects,
+  stance: ArmorStance,
+  ref: Held["ref"],
+  mechanic: UnarmoredBase,
+): void {
+  const term = unarmoredTerm(stance, ref, mechanic);
+  if (term && term.value > 0 && total(stance, term, mechanic.fixed) > best(effects, stance)) {
+    effects.unarmoredBase = term;
+    effects.unarmoredBaseFixed = mechanic.fixed === true;
+  }
+}
+
+function raiseMinimum(effects: ArmorClassEffects, ref: Held["ref"], minimum: number): void {
+  if (minimum > (effects.minimum?.value ?? 0))
+    effects.minimum = { label: ref.name, value: minimum, reference: ref };
+}
+
 /**
  * Unarmored bases compete rather than sum, as the rule's "only one at a time" says, and one
- * adding nothing yields none, so a negative modifier never lowers the plain 10.
+ * adding nothing yields none, so a negative modifier never lowers the plain 10. Minimums
+ * compete too: the highest stands.
  */
 function apply(effects: ArmorClassEffects, stance: ArmorStance, { ref, entry }: Held): void {
-  for (const { value, when } of mechanicsOfKind(entry, "armorClass"))
-    if (!when || holds[when](stance)) effects.bonus.push(valueTerm(stance, ref, value, 1));
-  for (const mechanic of mechanicsOfKind(entry, "unarmoredBase")) {
-    const term = unarmoredTerm(stance, ref, mechanic);
-    if (term && term.value > 0 && total(stance, term, mechanic.fixed) > best(effects, stance)) {
-      effects.unarmoredBase = term;
-      effects.unarmoredBaseFixed = mechanic.fixed === true;
-    }
+  for (const { value, minimum, when } of mechanicsOfKind(entry, "armorClass")) {
+    if (minimum !== undefined) raiseMinimum(effects, ref, minimum);
+    else if (value !== undefined && (!when || holds[when](stance)))
+      effects.bonus.push(valueTerm(stance, ref, value, 1));
   }
+  for (const mechanic of mechanicsOfKind(entry, "unarmoredBase"))
+    competeUnarmoredBase(effects, stance, ref, mechanic);
   for (const { cap, minimum } of mechanicsOfKind(entry, "mediumArmorDexterity"))
     if (stance.armor === "medium" && stance.dexterityScore >= minimum)
       effects.mediumDexterityCap = Math.max(effects.mediumDexterityCap ?? 0, cap);
@@ -91,6 +110,7 @@ export function armorClassEffects(
     bonus: [],
     unarmoredBase: undefined,
     unarmoredBaseFixed: false,
+    minimum: undefined,
     mediumDexterityCap: undefined,
   };
   for (const held of heldFeatures(definition)) apply(effects, stance, held);

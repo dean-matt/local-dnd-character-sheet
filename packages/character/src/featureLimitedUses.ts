@@ -19,8 +19,10 @@ export function featureLimitedUses(
   value: (term: Ability | "proficiency") => number,
 ): LimitedUses[] {
   const atLeastOne = houseRule({ houseRules: definition.houseRules ?? {} }, "minimumOneUse");
-  return heldFeatures(definition).flatMap((held) =>
-    mechanicsOfKind(held.entry, "uses").map(
+  return heldFeatures(definition).flatMap((held) => {
+    const { origin } = held;
+    if (origin === "spell") return [];
+    return mechanicsOfKind(held.entry, "uses").map(
       ({
         count,
         times = 1,
@@ -43,7 +45,7 @@ export function featureLimitedUses(
         const { ref } = held.entry;
         return {
           feature: held.ref,
-          origin: held.origin,
+          origin,
           level: "className" in ref ? ref.level : null,
           key: [held.usesKey, part].filter(Boolean).join("|"),
           count: Math.max(atLeastOne ? Math.max(1, minimum) : minimum, base + plus),
@@ -52,6 +54,6 @@ export function featureLimitedUses(
           part,
         };
       },
-    ),
-  );
+    );
+  });
 }

@@ -243,3 +243,31 @@ export const characterSpellsSchema = z.strictObject({ spells: z.array(sheetSpell
 
 export type SheetSpell = z.infer<typeof sheetSpellSchema>;
 export type CharacterSpells = z.infer<typeof characterSpellsSchema>;
+
+/** Every string in `value`, joined; the text of a spell's entries as one string. */
+function textOf(value: unknown): string {
+  if (typeof value === "string") return value;
+  if (Array.isArray(value)) return value.map(textOf).join(" ");
+  if (value && typeof value === "object") return Object.values(value).map(textOf).join(" ");
+  return "";
+}
+
+/**
+ * Whether a spell row can be cast on its caster and lasts: it is not instantaneous, and it is
+ * either cast on the caster, forces no saving throw, spell attack or damage on its target, or
+ * names a willing creature or the caster as a target. A spell upstream tags no further, so this
+ * reads the row's own fields: its duration, range, and what it makes a creature roll or take.
+ */
+export function spellLastsOnCaster(json: Record<string, unknown>): boolean {
+  const lasts = spellCastingFacts(json).duration?.some(
+    ({ type, ends }) =>
+      type === "timed" || type === "special" || (type === "permanent" && ends?.includes("dispel")),
+  );
+  if (!lasts) return false;
+  const text = textOf(json.entries).replace(/\{@\w+ ([^}|]*)[^}]*\}/g, "$1");
+  return (
+    spellCastingFacts(json).range?.distance?.type === "self" ||
+    !(json.savingThrow || json.spellAttack || json.damageInflict) ||
+    /\b(yourself|willing)/i.test(text)
+  );
+}

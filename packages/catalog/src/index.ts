@@ -262,6 +262,7 @@ export {
   spellCastingFactsSchema,
   spellEffectSchema,
   spellEntrySchema,
+  spellLastsOnCaster,
   spellRecordSchema,
 } from "./spell.ts";
 export type {

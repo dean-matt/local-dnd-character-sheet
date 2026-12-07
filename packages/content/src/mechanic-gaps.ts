@@ -4,10 +4,12 @@
  * rise past fails. Every 2014 (`classic`) and 2024 (`one`) class feature, subclass feature,
  * feat, optional feature, race and subrace trait and background feature is counted; a trait is
  * one named entry of its race, subrace or background, and a subrace holds only the traits it
- * adds or changes.
+ * adds or changes. Every spell that can be cast on its caster and lasts is counted too, as a
+ * `spellEffect`, until an ongoing effect or the narrative mark records it.
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { spellLastsOnCaster } from "@dnd/catalog";
 import {
   FEATURE_MECHANICS,
   featureCostRecorded,
@@ -15,10 +17,12 @@ import {
   featurePoolKey,
   type Mechanic,
   refKey,
+  spellEffect,
+  spellOngoingEffects,
 } from "@dnd/character";
 import type Database from "better-sqlite3";
 
-type Kind = Mechanic["kind"] | "poolCost" | "triggered";
+type Kind = Mechanic["kind"] | "poolCost" | "triggered" | "spellEffect";
 
 /**
  * A keyword match over a feature's JSON, so it misses a mechanic worded otherwise and flags
@@ -29,6 +33,9 @@ type Kind = Mechanic["kind"] | "poolCost" | "triggered";
  * on another creature is not one.
  * `spellDamage` looks for a bonus added to a spell's damage or healing roll.
  * `triggered` looks for an effect that waits on rolling initiative or on reducing or killing a creature.
+ * `size` looks for a size category the character's own size moves through.
+ * `spellEffect` is no text match: it counts a spell that can be cast on its caster and lasts,
+ * with no recorded ongoing effect or narrative mark.
  * `companion` looks for a creature's stat block the feature grants.
  * `dc` looks for a save DC the text states from the character, so a fixed one is not one.
  * `poolCost` counts a feature that names a cost from ki, focus points, sorcery points, Channel
@@ -76,6 +83,8 @@ const KIND_PATTERNS: Record<Kind, RegExp> = {
     /"consumes":\{"name":"(?:Ki|Focus Point|Sorcery Point|Channel Divinity|Superiority Die|Psionic Energy Die)"|\b(?:spend|expend)s? (?:up to )?(?:\d+|a|one|two|three|four|five|six) (?:ki|focus|sorcery) points?/i,
   triggered:
     /\bwhen you (?:roll (?:for )?(?:\{@\w+ )?[Ii]nitiative|reduce [^."]{0,60}to 0 hit points|(?:kill|destroy) [^."]{0,60}with a spell)/i,
+  size: /\byour size (?:increases|doubles|decreases|changes)\b|\b(?:increases|decreases) (?:its|your) size\b|\bsize category\b/i,
+  spellEffect: /(?!)/,
   uses: /\bnumber of times equal to\b|\bregain (?:all |one |any )?(?:of )?(?:its |your )?expended uses\b|\buse (?:it|this feature) (?:again|twice|three times)\b|\b(?:can't|cannot) (?:use|do so|cast)[^."]{0,40} again until\b/i,
 };
 
@@ -115,6 +124,8 @@ type Unit = {
   label: string;
   recorded: boolean;
   poolKey: string | undefined;
+  /** The one kind a unit is counted under whatever its text says, for a spell. */
+  kind?: Kind;
 };
 
 const RECORDED = new Set(
@@ -283,10 +294,32 @@ function featureUnits(db: Database.Database): Unit[] {
   }));
 }
 
+/** The spells that can be cast on their caster and last, each recorded once an ongoing effect or the narrative mark names it. */
+function spellUnits(db: Database.Database): Unit[] {
+  const rows = db.prepare("SELECT name, source, edition, json FROM spells").all() as {
+    name: string;
+    source: string;
+    edition: string;
+    json: string;
+  }[];
+  return rows
+    .filter((row) => spellLastsOnCaster(JSON.parse(row.json)))
+    .map((row) => ({
+      ...row,
+      uses: null,
+      label: `${row.name} (${row.source}), spell`,
+      recorded: spellEffect(row) !== undefined || spellOngoingEffects(row).length > 0,
+      poolKey: undefined,
+      kind: "spellEffect" as const,
+    }));
+}
+
 export function mechanicGaps(db: Database.Database): Gaps {
-  const rows = [...featureUnits(db), ...traitUnits(db)].filter((row) => !row.recorded);
+  const rows = [...featureUnits(db), ...traitUnits(db), ...spellUnits(db)].filter(
+    (row) => !row.recorded,
+  );
   const suggests = (row: Unit, kind: Kind) =>
-    KIND_PATTERNS[kind].test(row.json) &&
+    (row.kind === undefined ? KIND_PATTERNS[kind].test(row.json) : row.kind === kind) &&
     (kind !== "uses" || (row.uses === null && row.poolKey === undefined)) &&
     (kind !== "poolCost" || !featureCostRecorded(row));
   const matches = (row: Unit, bucket: Bucket) =>
@@ -399,7 +432,7 @@ function sourceLines(
 
 export function reportGaps(gaps: Gaps, baseline: Baseline): string[] {
   return [
-    "Features with no recorded mechanic or narrative mark, by edition, source and kind:",
+    "Features and spells with no recorded mechanic or narrative mark, by edition, source and kind:",
     ...(Object.keys(EDITIONS) as Edition[]).flatMap((edition) => {
       const sources = gaps[edition];
       if (!sources) return [];

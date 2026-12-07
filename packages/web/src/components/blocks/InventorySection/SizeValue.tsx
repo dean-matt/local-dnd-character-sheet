@@ -12,14 +12,16 @@ const SIZES = characterDerivedSchema.shape.size.shape.computed.options;
 const TOAST_ID = "size-override";
 
 /**
- * The race's size and, on the character page, a pick that overrides it. Picking the
- * computed size drops the override rather than storing a copy of it. Like an ability score
- * override, it shows here and moves nothing else: carrying capacity reads the race's size.
+ * The race's size, moved by what held features change and named in its breakdown, and, on the
+ * character page, a pick that overrides it. Picking the computed size drops the override
+ * rather than storing a copy of it. Like an ability score override, it shows here and moves
+ * nothing else: carrying capacity reads the computed size.
  */
 export function SizeValue({ size }: { size: CharacterDerived["size"] }) {
   const save = useContext(SaveOverride);
   const trigger = <Field mode="read" label="" labelHidden value={size} format={capitalize} />;
-  if (save === null && size.manual === null) return trigger;
+  const moved = size.terms.map(({ label }) => label);
+  if (save === null && size.manual === null && moved.length === 0) return trigger;
   // A pick has no text to keep outlined, so a failed write raises its toast here.
   const pick = (next: string) => {
     save?.("size", next === size.computed ? null : next).then(
@@ -42,6 +44,7 @@ export function SizeValue({ size }: { size: CharacterDerived["size"] }) {
       label="Size breakdown"
     >
       <div className="flex flex-col gap-1.5">
+        {moved.length > 0 && <p>Moved by {moved.join(", ")}.</p>}
         {size.manual !== null && (
           <p>
             Overridden from {capitalize(size.computed)}.

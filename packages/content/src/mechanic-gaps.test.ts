@@ -7,6 +7,7 @@ import { buildContent, resolveContentDb } from "./build-db.ts";
 import { characterOptions } from "./load/character-options.ts";
 import { classes } from "./load/classes.ts";
 import { races } from "./load/races.ts";
+import { spells } from "./load/spells.ts";
 import {
   type Counts,
   countGaps,
@@ -52,6 +53,8 @@ const zero: Counts = {
   turn: 0,
   spells: 0,
   triggered: 0,
+  size: 0,
+  spellEffect: 0,
   uses: 0,
   unclassified: 0,
 };
@@ -570,6 +573,38 @@ describe("the baseline", () => {
   });
 });
 
+describe("mechanicGaps over spells", () => {
+  const db = new Database(":memory:");
+  db.exec(CONTENT_SCHEMA);
+  const spell = db.prepare(
+    "INSERT INTO spells (name, source, edition, level, school, concentration, ritual, json) VALUES (?, ?, ?, 1, 'A', 0, 0, ?)",
+  );
+  const lasting = (extra: object = {}) =>
+    JSON.stringify({
+      duration: [{ type: "timed", duration: { type: "minute", amount: 1 } }],
+      range: { type: "point", distance: { type: "touch" } },
+      entries: ["a creature you touch"],
+      ...extra,
+    });
+  spell.run("Shield", "XPHB", "one", lasting());
+  spell.run("Heroism", "PHB", "classic", lasting());
+  spell.run("Mystery Ward", "XPHB", "one", lasting());
+  spell.run("Mystery Bolt", "XPHB", "one", lasting({ spellAttack: ["R"] }));
+  spell.run("Mystery Flash", "XPHB", "one", lasting({ duration: [{ type: "instant" }] }));
+  const counts = countGaps(mechanicGaps(db));
+
+  it("counts a spell that lasts on its caster until an ongoing effect or the narrative mark records it", () => {
+    expect(counts.one?.XPHB).toEqual({ ...zero, spellEffect: 1 });
+    expect(counts.classic).toBeUndefined();
+  });
+
+  it("names the spell in the report", () => {
+    const lines = reportGaps(mechanicGaps(db), {});
+    expect(lines).toContain("      Mystery Ward (XPHB), spell");
+    expect(lines.join("\n")).not.toContain("Mystery Bolt");
+  });
+});
+
 describe.skipIf(!existsSync(join(VENDOR, "data/class")))("against vendor/", () => {
   let workspace = "";
 
@@ -584,7 +619,7 @@ describe.skipIf(!existsSync(join(VENDOR, "data/class")))("against vendor/", () =
     buildContent({
       vendorDir: VENDOR,
       contentDir,
-      loaders: [classes, characterOptions, races],
+      loaders: [classes, characterOptions, races, spells],
       meta: {},
     });
     const db = new Database(resolveContentDb(contentDir), { readonly: true });

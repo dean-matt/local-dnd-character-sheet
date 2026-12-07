@@ -3969,6 +3969,180 @@ describe("deriveCharacter", () => {
     });
   });
 
+  describe("effects of spells cast on the character", () => {
+    const running = (effect: string, spell: string, source = "PHB") => ({
+      activeEffects: [{ name: effect, spell: { name: spell, source } }],
+      hitPointMaximumReduction: null,
+      temporaryModifiers: [],
+    });
+    const unarmored: CharacterDefinition = { ...definition, inventory: [] };
+    const derive = (
+      who: CharacterDefinition,
+      state?: ReturnType<typeof running>,
+      table = catalog,
+    ) => deriveCharacter(who, table, state);
+    const monk: CharacterDefinition = {
+      ...unarmored,
+      levels: Array.from({ length: 5 }, () => ({ class: { name: "Monk", source: "PHB" } })),
+    };
+    const monkCatalog = {
+      ...catalog,
+      hitDice: new Map<string, 6 | 8 | 10 | 12>([...catalog.hitDice, ["catalog|Monk|PHB", 8]]),
+    };
+
+    it("adds Shield's +5 to armor class as a term naming it, while it runs", () => {
+      const before = derive(equipped).armorClass;
+      const after = derive(equipped, running("Shield", "Shield")).armorClass;
+      expect(after.computed).toBe(before.computed + 5);
+      expect(after.terms).toContainEqual(expect.objectContaining({ label: "Shield", value: 5 }));
+    });
+
+    it("sets Mage Armor's base only while no armor is worn", () => {
+      expect(derive(unarmored).armorClass.computed).toBe(13);
+      const mage = derive(unarmored, running("Mage Armor", "Mage Armor")).armorClass;
+      expect(mage.computed).toBe(16);
+      expect(mage.terms).toContainEqual(expect.objectContaining({ label: "Mage Armor", value: 3 }));
+      expect(derive(equipped, running("Mage Armor", "Mage Armor")).armorClass.computed).toBe(
+        derive(equipped).armorClass.computed,
+      );
+    });
+
+    it("competes with Unarmored Defense rather than adding to it, the better base standing", () => {
+      const labels = (state?: ReturnType<typeof running>) =>
+        derive(monk, state, monkCatalog).armorClass.terms.map(({ label }) => label);
+      expect(derive(monk, undefined, monkCatalog).armorClass.computed).toBe(14);
+      const mage = derive(monk, running("Mage Armor", "Mage Armor"), monkCatalog).armorClass;
+      expect(mage.computed).toBe(16);
+      expect(labels(running("Mage Armor", "Mage Armor"))).toContain("Mage Armor");
+      expect(labels(running("Mage Armor", "Mage Armor")).join()).not.toContain("Unarmored Defense");
+    });
+
+    it("raises the armor class to Barkskin's minimum, naming it, and by the edition's number", () => {
+      const classic = derive(unarmored, running("Barkskin", "Barkskin")).armorClass;
+      expect(classic.computed).toBe(16);
+      expect(classic.terms).toContainEqual(
+        expect.objectContaining({ label: "Barkskin (minimum 16)", value: 3 }),
+      );
+      expect(derive(unarmored, running("Barkskin", "Barkskin", "XPHB")).armorClass.computed).toBe(
+        17,
+      );
+    });
+
+    it("leaves an armor class above Barkskin's minimum alone", () => {
+      expect(derive(equipped, running("Barkskin", "Barkskin")).armorClass.computed).toBe(
+        derive(equipped).armorClass.computed,
+      );
+    });
+
+    it("takes the higher of Mage Armor and Barkskin, never their sum", () => {
+      const both = {
+        ...running("Mage Armor", "Mage Armor"),
+        activeEffects: [
+          ...running("Mage Armor", "Mage Armor").activeEffects,
+          ...running("Barkskin", "Barkskin", "XPHB").activeEffects,
+        ],
+      };
+      expect(derive(unarmored, both).armorClass.computed).toBe(17);
+    });
+
+    it("gives Haste its armor class, doubled speed, advantage on Dexterity saves and extra action", () => {
+      const haste = running("Haste", "Haste");
+      const hasted = derive(unarmored, haste);
+      expect(hasted.armorClass.computed).toBe(15);
+      expect(hasted.speed.computed.walk).toBe(60);
+      expect(hasted.speed.terms).toContainEqual(
+        expect.objectContaining({ label: "Haste: walk 30 to 60", value: 30 }),
+      );
+      expect(hasted.rollEffects.computed).toContainEqual({
+        source: "Haste",
+        mode: "advantage",
+        roll: "save",
+        target: "dex",
+      });
+      expect(hasted.turn.grantedActions).toEqual([
+        {
+          feature: "Haste",
+          only: ["Attack (one weapon attack only)", "Dash", "Disengage", "Hide", "Use an Object"],
+        },
+      ]);
+      expect(derive(unarmored).turn.grantedActions).toEqual([]);
+    });
+
+    it("gives Haste and Longstrider the same speed whichever began first", () => {
+      const effects = (...names: string[]) => ({
+        ...running("Haste", "Haste"),
+        activeEffects: names.map((name) => ({
+          name,
+          spell: { name, source: "PHB" },
+        })),
+      });
+      const speed = (...names: string[]) =>
+        derive(unarmored, effects(...names)).speed.computed.walk;
+      expect(speed("Haste", "Longstrider")).toBe(80);
+      expect(speed("Longstrider", "Haste")).toBe(80);
+    });
+
+    it("lifts Haste's limit on the extra action where the table plays it so", () => {
+      const lenient = { ...unarmored, houseRules: { hasteAnyAction: true } };
+      expect(derive(lenient, running("Haste", "Haste")).turn.grantedActions).toEqual([
+        { feature: "Haste", only: null },
+      ]);
+    });
+
+    it("offers Bless's die on attack rolls and saving throws", () => {
+      const options = derive(unarmored, running("Bless", "Bless")).rollOptions.computed;
+      expect(options).toContainEqual({
+        source: "Bless",
+        dice: "1d4",
+        roll: "save",
+        condition: "any saving throw",
+      });
+    });
+
+    it("offers Gift of Alacrity's die on initiative", () => {
+      const options = derive(unarmored, running("Gift of Alacrity", "Gift of Alacrity", "EGW"))
+        .rollOptions.computed;
+      expect(options).toContainEqual({
+        source: "Gift of Alacrity",
+        dice: "1d8",
+        roll: "initiative",
+        condition: "every initiative roll",
+      });
+    });
+
+    it("moves the size a category, naming the spell, and the capacity with it", () => {
+      const before = derive(unarmored);
+      const large = derive(unarmored, running("Enlarge/Reduce (Enlarge)", "Enlarge/Reduce"));
+      expect(large.size.computed).toBe("large");
+      expect(large.size.terms).toContainEqual(
+        expect.objectContaining({ label: "Enlarge/Reduce (Enlarge)", value: 1 }),
+      );
+      expect(large.carryingCapacity.computed).toBeGreaterThan(before.carryingCapacity.computed);
+      expect(
+        derive(unarmored, running("Enlarge/Reduce (Reduce)", "Enlarge/Reduce")).size.computed,
+      ).toBe("small");
+    });
+
+    it("grants the resistance of the type chosen, naming the effect", () => {
+      const { resistances } = derive(
+        unarmored,
+        running("Protection from Energy (fire)", "Protection from Energy"),
+      ).defenses.computed;
+      expect(resistances).toEqual([{ name: "fire", from: ["Protection from Energy (fire)"] }]);
+    });
+
+    it("lists a running effect with its rounds, so an encounter can end it", () => {
+      expect(derive(unarmored, running("Haste", "Haste")).startableFeatures).toEqual([
+        expect.objectContaining({ name: "Haste", source: "PHB", rounds: 10, endsOn: [] }),
+      ]);
+    });
+
+    it("ignores an effect no recorded spell has", () => {
+      const stale = running("Wild Growth", "Wild Growth");
+      expect(derive(unarmored, stale).armorClass.computed).toBe(13);
+    });
+  });
+
   describe("defenses from class features", () => {
     const rageState = {
       activeEffects: [{ name: "Rage" }],

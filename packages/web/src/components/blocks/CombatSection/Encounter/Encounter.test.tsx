@@ -158,6 +158,27 @@ describe("Encounter", () => {
     await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(/^Initiative \d+$/));
   });
 
+  it("adds the die a held feature offers on initiative only where its box is ticked", async () => {
+    const offered = {
+      source: "Gift of Alacrity",
+      dice: "1d8",
+      roll: "initiative" as const,
+      condition: "every initiative roll",
+    };
+    const rollOptions = { computed: [offered], manual: null, terms: [] };
+    const writes = renderEncounter({}, "one", [], { rollOptions });
+    const button = await screen.findByRole("button", { name: "Roll initiative" });
+
+    fireEvent.click(button);
+    await waitFor(() => expect(writes).toHaveLength(1));
+    expect(writes[0]?.body.roll?.notation).toBe("1d20+3");
+
+    fireEvent.click(screen.getByRole("checkbox", { name: /Gift of Alacrity \+1d8/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Reroll initiative" }));
+    await waitFor(() => expect(writes).toHaveLength(2));
+    expect(writes[1]?.body.roll?.notation).toBe("1d20+1d8+3");
+  });
+
   it("rolls initiative with disadvantage at classic exhaustion 1, and normally in 2024", async () => {
     const writes = renderEncounter({ exhaustion: 1 }, "classic");
     fireEvent.click(await screen.findByRole("button", { name: "Roll initiative" }));

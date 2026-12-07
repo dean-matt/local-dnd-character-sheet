@@ -41,7 +41,9 @@ export type HomebrewSpellPicks = {
 export const homebrewSpellPicks = (definition: HoldsFeatures): HomebrewSpellPicks[] =>
   heldFeatures(definition).flatMap(({ entry, origin, own }) => {
     const picks = spellPicks(entry);
-    return own && picks.length > 0 ? [{ origin, feature: entry.ref, picks }] : [];
+    return own && origin !== "spell" && picks.length > 0
+      ? [{ origin, feature: entry.ref, picks }]
+      : [];
   });
 
 /**

@@ -18,7 +18,7 @@ export function CombatSection({
   return (
     <div className="flex flex-col gap-3">
       <Encounter character={character} derived={derived} />
-      <TurnEconomy characterId={character.id} />
+      <TurnEconomy characterId={character.id} derived={derived} />
       <BardicInspiration characterId={character.id} />
       <Actions character={character} derived={derived} />
       <Attacks character={character} derived={derived} />
