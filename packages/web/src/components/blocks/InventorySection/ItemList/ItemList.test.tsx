@@ -258,7 +258,7 @@ function stubApi({
 }
 
 function renderList(
-  derived: CharacterDerived = derivedRecord(),
+  derived: CharacterDerived | null = derivedRecord(),
   inventory?: CharacterInventory["items"],
   stub: Parameters<typeof stubApi>[0] = {},
 ) {
@@ -268,7 +268,7 @@ function renderList(
   client.setQueryData(characterKey(character.id), character);
   render(
     <QueryClientProvider client={client}>
-      <ItemList character={character} derived={derived} />
+      <ItemList character={character} derived={derived ?? undefined} />
       <SaveToasts />
     </QueryClientProvider>,
   );
@@ -1007,6 +1007,67 @@ describe("ItemList", () => {
 
       await screen.findByLabelText("Use Potion of Healing");
       expect(screen.queryByLabelText("Activate Potion of Healing")).toBeNull();
+    });
+
+    it("disables Activate while the derived sheet is unavailable, writing nothing", async () => {
+      const fetchMock = renderList(null, healing, { firstEntry: entry("Potion of Healing") });
+
+      const button = await screen.findByLabelText("Activate Potion of Healing");
+      expect(button).toHaveAttribute("aria-disabled", "true");
+      fireEvent.click(button);
+      expect(bothPuts(fetchMock)).toEqual([]);
+    });
+
+    it("spends one of the item when an activation that does not consume it also heals", async () => {
+      const both = [
+        {
+          ...ITEMS[0],
+          name: "Gem of Seeing",
+          source: "DMG",
+          weapon: null,
+          quantity: 2,
+          requiresAttunement: false,
+          charges: { max: 3, printedMax: 3, recharge: "dawn", regains: { kind: "all" } },
+          effect: { kind: "heal", amount: "5" },
+        } as SheetItem,
+      ];
+      const fetchMock = renderList(derivedRecord(), both, {
+        firstEntry: { ref: { name: "Gem of Seeing", source: "DMG" }, quantity: 2 },
+        edition: "classic",
+      });
+
+      fireEvent.click(await screen.findByLabelText("Activate Gem of Seeing"));
+
+      await screen.findByText(/, 1 left$/);
+      const body = JSON.parse(String(bothPuts(fetchMock)[0]?.[1]?.body));
+      expect(body.definition.inventory[0].quantity).toBe(1);
+      expect(body.definition.inventory[0].id).toEqual(expect.any(String));
+      expect(body.state.itemCharges).toEqual([
+        { id: body.definition.inventory[0].id, expended: 1 },
+      ]);
+    });
+
+    it("offers Use on a carried consumable whose activation is blocked", async () => {
+      renderList(
+        derivedRecord(),
+        [
+          {
+            ...ITEMS[0],
+            name: "Boots of Speed",
+            source: "DMG",
+            weapon: null,
+            quantity: 2,
+            equipped: false,
+            attuned: false,
+            requiresAttunement: true,
+            type: { abbreviation: "P", name: "Potion" },
+          } as SheetItem,
+        ],
+        { firstEntry: { ref: { name: "Boots of Speed", source: "DMG" }, quantity: 2 } },
+      );
+
+      await screen.findByLabelText("Use Boots of Speed");
+      expect(screen.queryByLabelText("Activate Boots of Speed")).toBeNull();
     });
   });
 

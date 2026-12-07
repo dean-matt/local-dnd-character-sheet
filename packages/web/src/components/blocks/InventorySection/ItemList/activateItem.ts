@@ -40,6 +40,7 @@ function activated(
   activation: ItemActivation,
   entries: readonly InventoryEntry[],
   entry: InventoryEntry,
+  spendsItem: boolean,
 ) {
   const id = entry.id ?? crypto.randomUUID();
   const ids = new Set(entries.flatMap((each) => each.id ?? []));
@@ -56,8 +57,9 @@ function activated(
         attuned: item.attuned,
       }),
     change: (at: InventoryEntry): InventoryEntry | null => {
-      if (activation.consumes) return at.quantity > 1 ? { ...at, quantity: at.quantity - 1 } : null;
-      return activation.charges !== undefined && !at.id ? { ...at, id } : at;
+      const kept = activation.charges !== undefined && !at.id ? { ...at, id } : at;
+      if (!activation.consumes && !spendsItem) return kept;
+      return kept.quantity > 1 ? { ...kept, quantity: kept.quantity - 1 } : null;
     },
   };
 }
@@ -75,8 +77,8 @@ export function used(
   definition: CharacterDefinition,
   derived: CharacterDerived | undefined,
 ) {
-  const started = found && activated(item, found.activation, entries, entry);
   const drank = item.effect && derived && drunk(item.name, item.effect, definition, derived);
+  const started = found && activated(item, found.activation, entries, entry, Boolean(drank));
   const left = entry.quantity - 1;
   const remaining = left > 0 ? `${left} left` : "none left";
   return {

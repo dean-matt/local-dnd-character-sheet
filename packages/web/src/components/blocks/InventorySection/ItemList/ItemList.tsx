@@ -260,9 +260,13 @@ export function ItemList({
     return (
       <>
         {activatable && (
-          <ItemActivate name={item.name} busy={busy} onActivate={() => activate(index, item)} />
+          <ItemActivate
+            name={item.name}
+            busy={busy || (item.effect !== undefined && !(derived && state.data))}
+            onActivate={() => activate(index, item)}
+          />
         )}
-        {consumable && !found && !item.effect && (
+        {consumable && !activatable && (
           <ItemUse name={item.name} busy={busy} onUse={() => use(index, item.name)} />
         )}
       </>

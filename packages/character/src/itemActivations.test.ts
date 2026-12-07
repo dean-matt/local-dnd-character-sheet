@@ -45,6 +45,17 @@ describe("itemActivation", () => {
   });
 });
 
+describe("the Mythallar Cloak", () => {
+  it("is worn and attuned, flies at 30 feet for a minute and spends its one charge", () => {
+    expect(itemActivation({ name: "Mythallar Cloak", source: "NF" })).toMatchObject({
+      worn: true,
+      attunes: true,
+      charges: 1,
+      mechanics: [{ kind: "speed", fly: 30 }],
+    });
+  });
+});
+
 describe("itemActivated", () => {
   it("starts the effect and spends the charge in the one state", () => {
     const after = itemActivated(state, GEM, entry());
