@@ -4068,6 +4068,20 @@ describe("deriveCharacter", () => {
       expect(derive(unarmored).turn.grantedActions).toEqual([]);
     });
 
+    it("gives Haste and Longstrider the same speed whichever began first", () => {
+      const effects = (...names: string[]) => ({
+        ...running("Haste", "Haste"),
+        activeEffects: names.map((name) => ({
+          name,
+          spell: { name, source: "PHB" },
+        })),
+      });
+      const speed = (...names: string[]) =>
+        derive(unarmored, effects(...names)).speed.computed.walk;
+      expect(speed("Haste", "Longstrider")).toBe(80);
+      expect(speed("Longstrider", "Haste")).toBe(80);
+    });
+
     it("lifts Haste's limit on the extra action where the table plays it so", () => {
       const lenient = { ...unarmored, houseRules: { hasteAnyAction: true } };
       expect(derive(lenient, running("Haste", "Haste")).turn.grantedActions).toEqual([

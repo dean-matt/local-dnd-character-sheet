@@ -118,13 +118,20 @@ export function speedWithFeats(
     });
     speed.walk += bonus.walk;
   }
-  for (const { ref, entry } of heldFeatures(definition))
-    for (const mechanic of mechanicsOfKind(entry, "speed"))
-      if (
+  const applying = heldFeatures(definition)
+    .flatMap(({ ref, entry }) =>
+      mechanicsOfKind(entry, "speed").map((mechanic) => ({ ref, mechanic })),
+    )
+    .filter(
+      ({ mechanic }) =>
         !(mechanic.unlessHeavyArmor && armorWorn === "heavy") &&
-        !(mechanic.whileArmored && armorWorn === undefined)
-      )
-        terms.push(...applySpeedMechanic(speed, mechanic, ref, matches));
+        !(mechanic.whileArmored && armorWorn === undefined),
+    );
+  // A doubling follows every bonus, so the speed does not depend on the order effects began in.
+  const doubling = (mechanic: SpeedMechanic) => (mechanic.double ? 1 : 0);
+  applying.sort((a, b) => doubling(a.mechanic) - doubling(b.mechanic));
+  for (const { ref, mechanic } of applying)
+    terms.push(...applySpeedMechanic(speed, mechanic, ref, matches));
   return { speed, terms, matches };
 }
 

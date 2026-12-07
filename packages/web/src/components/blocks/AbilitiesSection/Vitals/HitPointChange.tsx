@@ -9,6 +9,7 @@ import {
   deathSaveStatus,
   derivedValue,
   healedState,
+  holdsNonmagicalDefense,
   isRaging,
 } from "@dnd/character";
 import { useState } from "react";
@@ -58,8 +59,8 @@ function concentrating(state: CharacterState, status?: string) {
 /**
  * The amount field, the damage type and, at 0 hit points, Critical hit with Damage and Heal,
  * which write what `damagedState` or `healedState` returns. Each is one state write. Typed
- * damage names the defense that changed it, and damage a defense reduces to nothing writes
- * nothing. Damage that leaves the character dead asks first. Damage that leaves the character
+ * damage names the defense that changed it, and offers Magical where the sheet holds a
+ * defense only nonmagical damage meets; damage a defense reduces to nothing writes nothing. Damage that leaves the character dead asks first. Damage that leaves the character
  * at 0 ends concentration and any rage in the same write, and says so; above 0 it shows a
  * concentrating character the Constitution save it calls for, with End concentration, one write, and Keep, which
  * writes nothing. A notice lasts only while the hit
@@ -80,6 +81,7 @@ export function HitPointChange({
   const replace = useAnnouncedStateWrite(character.id);
   const [typed, setTyped] = useState("");
   const [damageType, setDamageType] = useState(UNTYPED);
+  const [magical, setMagical] = useState(false);
   const [criticalAt, setCriticalAt] = useState<string>();
   const [invalid, setInvalid] = useState<string>();
   const [confirming, setConfirming] = useState<{ changed: Damaged; defense?: string }>();
@@ -137,6 +139,7 @@ export function HitPointChange({
     ];
     if (!(await write(after, text.filter(Boolean).join(" ")))) return;
     setDamageType(UNTYPED);
+    setMagical(false);
     setCriticalAt(undefined);
     if (check) setSaving({ ...check, read: concentrating(after, outcome) });
     if (defense) {
@@ -164,11 +167,16 @@ export function HitPointChange({
 
   function damage(entered: number) {
     const type = damageType === UNTYPED ? undefined : damageType;
-    const changed = damagedState(character.definition, derived, state, entered, { type, critical });
+    const changed = damagedState(character.definition, derived, state, entered, {
+      type,
+      critical,
+      magical,
+    });
     const defense = type && defended(type, entered, changed);
     if (changed.amount === 0) {
       setTyped("");
       setDamageType(UNTYPED);
+      setMagical(false);
       setCriticalAt(undefined);
       say(`${defense} Hit points are unchanged.`);
       return;
@@ -242,6 +250,18 @@ export function HitPointChange({
         >
           <span aria-hidden="true">− </span>Damage
         </button>
+        {damageType !== UNTYPED && holdsNonmagicalDefense(derived) && (
+          <label className="flex items-center gap-1.5 text-row">
+            <input
+              type="checkbox"
+              checked={magical}
+              aria-disabled={replace.writing}
+              className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+              onChange={() => !replace.writing && setMagical(!magical)}
+            />
+            Magical
+          </label>
+        )}
         {atZero && (
           <label className="flex items-center gap-1.5 text-row">
             <input

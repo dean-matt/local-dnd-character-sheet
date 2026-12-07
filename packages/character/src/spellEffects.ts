@@ -4,8 +4,11 @@
  * from the catalog; a `narrative` one is applied by hand, because its amount is no number the
  * sheet knows, it lands on creatures other than the caster, it is a choice among effects, or
  * what it does is no value the sheet holds. The ongoing effects the sheet applies are
- * `spellOngoingEffects`'s; a spell recorded there needs no mark here.
+ * `spellOngoingEffects`'s; a spell recorded there needs no mark here unless it also restores
+ * or grants hit points, which the sheet leaves to the table.
  */
+import { BOTH } from "./spellOngoingEffects.ts";
+
 type SpellEffect = "heal" | "tempHp" | "narrative";
 
 const key = (name: string, source: string) => `${name}|${source}`;
@@ -90,8 +93,6 @@ const RECORDED: Record<SpellEffect, readonly (readonly [string, string])[]> = {
   ],
 };
 
-const BOTH = ["PHB", "XPHB"];
-
 /**
  * The spells that can be cast on the character with an ongoing effect or one that lands on it,
  * which no recorded effect applies: what each does is the table's to apply.
@@ -112,6 +113,7 @@ const NARRATIVE_ONGOING: readonly (readonly [string, readonly string[]])[] = [
   ["Banishing Smite", BOTH],
   ["Beast Bond", ["XGE"]],
   ["Beast Sense", BOTH],
+  ["Blade Ward", ["XPHB"]],
   ["Blinding Smite", BOTH],
   ["Blink", BOTH],
   ["Blur", BOTH],

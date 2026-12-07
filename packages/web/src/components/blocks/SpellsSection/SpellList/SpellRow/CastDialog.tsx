@@ -3,6 +3,7 @@ import { useId, useState } from "react";
 import { levelLabel } from "../../../../../lib/spellLevel.ts";
 import { Modal } from "../../../../Modal.tsx";
 import { ModalEntry } from "../../../../ModalEntry.tsx";
+import { CastConcentrate } from "./CastConcentrate.tsx";
 import { CastEffects } from "./CastEffects.tsx";
 import { CastRolls } from "./CastRolls.tsx";
 
@@ -139,6 +140,8 @@ export function CastDialog({
     return first && optionKey(first);
   });
   const option = options.find((each) => optionKey(each) === picked);
+  // An effect that ends with concentration needs the concentration that ends it.
+  const concentrating = concentration && (concentrate || applied);
   const ready = option !== undefined && usable(option) && !(consumed && paidBy === "");
   const cantrip = level === 0;
 
@@ -147,7 +150,7 @@ export function CastDialog({
     onCast({
       option,
       spend: spend && spendsResource(option),
-      concentrate,
+      concentrate: concentrating,
       roll: rolls && (roll || self),
       self: self && selfEffect !== undefined,
       effect: applied && effect !== "" ? effect : undefined,
@@ -208,16 +211,12 @@ export function CastDialog({
             {option ? spentLabel(option) : "Spend the slot"}
           </label>
         )}
-        {concentration && (
-          <label className="flex items-center gap-2 text-row">
-            <input
-              type="checkbox"
-              checked={concentrate}
-              onChange={() => setConcentrate(!concentrate)}
-            />
-            Concentrate
-          </label>
-        )}
+        <CastConcentrate
+          offered={concentration}
+          checked={concentrating}
+          locked={applied}
+          onChange={() => setConcentrate(!concentrate)}
+        />
         <CastRolls
           rolls={rolls}
           rollsLabel={rollsLabel}
@@ -237,7 +236,7 @@ export function CastDialog({
           onApplied={setApplied}
           onEffect={setEffect}
         />
-        {concentration && concentrate && held && (
+        {concentrating && held && (
           <p className="text-muted text-row">Ends concentration on {held}.</p>
         )}
         {consumed && (

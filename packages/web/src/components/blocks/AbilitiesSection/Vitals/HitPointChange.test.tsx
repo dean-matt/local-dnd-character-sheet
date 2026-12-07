@@ -69,6 +69,34 @@ describe("typed damage", () => {
     expect(screen.getByRole("combobox", { name: "Damage type" })).toHaveTextContent("Untyped");
   });
 
+  it("halves nonmagical damage a spell's resistance meets, and magical damage once marked", async () => {
+    const stoneskin = {
+      ...defenses,
+      computed: {
+        ...defenses.computed,
+        resistances: [grant("nonmagical slashing", "Stoneskin")],
+      },
+    };
+    const { writes } = renderVitals(
+      { hitPoints: { current: 12, temporary: 0 } },
+      {
+        defenses: stoneskin,
+      },
+    );
+    await screen.findByRole("spinbutton");
+    expect(screen.queryByRole("checkbox", { name: "Magical" })).not.toBeInTheDocument();
+    pickType("Slashing");
+    await apply("8", "Damage");
+    await waitFor(() => expect(writes).toHaveLength(1));
+    expect(writes[0]?.hitPoints).toEqual({ current: 8, temporary: 0 });
+
+    pickType("Slashing");
+    fireEvent.click(screen.getByRole("checkbox", { name: "Magical" }));
+    await apply("8", "Damage");
+    await waitFor(() => expect(writes).toHaveLength(2));
+    expect(writes[1]?.hitPoints).toEqual({ current: 0, temporary: 0 });
+  });
+
   it("doubles damage the character is vulnerable to", async () => {
     const { writes } = renderVitals({ hitPoints: { current: 12, temporary: 0 } }, { defenses });
     await screen.findByRole("spinbutton");

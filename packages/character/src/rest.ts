@@ -4,7 +4,7 @@ import { poolReset, regainsOneOnShortRest } from "./classResources.ts";
 import { concentrationEnded } from "./concentration.ts";
 import type { CharacterDefinition } from "./definition.ts";
 import type { Derived } from "./derivedField.ts";
-import { classResourceKey } from "./keys.ts";
+import { classResourceKey, entryKey } from "./keys.ts";
 import { effectEnded } from "./ongoingEffects.ts";
 import { rageEnded } from "./rage.ts";
 import { derivedValue, houseRule } from "./resolve.ts";
@@ -110,7 +110,7 @@ function longRestEnded(state: CharacterState): CharacterState {
  * others keep what was spent. Each feature in `features` whose reset the rest meets has no
  * use spent. A long rest returns `regained` charges to each of `itemRecharges`, never past
  * what was spent. A rest drops the charges of an entry the inventory no longer lists. Any rest
- * ends a rage, each running effect of a held feature or of a spell cast on the character, except that a spell lasting 8 hours or more outlasts a short rest, and each temporary modifier that ends
+ * ends a rage, each running effect of a held feature or of a spell cast on the character, except that a spell lasting 8 hours or more outlasts a short rest, and the concentration on a spell whose effect it ended, and each temporary modifier that ends
  * on it, lowering current hit points to the maximum that leaves; a long rest also ends
  * concentration, restores every companion's hit points, and clears a reduction to the hit point maximum that a long rest clears.
  */
@@ -135,7 +135,14 @@ export function restedState(
       lasts === "long" && length === "short" ? ending : effectEnded(ending, name),
     rageEnded(rested),
   );
-  const ended = modifiersEnded(effectsEnded, length);
+  const held = state.concentration?.spell;
+  const heldEffect = (effects: CharacterState["activeEffects"]) =>
+    held && effects.some(({ spell }) => spell && entryKey(spell) === entryKey(held));
+  const unheld =
+    heldEffect(state.activeEffects) && !heldEffect(effectsEnded.activeEffects)
+      ? { ...effectsEnded, concentration: null }
+      : effectsEnded;
+  const ended = modifiersEnded(unheld, length);
   const settled = hitPointsWithin(
     definition,
     derived,

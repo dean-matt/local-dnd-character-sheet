@@ -3,8 +3,11 @@
  * mechanics the sheet applies while it lasts. A spell with several to choose from, such as
  * Protection from Energy's damage types, records one effect per choice. What a record leaves
  * out is the table's: a benefit on another creature, a trigger, or a rule the mechanics cannot
- * say. `rounds` is the duration the sheet counts down in an encounter, recorded up to 10
- * minutes; `lasts: "long"` keeps an effect through a short rest.
+ * say. `rounds` is the duration the sheet counts down in an encounter, ten to the minute, so
+ * an hour is 600; `lasts: "long"` keeps an effect through a short rest.
+ *
+ * A resistance to nonmagical damage names `nonmagical` and the type, or `nonmagical` alone for
+ * every type, which damage entry applies unless the damage is marked magical.
  */
 import type { Mechanic } from "./featureMechanics.ts";
 
@@ -20,7 +23,7 @@ export type OngoingEffect = {
 
 type SpellRecord = { spell: string; sources: readonly string[]; effects: OngoingEffect[] };
 
-const BOTH = ["PHB", "XPHB"];
+export const BOTH = ["PHB", "XPHB"];
 const DAMAGE_TYPES = [
   "acid",
   "bludgeoning",
@@ -37,7 +40,7 @@ const DAMAGE_TYPES = [
   "thunder",
 ];
 const ELEMENTS = ["acid", "cold", "fire", "lightning", "thunder"];
-const NONMAGICAL = "bludgeoning, piercing, and slashing from nonmagical attacks";
+const NONMAGICAL = ["bludgeoning", "piercing", "slashing"].map((type) => `nonmagical ${type}`);
 const SKILLS = [
   "acrobatics",
   "animal handling",
@@ -77,7 +80,10 @@ const BENEFICIARY: { [choice: string]: (typeof ABILITIES)[number] } = {
   "Owl's Wisdom": "wis",
 };
 
-const title = (word: string) => word.replace(/\b\w/g, (letter) => letter.toUpperCase());
+const title = (phrase: string) =>
+  phrase.replace(/\b\w+/g, (word) =>
+    word === "of" ? word : word.replace(/^\w/, (letter) => letter.toUpperCase()),
+  );
 const resist = (...types: string[]): Mechanic => ({ kind: "defense", resist: types });
 const immune = (...types: string[]): Mechanic => ({ kind: "defense", immune: types });
 const armorClass = (value: number): Mechanic => ({ kind: "armorClass", value });
@@ -144,17 +150,21 @@ const RECORDS: SpellRecord[] = [
   {
     spell: "Mage Armor",
     sources: BOTH,
-    effects: one("Mage Armor", { lasts: "long", mechanics: [{ kind: "unarmoredBase", value: 3 }] }),
+    effects: one("Mage Armor", {
+      rounds: 4800,
+      lasts: "long",
+      mechanics: [{ kind: "unarmoredBase", value: 3 }],
+    }),
   },
   {
     spell: "Barkskin",
     sources: ["PHB"],
-    effects: one("Barkskin", { mechanics: [{ kind: "armorClass", minimum: 16 }] }),
+    effects: one("Barkskin", { rounds: 600, mechanics: [{ kind: "armorClass", minimum: 16 }] }),
   },
   {
     spell: "Barkskin",
     sources: ["XPHB"],
-    effects: one("Barkskin", { mechanics: [{ kind: "armorClass", minimum: 17 }] }),
+    effects: one("Barkskin", { rounds: 600, mechanics: [{ kind: "armorClass", minimum: 17 }] }),
   },
   {
     spell: "Bless",
@@ -176,7 +186,7 @@ const RECORDS: SpellRecord[] = [
   {
     spell: "Longstrider",
     sources: BOTH,
-    effects: one("Longstrider", { mechanics: [{ kind: "speed", bonus: 10 }] }),
+    effects: one("Longstrider", { rounds: 600, mechanics: [{ kind: "speed", bonus: 10 }] }),
   },
   {
     spell: "Enlarge/Reduce",
@@ -197,12 +207,15 @@ const RECORDS: SpellRecord[] = [
   {
     spell: "Protection from Energy",
     sources: BOTH,
-    effects: chosen("Protection from Energy", ELEMENTS, (type) => ({ mechanics: [resist(type)] })),
+    effects: chosen("Protection from Energy", ELEMENTS, (type) => ({
+      rounds: 600,
+      mechanics: [resist(type)],
+    })),
   },
   {
     spell: "Stoneskin",
     sources: BOTH,
-    effects: one("Stoneskin", { mechanics: [resist(NONMAGICAL)] }),
+    effects: one("Stoneskin", { rounds: 600, mechanics: [resist(...NONMAGICAL)] }),
   },
   {
     spell: "Fire Shield",
@@ -221,6 +234,7 @@ const RECORDS: SpellRecord[] = [
     spell: "Spider Climb",
     sources: BOTH,
     effects: one("Spider Climb (spell)", {
+      rounds: 600,
       mechanics: [{ kind: "speed", equalToWalk: ["climb"] }],
     }),
   },
@@ -228,6 +242,7 @@ const RECORDS: SpellRecord[] = [
     spell: "Foresight",
     sources: BOTH,
     effects: one("Foresight", {
+      rounds: 4800,
       lasts: "long",
       mechanics: [
         { kind: "attack", advantage: true },
@@ -240,8 +255,9 @@ const RECORDS: SpellRecord[] = [
     spell: "Gaseous Form",
     sources: ["PHB"],
     effects: one("Gaseous Form", {
+      rounds: 600,
       mechanics: [
-        resist("nonmagical damage"),
+        resist("nonmagical"),
         savesAdvantage(undefined, "str", "dex", "con"),
         { kind: "speed", fly: 10 },
       ],
@@ -251,6 +267,7 @@ const RECORDS: SpellRecord[] = [
     spell: "Gaseous Form",
     sources: ["XPHB"],
     effects: one("Gaseous Form", {
+      rounds: 600,
       mechanics: [
         resist("bludgeoning", "piercing", "slashing"),
         { kind: "defense", conditionImmune: ["prone"] },
@@ -263,6 +280,7 @@ const RECORDS: SpellRecord[] = [
     spell: "Mind Blank",
     sources: BOTH,
     effects: one("Mind Blank", {
+      rounds: 14400,
       lasts: "long",
       mechanics: [{ kind: "defense", immune: ["psychic"], conditionImmune: ["charmed"] }],
     }),
@@ -311,6 +329,7 @@ const RECORDS: SpellRecord[] = [
     spell: "Enhance Ability",
     sources: ["PHB"],
     effects: chosen("Enhance Ability", Object.keys(BENEFICIARY), (choice) => ({
+      rounds: 600,
       mechanics: [
         { kind: "roll", roll: "check", abilities: [BENEFICIARY[choice] ?? "str"], advantage: true },
       ],
@@ -323,6 +342,7 @@ const RECORDS: SpellRecord[] = [
       "Enhance Ability",
       ABILITIES.filter((ability) => ability !== "con").map((ability) => ABILITY_NAMES[ability]),
       (choice) => ({
+        rounds: 600,
         mechanics: [
           {
             kind: "roll",
@@ -375,6 +395,7 @@ const RECORDS: SpellRecord[] = [
     spell: "Pass without Trace",
     sources: BOTH,
     effects: one("Pass without Trace", {
+      rounds: 600,
       mechanics: [{ kind: "roll", roll: "check", skills: ["stealth"], bonus: 10 }],
     }),
   },
@@ -385,7 +406,7 @@ const RECORDS: SpellRecord[] = [
   },
   {
     spell: "Blade Ward",
-    sources: BOTH,
+    sources: ["PHB"],
     effects: one("Blade Ward", {
       rounds: 2,
       mechanics: [resist("bludgeoning, piercing, and slashing from weapon attacks")],
@@ -395,14 +416,16 @@ const RECORDS: SpellRecord[] = [
     spell: "Wind Walk",
     sources: BOTH,
     effects: one("Wind Walk", {
+      rounds: 4800,
       lasts: "long",
-      mechanics: [{ kind: "speed", fly: 300 }, resist(NONMAGICAL)],
+      mechanics: [{ kind: "speed", fly: 300 }, resist(...NONMAGICAL)],
     }),
   },
   {
     spell: "Protection from Poison",
     sources: BOTH,
     effects: one("Protection from Poison", {
+      rounds: 600,
       mechanics: [resist("poison"), savesAdvantage("being poisoned")],
     }),
   },
@@ -410,6 +433,7 @@ const RECORDS: SpellRecord[] = [
     spell: "Intellect Fortress",
     sources: ["TCE"],
     effects: one("Intellect Fortress", {
+      rounds: 600,
       mechanics: [resist("psychic"), savesAdvantage(undefined, "int", "wis", "cha")],
     }),
   },
@@ -440,7 +464,7 @@ const RECORDS: SpellRecord[] = [
   {
     spell: "Investiture of Stone",
     sources: ["XGE"],
-    effects: one("Investiture of Stone", { rounds: 100, mechanics: [resist(NONMAGICAL)] }),
+    effects: one("Investiture of Stone", { rounds: 100, mechanics: [resist(...NONMAGICAL)] }),
   },
   {
     spell: "Investiture of Wind",
@@ -514,6 +538,7 @@ const RECORDS: SpellRecord[] = [
     spell: "Darkvision",
     sources: ["PHB"],
     effects: one("Darkvision (spell)", {
+      rounds: 4800,
       lasts: "long",
       mechanics: [{ kind: "sense", name: "darkvision", range: 60 }],
     }),
@@ -522,6 +547,7 @@ const RECORDS: SpellRecord[] = [
     spell: "Darkvision",
     sources: ["XPHB"],
     effects: one("Darkvision (spell)", {
+      rounds: 4800,
       lasts: "long",
       mechanics: [{ kind: "sense", name: "darkvision", range: 150 }],
     }),
@@ -529,7 +555,10 @@ const RECORDS: SpellRecord[] = [
   {
     spell: "True Seeing",
     sources: BOTH,
-    effects: one("True Seeing", { mechanics: [{ kind: "sense", name: "truesight", range: 120 }] }),
+    effects: one("True Seeing", {
+      rounds: 600,
+      mechanics: [{ kind: "sense", name: "truesight", range: 120 }],
+    }),
   },
   {
     spell: "Divine Favor",
@@ -543,6 +572,7 @@ const RECORDS: SpellRecord[] = [
     spell: "Gift of Alacrity",
     sources: ["EGW"],
     effects: one("Gift of Alacrity", {
+      rounds: 4800,
       lasts: "long",
       mechanics: [
         { kind: "roll", roll: "initiative", dice: "1d8", against: "every initiative roll" },
@@ -598,6 +628,7 @@ const RECORDS: SpellRecord[] = [
     spell: "Death Armor",
     sources: ["FRHoF"],
     effects: one("Death Armor", {
+      rounds: 600,
       mechanics: [{ kind: "roll", roll: "deathSave", advantage: true }],
     }),
   },
@@ -617,12 +648,18 @@ const RECORDS: SpellRecord[] = [
   {
     spell: "Motivational Speech",
     sources: ["AI"],
-    effects: one("Motivational Speech", { mechanics: [savesAdvantage(undefined, "wis")] }),
+    effects: one("Motivational Speech", {
+      rounds: 600,
+      mechanics: [savesAdvantage(undefined, "wis")],
+    }),
   },
   {
     spell: "Syluné's Viper",
     sources: ["FRHoF"],
-    effects: one("Syluné's Viper", { mechanics: [{ kind: "speed", equalToWalk: ["climb"] }] }),
+    effects: one("Syluné's Viper", {
+      rounds: 600,
+      mechanics: [{ kind: "speed", equalToWalk: ["climb"] }],
+    }),
   },
 ];
 

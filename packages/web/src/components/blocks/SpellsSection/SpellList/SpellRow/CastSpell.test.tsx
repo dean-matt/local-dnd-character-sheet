@@ -934,6 +934,20 @@ describe("CastSpell", () => {
       expect(writes[0]?.spellSlots).toEqual([{ level: 3, total: 1, expended: 1 }]);
     });
 
+    it("concentrates on a concentration spell whose effect is applied, even once unticked", async () => {
+      const writes = renderCast(spell("Haste", 3, { concentration: true }));
+      const dialog = await openDialog("Haste");
+      fireEvent.click(dialog.getByRole("checkbox", { name: "Concentrate" }));
+      fireEvent.click(dialog.getByRole("checkbox", { name: "Cast on me, applying its effect" }));
+      fireEvent.click(dialog.getByRole("checkbox", { name: "Concentrate" }));
+      expect(dialog.getByRole("checkbox", { name: "Concentrate" })).toBeChecked();
+      fireEvent.click(castButton(dialog));
+
+      await waitFor(() => expect(writes).toHaveLength(1));
+      expect(writes[0]?.concentration).toMatchObject({ spell: { name: "Haste" }, level: 3 });
+      expect(writes[0]?.activeEffects).toHaveLength(1);
+    });
+
     it("starts no effect until the spell is cast on the character", async () => {
       const writes = renderCast(spell("Haste", 3, { concentration: true }));
       const dialog = await openDialog("Haste");

@@ -194,6 +194,7 @@ export {
   healedState,
   hitDieSpendNotation,
   hitDieSpentState,
+  holdsNonmagicalDefense,
   polymorphEndedState,
   polymorphedState,
 } from "./hitPointChange.ts";

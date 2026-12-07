@@ -169,4 +169,23 @@ describe("an effect and a rest", () => {
       { name: "Mage Armor", spell: MAGE_ARMOR },
     ]);
   });
+
+  it("ends the concentration on a spell whose effect a short rest ended, and keeps it on one that stands", () => {
+    const blessed = cast(state, BLESS, "Bless");
+    const withBless = {
+      ...derived,
+      startableFeatures: [
+        { name: "Bless", source: "XPHB", endsOn: [], rounds: 10, blockedBy: null },
+        ...derived.startableFeatures,
+      ],
+    };
+    expect(restedState(definition, withBless, blessed, "short")).toMatchObject({
+      activeEffects: [],
+      concentration: null,
+    });
+    const armored = cast(state, MAGE_ARMOR, "Mage Armor", true, 1);
+    expect(restedState(definition, derived, armored, "short").concentration).toMatchObject({
+      spell: MAGE_ARMOR,
+    });
+  });
 });

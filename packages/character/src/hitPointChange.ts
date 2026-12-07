@@ -70,23 +70,32 @@ function changed(state: CharacterState, result: ReturnType<typeof heal>): Change
 
 /**
  * The defenses the sheet shows against damage of `type`: those the derived block grants, a
- * rage's among them while one is active, and those the player added by hand.
+ * rage's among them while one is active, and those the player added by hand. A defense named
+ * `nonmagical` or `nonmagical <type>` holds only against damage that is not `magical`.
  */
 function defensesAgainst(
   definition: Pick<CharacterDefinition, "addedDefenses">,
   derived: Pick<CharacterDerived, "defenses">,
   type: string,
+  magical: boolean,
 ): DamageDefense[] {
   const granted = derivedValue(derived.defenses);
   const { addedDefenses: added } = definition;
-  const holds = (grants: readonly { name: string }[], names: readonly string[] = []) =>
-    grants.some(({ name }) => name === type) || names.includes(type);
+  const names = magical ? [type] : [type, `nonmagical ${type}`, "nonmagical"];
+  const holds = (grants: readonly { name: string }[], typed: readonly string[] = []) =>
+    grants.some(({ name }) => names.includes(name)) || typed.some((name) => names.includes(name));
   return [
     ...(holds(granted.damageImmunities, added.damageImmunities) ? (["immunity"] as const) : []),
     ...(holds(granted.resistances, added.resistances) ? (["resistance"] as const) : []),
     ...(holds(granted.vulnerabilities) ? (["vulnerability"] as const) : []),
   ];
 }
+
+/** Whether the sheet holds a resistance or immunity that only nonmagical damage meets. */
+export const holdsNonmagicalDefense = (derived: Pick<CharacterDerived, "defenses">): boolean => {
+  const { resistances, damageImmunities } = derivedValue(derived.defenses);
+  return [...resistances, ...damageImmunities].some(({ name }) => name.startsWith("nonmagical"));
+};
 
 type Form = NonNullable<CharacterState["polymorph"]>;
 
@@ -147,7 +156,8 @@ export function polymorphEndedState(state: CharacterState): CharacterState {
 /**
  * The state after `amount` damage of `type`, by `takeDamage`, against the maximum the sheet
  * shows and under the table's `noInstantDeath`. Typed damage first meets the defenses the sheet
- * shows against it, by `adjustedDamage`; untyped damage applies as given. Returns the amount
+ * shows against it, by `adjustedDamage`, a nonmagical defense meeting it unless `magical`;
+ * untyped damage applies as given. Returns the amount
  * taken and the defenses that changed it. Damage at 0 counts one death save failure, or two
  * from a `critical` hit. Damage that leaves the character at 0 ends concentration, by
  * `concentrationLapsed`, any rage, by `rageEnded`, and each effect that incapacitation ends.
@@ -160,11 +170,15 @@ export function damagedState(
   derived: Sheet & Pick<CharacterDerived, "defenses" | "startableFeatures">,
   state: CharacterState,
   amount: number,
-  { type, critical = false }: { type?: string; critical?: boolean } = {},
+  {
+    type,
+    critical = false,
+    magical = false,
+  }: { type?: string; critical?: boolean; magical?: boolean } = {},
 ): Changed & ReturnType<typeof adjustedDamage> {
   const adjusted = adjustedDamage(
     amount,
-    type === undefined ? [] : defensesAgainst(definition, derived, type),
+    type === undefined ? [] : defensesAgainst(definition, derived, type, magical),
   );
   return { ...formsDamage(definition, derived, state, adjusted.amount, critical), ...adjusted };
 }

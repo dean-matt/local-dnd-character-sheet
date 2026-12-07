@@ -3,8 +3,10 @@ import { join } from "node:path";
 import {
   FEATURE_MECHANICS,
   ONGOING_EFFECT_NAMES,
+  ongoingEffectOf,
   SPELLS_WITH_ONGOING_EFFECTS,
   spellEffect,
+  spellOngoingEffects,
 } from "@dnd/character";
 import { describe, expect, it } from "vitest";
 import { healingFacts, tempHpFacts } from "./character-spells.ts";
@@ -89,7 +91,39 @@ describe.skipIf(!existsSync(SPELLS))("every ongoing effect a spell records", () 
   });
 });
 
+const ROUNDS_PER = { round: 1, minute: 10, hour: 600, day: 14400 } as const;
+
+describe.skipIf(!existsSync(SPELLS))("the rounds an ongoing effect records", () => {
+  it("count the spell's duration in the catalog, at ten rounds to the minute", () => {
+    const rows = new Map(all().map((row) => [`${row.name}|${row.source}`, row]));
+    const differing = SPELLS_WITH_ONGOING_EFFECTS.flatMap(([name, source]) => {
+      const [duration] = (rows.get(`${name}|${source}`)?.duration ?? []) as {
+        type: string;
+        duration?: { type: keyof typeof ROUNDS_PER; amount: number };
+      }[];
+      const expected =
+        duration?.type === "timed" && duration.duration
+          ? ROUNDS_PER[duration.duration.type] * duration.duration.amount
+          : undefined;
+      return spellOngoingEffects({ name, source })
+        .filter(({ rounds }) => rounds !== expected)
+        .map((effect) => `${effect.name} ${source}: ${effect.rounds} of ${expected}`);
+    });
+    // Blade Ward lasts until the end of the caster's next turn, which the sheet counts as 2.
+    expect(differing).toEqual(["Blade Ward PHB: 2 of 1"]);
+  });
+});
+
 describe("the ongoing effects a spell records", () => {
+  it("are each found by their name under the spell that records them, so no two share one", () => {
+    const lost = SPELLS_WITH_ONGOING_EFFECTS.flatMap(([name, source]) =>
+      spellOngoingEffects({ name, source })
+        .filter((effect) => ongoingEffectOf({ name, source }, effect.name) !== effect)
+        .map((effect) => `${effect.name} ${source}`),
+    );
+    expect(lost).toEqual([]);
+  });
+
   it("share no name with a feature, whose effect the same name would start", () => {
     const features = new Set(FEATURE_MECHANICS.map(({ ref }) => ref.name));
     expect(ONGOING_EFFECT_NAMES.filter((name) => features.has(name))).toEqual([]);
