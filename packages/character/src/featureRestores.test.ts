@@ -177,11 +177,12 @@ describe("featureRestores", () => {
 describe("the healing feats and the Genie warlock", () => {
   const took = (name: string, source: string) => character({ feats: [{ ref: { name, source } }] });
 
-  it.each(["TCE", "XPHB"])("gives Chef's treats to other creatures from %s", (source) => {
-    expect(restoresOf(took("Chef", source), "Chef")).toMatchObject([
-      { kind: "tempHp", dice: null, bonus: 3, others: true },
-    ]);
-  });
+  it.each(["TCE", "XPHB"])(
+    "records no restore for Chef from %s, whose food is stated",
+    (source) => {
+      expect(restoresOf(took("Chef", source), "Chef")).toEqual([]);
+    },
+  );
 
   it("adds a target's Hit Dice to Healer's 1d6 + 4", () => {
     const [healer] = restoresOf(took("Healer", "PHB"), "Healer");
@@ -206,6 +207,7 @@ describe("the healing feats and the Genie warlock", () => {
         floor: 0,
         dice: null,
         bonus: 3,
+        temporary: 0,
       },
     ]);
     expect(
@@ -229,15 +231,26 @@ describe("featureHitDieConditions", () => {
         floor: 1,
         dice: null,
         bonus: 0,
+        temporary: 0,
       },
     ]);
   });
 
-  it.each(["TCE", "XPHB"])("records Chef's extra 1d8 under the meal from %s", (source) => {
-    expect(featureHitDieConditions(took(["Chef", source]), SHEET)).toEqual([
-      { feature: { name: "Chef", source }, when: "meal", floor: 0, dice: "1d8", bonus: 0 },
-    ]);
-  });
+  it.each(["TCE", "XPHB"])(
+    "records Chef's extra 1d8 and proficiency-bonus temporary hit points under the meal from %s",
+    (source) => {
+      expect(featureHitDieConditions(took(["Chef", source]), SHEET)).toEqual([
+        {
+          feature: { name: "Chef", source },
+          when: "meal",
+          floor: 0,
+          dice: "1d8",
+          bonus: 0,
+          temporary: 3,
+        },
+      ]);
+    },
+  );
 
   it("records nothing for a character with none", () => {
     expect(featureHitDieConditions(took(), SHEET)).toEqual([]);

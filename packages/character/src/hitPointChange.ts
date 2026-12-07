@@ -322,5 +322,12 @@ export function hitDieSpentState(
       each.die === die ? { ...each, remaining: each.remaining - 1 } : each,
     ),
   };
-  return { state: healedState(derived, spent, regained).state, regained, modifier, added };
+  const healed = healedState(derived, spent, regained).state;
+  const temporary = Math.max(healed.hitPoints.temporary, ...active.map((each) => each.temporary));
+  return {
+    state: { ...healed, hitPoints: { ...healed.hitPoints, temporary } },
+    regained,
+    modifier,
+    added,
+  };
 }

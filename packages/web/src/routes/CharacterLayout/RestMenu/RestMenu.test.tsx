@@ -769,6 +769,7 @@ describe("RestMenu", () => {
         floor: 0,
         dice: null,
         bonus: 0,
+        temporary: 0,
         ...extra,
       });
       const conditioned = (...hitDieConditions: CharacterDerived["hitDieConditions"]) => ({
@@ -817,15 +818,17 @@ describe("RestMenu", () => {
             hitPoints: { current: 1, temporary: 0 },
             hitDice: [{ die: 8, total: 3, remaining: 3 }],
           },
-          conditioned(condition("meal", { dice: "1d8" })),
+          conditioned(condition("meal", { dice: "1d8", temporary: 3 })),
         );
         const dialog = await openShort();
         const plain = Math.max(0, 5 + conModifier);
 
         roll(dialog, 3);
+        expect(listed(dialog)).not.toContain("Temporary hit points: 0 → 3");
         fireEvent.click(dialog.getByRole("checkbox", { name: "Ate the meal Chef cooked" }));
         roll(dialog, 2);
         expect(dialog.getByText(`+${2 * plain + 5} HP`)).toBeInTheDocument();
+        expect(listed(dialog)).toContain("Temporary hit points: 0 → 3");
       });
 
       it("adds the vessel's bonus once for each die spent in it", async () => {

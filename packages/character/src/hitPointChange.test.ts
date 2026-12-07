@@ -381,8 +381,9 @@ describe("hitDieSpentState", () => {
       floor: 1,
       dice: null,
       bonus: 0,
+      temporary: 0,
     };
-    const meal = { ...dodge, when: "meal" as const, floor: 0, dice: "1d8" };
+    const meal = { ...dodge, when: "meal" as const, floor: 0, dice: "1d8", temporary: 3 };
     const vessel = { ...meal, when: "vessel" as const, dice: null, bonus: 3 };
     const held3 = (...conditions: (typeof dodge)[]) => ({
       ...con(-3),
@@ -405,6 +406,16 @@ describe("hitDieSpentState", () => {
       expect(spend(["vessel"])?.regained).toBe(3);
       expect(spend(["vessel", "meal"], { extra: 4 })?.regained).toBe(7);
       expect(spend(["vessel"], {}, held3(dodge))?.regained).toBe(0);
+    });
+
+    it("gives the temporary hit points only to a spend that states the condition, keeping any higher", () => {
+      expect(spend(["meal"])?.state.hitPoints.temporary).toBe(3);
+      expect(spend([])?.state.hitPoints.temporary).toBe(0);
+      const padded = { ...held(10), hitPoints: { current: 10, temporary: 5 } };
+      const kept = hitDieSpentState({ edition: "classic" }, held3(meal), padded, 8, 1, {
+        conditions: ["meal"],
+      });
+      expect(kept?.state.hitPoints.temporary).toBe(5);
     });
 
     it("heals as it does with no condition stated", () => {

@@ -9200,8 +9200,12 @@ const RECORDS: FeatureMechanics[] = [
   ...["TCE", "XPHB"].map((source) => ({
     ref: { name: "Chef", source },
     mechanics: [
-      { kind: "hitDie" as const, dice: "1d8", when: "meal" as const },
-      { kind: "tempHp" as const, bonus: ["proficiency" as const], others: true as const },
+      {
+        kind: "hitDie" as const,
+        dice: "1d8",
+        tempHp: ["proficiency" as const],
+        when: "meal" as const,
+      },
     ],
   })),
   {

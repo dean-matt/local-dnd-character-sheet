@@ -115,7 +115,7 @@ export function featureHitDieFloor(definition: HoldsFeatures, constitution: numb
 
 /**
  * What each held feature adds to a hit die spend that states its condition: the `floor`, the
- * extra `dice` and the `bonus` at the feature's level.
+ * extra `dice`, the `bonus` and the `temporary` hit points at the feature's level.
  */
 export function featureHitDieConditions(
   definition: HoldsFeatures,
@@ -132,6 +132,7 @@ export function featureHitDieConditions(
           floor: floorOf(mechanic.floor, sheet.modifier("con")),
           dice: added?.dice ?? null,
           bonus: added?.bonus ?? 0,
+          temporary: amount({ bonus: mechanic.tempHp }, held.levels, sheet)?.bonus ?? 0,
         },
       ];
     }),

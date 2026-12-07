@@ -235,7 +235,7 @@ const featureRestoreSchema = z.strictObject({
 
 /**
  * What a held feature adds to a hit die spend that states its `when` condition: `floor`, the
- * least the spend regains, extra `dice` rolled and a `bonus`.
+ * least the spend regains, extra `dice` rolled, a `bonus` and the `temporary` hit points it gives.
  */
 const hitDieConditionSchema = z.strictObject({
   feature: contentRefSchema,
@@ -243,6 +243,7 @@ const hitDieConditionSchema = z.strictObject({
   floor: z.int().min(0),
   dice: z.string().min(1).nullable(),
   bonus: z.int(),
+  temporary: z.int().min(0),
 });
 
 /**
