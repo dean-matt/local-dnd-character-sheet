@@ -11,6 +11,11 @@ quantity, `charges` of the item's own count, or one of `uses` a rest returns, ke
 entry. It ends when the player ends it, with its rounds in an encounter, with a rest that outlasts it,
 or, for gear that works only while worn, when the gear comes off.
 
+A consumable the sheet records a heal or temporary hit points for (`consumableEffects.ts`) is
+activated the same way: Activate lands the amount in the same write and undo entry as the use, the
+turn mark and the roll. Such a row offers Activate and no Use; Use is for a consumable with no
+recorded effect.
+
 Scores a potion sets (`abilityScores`) count only where higher than the character's, the rule a worn
 item's `ability.static` already follows. A record marked `printedSpeedWhileActive` holds back the
 speed change its row prints until the effect runs: Boots of Speed double the walk only once

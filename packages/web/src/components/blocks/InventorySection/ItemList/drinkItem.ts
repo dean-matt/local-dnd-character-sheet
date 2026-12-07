@@ -12,7 +12,7 @@ import {
 import { rollDice } from "@dnd/dice";
 import { landedOnSelf } from "../../../../lib/castRolls.ts";
 
-/** The roll logged for a drink, or none where the amount is flat or the table takes the maximum. */
+/** The roll logged for a use, or none where the amount is flat or the table takes the maximum. */
 type Drunk = { total: number; roll: RollRecord | undefined };
 
 function amountOf(
@@ -43,7 +43,7 @@ function amountOf(
 }
 
 /**
- * What drinking `name` does to the character: its amount rolled, or the maximum where the
+ * What using `name` does to the character: its amount rolled, or the maximum where the
  * table's house rule takes it, landed on `state`, and the action or bonus action spent: the 2024
  * rules print a bonus action, the 2014 an action.
  * Throws where the notation does not parse.
@@ -63,7 +63,10 @@ export function drunk(
         definition.edition === "one" || houseRule(definition, "potionBonusAction")
           ? "bonusAction"
           : "action";
-      return { state: turnMarkSpent(landed.state, mark), said: `Drank ${name}, ${landed.said}` };
+      return {
+        state: turnMarkSpent(landed.state, mark),
+        said: `Activated ${name}, ${landed.said}`,
+      };
     },
   };
 }

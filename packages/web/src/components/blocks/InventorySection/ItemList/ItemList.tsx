@@ -34,11 +34,9 @@ import { ChipFacet } from "../../../Filter/ChipFacet.tsx";
 import { FilterButton } from "../../../Filter/FilterButton.tsx";
 import { matchesFacets, useFacetPicks } from "../../../Filter/facets.ts";
 import { AddItemButton } from "./AddItemButton.tsx";
-import { activated, activationOf } from "./activateItem.ts";
-import { drunk } from "./drinkItem.ts";
+import { activationOf, used } from "./activateItem.ts";
 import { ItemActivate } from "./ItemActivate.tsx";
 import { ItemCharges } from "./ItemCharges.tsx";
-import { ItemDrink } from "./ItemDrink.tsx";
 import { ItemPicks } from "./ItemPicks.tsx";
 import { ItemUse } from "./ItemUse.tsx";
 import { GROUP_FACETS, GROUPS, groupOf } from "./itemGroups.ts";
@@ -179,48 +177,28 @@ export function ItemList({
     speak(left > 0 ? `Used ${name}, ${left} left` : `Used ${name}, none left`);
   };
   const both = useReplaceDefinitionAndState(character.id);
-  /** Drinks one on the character: the amount lands, the turn mark is spent and one is used up, in one write and one undo entry with the roll. */
-  const drink = async (index: number, item: Extract<SheetItem, { resolved: true }>) => {
-    const entry = drawn[index];
-    const stored = state.data?.state;
-    if (!entry || !item.effect || !derived || !stored || !settled()) return;
-    let said = "";
-    try {
-      const result = drunk(item.name, item.effect, character.definition, derived);
-      await hold(() =>
-        both.mutateAsync({
-          state: (latest) => {
-            const landed = result.after(latest);
-            said = landed.said;
-            return landed.state;
-          },
-          edit: (latest) =>
-            editInventoryEntry(latest, index, entry, (at) =>
-              at.quantity > 1 ? { ...at, quantity: at.quantity - 1 } : null,
-            ),
-          roll: result.roll,
-        }),
-      );
-    } catch (error) {
-      setUseFailure(`${item.name} was not drunk: ${(error as Error).message}`);
-      speak(`${item.name} was not drunk`);
-      return;
-    }
-    setUseFailure(undefined);
-    speak(entry.quantity > 1 ? `${said}, ${entry.quantity - 1} left` : `${said}, none left`);
-  };
-  /** Uses an item's recorded effect on the character: the effect starts and the charge or use is spent, in one write and one undo entry. */
+  /**
+   * Uses an item's recorded effect on the character: the effect starts, the healing or temporary hit
+   * points land with their roll and turn mark, and the charge, use or item is spent, in one write
+   * and one undo entry.
+   */
   const activate = async (index: number, item: Extract<SheetItem, { resolved: true }>) => {
     const entry = drawn[index];
     const found = activationOf(item);
-    if (!entry || !found || found.blocked || !settled()) return;
-    const { activation } = found;
+    if (!entry || found?.blocked || !(found || item.effect) || !settled()) return;
+    if (item.effect && !(derived && state.data)) return;
+    let said = "";
     try {
-      const result = activated(item, activation, drawn, entry);
+      const use = used(item, found, drawn, entry, character.definition, derived);
       await hold(() =>
         both.mutateAsync({
-          state: result.state,
-          edit: (latest) => editInventoryEntry(latest, index, entry, result.change),
+          state: (latest) => {
+            const landed = use.state(latest);
+            said = landed.said;
+            return landed.state;
+          },
+          edit: (latest) => editInventoryEntry(latest, index, entry, use.change),
+          roll: use.roll,
         }),
       );
     } catch (error) {
@@ -229,7 +207,7 @@ export function ItemList({
       return;
     }
     setUseFailure(undefined);
-    speak(`Activated ${item.name}, ${activation.name} running on you`);
+    speak(said);
   };
   const add = (entry: Pick<InventoryEntry, "ref" | "variant" | "variantOverride">) =>
     write(`add:${JSON.stringify([entry.ref, entry.variant])}`, (latest) => withItem(latest, entry));
@@ -277,16 +255,16 @@ export function ItemList({
   const controlsFor = (index: number, item: Extract<SheetItem, { resolved: true }>) => {
     const found = activationOf(item);
     const consumable = item.carried && isConsumable(item.type?.abbreviation);
+    const activatable = found ? !found.blocked : consumable && item.effect !== undefined;
     if (!found && !consumable) return null;
     return (
       <>
-        {found && !found.blocked && (
+        {activatable && (
           <ItemActivate name={item.name} busy={busy} onActivate={() => activate(index, item)} />
         )}
-        {consumable && item.effect && (
-          <ItemDrink name={item.name} busy={busy} onDrink={() => drink(index, item)} />
+        {consumable && !found && !item.effect && (
+          <ItemUse name={item.name} busy={busy} onUse={() => use(index, item.name)} />
         )}
-        {consumable && <ItemUse name={item.name} busy={busy} onUse={() => use(index, item.name)} />}
       </>
     );
   };

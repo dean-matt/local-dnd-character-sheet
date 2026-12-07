@@ -894,7 +894,7 @@ describe("ItemList", () => {
     });
   });
 
-  describe("drinking a consumable", () => {
+  describe("activating a healing or temporary hit point consumable", () => {
     const drinkable = (name: string, effect: { kind: "heal" | "tempHp"; amount: string }) =>
       [
         {
@@ -920,10 +920,10 @@ describe("ItemList", () => {
         edition: "classic",
       });
 
-      fireEvent.click(await screen.findByLabelText("Drink Potion of Healing"));
+      fireEvent.click(await screen.findByLabelText("Activate Potion of Healing"));
 
       expect(
-        await screen.findByText(/^Drank Potion of Healing, regained \d+ hit points?, 1 left$/),
+        await screen.findByText(/^Activated Potion of Healing, regained \d+ hit points?, 1 left$/),
       ).toBeInTheDocument();
       expect(bothPuts(fetchMock)).toHaveLength(1);
       const body = JSON.parse(String(bothPuts(fetchMock)[0]?.[1]?.body));
@@ -941,10 +941,12 @@ describe("ItemList", () => {
         firstEntry: entry("Potion of Heroism"),
       });
 
-      fireEvent.click(await screen.findByLabelText("Drink Potion of Heroism"));
+      fireEvent.click(await screen.findByLabelText("Activate Potion of Heroism"));
 
       expect(
-        await screen.findByText("Drank Potion of Heroism, gained 10 temporary hit points, 1 left"),
+        await screen.findByText(
+          "Activated Potion of Heroism, gained 10 temporary hit points, 1 left",
+        ),
       ).toBeInTheDocument();
       const body = JSON.parse(String(bothPuts(fetchMock)[0]?.[1]?.body));
       expect(body.state.hitPoints.temporary).toBe(10);
@@ -957,10 +959,10 @@ describe("ItemList", () => {
         houseRules: { maximumPotionHealing: true },
       });
 
-      fireEvent.click(await screen.findByLabelText("Drink Potion of Healing"));
+      fireEvent.click(await screen.findByLabelText("Activate Potion of Healing"));
 
       expect(
-        await screen.findByText("Drank Potion of Healing, regained 10 hit points, 1 left"),
+        await screen.findByText("Activated Potion of Healing, regained 10 hit points, 1 left"),
       ).toBeInTheDocument();
       expect(JSON.parse(String(bothPuts(fetchMock)[0]?.[1]?.body)).roll).toBeUndefined();
     });
@@ -970,9 +972,9 @@ describe("ItemList", () => {
         firstEntry: entry("Potion of Heroism"),
       });
 
-      fireEvent.click(await screen.findByLabelText("Drink Potion of Heroism"));
+      fireEvent.click(await screen.findByLabelText("Activate Potion of Heroism"));
 
-      await screen.findByText(/^Drank Potion of Heroism/);
+      await screen.findByText(/^Activated Potion of Heroism/);
       const body = JSON.parse(String(bothPuts(fetchMock)[0]?.[1]?.body));
       expect(body.state.turn).toMatchObject({ action: false, bonusAction: true });
     });
@@ -984,20 +986,27 @@ describe("ItemList", () => {
         houseRules: { potionBonusAction: true },
       });
 
-      fireEvent.click(await screen.findByLabelText("Drink Potion of Heroism"));
+      fireEvent.click(await screen.findByLabelText("Activate Potion of Heroism"));
 
-      await screen.findByText(/^Drank Potion of Heroism/);
+      await screen.findByText(/^Activated Potion of Heroism/);
       const body = JSON.parse(String(bothPuts(fetchMock)[0]?.[1]?.body));
       expect(body.state.turn).toMatchObject({ action: false, bonusAction: true });
     });
 
-    it("offers no Drink on a consumable with no recorded effect", async () => {
+    it("offers Activate and no Use on a consumable with a recorded effect", async () => {
+      renderList(derivedRecord(), healing, { firstEntry: entry("Potion of Healing") });
+
+      await screen.findByLabelText("Activate Potion of Healing");
+      expect(screen.queryByLabelText("Use Potion of Healing")).toBeNull();
+    });
+
+    it("offers Use and no Activate on a consumable with no recorded effect", async () => {
       renderList(derivedRecord(), [{ ...healing[0], effect: undefined } as SheetItem], {
         firstEntry: entry("Potion of Healing"),
       });
 
       await screen.findByLabelText("Use Potion of Healing");
-      expect(screen.queryByLabelText("Drink Potion of Healing")).toBeNull();
+      expect(screen.queryByLabelText("Activate Potion of Healing")).toBeNull();
     });
   });
 
