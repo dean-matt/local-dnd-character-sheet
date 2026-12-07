@@ -5,16 +5,19 @@
  * feat, optional feature, race and subrace trait and background feature is counted; a trait is
  * one named entry of its race, subrace or background, and a subrace holds only the traits it
  * adds or changes. Every spell that can be cast on its caster and lasts is counted too, as a
- * `spellEffect`, until an ongoing effect or the narrative mark records it.
+ * `spellEffect`, until an ongoing effect or the narrative mark records it. Every item that prints
+ * an effect lasting on its user is counted as an `itemEffect`, until an activation or the narrative
+ * mark records it.
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { spellLastsOnCaster } from "@dnd/catalog";
+import { itemEffectOnUser, spellLastsOnCaster } from "@dnd/catalog";
 import {
   FEATURE_MECHANICS,
   featureCostRecorded,
   featureKey,
   featurePoolKey,
+  itemEffectRecorded,
   type Mechanic,
   refKey,
   spellEffect,
@@ -22,7 +25,7 @@ import {
 } from "@dnd/character";
 import type Database from "better-sqlite3";
 
-type Kind = Mechanic["kind"] | "poolCost" | "triggered" | "spellEffect";
+type Kind = Mechanic["kind"] | "poolCost" | "triggered" | "spellEffect" | "itemEffect";
 
 /**
  * A keyword match over a feature's JSON, so it misses a mechanic worded otherwise and flags
@@ -36,6 +39,8 @@ type Kind = Mechanic["kind"] | "poolCost" | "triggered" | "spellEffect";
  * `size` looks for a size category the character's own size moves through.
  * `spellEffect` is no text match: it counts a spell that can be cast on its caster and lasts,
  * with no recorded ongoing effect or narrative mark.
+ * `itemEffect` is no text match either: it counts an item that prints an effect lasting on its
+ * user (`itemEffectOnUser`), with no recorded activation or narrative mark.
  * `companion` looks for a creature's stat block the feature grants.
  * `dc` looks for a save DC the text states from the character, so a fixed one is not one.
  * `poolCost` counts a feature that names a cost from ki, focus points, sorcery points, Channel
@@ -85,6 +90,7 @@ const KIND_PATTERNS: Record<Kind, RegExp> = {
     /\bwhen you (?:roll (?:for )?(?:\{@\w+ )?[Ii]nitiative|reduce [^."]{0,60}to 0 hit points|(?:kill|destroy) [^."]{0,60}with a spell)/i,
   size: /\byour size (?:increases|doubles|decreases|changes)\b|\b(?:increases|decreases) (?:its|your) size\b|\bsize category\b/i,
   spellEffect: /(?!)/,
+  itemEffect: /(?!)/,
   uses: /\bnumber of times equal to\b|\bregain (?:all |one |any )?(?:of )?(?:its |your )?expended uses\b|\buse (?:it|this feature) (?:again|twice|three times)\b|\b(?:can't|cannot) (?:use|do so|cast)[^."]{0,40} again until\b/i,
 };
 
@@ -314,8 +320,25 @@ function spellUnits(db: Database.Database): Unit[] {
     }));
 }
 
+/** The items that print an effect lasting on their user, each recorded once an activation or the narrative mark names it. */
+function itemUnits(db: Database.Database): Unit[] {
+  const rows = db
+    .prepare("SELECT name, source, edition, json FROM items WHERE kind = 'item'")
+    .all() as { name: string; source: string; edition: string; json: string }[];
+  return rows
+    .filter((row) => itemEffectOnUser(JSON.parse(row.json)))
+    .map((row) => ({
+      ...row,
+      uses: null,
+      label: `${row.name} (${row.source}), item`,
+      recorded: itemEffectRecorded(row),
+      poolKey: undefined,
+      kind: "itemEffect" as const,
+    }));
+}
+
 export function mechanicGaps(db: Database.Database): Gaps {
-  const rows = [...featureUnits(db), ...traitUnits(db), ...spellUnits(db)].filter(
+  const rows = [...featureUnits(db), ...traitUnits(db), ...spellUnits(db), ...itemUnits(db)].filter(
     (row) => !row.recorded,
   );
   const suggests = (row: Unit, kind: Kind) =>

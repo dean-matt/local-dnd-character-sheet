@@ -159,13 +159,45 @@ const contentRef = z.strictObject({ name: z.string().min(1), source: z.string().
  * class, race, background or feat gives rather than one the player picked. `pickedFor`
  * names the race, subrace, background, feat, optional feature or class feature a pick was made for; its
  * `kind` stays a string because `@dnd/character` owns that vocabulary. `fromItem` names the
- * equipped item that lets the character cast a spell the player did not pick, and
+ * equipped item that lets the character cast a spell the player did not pick, `itemCasts` each
+ * way an item casts it, and
  * `fromGrantor` the subclass, race, subrace, background, feat or optional feature that grants
  * one the definition does not list. `cost` is what casting a
  * granted spell spends, such as 2 Ki. `uses` is the count of casts that a
  * grantor limits the spell to, keyed in the state's `featureUses`; a `short` use returns on any
  * rest. Each cast is made without a slot, or with the pact slot where `slot` says so.
  */
+/**
+ * One way an equipped item casts the spell: `entry` is the item's index in the inventory, `id` its
+ * entry's id where it has one, `level` the level it casts the spell at, and `dc` the save DC the
+ * item prints, absent where the character's own applies. `spend` is what a cast takes: nothing,
+ * `cost` of the item's `max` charges, or one of the `count` casts `key` counts in the state's
+ * `featureUses`, returned by a `reset` rest.
+ */
+const itemCastSchema = z.strictObject({
+  item: z.string().min(1),
+  entry: z.int().min(0),
+  id: z.string().min(1).optional(),
+  level: z.int().min(0).max(9),
+  dc: z.int().min(1).optional(),
+  spend: z.discriminatedUnion("kind", [
+    z.strictObject({ kind: z.literal("free") }),
+    z.strictObject({
+      kind: z.literal("charges"),
+      cost: z.int().min(1),
+      max: z.int().min(1),
+    }),
+    z.strictObject({
+      kind: z.literal("uses"),
+      key: z.string().min(1),
+      count: z.int().min(1),
+      reset: z.enum(["short", "long"]),
+    }),
+  ]),
+});
+
+export type ItemCast = z.infer<typeof itemCastSchema>;
+
 const sheetSpellFields = {
   name: z.string().min(1),
   source: z.string().min(1).optional(),
@@ -173,6 +205,7 @@ const sheetSpellFields = {
   prepared: z.boolean(),
   granted: z.literal(true).optional(),
   fromItem: z.string().min(1).optional(),
+  itemCasts: z.array(itemCastSchema).min(1).optional(),
   fromGrantor: z.string().min(1).optional(),
   cost: z.strictObject({ amount: z.int().min(1), resource: z.string().min(1) }).optional(),
   uses: z

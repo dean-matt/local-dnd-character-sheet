@@ -3,7 +3,7 @@
 import type { CharacterDefinition } from "./definition.ts";
 import type { EffectEnd } from "./featureMechanics.ts";
 import { entryKey } from "./keys.ts";
-import type { EntryRef } from "./refs.ts";
+import type { ContentRef, EntryRef } from "./refs.ts";
 import { ongoingEffectOf } from "./spellOngoingEffects.ts";
 import type { CharacterState } from "./state.ts";
 
@@ -48,17 +48,24 @@ export const effectRunning = (state: Effects, name: string) =>
  * spell cast on the character that began it where `spell` is given; a running one is unchanged.
  */
 export const effectStarted = <S extends Effects>(state: S, name: string, spell?: EntryRef): S =>
+  effectBegun(state, name, spell && { spell });
+
+/** The state with the effect begun by using `item`, as `effectStarted` begins one a spell started; a running one is unchanged. */
+export const itemEffectStarted = <S extends Effects>(state: S, name: string, item: ContentRef): S =>
+  effectBegun(state, name, { item });
+
+const effectBegun = <S extends Effects>(
+  state: S,
+  name: string,
+  by: { spell: EntryRef } | { item: ContentRef } | undefined,
+): S =>
   effectRunning(state, name)
     ? state
     : {
         ...state,
         activeEffects: [
           ...state.activeEffects,
-          {
-            name,
-            ...(spell && { spell }),
-            ...(state.encounter && { round: state.encounter.round }),
-          },
+          { name, ...by, ...(state.encounter && { round: state.encounter.round }) },
         ],
       };
 

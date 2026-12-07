@@ -226,6 +226,80 @@ export const attachedSpellsSchema = z
   );
 
 /**
+ * What casting one of an item's spells spends: nothing, `cost` of the item's charges, or one of
+ * the `count` casts a rest returns that `key` counts, shared by every spell of its group.
+ */
+export type ItemCastSpend =
+  | { kind: "free" }
+  | { kind: "charges"; cost: number }
+  | { kind: "uses"; key: string; count: number; reset: "short" | "long" };
+
+/** A spell an item casts, as `attachedSpellsSchema` names it, with the level the item casts it at where it states one. */
+export type ItemSpellCast = {
+  name: string;
+  source?: string;
+  level?: number;
+  spend: ItemCastSpend;
+};
+
+/** The casts per rest an `attachedSpells` key counts: `1` is shared by the group, `1e` is for each spell. */
+const USES_KEY = /^(\d+)(e?)$/;
+
+/**
+ * Every spell an item casts and what each cast spends, `[]` for one that names none. A bare
+ * list is cast freely, as is `will`, `ritual`, `limited` and `other`, which print no count
+ * the sheet tracks; `charges` spends the key's count of the item's charges, and `daily` and
+ * `rest` spend one of that many casts, returned on a long or a short rest. A name reads as
+ * `attachedSpellsSchema` reads it, `name#level` casting at that level.
+ */
+export function attachedSpellCasts(row: Record<string, unknown>): ItemSpellCast[] {
+  const attached = z
+    .union([spellNameListSchema, z.record(z.string(), z.unknown())])
+    .safeParse(row.attachedSpells).data;
+  if (!attached) return [];
+  const cast = (written: string, spend: ItemCastSpend): ItemSpellCast[] => {
+    const [ref] = spellRefs([written]) ?? [];
+    const level = /#(\d+)$/.exec(written.split("|").at(-1) ?? "")?.[1];
+    return ref ? [{ ...ref, ...(level && { level: Number(level) }), spend }] : [];
+  };
+  if (Array.isArray(attached)) return attached.flatMap((name) => cast(name, { kind: "free" }));
+  const itemName = typeof row.name === "string" ? row.name : "";
+  return Object.entries(attached).flatMap(([group, value]) => {
+    if (group === "ability") return [];
+    if (Array.isArray(value)) return value.flatMap((name) => cast(String(name), { kind: "free" }));
+    return Object.entries((value ?? {}) as Record<string, unknown>).flatMap(([key, names]) => {
+      const written = namesIn(names);
+      if (group === "charges") {
+        return written.flatMap((name) => cast(name, { kind: "charges", cost: Number(key) }));
+      }
+      const counted = USES_KEY.exec(key);
+      if (!counted || (group !== "daily" && group !== "rest")) {
+        return written.flatMap((name) => cast(name, { kind: "free" }));
+      }
+      const count = Number(counted[1]);
+      const reset = group === "rest" ? "short" : "long";
+      return written.flatMap((name) => {
+        const shared = counted[2] === "" ? `${group}|${key}` : `${group}|${key}|${name}`;
+        return cast(name, { kind: "uses", key: `${itemName}|${shared}`, count, reset });
+      });
+    });
+  });
+}
+
+/**
+ * The save DC an item prints for its spells, such as `{@dc 15}`, or undefined where it prints
+ * none or several: the sheet cannot tell which spell each belongs to, so it names none.
+ */
+export function itemSpellDc(row: { entries?: unknown }): number | undefined {
+  const dcs = new Set(
+    [...JSON.stringify(row.entries ?? []).matchAll(/\{@dc (\d+)\}/g)].map((found) =>
+      Number(found[1]),
+    ),
+  );
+  return dcs.size === 1 ? [...dcs][0] : undefined;
+}
+
+/**
  * The spells an item adds for a character whose deity holds a given alignment, keyed by
  * that alignment's code (`LG`, `N`) however the entry writes it — `LG`, `Lawful Good`.
  * Names read as `attachedSpells` does; a key naming no alignment is dropped.

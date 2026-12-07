@@ -215,6 +215,15 @@ export {
   withoutImprovement,
 } from "./improvements.ts";
 export {
+  ITEM_ACTIVATION_NAMES,
+  ITEMS_WITH_EFFECTS,
+  type ItemActivation,
+  itemActivated,
+  itemActivation,
+  itemEffectRecorded,
+  itemUsesKey,
+} from "./itemActivations.ts";
+export {
   classFeatureKeyOf,
   classFeatureUsesKey,
   classResourceKey,

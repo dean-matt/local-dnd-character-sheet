@@ -38,6 +38,7 @@ import {
   validPicks,
 } from "./abilityScore.ts";
 import { armorClassEffects } from "./armorClassEffects.ts";
+import type { CastEffect } from "./castEffects.ts";
 import type {
   ArmorBurdenTrait,
   ArmorTrait,
@@ -86,7 +87,8 @@ import { featureSpellModifiers } from "./featureSpellModifiers.ts";
 import { homebrewSpellPicks } from "./featureSpellPicks.ts";
 import { featureTurn } from "./featureTurn.ts";
 import { halfProficiencyTerm } from "./halfProficiency.ts";
-import { heldFeatures, startableFeatures } from "./heldFeatures.ts";
+import { type HoldsFeatures, heldFeatures, startableFeatures } from "./heldFeatures.ts";
+import { itemActivation } from "./itemActivations.ts";
 import {
   type ProficiencyItem,
   proficiencyItemTerms,
@@ -871,17 +873,46 @@ function critThreshold(
   ]);
 }
 
-/** Each worn item's effect on scores, attuned where it must be, in inventory order. */
+/**
+ * The effects of spells cast on the character and of items used on them that still run. An
+ * item that works only while worn has its effect run only while an entry of it is equipped.
+ */
+function runningCasts(
+  state: Pick<CharacterState, "activeEffects">,
+  inventory: CharacterDefinition["inventory"],
+): CastEffect[] {
+  return state.activeEffects.flatMap(({ name, spell, item }): CastEffect[] => {
+    if (item) {
+      const worn =
+        itemActivation(item)?.worn &&
+        !inventory.some(
+          (entry) => "source" in entry.ref && refKey(entry.ref) === refKey(item) && entry.equipped,
+        );
+      return worn ? [] : [{ name, item }];
+    }
+    return spell && "source" in spell ? [{ name, spell }] : [];
+  });
+}
+
+/**
+ * Each worn item's effect on scores, attuned where it must be, in inventory order, then the
+ * scores a running item activation sets, named by the activation.
+ */
 function equippedAbilityGrants(
-  definition: CharacterDefinition,
+  definition: CharacterDefinition & Pick<HoldsFeatures, "cast">,
   catalog: CharacterCatalog,
 ): AbilityGrant[] {
-  return definition.inventory.flatMap((entry) => {
+  const worn = definition.inventory.flatMap((entry) => {
     const item = catalog.itemAbilities.get(itemKey(entry));
     return item && entry.equipped && (entry.attuned || !item.requiresAttunement)
       ? [pickedGrant(item, entry.abilityPicks)]
       : [];
   });
+  const activated = (definition.cast ?? []).flatMap((cast) => {
+    const scores = "item" in cast ? itemActivation(cast.item)?.abilityScores : undefined;
+    return scores ? [{ name: cast.name, static: scores, bonus: {} }] : [];
+  });
+  return [...worn, ...activated];
 }
 
 /** Each inventory entry whose item offers a pick of scores that the entry has not fully made. */
@@ -926,7 +957,11 @@ function equippedBonuses(
 ): ItemBonusTrait[] {
   return definition.inventory.flatMap((entry) => {
     const item = catalog.itemBonuses.get(itemKey(entry));
-    return item && entry.equipped && (entry.attuned || !item.requiresAttunement) ? [item] : [];
+    if (!item || !entry.equipped || (!entry.attuned && item.requiresAttunement)) return [];
+    const activation = "source" in entry.ref ? itemActivation(entry.ref) : undefined;
+    if (!activation?.printedSpeedWhileActive) return [item];
+    const { speed: _, ...rest } = item;
+    return [rest];
   });
 }
 
@@ -1239,9 +1274,7 @@ export function deriveCharacter(
   names?: HomebrewNames,
 ): CharacterDerived {
   const started = new Set(state.activeEffects.map(({ name }) => name));
-  const cast = state.activeEffects.flatMap(({ name, spell }) =>
-    spell && "source" in spell ? [{ name, spell }] : [],
-  );
+  const cast = runningCasts(state, input.inventory);
   const stored = {
     ...input,
     inventory: withGearMerged(input.inventory, state),

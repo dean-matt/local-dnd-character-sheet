@@ -4,14 +4,19 @@
  * marked unresolved, for the reason `features.ts` gives.
  */
 import {
+  attachedSpellCasts,
   attachedSpellsByDeityAlignmentSchema,
-  attachedSpellsSchema,
   type CharacterSpells,
   deityAlignmentCode,
   entriesSchema,
   grantedSpellCosts,
   grantedSpellKey,
   grantedSpellUses,
+  type ItemCast,
+  type ItemCastSpend,
+  type ItemSpellCast,
+  itemCharges,
+  itemSpellDc,
   type SheetSpell,
   spellCastingFacts,
   spellEffectSchema,
@@ -170,7 +175,13 @@ type Cost = NonNullable<SheetSpell["cost"]>;
 type Uses = NonNullable<SheetSpell["uses"]>;
 
 /** What the sheet says of a spell beyond its definition entry. */
-type Grant = { fromItem?: string; fromGrantor?: string; cost?: Cost; uses?: Uses };
+type Grant = {
+  fromItem?: string;
+  itemCasts?: ItemCast[];
+  fromGrantor?: string;
+  cost?: Cost;
+  uses?: Uses;
+};
 
 function sheetSpell(entry: SpellEntry, row: SpellRow | undefined, grant: Grant = {}) {
   const { ref, prepared, granted, origin, pickedFor } = entry;
@@ -369,20 +380,20 @@ function classSpellKeys(dataDir: string, definition: CharacterDefinition): Set<s
   );
 }
 
+type AttachedSpell = { row: CatalogSpellRow; items: string[]; casts: ItemCast[] };
+
 /**
- * The spells equipped items let the character cast, in inventory order, each marked granted
- * and citing its item. A spell `picked` holds by `entryKey` stays as that entry, and one
- * several items attach lists once, citing them all. An item may add spells by the alignment of
- * the character's deity row; a character with no deity, or an unknown one, gets none. An item
- * that waits on attunement lists none until attuned. A name no row answers is left out: no
+ * The spells equipped items let the character cast, by `entryKey` in inventory order, each with
+ * the items that attach it and every way they cast it. An item may add spells by the alignment
+ * of the character's deity row; a character with no deity, or an unknown one, gets none. An
+ * item that waits on attunement adds none until attuned. A name no row answers is left out: no
  * definition entry holds it, so the sheet has nothing to repair.
  */
-function itemSpells(
+function attachedSpells(
   dataDir: string,
   homebrewDb: HomebrewDb,
   definition: CharacterDefinition,
-  picked: ReadonlySet<string>,
-): SheetSpell[] {
+): Map<string, AttachedSpell> {
   const rows = resolveItemRows(dataDir, homebrewDb, definition.inventory);
   let deityCode: string | undefined | null = null;
   const deityAlignment = () => {
@@ -397,33 +408,78 @@ function itemSpells(
     if (!row || !entry.equipped || (row.requiresAttunement && !entry.attuned)) return [];
     const byAlignment = attachedSpellsByDeityAlignmentSchema.safeParse(row.json).data;
     const code = byAlignment && deityAlignment();
-    const names = [
-      ...(attachedSpellsSchema.safeParse(row.json).data ?? []),
-      ...((code && byAlignment[code]) || []),
+    const casts: ItemSpellCast[] = [
+      ...attachedSpellCasts(row.json),
+      ...((code && byAlignment[code]) || []).map((spell) => ({
+        ...spell,
+        spend: { kind: "free" as const },
+      })),
     ];
-    return names.map((name) => ({ item: row.name, name }));
+    const max = itemCharges(row.json, entry.chargesMax)?.max;
+    const dc = itemSpellDc(row.json);
+    return casts.map((cast) => ({ item: row.name, index, id: entry.id, max, dc, cast }));
   });
   const found = findSpells(
     dataDir,
     definition.edition,
-    attached.map(({ name }) => name),
+    attached.map(({ cast: { name, source } }) => ({ name, ...(source && { source }) })),
   );
-  const byKey = new Map<string, { row: CatalogSpellRow; items: string[] }>();
-  attached.forEach(({ item }, index) => {
-    const row = found[index];
+  const byKey = new Map<string, AttachedSpell>();
+  attached.forEach(({ item, index, id, max, dc, cast }, at) => {
+    const row = found[at];
     if (!row) return;
     const key = entryKey(row);
-    if (picked.has(key)) return;
-    const listed = byKey.get(key);
-    if (!listed) byKey.set(key, { row, items: [item] });
-    else if (!listed.items.includes(item)) listed.items.push(item);
-  });
-  return [...byKey.values()].map(({ row, items }) => {
-    const ref = { name: row.name, source: row.source };
-    return sheetSpell({ ref, prepared: true, granted: true }, catalogFacts(row), {
-      fromItem: items.join(", "),
+    const listed = byKey.get(key) ?? { row, items: [], casts: [] };
+    byKey.set(key, listed);
+    if (!listed.items.includes(item)) listed.items.push(item);
+    const { spend } = cast;
+    const charged = spend.kind === "charges" && spend.cost > 0 && max !== undefined;
+    listed.casts.push({
+      item,
+      entry: index,
+      ...(id && { id }),
+      level: cast.level ?? row.level,
+      ...(dc !== undefined && { dc }),
+      spend: charged ? { kind: "charges", cost: spend.cost, max } : spendOf(spend),
     });
   });
+  return byKey;
+}
+
+/** The spend a cast records, where it is not a charge cost: charges the item does not count are free. */
+const spendOf = (spend: ItemCastSpend): ItemCast["spend"] =>
+  spend.kind === "uses" ? spend : { kind: "free" };
+
+/** The casts items offer of a spell the character picked, which ride on its first entry since no row of their own lists it. */
+function pickedItemCasts(
+  byItem: Map<string, AttachedSpell>,
+  taken: Set<string>,
+  key: string,
+  picked: boolean,
+) {
+  const casts = picked && !taken.has(key) ? byItem.get(key)?.casts : undefined;
+  if (casts) taken.add(key);
+  return casts;
+}
+
+/** The rows an item's spells list, leaving out each spell the definition picked, which carries the item's casts itself. */
+function itemSpellRows(definition: CharacterDefinition, byItem: Map<string, AttachedSpell>) {
+  const picked = new Set(
+    definition.spells.flatMap(({ ref, granted }) =>
+      !granted && "source" in ref ? [entryKey(ref)] : [],
+    ),
+  );
+  return [...byItem].flatMap(([key, { row, items, casts }]) =>
+    picked.has(key)
+      ? []
+      : [
+          sheetSpell(
+            { ref: { name: row.name, source: row.source }, prepared: true, granted: true },
+            catalogFacts(row),
+            { fromItem: items.join(", "), itemCasts: casts },
+          ),
+        ],
+  );
 }
 
 /**
@@ -451,9 +507,10 @@ export function resolveCharacterSpells(
     bySubclass.size > 0
       ? new Set([...classSpellKeys(dataDir, definition), ...byFeature.keys()])
       : new Set<string>();
+  const byItem = attachedSpells(dataDir, homebrewDb, definition);
   const defined = new Set<string>();
   const listed = new Set<string>();
-  const picked = new Set<string>();
+  const itemCast = new Set<string>();
   const spells: SheetSpell[] = definition.spells.map((entry, index) => {
     if ("homebrewId" in entry.ref) return sheetSpell(entry, rows[index]);
     const key = entryKey(entry.ref);
@@ -461,13 +518,15 @@ export function resolveCharacterSpells(
     const given = entry.granted ? bySubclass.get(key) : undefined;
     const subclassOwn = given && !elsewhere.has(key);
     if (!given || subclassOwn) listed.add(key);
-    if (!entry.granted) picked.add(key);
     const uses = (bySubclass.get(key) ?? byFeature.get(key))?.uses;
+    const itemCasts = pickedItemCasts(byItem, itemCast, key, !entry.granted);
     return sheetSpell(entry, rows[index], {
       ...(subclassOwn && given.cost && { cost: given.cost }),
       ...(uses && { uses }),
+      ...(itemCasts && { itemCasts }),
     });
   });
+  const fromItems = itemSpellRows(definition, byItem);
   const unlisted = (found: Map<string, GrantedSpell>, skip: ReadonlySet<string>) =>
     [...found].flatMap(([key, { row, grantor, cost, uses }]) => {
       if (skip.has(key)) return [];
@@ -485,7 +544,7 @@ export function resolveCharacterSpells(
       ...spells,
       ...unlisted(bySubclass, listed),
       ...unlisted(byFeature, defined),
-      ...itemSpells(dataDir, homebrewDb, definition, picked),
+      ...fromItems,
     ],
   };
 }

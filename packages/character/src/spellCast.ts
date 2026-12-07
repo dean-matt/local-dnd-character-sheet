@@ -10,6 +10,7 @@ import {
   type CharacterState,
   type Concentration,
   featureUsesSpent,
+  itemChargesSpent,
   withFeatureUse,
 } from "./state.ts";
 
@@ -24,11 +25,26 @@ type Sheet = Pick<CharacterDerived, "hitDice" | "spellSlots" | "pactSlots" | "cl
  * is null where the cast spends none or the pool is unlimited.
  */
 export type SpellCastOption = {
-  via: "slot" | "pact" | "ritual" | "cantrip" | "pool" | "use";
+  via: "slot" | "pact" | "ritual" | "cantrip" | "pool" | "use" | "item";
   level: number;
   left: number | null;
   pool?: { class: EntryRef; key: string; amount: number };
   use?: { key: string; count: number; left: number };
+  item?: ItemCastOption;
+};
+
+/**
+ * An equipped item's cast: the inventory `entry` and its `name`, its `id` where the entry has
+ * one, and the save `dc` it prints. A cast spends `charges.cost` of its `max`, or one of the
+ * casts `uses.key` counts, or nothing; `left` on the option counts the charges or casts left.
+ */
+type ItemCastOption = {
+  entry: number;
+  name: string;
+  id?: string;
+  dc?: number;
+  charges?: { cost: number; max: number };
+  uses?: { key: string; count: number };
 };
 
 /**
@@ -86,8 +102,40 @@ function poolCast(
   ];
 }
 
+/** One way an equipped item casts a spell, as the spells endpoint lists it. */
+type ItemCastFacts = {
+  item: string;
+  entry: number;
+  id?: string | undefined;
+  level: number;
+  dc?: number | undefined;
+  spend:
+    | { kind: "free" }
+    | { kind: "charges"; cost: number; max: number }
+    | { kind: "uses"; key: string; count: number };
+};
+
+/** The casts an equipped item offers of a spell, each at the level the item casts it. */
+function itemCasts(spell: { itemCasts?: readonly ItemCastFacts[] }, state: CharacterState) {
+  return (spell.itemCasts ?? []).map(({ item, entry, id, level, dc, spend }): SpellCastOption => {
+    const named = { entry, name: item, ...(id && { id }), ...(dc !== undefined && { dc }) };
+    if (spend.kind === "charges") {
+      const spent = id ? itemChargesSpent(state, id, spend.max) : 0;
+      const charges = { cost: spend.cost, max: spend.max };
+      return { via: "item", level, left: spend.max - spent, item: { ...named, charges } };
+    }
+    if (spend.kind === "uses") {
+      const uses = { key: spend.key, count: spend.count };
+      const left = spend.count - featureUsesSpent(state, spend.key, spend.count);
+      return { via: "item", level, left, item: { ...named, uses } };
+    }
+    return { via: "item", level, left: null, item: named };
+  });
+}
+
 /**
- * Every way `spell` can be cast on the sheet: a cantrip spends nothing; any other spell takes
+ * Every way `spell` can be cast on the sheet: an item that casts it offers its own cast first,
+ * at the level it prints; a cantrip spends nothing; any other spell takes
  * a cast by the feature's uses first where it has `uses`, the feature's own pool cast where it
  * has a `cost` in a pool the sheet counts, then each slot
  * level the sheet shows from its own up, the pact slot where its level reaches the spell's, and
@@ -101,11 +149,27 @@ export function spellCastOptions(
     granted?: boolean;
     cost?: SpellCost;
     uses?: SpellUses;
+    itemCasts?: readonly ItemCastFacts[];
   },
   derived: Sheet,
   state: CharacterState,
 ): SpellCastOption[] {
+  const fromItems = itemCasts(spell, state);
   if (spell.level === 0) return [{ via: "cantrip", level: 0, left: null }];
+  return [...fromItems, ...slotCastOptions(spell, derived, state)];
+}
+
+function slotCastOptions(
+  spell: {
+    level: number;
+    ritual: boolean;
+    granted?: boolean;
+    cost?: SpellCost;
+    uses?: SpellUses;
+  },
+  derived: Sheet,
+  state: CharacterState,
+): SpellCastOption[] {
   const sheet = sheetState(derived, state);
   const left = (slot: { total: number; expended: number }) => slot.total - slot.expended;
   const slots = sheet.spellSlots
@@ -169,6 +233,7 @@ export function spellCast(
 
 /** The state with one slot of `option`, its pool's points or one of its feature's uses spent; a ritual or cantrip spends none. Throws a RangeError where too few are left. */
 export function slotSpent(derived: Sheet, state: CharacterState, option: SpellCastOption) {
+  if (option.via === "item") return itemSpent(state, option);
   if (option.via === "use") return useSpent(state, option);
   const spent = resourceSpent(derived, state, option);
   return option.use ? useSpent(spent, option) : spent;
@@ -189,6 +254,22 @@ function resourceSpent(derived: Sheet, state: CharacterState, option: SpellCastO
   if (option.via === "pact") return { ...state, pactSlots: used };
   const others = state.spellSlots.filter((held) => held.level !== used.level);
   return { ...state, spellSlots: [...others, used].sort((a, b) => a.level - b.level) };
+}
+
+function itemSpent(state: CharacterState, { item }: SpellCastOption): CharacterState {
+  if (!item) throw new RangeError("no item to cast from");
+  if (item.charges) {
+    const { id } = item;
+    if (!id) throw new RangeError(`${item.name} has no entry to spend charges from`);
+    const spent = itemChargesSpent(state, id, item.charges.max) + item.charges.cost;
+    if (spent > item.charges.max) throw new RangeError(`${item.name} has too few charges left`);
+    const others = state.itemCharges.filter((counted) => counted.id !== id);
+    return { ...state, itemCharges: [...others, { id, expended: spent }] };
+  }
+  if (!item.uses) return state;
+  const spent = featureUsesSpent(state, item.uses.key, item.uses.count);
+  if (spent >= item.uses.count) throw new RangeError(`${item.name} has no cast left`);
+  return withFeatureUse(state, item.uses.key, spent + 1);
 }
 
 function useSpent(state: CharacterState, { use }: SpellCastOption) {

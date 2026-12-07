@@ -3,6 +3,7 @@ import {
   ammunitionTraitSchema,
   armorBurdenSchema,
   armorTraitSchema,
+  attachedSpellCasts,
   attachedSpellsByDeityAlignmentSchema,
   attachedSpellsSchema,
   containerTraitSchema,
@@ -11,6 +12,7 @@ import {
   homebrewItemRecordSchema,
   homebrewItemSchema,
   itemRecordSchema,
+  itemSpellDc,
   weaponTraitSchema,
 } from "./index.ts";
 
@@ -367,5 +369,54 @@ describe("attachedSpellsByDeityAlignmentSchema", () => {
     expect(read({ Unaligned: ["shield"] })).toBeUndefined();
     expect(read("shield")).toBeUndefined();
     expect(attachedSpellsByDeityAlignmentSchema.parse({})).toBeUndefined();
+  });
+});
+
+describe("attachedSpellCasts", () => {
+  it("reads a bare list as free casts, `name#level` at that level", () => {
+    expect(attachedSpellCasts({ attachedSpells: ["Fireball|XPHB#5", "haste"] })).toEqual([
+      { name: "fireball", source: "xphb", level: 5, spend: { kind: "free" } },
+      { name: "haste", spend: { kind: "free" } },
+    ]);
+  });
+
+  it("reads the charges a cast spends from its key, and at will as free", () => {
+    expect(
+      attachedSpellCasts({
+        attachedSpells: { charges: { "1": ["burning hands"], "3": ["fireball"] }, will: ["light"] },
+      }),
+    ).toEqual([
+      { name: "burning hands", spend: { kind: "charges", cost: 1 } },
+      { name: "fireball", spend: { kind: "charges", cost: 3 } },
+      { name: "light", spend: { kind: "free" } },
+    ]);
+  });
+
+  it("shares a count among the spells under one key, and gives each its own under `e`", () => {
+    const shared = attachedSpellCasts({
+      name: "Cape",
+      attachedSpells: { daily: { "1": ["a", "b"] }, rest: { "1e": ["c"] } },
+    });
+    expect(shared.map(({ spend }) => spend)).toEqual([
+      { kind: "uses", key: "Cape|daily|1", count: 1, reset: "long" },
+      { kind: "uses", key: "Cape|daily|1", count: 1, reset: "long" },
+      { kind: "uses", key: "Cape|rest|1e|c", count: 1, reset: "short" },
+    ]);
+  });
+
+  it("leaves out the casting ability and what names no spell", () => {
+    expect(attachedSpellCasts({ attachedSpells: { ability: "int", will: [] } })).toEqual([]);
+    expect(attachedSpellCasts({})).toEqual([]);
+  });
+});
+
+describe("itemSpellDc", () => {
+  it("reads the one save DC an item prints", () => {
+    expect(itemSpellDc({ entries: ["(save {@dc 15})", "again {@dc 15}"] })).toBe(15);
+  });
+
+  it("names none where it prints none or several", () => {
+    expect(itemSpellDc({ entries: ["your spell save DC"] })).toBeUndefined();
+    expect(itemSpellDc({ entries: ["{@dc 13} and {@dc 15}"] })).toBeUndefined();
   });
 });
