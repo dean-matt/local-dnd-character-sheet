@@ -317,6 +317,88 @@ describe("FeatureUses", () => {
     );
   });
 
+  describe("a restore that draws from a pool of dice", () => {
+    const warlock = { name: "Warlock", source: "PHB" };
+    const pool = (expended: number): Partial<CharacterState> => ({
+      classResources: [{ class: warlock, key: "healing_light", maximum: 5, expended }],
+    });
+    const derived: CharacterDerived = {
+      ...derivedRecord(),
+      classResources: [
+        {
+          class: warlock,
+          key: "healing_light",
+          maximum: { computed: 5, manual: null, terms: [] },
+          die: 6,
+        },
+      ],
+      featureRestores: [
+        {
+          feature: { name: "Fighting Style", source: "PHB" },
+          kind: "heal",
+          dice: "1d6",
+          bonus: 0,
+          others: true,
+          per: { unit: "die", most: 4, pool: "healing_light" },
+        },
+      ],
+    };
+    const options = (style: ReturnType<typeof within>) =>
+      style
+        .getByRole("combobox", { name: "Dice to spend for Fighting Style" })
+        .querySelectorAll("option");
+
+    it("spends the dice rolled, keeps them spent after a reload, and offers no more than remain", async () => {
+      const { writes, rolls, reload } = renderFeatures(pool(2), derived);
+      await waitFor(() => expect(row("Fighting Style")).toBeVisible());
+      const style = within(row("Fighting Style"));
+      expect([...(await style.findByRole("combobox")).querySelectorAll("option")]).toHaveLength(3);
+      fireEvent.change(style.getByRole("combobox"), { target: { value: "3" } });
+      fireEvent.click(style.getByRole("button", { name: "Roll Fighting Style" }));
+
+      await waitFor(() => expect(rolls).toHaveLength(1));
+      expect(rolls[0]?.label).toBe("Fighting Style");
+      expect(writes[0]?.classResources).toEqual([
+        { class: warlock, key: "healing_light", maximum: 5, expended: 5 },
+      ]);
+
+      reload();
+      await waitFor(() => expect(row("Fighting Style")).toBeVisible());
+      const again = within(row("Fighting Style"));
+      expect(await again.findByText("No dice left in the pool.")).toBeVisible();
+      expect(again.getByRole("button", { name: "Roll Fighting Style" })).toHaveAttribute(
+        "aria-disabled",
+        "true",
+      );
+      expect(options(again)).toHaveLength(0);
+    });
+
+    it("spends the dice once when the feature restores twice", async () => {
+      const [first] = derived.featureRestores;
+      if (!first) throw new Error("no restore");
+      const twice: CharacterDerived = {
+        ...derived,
+        featureRestores: [first, { ...first, kind: "tempHp" }],
+      };
+      const { writes, rolls } = renderFeatures(pool(0), twice);
+      await waitFor(() => expect(row("Fighting Style")).toBeVisible());
+      const style = within(row("Fighting Style"));
+      fireEvent.change(await style.findByRole("combobox"), { target: { value: "2" } });
+      fireEvent.click(style.getByRole("button", { name: "Roll Fighting Style" }));
+
+      await waitFor(() => expect(rolls).toHaveLength(2));
+      expect(writes[0]?.classResources).toEqual([
+        { class: warlock, key: "healing_light", maximum: 5, expended: 2 },
+      ]);
+    });
+
+    it("offers only the dice that remain", async () => {
+      renderFeatures(pool(3), derived);
+      await waitFor(() => expect(row("Fighting Style")).toBeVisible());
+      expect(options(within(row("Fighting Style")))).toHaveLength(2);
+    });
+  });
+
   it("adds the Hit Dice the player says the target has", async () => {
     const derived: CharacterDerived = {
       ...derivedRecord(),

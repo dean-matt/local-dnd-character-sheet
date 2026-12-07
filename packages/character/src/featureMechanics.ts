@@ -496,6 +496,8 @@ const restoreTermSchema = z.union([
  * player expends, each creature that accepts, or each die the player spends, at most `most`'s
  * modifier (or half the levels in the feature's class, where `most` is `halfLevel`) and at least one.
  * A `targetHitDie` amount adds one for each Hit Die the target has, which the player enters.
+ * A per-die amount names the class pool `pool` whose dice the player spends, and offers no more
+ * than it still holds.
  * `on` names the event a feature waits on instead of a use: `zeroHp`, a creature reduced to 0
  * hit points, which the player says happened by applying the effect from the feature's card.
  */
@@ -523,6 +525,7 @@ const restoreFields = {
   others: z.literal(true).optional(),
   per: z.enum(["slotLevel", "creature", "die", "targetHitDie"]).optional(),
   most: z.union([abilitySchema, z.literal("halfLevel")]).optional(),
+  pool: poolKeySchema.optional(),
   on: z.literal("zeroHp").optional(),
 };
 
@@ -554,6 +557,9 @@ const restoreRefinements = <T extends z.ZodType<RestoreFields>>(schema: T) =>
     )
     .refine(({ most, per }) => most === undefined || per === "creature" || per === "die", {
       error: "only an amount per creature or die is limited",
+    })
+    .refine(({ pool, per }) => pool === undefined || per === "die", {
+      error: "only an amount per die draws from a pool",
     });
 
 /** Hit points a use of the feature restores. */

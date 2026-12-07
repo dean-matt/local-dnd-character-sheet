@@ -3,11 +3,13 @@
  * mechanics, and the state a rolled amount leaves.
  */
 import type { CharacterDerived } from "./characterDerived.ts";
+import { withClassResource } from "./classResources.ts";
 import { type Mechanic, mechanicsOfKind } from "./featureMechanics.ts";
 import { type HoldsFeatures, heldFeatures } from "./heldFeatures.ts";
 import { healedState } from "./hitPointChange.ts";
 import { refKey } from "./keys.ts";
 import type { Ability } from "./refs.ts";
+import { sheetState } from "./rest.ts";
 import type { CharacterState } from "./state.ts";
 import { classLevels } from "./summaries.ts";
 
@@ -60,7 +62,7 @@ export function featureRestores(definition: HoldsFeatures, sheet: RestoreSheet):
   return heldFeatures(definition).flatMap((held) =>
     [...mechanicsOfKind(held.entry, "heal"), ...mechanicsOfKind(held.entry, "tempHp")].flatMap(
       (mechanic) => {
-        const { levelsIn, per, most } = mechanic;
+        const { levelsIn, per, most, pool } = mechanic;
         const replaces = mechanic.kind === "tempHp" && mechanic.replaces === true;
         const levels = levelsIn
           ? (classLevels(definition).find(
@@ -78,7 +80,7 @@ export function featureRestores(definition: HoldsFeatures, sheet: RestoreSheet):
             on: mechanic.on,
             ...(replaces && { replaces }),
             ...(per && {
-              per: { unit: per, most: mostChoices(most, levels, sheet) },
+              per: { unit: per, most: mostChoices(most, levels, sheet), ...(pool && { pool }) },
             }),
           },
         ];
@@ -134,4 +136,27 @@ export function restoredState(
   if (restore.kind === "heal") return { state: healedState(derived, state, amount).state, amount };
   const temporary = restore.replaces ? amount : Math.max(state.hitPoints.temporary, amount);
   return { state: { ...state, hitPoints: { ...state.hitPoints, temporary } }, amount };
+}
+
+type PoolSheet = Pick<CharacterDerived, "hitDice" | "spellSlots" | "pactSlots" | "classResources">;
+
+const poolIndex = (derived: PoolSheet, pool: string) =>
+  derived.classResources.findIndex((each) => each.key === pool);
+
+/** The dice the class pool keyed `pool` still holds, 0 where the sheet has no such pool; null where it is unlimited. */
+export function poolDiceLeft(derived: PoolSheet, state: CharacterState, pool: string) {
+  const held = sheetState(derived, state).classResources[poolIndex(derived, pool)];
+  if (!held) return 0;
+  return held.maximum === null ? null : Math.max(0, held.maximum - held.expended);
+}
+
+/** The state with `count` dice of the class pool keyed `pool` expended; as given where the sheet has no such pool. */
+export function poolDiceSpent(
+  derived: PoolSheet,
+  state: CharacterState,
+  pool: string,
+  count: number,
+): CharacterState {
+  const held = sheetState(derived, state).classResources[poolIndex(derived, pool)];
+  return held ? withClassResource(state, { ...held, expended: held.expended + count }) : state;
 }

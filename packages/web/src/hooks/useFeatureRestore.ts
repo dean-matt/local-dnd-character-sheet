@@ -2,6 +2,7 @@ import {
   type CharacterDerived,
   type CharacterState,
   type ContentRef,
+  poolDiceSpent,
   type RollRecord,
   restoredState,
   restoreFor,
@@ -66,14 +67,17 @@ export function featureRestore(
   const restores = derived.featureRestores.filter(
     (restore) => restore.feature.name === feature.name && restore.feature.source === feature.source,
   );
+  const per = restores.find((restore) => restore.per)?.per;
+  const spent =
+    per?.unit === "slotLevel"
+      ? slotSpent(derived, state, { via: "slot", level: count, left: null })
+      : per?.pool
+        ? poolDiceSpent(derived, state, per.pool, count)
+        : state;
   return restores.reduce<{ state: CharacterState; text: string[]; rolls: RollRecord[] }>(
     (into, restore) => {
       const record = roll({ ...restore, ...restoreFor(restore, count) });
-      const spent =
-        restore.per?.unit === "slotLevel"
-          ? slotSpent(derived, into.state, { via: "slot", level: count, left: null })
-          : into.state;
-      const landed = restoredState(derived, spent, restore, record.total);
+      const landed = restoredState(derived, into.state, restore, record.total);
       return {
         state: landed.state,
         text: [
@@ -83,7 +87,7 @@ export function featureRestore(
         rolls: [...into.rolls, { type: ROLL_TYPE[restore.kind], label: feature.name, ...record }],
       };
     },
-    { state, text: [], rolls: [] },
+    { state: spent, text: [], rolls: [] },
   );
 }
 

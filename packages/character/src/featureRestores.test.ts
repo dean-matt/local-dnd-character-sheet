@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
+import { classResourcePools } from "./classResources.ts";
 import type { CharacterDefinition } from "./definition.ts";
 import {
   featureHitDieFloor,
   featureRestores,
+  poolDiceLeft,
+  poolDiceSpent,
   type RestoreSheet,
   restoredState,
   restoreFor,
@@ -255,7 +258,7 @@ describe("restores the player scales", () => {
     const celestial = levelsOf("Warlock", "PHB", 1, { name: "The Celestial", source: "XGE" });
     const [restore] = restoresOf(celestial, "Healing Light");
     expect(restore).toMatchObject({ kind: "heal", dice: "1d6", others: true });
-    expect(restore?.per).toEqual({ unit: "die", most: 4 });
+    expect(restore?.per).toEqual({ unit: "die", most: 4, pool: "healing_light" });
     expect(restoreFor(restore as Restore, 3)).toEqual({ dice: "3d6", bonus: 0 });
   });
 
@@ -263,8 +266,8 @@ describe("restores the player scales", () => {
     const dreams = levelsOf("Druid", "PHB", 6, { name: "Circle of Dreams", source: "XGE" });
     const balm = restoresOf(dreams, "Balm of the Summer Court");
     expect(balm).toMatchObject([
-      { kind: "heal", dice: "1d6", bonus: 0, per: { unit: "die", most: 3 } },
-      { kind: "tempHp", dice: null, bonus: 1, per: { unit: "die", most: 3 } },
+      { kind: "heal", dice: "1d6", bonus: 0, per: { unit: "die", most: 3, pool: "fey_energy" } },
+      { kind: "tempHp", dice: null, bonus: 1, per: { unit: "die", most: 3, pool: "fey_energy" } },
     ]);
     expect(restoreFor(balm[1] as Restore, 3)).toEqual({ dice: null, bonus: 3 });
     const first = levelsOf("Druid", "PHB", 2, { name: "Circle of Dreams", source: "XGE" });
@@ -387,5 +390,44 @@ describe("restoredState", () => {
       amount: 20,
     });
     expect(restoredState(derived, state, { ...temp, others: true }, 8).state).toEqual(state);
+  });
+});
+
+describe("the dice a restore spends from its pool", () => {
+  const poolsOf = (held: CharacterDefinition) =>
+    classResourcePools(held, { classResources: new Map() });
+  const sheetOf = (held: CharacterDefinition) => ({
+    hitDice: [],
+    spellSlots: [],
+    pactSlots: null,
+    classResources: poolsOf(held),
+  });
+
+  it("sizes the Healing Light pool at one more than the warlock level, and Balm's at the druid level", () => {
+    const celestial = (level: number) =>
+      poolsOf(levelsOf("Warlock", "PHB", level, { name: "The Celestial", source: "XGE" })).map(
+        ({ key, maximum }) => [key, maximum?.computed],
+      );
+    expect(celestial(1)).toContainEqual(["healing_light", 2]);
+    expect(celestial(7)).toContainEqual(["healing_light", 8]);
+    expect(celestial(20)).toContainEqual(["healing_light", 21]);
+    const dreams = levelsOf("Druid", "PHB", 5, { name: "Circle of Dreams", source: "XGE" });
+    expect(poolsOf(dreams).map(({ key, maximum }) => [key, maximum?.computed])).toEqual([
+      ["fey_energy", 5],
+    ]);
+  });
+
+  it("spends the dice rolled and holds the rest", () => {
+    const held = levelsOf("Warlock", "PHB", 3, { name: "The Celestial", source: "XGE" });
+    const derived = sheetOf(held);
+    const spent = poolDiceSpent(derived, defaultCharacterState(), "healing_light", 3);
+    expect(poolDiceLeft(derived, defaultCharacterState(), "healing_light")).toBe(4);
+    expect(poolDiceLeft(derived, spent, "healing_light")).toBe(1);
+  });
+
+  it("holds no dice for a pool the sheet lacks", () => {
+    expect(
+      poolDiceLeft(sheetOf(levelsOf("Fighter", "PHB", 3)), defaultCharacterState(), "fey_energy"),
+    ).toBe(0);
   });
 });

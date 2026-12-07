@@ -12,7 +12,7 @@ import { useState } from "react";
 import { useAnnouncedStateWrite } from "../../../hooks/useAnnouncedStateWrite.ts";
 import { useCharacterState } from "../../../hooks/useCharacterState.ts";
 import { useFeatureRestore } from "../../../hooks/useFeatureRestore.ts";
-import { chosenValue, restoreChoice } from "../../../lib/restoreChoice.ts";
+import { choiceBlocked, chosenValue, restoreChoice } from "../../../lib/restoreChoice.ts";
 import { Announcer } from "../../Announcer.tsx";
 import { PoolButton } from "../../PoolButton.tsx";
 import { RestoreChoiceSelect } from "../../RestoreChoiceSelect.tsx";
@@ -115,7 +115,7 @@ export function FeatureUses({
           label={`Spend a use of ${name}`}
           tooltip="Spend a use"
           disabled={
-            replace.writing || !derived || expended >= uses.count || choice?.values.length === 0
+            replace.writing || !derived || expended >= uses.count || choiceBlocked(choice) !== null
           }
           onPress={async () => {
             if (!derived) return;

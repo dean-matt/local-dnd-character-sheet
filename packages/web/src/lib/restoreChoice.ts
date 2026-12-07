@@ -2,6 +2,7 @@ import {
   type CharacterDerived,
   type CharacterState,
   type ContentRef,
+  poolDiceLeft,
   spellCastOptions,
 } from "@dnd/character";
 
@@ -36,7 +37,11 @@ export function restoreChoice(
       .map(({ level }) => level);
     return { unit: per.unit, values };
   }
-  const most = per.unit === "targetHitDie" ? MOST_TARGET_HIT_DICE : (per.most ?? 1);
+  const most = Math.min(
+    per.unit === "targetHitDie" ? MOST_TARGET_HIT_DICE : (per.most ?? 1),
+    (per.pool === undefined ? null : poolDiceLeft(derived, state, per.pool)) ??
+      Number.POSITIVE_INFINITY,
+  );
   return { unit: per.unit, values: Array.from({ length: most }, (_, index) => index + 1) };
 }
 
@@ -48,9 +53,13 @@ export const chosenValue = (choice: RestoreChoice | null, picked: number | null)
       ? picked
       : (choice.values[0] ?? 1);
 
-/** Why the use is refused: the choice offers no value, which only a slot level can lack. */
+/** Why the use is refused: the choice offers no value, for want of a spell slot or a die in the pool. */
 export const choiceBlocked = (choice: RestoreChoice | null) =>
-  choice?.values.length === 0 ? "No spell slot left." : null;
+  choice?.values.length === 0
+    ? choice.unit === "slotLevel"
+      ? "No spell slot left."
+      : "No dice left in the pool."
+    : null;
 
 /** Whether a feature with no uses and no effect to start restores something the player rolls. */
 export const restoresWithoutUse = (
