@@ -117,3 +117,14 @@ describe("ACTION_TURN_MARK", () => {
     });
   });
 });
+
+describe("the 2024 features that spend a Wild Shape use or a Focus Point", () => {
+  it.each([
+    ["Starry Form", "wild_shape", "bonus action"],
+    ["Wrath of the Sea", "wild_shape", "bonus action"],
+    ["Elemental Attunement", "focus_points", "free"],
+  ])("prices %s from the %s pool as a %s", (name, pool, type) => {
+    expect(featureCost({ name, source: "XPHB" })).toEqual({ pool, min: 1 });
+    expect(featureActionType({ name, source: "XPHB" })).toBe(type);
+  });
+});

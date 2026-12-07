@@ -458,6 +458,7 @@ const ONGOING_EFFECTS: FeatureMechanics[] = [
   classFeature(sorcerer24, ["Innate Sorcery", "XPHB"], 1, [{ kind: "active", rounds: 10 }]),
   subclassFeature(sorcerer, ["Draconic", "PHB"], ["Dragon Wings", "PHB"], 14, WINGS),
   subclassFeature(sorcerer24, ["Draconic", "XPHB"], ["Dragon Wings", "XPHB"], 14, [
+    { kind: "uses", count: 1, reset: "long", refresh: { pool: "sorcery_points", count: 3 } },
     { kind: "active", rounds: 600 },
     { kind: "speed", fly: 60, while: "active" },
   ]),
@@ -5346,7 +5347,7 @@ const PLAYERS_HANDBOOK_2024_ROLLS: FeatureMechanics[] = [
     level: 3,
   }),
   subclassFeature(warlock24, ["Great Old One", "XPHB"], ["Clairvoyant Combatant", "XPHB"], 6, [
-    SHORT_REST_USE,
+    { kind: "uses", count: 1, reset: "short", refresh: { pact: true } },
     { kind: "dc", spell: "Warlock" },
     advantageOn("against the creature you share a telepathic bond with, once it fails its save"),
   ]),
@@ -5593,7 +5594,7 @@ const PLAYERS_HANDBOOK_2024_SENSES_SPEEDS_DEFENSES: FeatureMechanics[] = [
   xphbFeature(warlock24, ["Archfey", "XPHB"], "Beguiling Defenses", 10, [
     { kind: "defense", conditionImmune: ["charmed"] },
     { kind: "dc", spell: "Warlock" },
-    LONG_REST_USE,
+    { kind: "uses", count: 1, reset: "long", refresh: { pact: true } },
   ]),
   xphbFeature(wizard24, ["Diviner", "XPHB"], "The Third Eye", 10, [SHORT_REST_USE]),
   narrative({ name: "Blind Fighting", source: "XPHB" }),
@@ -5618,17 +5619,15 @@ const FOR_10_MINUTES_OR_INCAPACITATED: Mechanic = {
 };
 
 /**
- * The 2024 Player's Handbook features that last a set time or set a save DC. A restore that
- * spends a resource (a Psionic Energy Die, a spell slot, Sorcery Points, Bardic Inspiration,
- * a Focus Point) is no mechanic, so the use records the rest alone. Psychic Blades are no creature, so the companion feature is
- * the narrative mark.
+ * The 2024 Player's Handbook features that last a set time or set a save DC. Psychic Blades are
+ * no creature, so the companion feature is the narrative mark.
  */
 const PLAYERS_HANDBOOK_2024_ACTIVE_AND_DC: FeatureMechanics[] = [
   xphbFeature(rogue24, ["Soulknife", "XPHB"], "Psychic Blades", 3),
   xphbFeature(bard24, ["Glamour", "XPHB"], "Beguiling Magic", 3, [
     SPELLS,
     { kind: "dc", spell: "Bard" },
-    LONG_REST_USE,
+    { kind: "uses", count: 1, reset: "long", refresh: { feature: "Bardic Inspiration" } },
   ]),
   xphbFeature(bard24, ["Glamour", "XPHB"], "Unbreakable Majesty", 14, [
     { kind: "dc", spell: "Bard" },
@@ -5637,7 +5636,7 @@ const PLAYERS_HANDBOOK_2024_ACTIVE_AND_DC: FeatureMechanics[] = [
   ]),
   xphbFeature(warlock24, ["Fiend", "XPHB"], "Hurl Through Hell", 14, [
     { kind: "dc", spell: "Warlock" },
-    LONG_REST_USE,
+    { kind: "uses", count: 1, reset: "long", refresh: { pact: true } },
   ]),
   xphbFeature(warlock24, ["Archfey", "XPHB"], "Steps of the Fey", 3, [
     { kind: "dc", spell: "Warlock" },
@@ -5656,7 +5655,7 @@ const PLAYERS_HANDBOOK_2024_ACTIVE_AND_DC: FeatureMechanics[] = [
   ]),
   xphbFeature(sorcerer24, ["Aberrant", "XPHB"], "Warping Implosion", 18, [
     { kind: "dc", spell: "Sorcerer" },
-    LONG_REST_USE,
+    { kind: "uses", count: 1, reset: "long", refresh: { pool: "sorcery_points", count: 5 } },
   ]),
   xphbFeature(druid24, ["Sea", "XPHB"], "Wrath of the Sea", 3, [
     { kind: "dc", spell: "Druid" },
@@ -5668,7 +5667,7 @@ const PLAYERS_HANDBOOK_2024_ACTIVE_AND_DC: FeatureMechanics[] = [
     { kind: "speed", fly: 60, while: "active" },
   ]),
   xphbFeature(fighter24, ["Psi Warrior", "XPHB"], "Bulwark of Force", 15, [
-    LONG_REST_USE,
+    { kind: "uses", count: 1, reset: "long", refresh: { pool: "energy_die_number", count: 1 } },
     FOR_1_MINUTE_OR_INCAPACITATED,
   ]),
   xphbFeature(monk24, ["Shadow", "XPHB"], "Cloak of Shadows", 17, [FOR_1_MINUTE_OR_INCAPACITATED]),
@@ -5676,7 +5675,7 @@ const PLAYERS_HANDBOOK_2024_ACTIVE_AND_DC: FeatureMechanics[] = [
     FOR_10_MINUTES_OR_INCAPACITATED,
   ]),
   xphbFeature(rogue24, ["Soulknife", "XPHB"], "Psychic Veil", 13, [
-    LONG_REST_USE,
+    { kind: "uses", count: 1, reset: "long", refresh: { pool: "energy_die_number", count: 1 } },
     { kind: "active", rounds: 600 },
   ]),
   xphbFeature(druid24, ["Stars", "XPHB"], "Starry Form", 3, [FOR_10_MINUTES_OR_INCAPACITATED]),
@@ -5703,8 +5702,7 @@ const INSPIRING_SMITE: Mechanic[] = [
  * The 2024 Player's Handbook features that restore hit points or give temporary hit points.
  * Narrative are those that heal on an event rather than a use, a ward or a summon, an amount
  * no restore term records (a die roll doubled, the ability a feat raised) or a second benefit
- * beside the restore. Elder Champion's restore of its use by a spell slot, Vitality of the
- * Tree's Life-Giving Force and Celestial Resilience's five allies are not recorded.
+ * beside the restore. Vitality of the Tree's Life-Giving Force and Celestial Resilience's five allies are not recorded.
  */
 const PLAYERS_HANDBOOK_2024_RESTORES: FeatureMechanics[] = [
   xphbFeature(wizard24, ["Abjurer", "XPHB"], "Arcane Ward", 3),
@@ -5727,7 +5725,7 @@ const PLAYERS_HANDBOOK_2024_RESTORES: FeatureMechanics[] = [
   ]),
   xphbFeature(paladin24, ["Ancients", "XPHB"], "Elder Champion", 20, [
     { kind: "heal", bonus: [10] },
-    LONG_REST_USE,
+    { kind: "uses", count: 1, reset: "long", refresh: { slot: 5 } },
     { kind: "active", rounds: 10 },
   ]),
   xphbFeature(monk24, ["Mercy", "XPHB"], "Hand of Healing", 3, [

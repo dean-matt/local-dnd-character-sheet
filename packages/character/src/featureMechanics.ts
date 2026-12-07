@@ -585,6 +585,18 @@ const hitDieMechanicSchema = z.strictObject({
 
 const resetSchema = z.enum(["short", "long", "manual"]);
 
+/**
+ * What restoring a spent use spends beside it: `count` points of the class pool keyed `pool`, one
+ * use of the feature of the same source named `feature`, a spell slot of at least level `slot`,
+ * or the pact slot.
+ */
+export const usesRefreshSchema = z.union([
+  z.strictObject({ pool: poolKeySchema, count: z.int().min(1) }),
+  z.strictObject({ feature: z.string().min(1) }),
+  z.strictObject({ slot: z.int().min(1).max(9) }),
+  z.strictObject({ pact: z.literal(true) }),
+]);
+
 /** What besides a rest restores a feature's uses; the sheet says so and the player restores them. */
 export const USES_RESTORED_BY = ["initiative", "soulTrinket"] as const;
 
@@ -600,6 +612,7 @@ export const USES_PARTS = ["conjuring", "recovery", "infusion"] as const;
  * level in the feature's class, or in `levelsIn` for a feature that knows only the character's
  * total level, such as an optional feature. `restoredBy` names what else restores them: rolling
  * initiative with none left restores them on the sheet, any other is the player's to restore. A
+ * `refresh` restores one spent use by spending a resource, which the sheet spends with it. A
  * `part` is a second count of the feature, apart from its main one.
  */
 const usesMechanicSchema = z
@@ -611,6 +624,7 @@ const usesMechanicSchema = z
     minimum: z.union([z.literal(0), z.literal(2)]).optional(),
     reset: resetSchema,
     restoredBy: z.enum(USES_RESTORED_BY).optional(),
+    refresh: usesRefreshSchema.optional(),
     part: z.enum(USES_PARTS).optional(),
     levelsIn: contentRefSchema.optional(),
     scales: z
