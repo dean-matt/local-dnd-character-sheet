@@ -16,9 +16,8 @@ function included(
 /**
  * Rolls `dice` (a d20 unless told otherwise) plus `bonus` and records it under `label`, `type`
  * and `origin`; nothing where no character's sheet is open to record to or Display has rolling
- * off. Its status region
- * speaks what was rolled and the total without moving focus, and says so when the roll could
- * not be logged. `beforeRoll` runs first and rolls nothing when it resolves false.
+ * off. Its status region speaks what was rolled and the total without moving focus, and says
+ * so when the roll could not be logged. `beforeRoll` runs first and rolls nothing when it resolves false.
  * A `mode` rolls with advantage or disadvantage and says so.
  * A held `inspiration` die rolls with the d20 as another term. An `extra` die the player
  * typed, such as `+1d4`, rolls with the d20 as its own term, and a result that is not a die is

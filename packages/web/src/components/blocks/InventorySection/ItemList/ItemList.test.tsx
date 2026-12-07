@@ -969,6 +969,11 @@ describe("ItemList", () => {
       expect(
         screen.queryByRole("spinbutton", { name: "Potion of Healing result" }),
       ).not.toBeInTheDocument();
+
+      fireEvent.click(screen.getByLabelText("Activate Potion of Healing"));
+      expect(
+        await saveToasts().findByText(/Potion of Healing was not activated: /),
+      ).toBeInTheDocument();
     });
 
     it("applies a flat temporary hit point amount without a roll", async () => {

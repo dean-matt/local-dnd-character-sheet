@@ -621,6 +621,20 @@ describe("RestMenu", () => {
       });
     });
 
+    it("still rolls the recharge when rolling is turned on after the dialog opened with it off", async () => {
+      setRolling(false);
+      const writes = renderLive(used, {
+        character: holder,
+        inventory: wand({ kind: "roll", notation: "1d1 + 1" }),
+      });
+      const dialog = await open("Long rest");
+      act(() => setRolling(true));
+      expect(listed(dialog)).toEqual(["Wand of Wonder charges: 2/7 → 4/7"]);
+      fireEvent.click(dialog.getByRole("button", { name: "Take the long rest" }));
+      await waitFor(() => expect(writes).toHaveLength(1));
+      expect(writes[0]?.itemCharges).toEqual([{ id: "wand", expended: 3 }]);
+    });
+
     it("takes the recharge dice typed with rolling off, returning that many charges and logging nothing", async () => {
       setRolling(false);
       const writes = renderLive(used, {

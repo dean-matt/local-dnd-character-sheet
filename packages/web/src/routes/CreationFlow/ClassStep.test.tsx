@@ -3,6 +3,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { useWatch } from "react-hook-form";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setDisabledSources } from "../../lib/disabledSources.ts";
+import { setRolling } from "../../lib/rolling.ts";
 import { renderWithClient } from "../../test/renderWithClient.tsx";
 import { ClassStep } from "./ClassStep.tsx";
 import { CreationGrants } from "./CreationGrants.tsx";
@@ -447,6 +448,18 @@ describe("ClassStep", () => {
 
     click("Average");
     expect(values.levels?.map((level) => level.rolled)).toEqual([undefined, undefined, undefined]);
+  });
+
+  it("offers no Roll for hit points with rolling off", async () => {
+    setRolling(false);
+    renderStep();
+
+    await pickClass("fig", /^Fighter/);
+    setLevel(3);
+
+    await screen.findByRole("button", { name: "Average" });
+    expect(screen.getByRole("button", { name: "Custom" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Roll" })).not.toBeInTheDocument();
   });
 
   it("takes a typed gain for each level after the first, noting one the die cannot roll", async () => {

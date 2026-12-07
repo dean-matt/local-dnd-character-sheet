@@ -12,8 +12,8 @@ import {
 
 /**
  * What a long rest returns each of `items`. A recharge that prints a roll is rolled as the
- * dialog opens and used while rolling is on, or, where Display has rolling off, takes the dice total typed in `results`;
- * `waiting` is true while one is missing or out of range.
+ * dialog opens and used while rolling is on, or, where Display has rolling off, takes the dice
+ * total typed in `results`; `waiting` is true while one is missing or out of range.
  */
 export function useRecharges(length: RestLength, items: readonly ChargedItem[]) {
   const rolling = useRolling();
