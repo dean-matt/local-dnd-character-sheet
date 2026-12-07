@@ -286,6 +286,18 @@ const RECORDS: ActivationRecord[] = [
     },
   },
   {
+    item: "Mythallar Cloak",
+    sources: ["NF"],
+    activation: {
+      name: "Mythallar Cloak",
+      worn: true,
+      attunes: true,
+      rounds: MINUTE,
+      charges: 1,
+      mechanics: [{ kind: "speed", fly: 30 }],
+    },
+  },
+  {
     item: "Moon Card",
     sources: ["BMT"],
     activation: {
@@ -410,7 +422,6 @@ const NARRATIVE: readonly (readonly [string, readonly string[]])[] = [
   ["Moodmark Paint", ["GGR"]],
   ["Moonblade", ["DMG"]],
   ["Mythallar Bracelet", ["NF"]],
-  ["Mythallar Cloak", ["NF"]],
   ["Nightfall Pearl", ["EGW"]],
   ["Perfume", ["XPHB"]],
   ["Perfume of Bewitching", ["XDMG", "XGE"]],
