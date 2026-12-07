@@ -282,6 +282,19 @@ const OPTIONS: Record<HouseRule, Option> = {
     },
     editions: ["classic"],
   },
+  hasteAnyAction: {
+    name: "Haste's extra action",
+    printed: {
+      label: "A limited action",
+      description:
+        "The extra action Haste grants can be used only to Attack (one weapon attack only), Dash, Disengage, Hide or Use an Object.",
+    },
+    house: {
+      label: "Any action",
+      description: "The extra action Haste grants can be any action.",
+    },
+    editions: ["classic", "one"],
+  },
 };
 
 const RULES = Object.keys(OPTIONS) as HouseRule[];

@@ -164,6 +164,36 @@ describe("Vitals", () => {
     expect(screen.queryByText(/Active effects/)).toBeNull();
   });
 
+  describe("the effects of spells cast on the character", () => {
+    const bless = { name: "Bless", spell: { name: "Bless", source: "XPHB" } };
+
+    it("lists each beside the other active effects, with a control that ends it", async () => {
+      renderVitals({ activeEffects: [{ name: "Rage" }, bless] });
+      const status = await card("Status Effects");
+
+      expect(status.getByText(/Active effects:/).parentElement).toHaveTextContent(
+        "Active effects: Rage",
+      );
+      expect(status.getByRole("list", { name: "Spell effects" })).toHaveTextContent("Bless");
+    });
+
+    it("ends the effect in one write that leaves the others, and announces it", async () => {
+      const { writes } = renderWriting({ activeEffects: [{ name: "Rage" }, bless] });
+      fireEvent.click(await screen.findByRole("button", { name: "End Bless" }));
+
+      await waitFor(() => expect(writes).toHaveLength(1));
+      expect(writes[0]?.activeEffects).toEqual([{ name: "Rage" }]);
+      await waitFor(() => expect(announced()).toHaveTextContent("Bless ended"));
+      expect(screen.queryByRole("list", { name: "Spell effects" })).toBeNull();
+    });
+
+    it("shows no list while no spell effect runs", async () => {
+      renderVitals({ activeEffects: [{ name: "Rage" }] });
+      await card("Status Effects");
+      expect(screen.queryByRole("list", { name: "Spell effects" })).toBeNull();
+    });
+  });
+
   describe("changing conditions and exhaustion", () => {
     const status = () => within(screen.getByRole("region", { name: "Status Effects" }));
     const findInStatus = async (role: Parameters<typeof screen.getByRole>[0], options: object) =>

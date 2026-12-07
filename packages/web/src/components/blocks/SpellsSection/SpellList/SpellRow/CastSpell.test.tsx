@@ -909,6 +909,58 @@ describe("CastSpell", () => {
       expect(dialog.queryByRole("checkbox", { name: "Heal me" })).toBeNull();
     });
 
+    it("offers no cast on the character for a spell that records no ongoing effect", async () => {
+      renderCast(spell("Fireball", 3));
+      const dialog = await openDialog("Fireball");
+
+      expect(dialog.queryByRole("checkbox", { name: /Cast on me/ })).toBeNull();
+    });
+
+    it("starts the ongoing effect in the one write that spends the slot and concentrates", async () => {
+      const haste = spell("Haste", 3, { concentration: true });
+      const writes = renderCast(haste);
+      const dialog = await openDialog("Haste");
+      fireEvent.click(dialog.getByRole("checkbox", { name: "Cast on me, applying its effect" }));
+      fireEvent.click(castButton(dialog));
+
+      await waitFor(() =>
+        expect(screen.getByRole("status")).toHaveTextContent(/Haste running on you/),
+      );
+      expect(writes).toHaveLength(1);
+      expect(writes[0]?.activeEffects).toEqual([
+        { name: "Haste", spell: { name: "Haste", source: "XPHB" } },
+      ]);
+      expect(writes[0]?.concentration).toMatchObject({ spell: { name: "Haste" }, level: 3 });
+      expect(writes[0]?.spellSlots).toEqual([{ level: 3, total: 1, expended: 1 }]);
+    });
+
+    it("starts no effect until the spell is cast on the character", async () => {
+      const writes = renderCast(spell("Haste", 3, { concentration: true }));
+      const dialog = await openDialog("Haste");
+      fireEvent.click(castButton(dialog));
+
+      await waitFor(() => expect(writes).toHaveLength(1));
+      expect(writes[0]?.activeEffects).toEqual([]);
+    });
+
+    it("asks which effect where the spell has several, and starts the one chosen", async () => {
+      const writes = renderCast(spell("Protection from Energy", 3, { concentration: true }));
+      const dialog = await openDialog("Protection from Energy");
+      fireEvent.click(dialog.getByRole("checkbox", { name: "Cast on me, applying its effect" }));
+      fireEvent.change(dialog.getByRole("combobox", { name: "Effect" }), {
+        target: { value: "Protection from Energy (cold)" },
+      });
+      fireEvent.click(castButton(dialog));
+
+      await waitFor(() => expect(writes).toHaveLength(1));
+      expect(writes[0]?.activeEffects).toEqual([
+        {
+          name: "Protection from Energy (cold)",
+          spell: { name: "Protection from Energy", source: "XPHB" },
+        },
+      ]);
+    });
+
     it("grants a temporary hit point spell's rolled amount, keeping the higher of old and new", async () => {
       vi.spyOn(Math, "random").mockReturnValue(0);
       const falseLife = spell("False Life", 1, { tempHpDice: "2d4+4", tempHpUpcast: "5" });

@@ -1,6 +1,8 @@
 import {
   addedActionToggled,
+  type CharacterDerived,
   type CharacterState,
+  grantedActionToggled,
   TURN_LABELS,
   TURN_MARKS,
   turnMarkToggled,
@@ -14,15 +16,33 @@ import { Card } from "../../../Card.tsx";
 const BUTTON =
   "h-8 rounded-control border border-border bg-surface px-3 font-semibold text-row hover:bg-subtle aria-disabled:cursor-not-allowed aria-disabled:opacity-50";
 
-type Toggle = { key: string; label: string; spent: boolean; toggled: () => CharacterState };
+type Toggle = {
+  key: string;
+  label: string;
+  /** What the action can be used for, where it is limited. */
+  note?: string;
+  spent: boolean;
+  toggled: () => CharacterState;
+};
+
+/** What an extra action a feature grants every turn allows, in words. */
+const allowed = (only: readonly string[] | null) =>
+  only === null ? "Any action" : `Only ${only.join(", ")}`;
 
 /**
- * The Turn Economy card: whether the action, each action a feature added, the bonus action,
+ * The Turn Economy card: whether the action, each action a feature added, each extra action a
+ * feature grants every turn such as Haste's with the actions it allows, the bonus action,
  * reaction and movement are spent this turn. Spent is shown by the word and a strike-through,
  * never colour alone. Each toggle and the reset is one state write, announced once it lands;
  * the reset also drops the added actions.
  */
-export function TurnEconomy({ characterId }: { characterId: string }) {
+export function TurnEconomy({
+  characterId,
+  derived,
+}: {
+  characterId: string;
+  derived: Pick<CharacterDerived, "turn">;
+}) {
   const play = useCharacterState(characterId);
   const replace = useAnnouncedStateWrite(characterId);
   if (!play.data) return null;
@@ -45,6 +65,15 @@ export function TurnEconomy({ characterId }: { characterId: string }) {
           label: `${TURN_LABELS.action} ${index + 2}`,
           spent,
           toggled: () => addedActionToggled(state, index),
+        }))
+      : []),
+    ...(mark === "action"
+      ? derived.turn.grantedActions.map(({ feature, only }) => ({
+          key: `granted-${feature}`,
+          label: feature,
+          note: allowed(only),
+          spent: state.turn.features.includes(feature),
+          toggled: () => grantedActionToggled(state, feature),
         }))
       : []),
   ]);
@@ -83,6 +112,7 @@ export function TurnEconomy({ characterId }: { characterId: string }) {
               {item.label}
               <span className="ml-1.5 font-normal">{item.spent ? "spent" : "available"}</span>
             </button>
+            {item.note && <p className="mt-0.5 max-w-64 text-label text-muted">{item.note}</p>}
           </li>
         ))}
       </ul>

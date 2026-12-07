@@ -9,6 +9,7 @@ import {
   concentrationRounds,
   concentrationStarted,
   deathSaveStatus,
+  effectEnded,
   polymorphEndedState,
   polymorphedState,
 } from "@dnd/character";
@@ -24,6 +25,7 @@ import { EmptyNote } from "../../../EmptyNote.tsx";
 import { AddCondition } from "./AddCondition.tsx";
 import { ConcentrationField } from "./ConcentrationField.tsx";
 import { PolymorphField } from "./PolymorphField.tsx";
+import { SpellEffects } from "./SpellEffects.tsx";
 
 const UNCONSCIOUS = "Unconscious";
 
@@ -34,7 +36,8 @@ const STEP =
  * The Status Effects card: a chip per held condition with a remove control, an add control
  * over the edition's catalog conditions or a custom name, an exhaustion stepper from 0 to 6,
  * the held concentration, and the form another creature's spell such as Polymorph turned the
- * character into, each with controls that set and end it. Each change is one state write, announced once
+ * character into, each with controls that set and end it, and the effects of spells cast on the
+ * character, each with a control that ends it. Each change is one state write, announced once
  * it lands, and a condition that incapacitates ends concentration in it. A form set reads the
  * monster's hit points first, which `polymorphedState` gives the character in that one write.
  * At 0 hit points the sheet owns Unconscious: dying or stable shows it, named as from 0 hit
@@ -46,7 +49,7 @@ export function StatusEffects({
   state,
 }: {
   character: CharacterRecord;
-  derived: Pick<CharacterDerived, "hitPointMaximum">;
+  derived: Pick<CharacterDerived, "hitPointMaximum" | "startableFeatures">;
   state: CharacterState;
 }) {
   const replace = useAnnouncedStateWrite(character.id);
@@ -63,6 +66,7 @@ export function StatusEffects({
       ? held
       : held.filter((name) => name.toLowerCase() !== UNCONSCIOUS.toLowerCase());
   const { exhaustion } = state;
+  const ownEffects = state.activeEffects.filter(({ spell }) => spell === undefined);
 
   function addCondition(added: CharacterState, name: string) {
     const after = concentrationLapsed(added);
@@ -186,12 +190,18 @@ export function StatusEffects({
         }}
         onEnd={(text) => replace.write(polymorphEndedState(state), text)}
       />
-      {state.activeEffects.length > 0 && (
+      {ownEffects.length > 0 && (
         <p className="mt-2 text-row">
           <span className="text-muted">Active effects: </span>
-          {state.activeEffects.map((effect) => effect.name).join(", ")}
+          {ownEffects.map((effect) => effect.name).join(", ")}
         </p>
       )}
+      <SpellEffects
+        state={state}
+        startable={derived.startableFeatures}
+        busy={replace.writing}
+        onEnd={(name) => replace.write(effectEnded(state, name), `${name} ended`)}
+      />
       {formError && (
         <p role="alert" className="mt-1 text-error text-row">
           The form was not set: {formError.message}

@@ -52,6 +52,7 @@ describe("HouseRulesCard", () => {
       "Natural 20 and 1 on checks and saves",
       "Natural healing on a long rest",
       "Healing potions",
+      "Haste's extra action",
     ]);
   });
 
@@ -69,6 +70,18 @@ describe("HouseRulesCard", () => {
     fireEvent.click(group.getByRole("radio", { name: "Waive components" }));
 
     await waitFor(() => expect(written(fetchMock)).toEqual({ waiveMaterialComponents: true }));
+  });
+
+  it("saves the lifting of the limit on Haste's extra action", async () => {
+    const fetchMock = stubFetch(new Response(JSON.stringify(classic({}))));
+    const group = within(
+      renderCard(classic({})).getByRole("group", { name: "Haste's extra action" }),
+    );
+    expect(group.getByRole("radio", { name: /A limited action/ })).toBeChecked();
+
+    fireEvent.click(group.getByRole("radio", { name: "Any action" }));
+
+    await waitFor(() => expect(written(fetchMock)).toEqual({ hasteAnyAction: true }));
   });
 
   it("saves the 2024 exhaustion rule for a classic character", async () => {
