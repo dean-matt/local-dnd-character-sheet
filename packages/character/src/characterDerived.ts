@@ -212,8 +212,8 @@ const spellModifierSchema = z.strictObject({
  * the sheet shows the amount and restores nothing to the character. Under `per`, the dice and
  * bonus land once for each level of the spell slot the player expends, each creature that
  * accepts, each die the player spends from the class pool keyed `pool` (`die` only), or each
- * Hit Die the target has, at most `most` where it is not null. `on` is the event it waits on in place of a use. `replaces` sets
- * temporary hit points over any the character has.
+ * Hit Die the target has, at most `most` where it is not null. `on` is the event it waits on
+ * in place of a use. `replaces` sets temporary hit points over any the character has.
  */
 const featureRestoreSchema = z.strictObject({
   feature: contentRefSchema,
