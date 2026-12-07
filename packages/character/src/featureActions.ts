@@ -128,6 +128,7 @@ const COST_ROWS: [Source, string, string[]][] = [
   [{ pool: "rages" }, "XPHB", ["Rage"]],
   [{ pool: "second_wind" }, "XPHB", ["Second Wind"]],
   [{ pool: "wild_shape" }, "XPHB", ["Wild Shape", "Land's Aid", "Starry Form", "Wrath of the Sea"]],
+  [{ pool: "wild_shape" }, "TCE", ["Symbiotic Entity"]],
   [{ pool: "focus_points" }, "XPHB", ["Flurry of Blows", "Elemental Attunement"]],
   [{ pool: "favored_enemy" }, "XPHB", ["Favored Enemy"]],
   [

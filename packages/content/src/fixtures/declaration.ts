@@ -652,6 +652,7 @@ export const FIXTURES: Fixture[] = [
               },
             },
             "Channel Divinity: Touch of Death|DMG|Cleric|XPHB|Death|DMG|3",
+            "Visions of the Past|PHB|Cleric|PHB|Knowledge|PHB|17",
           ],
         },
         classFeature: {

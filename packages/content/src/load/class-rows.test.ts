@@ -118,6 +118,13 @@ describe("the class, subclass and feature rows", () => {
     // that lost class_source would file both under whichever came first.
     expect(rows).toEqual([
       { name: "Death Domain", short_name: "Death", class_source: "PHB", level: 2, features: 1 },
+      {
+        name: "Knowledge Domain",
+        short_name: "Knowledge",
+        class_source: "PHB",
+        level: 17,
+        features: 1,
+      },
       ...[3, 6].map((level) => ({
         name: "Path of the Storm Herald",
         short_name: "Storm Herald",
@@ -134,6 +141,29 @@ describe("the class, subclass and feature rows", () => {
       },
       { name: "Armorer", short_name: "Armorer", class_source: "TCE", level: 3, features: 8 },
       { name: "Death Domain", short_name: "Death", class_source: "XPHB", level: 3, features: 1 },
+      {
+        name: "Knowledge Domain",
+        short_name: "Knowledge",
+        class_source: "XPHB",
+        level: 17,
+        features: 1,
+      },
+    ]);
+  });
+
+  it("files a reprinted subclass's feature, listed with no class source, under the remade class", () => {
+    build(FIXTURE_VENDOR);
+
+    const db = open();
+    const at = db.prepare(
+      "SELECT class_source, level FROM subclass_features WHERE name = ? AND subclass_short_name = ? ORDER BY class_source",
+    );
+    const reprinted = at.all("Visions of the Past", "Knowledge");
+    db.close();
+
+    expect(reprinted).toEqual([
+      { class_source: "PHB", level: 17 },
+      { class_source: "XPHB", level: 17 },
     ]);
   });
 
@@ -242,5 +272,81 @@ describe("the class, subclass and feature rows", () => {
     expect(refusal(vendorHolding("class-fighter.json", contents))).toMatch(
       /a table group names .*Soulknife.*, not its owner/,
     );
+  });
+
+  describe("a subclass reprinted under a remade class", () => {
+    const feature = (name: string, level: number, entries: unknown[] = ["Elided."]) => ({
+      name,
+      source: "TST",
+      className: "Cleric",
+      classSource: "PHB",
+      subclassShortName: "Test",
+      subclassSource: "TST",
+      level,
+      entries,
+    });
+    const reprinting = (listed: string[], features: unknown[]) => ({
+      class: ["PHB", "XPHB"].map((source) => ({
+        name: "Cleric",
+        source,
+        hd: { number: 1, faces: 8 },
+      })),
+      subclass: ["PHB", "XPHB"].map((classSource) => ({
+        name: "Test Domain",
+        shortName: "Test",
+        source: "TST",
+        className: "Cleric",
+        classSource,
+        subclassFeatures: classSource === "PHB" ? ["Alpha|Cleric||Test|TST|3"] : listed,
+      })),
+      subclassFeature: features,
+    });
+    const filed = (vendorDir: string) => {
+      build(vendorDir);
+      const db = open();
+      const rows = db
+        .prepare(
+          "SELECT name, class_source, level FROM subclass_features ORDER BY name, class_source",
+        )
+        .all();
+      db.close();
+      return rows;
+    };
+
+    it("files a feature the reprint moves, and one its feature refers to, at the reprint's level", () => {
+      const beta = { type: "refSubclassFeature", subclassFeature: "Beta|Cleric||Test|TST|3" };
+      const vendorDir = vendorHolding(
+        "class-cleric.json",
+        reprinting(
+          ["Alpha|Cleric||Test|TST|4"],
+          [feature("Alpha", 3, [{ type: "options", entries: [beta] }]), feature("Beta", 3)],
+        ),
+      );
+
+      expect(filed(vendorDir)).toEqual([
+        { name: "Alpha", class_source: "PHB", level: 3 },
+        { name: "Alpha", class_source: "XPHB", level: 4 },
+        { name: "Beta", class_source: "PHB", level: 3 },
+        { name: "Beta", class_source: "XPHB", level: 4 },
+      ]);
+    });
+
+    it("refuses a listed feature no row holds", () => {
+      const vendorDir = vendorHolding(
+        "class-cleric.json",
+        reprinting(["Gamma|Cleric||Test|TST|4"], [feature("Alpha", 3)]),
+      );
+
+      expect(refusal(vendorDir)).toMatch(/Gamma\|Cleric\|\|Test\|TST\|4 names no feature/);
+    });
+
+    it.each(["", "x", "0"])("refuses a listed feature whose level is %j", (level) => {
+      const vendorDir = vendorHolding(
+        "class-cleric.json",
+        reprinting([`Alpha|Cleric||Test|TST|${level}`], [feature("Alpha", 3)]),
+      );
+
+      expect(refusal(vendorDir)).toMatch(/names no level/);
+    });
   });
 });

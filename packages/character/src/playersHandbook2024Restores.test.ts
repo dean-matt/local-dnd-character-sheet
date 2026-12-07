@@ -49,7 +49,10 @@ describe("the 2024 Player's Handbook heal and tempHp features", () => {
   });
 
   it("heals three times the Paladin level where the classic namesake heals 1", () => {
-    const records = FEATURE_MECHANICS.filter(({ ref }) => ref.name === "Undying Sentinel");
+    const records = FEATURE_MECHANICS.filter(
+      ({ ref }) =>
+        ref.name === "Undying Sentinel" && "classSource" in ref && ref.classSource === ref.source,
+    );
     expect(records.map(({ ref }) => ref.source)).toEqual(["PHB", "XPHB"]);
     expect(records[0]?.mechanics).toContainEqual({ kind: "heal", bonus: [1] });
     expect(records[1]?.mechanics).toContainEqual({ kind: "heal", bonus: ["level"], times: 3 });

@@ -10,6 +10,7 @@ import { CLASS_FLUFF, fluffPools } from "./class-fluff.ts";
 import {
   addClasses,
   addFeatures,
+  addReprintedFeatures,
   addSubclasses,
   checkFeatureOwners,
   entriesOf,
@@ -72,6 +73,7 @@ export const classes: Loader = {
       addSubclasses(out, source, path, fromSource, pool, fluff.subclasses);
       addFeatures(out, claims, source, path, fromSource, sidekicks);
     }
+    addReprintedFeatures(out, claims);
     checkFeatureOwners(out, claims);
     markFeatureChoices(out.class_features, claims);
     markFeatureChoices(out.subclass_features, claims);
