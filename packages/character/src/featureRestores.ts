@@ -38,7 +38,7 @@ function amount(
     bonus = [],
     times = 1,
     scales = [],
-    bonusAtLeast = 0,
+    bonusAtLeast,
   }: Pick<RestoreMechanic, "dice" | "bonus" | "times" | "scales" | "bonusAtLeast">,
   levels: number,
   sheet: RestoreSheet,
@@ -59,7 +59,10 @@ function amount(
     if (term === "halfMaximum") return total + Math.floor(sheet.hitPointMaximum / 2);
     return total + sheet.modifier(term);
   }, 0);
-  return { dice: rolled ?? null, bonus: Math.max(sum, bonusAtLeast) * times };
+  return {
+    dice: rolled ?? null,
+    bonus: (bonusAtLeast === undefined ? sum : Math.max(sum, bonusAtLeast)) * times,
+  };
 }
 
 /** The most choices an amount per choice takes: an ability's modifier or half the levels, at least one; null where unlimited. */

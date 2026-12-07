@@ -166,6 +166,20 @@ describe("featureRestores", () => {
     ]);
   });
 
+  it("keeps a negative modifier's penalty where the feature records no minimum", () => {
+    const leader = character({
+      levels: [
+        { class: { name: "Fighter", source: "PHB" } },
+        { class: { name: "Fighter", source: "PHB" } },
+        { class: { name: "Wizard", source: "PHB" } },
+      ],
+      feats: [{ ref: { name: "Inspiring Leader", source: "PHB" } }],
+    });
+    expect(restoresOf(leader, "Inspiring Leader", { ...SHEET, modifier: () => -5 })).toMatchObject([
+      { kind: "tempHp", bonus: -2 },
+    ]);
+  });
+
   it("gives a Half-Orc's Relentless Endurance 1 hit point", () => {
     const orc = character({ race: { name: "Half-Orc", source: "PHB" }, subrace: undefined });
     expect(restoresOf(orc, "Relentless Endurance")).toMatchObject([

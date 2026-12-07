@@ -227,7 +227,7 @@ describe("featureMechanicsSchema", () => {
     expect(record("Aberrant Anatomy", "RHW")?.narrative).toBe(true);
   });
 
-  it("keeps the narrative mark on features whose healing is a table result or an event", () => {
+  it("keeps the narrative mark on features whose healing is a table result or an event, unless a save DC replaces it", () => {
     const restores = (name: string, source: string) =>
       FEATURE_MECHANICS.filter(({ ref }) => ref.name === name && ref.source === source).flatMap(
         ({ narrative, mechanics = [] }) => [
