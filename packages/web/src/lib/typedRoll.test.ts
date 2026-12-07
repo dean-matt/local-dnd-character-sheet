@@ -1,10 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { diceRange, typedResult, typedRoll } from "./typedRoll.ts";
+import { diceRange, tryDiceRange, typedResult, typedRoll } from "./typedRoll.ts";
 
 describe("diceRange", () => {
   it("spans the dice and leaves the modifier out", () => {
     expect(diceRange("2d6+3")).toEqual({ min: 2, max: 12, modifier: 3 });
     expect(diceRange("1d20-1")).toEqual({ min: 1, max: 20, modifier: -1 });
+  });
+});
+
+describe("tryDiceRange", () => {
+  it("is diceRange where the notation parses and undefined where it does not", () => {
+    expect(tryDiceRange("2d6+3")).toEqual(diceRange("2d6+3"));
+    expect(tryDiceRange("not dice")).toBeUndefined();
   });
 });
 

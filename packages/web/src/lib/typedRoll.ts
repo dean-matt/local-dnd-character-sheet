@@ -14,6 +14,15 @@ export function diceRange(notation: string): { min: number; max: number; modifie
   };
 }
 
+/** `diceRange` of `notation`, or undefined where it does not parse, so a render never throws. */
+export function tryDiceRange(notation: string) {
+  try {
+    return diceRange(notation);
+  } catch {
+    return undefined;
+  }
+}
+
 /** The whole number `text` holds when it lies in `min` to `max`, else undefined. */
 export function typedResult(text: string, min: number, max: number): number | undefined {
   const value = Number(text);

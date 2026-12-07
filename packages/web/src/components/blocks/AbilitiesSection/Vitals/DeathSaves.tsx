@@ -194,7 +194,9 @@ export function DeathSaves({
             extraError={extraDie.error}
             onExtra={setExtra}
             onRoll={roll}
-            onEnter={(d20, bonus) => land(d20, bonus, bonus === 0 ? "" : String(bonus), "")}
+            onEnter={(d20, bonus) =>
+              land(d20, bonus, bonus === 0 ? "" : bonus > 0 ? `+${bonus}` : String(bonus), "")
+            }
           />
           {lastRoll !== undefined && <span className="text-muted text-row">Rolled {lastRoll}</span>}
         </div>

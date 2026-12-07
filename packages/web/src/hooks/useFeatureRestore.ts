@@ -38,9 +38,9 @@ function rolled(restore: Restore): Parts {
   return rollDice(notation);
 }
 
-/** The dice a restore of `feature` has the player type where rolling is off: one entry per restore that rolls. */
 type RestoreEntry = { label: string; min: number; max: number };
 
+/** The restores of `feature` that roll dice, which the player types where rolling is off. */
 function rollingRestores(derived: CharacterDerived, feature: ContentRef, count: number) {
   return derived.featureRestores
     .filter(

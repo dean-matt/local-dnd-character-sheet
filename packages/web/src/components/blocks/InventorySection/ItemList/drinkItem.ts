@@ -11,7 +11,7 @@ import {
 } from "@dnd/character";
 import { rollDice } from "@dnd/dice";
 import { landedOnSelf } from "../../../../lib/castRolls.ts";
-import { diceRange, typedRoll } from "../../../../lib/typedRoll.ts";
+import { tryDiceRange, typedRoll } from "../../../../lib/typedRoll.ts";
 
 /** The roll logged for a use, or none where the amount is flat or the table takes the maximum. */
 type Drunk = { total: number; roll: RollRecord | undefined };
@@ -29,7 +29,7 @@ export function drinkDice(effect: ItemEffect, definition: CharacterDefinition) {
   if (flatAmount(effect.amount) !== undefined || takenAtMaximum(effect, definition) !== undefined) {
     return undefined;
   }
-  return diceRange(effect.amount);
+  return tryDiceRange(effect.amount);
 }
 
 function amountOf(

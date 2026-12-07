@@ -33,7 +33,7 @@ export function InitiativeRoll({
 }) {
   const rolling = useRolling();
   const [entered, setEntered] = useState("");
-  const typed = typedResult(entered, -10, 60);
+  const typed = rolling ? undefined : typedResult(entered, -10, 60);
   const blocked = busy || (!rolling && typed === undefined);
   const words = rolling
     ? { first: "Roll initiative", again: "Reroll initiative" }

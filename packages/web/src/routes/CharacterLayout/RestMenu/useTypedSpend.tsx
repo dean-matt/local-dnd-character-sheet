@@ -2,7 +2,7 @@ import type { CharacterDerived, HitDie, HitDieCondition } from "@dnd/character";
 import { useState } from "react";
 import { ResultInput } from "../../../components/ResultInput.tsx";
 import { useRolling } from "../../../hooks/useRolling.ts";
-import { diceRange, typedResult } from "../../../lib/typedRoll.ts";
+import { tryDiceRange, typedResult } from "../../../lib/typedRoll.ts";
 
 /**
  * Where Display has rolling off, the face of a hit die and the total of the extra dice the stated
@@ -17,7 +17,7 @@ export function useTypedSpend(derived: CharacterDerived, stated: readonly HitDie
     .filter(({ when }) => stated.includes(when))
     .flatMap(({ dice }) => (dice ? [dice] : []))
     .join("+");
-  const range = dice === "" ? undefined : diceRange(dice);
+  const range = dice === "" ? undefined : tryDiceRange(dice);
 
   return {
     rolling,

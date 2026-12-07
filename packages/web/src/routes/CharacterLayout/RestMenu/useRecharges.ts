@@ -12,13 +12,13 @@ import {
 
 /**
  * What a long rest returns each of `items`. A recharge that prints a roll is rolled as the
- * dialog opens, or, where Display has rolling off, takes the dice total typed in `results`;
+ * dialog opens and used while rolling is on, or, where Display has rolling off, takes the dice total typed in `results`;
  * `waiting` is true while one is missing or out of range.
  */
 export function useRecharges(length: RestLength, items: readonly ChargedItem[]) {
   const rolling = useRolling();
   const [rolled] = useState<RolledRecharge[]>(() =>
-    length === "long" && rolling ? items.map(rechargeOf) : [],
+    length === "long" ? items.map(rechargeOf) : [],
   );
   const [values, setValues] = useState<Readonly<Record<string, string>>>({});
   const typing = length === "long" && !rolling;
