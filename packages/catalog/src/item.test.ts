@@ -13,6 +13,7 @@ import {
   homebrewItemSchema,
   itemRecordSchema,
   itemSpellDc,
+  itemUpcastCharges,
   weaponTraitSchema,
 } from "./index.ts";
 
@@ -418,5 +419,25 @@ describe("itemSpellDc", () => {
   it("names none where it prints none or several", () => {
     expect(itemSpellDc({ entries: ["your spell save DC"] })).toBeUndefined();
     expect(itemSpellDc({ entries: ["{@dc 13} and {@dc 15}"] })).toBeUndefined();
+  });
+});
+
+describe("itemUpcastCharges", () => {
+  it("reads the rule that a charge past the first raises the level, and the cap the item prints", () => {
+    const capped = [
+      "you can expend no more than 3 charges to cast it. You can increase the spell's level by 1 for each additional charge you expend.",
+    ];
+    expect(itemUpcastCharges({ entries: capped })).toEqual({ cap: 3 });
+    expect(
+      itemUpcastCharges({
+        entries: [
+          "You can increase the spell slot level by one for each additional charge you expend.",
+        ],
+      }),
+    ).toEqual({ cap: null });
+  });
+
+  it("is undefined for an item that prints no such rule", () => {
+    expect(itemUpcastCharges({ entries: ["It has 3 charges."] })).toBeUndefined();
   });
 });

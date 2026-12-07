@@ -128,6 +128,23 @@ describe("an item's running effect", () => {
   });
 });
 
+describe("a potion that grants a spell's effect", () => {
+  const SPEED = { name: "Potion of Speed", source: "DMG" };
+
+  it("leaves the spell's lethargy when it ends, in the book that prints it", () => {
+    const running = itemActivated(state, SPEED, entry("p", ["p"], null));
+    expect(effectEnded(running, SPEED.name).customConditions).toEqual([
+      "Haste lethargy: can't move or act until after its next turn",
+    ]);
+  });
+
+  it("leaves none in the book that spares the drinker", () => {
+    const spared = { name: "Potion of Speed", source: "XDMG" };
+    const running = itemActivated(state, spared, entry("p", ["p"], null));
+    expect(effectEnded(running, spared.name).customConditions).toEqual([]);
+  });
+});
+
 describe("casting a spell from an item", () => {
   const sheet = { hitDice: [], spellSlots: [], pactSlots: null, classResources: [] };
   const fireball = {
@@ -160,6 +177,30 @@ describe("casting a spell from an item", () => {
       },
     });
     expect(options({ ...state, itemCharges: [{ id: "wand", expended: 4 }] })[0]?.left).toBe(3);
+  });
+
+  it("offers a level more for each extra charge the item lets a cast take", () => {
+    const raised = spellCastOptions(
+      {
+        ...fireball,
+        itemCasts: [
+          {
+            item: "Wand of Fireballs",
+            entry: 2,
+            id: "wand",
+            level: 3,
+            spend: { kind: "charges", cost: 1, max: 7, extra: 2 },
+          },
+        ],
+      },
+      sheet,
+      state,
+    );
+    expect(raised.slice(0, 3).map(({ level, item }) => [level, item?.charges?.cost])).toEqual([
+      [3, 1],
+      [4, 2],
+      [5, 3],
+    ]);
   });
 
   it("spends the item's charges and no slot, in the state the spell's effect starts in", () => {

@@ -218,11 +218,10 @@ export {
   ITEM_ACTIVATION_NAMES,
   ITEMS_WITH_EFFECTS,
   type ItemActivation,
-  itemActivated,
   itemActivation,
   itemEffectRecorded,
-  itemUsesKey,
 } from "./itemActivations.ts";
+export { itemActivated, itemUsesKey } from "./itemUse.ts";
 export {
   classFeatureKeyOf,
   classFeatureUsesKey,

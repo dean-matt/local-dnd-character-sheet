@@ -17,6 +17,7 @@ import {
   type ItemSpellCast,
   itemCharges,
   itemSpellDc,
+  itemUpcastCharges,
   type SheetSpell,
   spellCastingFacts,
   spellEffectSchema,
@@ -417,7 +418,8 @@ function attachedSpells(
     ];
     const max = itemCharges(row.json, entry.chargesMax)?.max;
     const dc = itemSpellDc(row.json);
-    return casts.map((cast) => ({ item: row.name, index, id: entry.id, max, dc, cast }));
+    const upcast = itemUpcastCharges(row.json);
+    return casts.map((cast) => ({ item: row.name, index, id: entry.id, max, dc, upcast, cast }));
   });
   const found = findSpells(
     dataDir,
@@ -425,30 +427,41 @@ function attachedSpells(
     attached.map(({ cast: { name, source } }) => ({ name, ...(source && { source }) })),
   );
   const byKey = new Map<string, AttachedSpell>();
-  attached.forEach(({ item, index, id, max, dc, cast }, at) => {
+  attached.forEach(({ item, index, id, max, dc, upcast, cast }, at) => {
     const row = found[at];
     if (!row) return;
     const key = entryKey(row);
     const listed = byKey.get(key) ?? { row, items: [], casts: [] };
     byKey.set(key, listed);
     if (!listed.items.includes(item)) listed.items.push(item);
-    const { spend } = cast;
-    const charged = spend.kind === "charges" && spend.cost > 0 && max !== undefined;
+    const level = cast.level ?? row.level;
     listed.casts.push({
       item,
       entry: index,
       ...(id && { id }),
-      level: cast.level ?? row.level,
+      level,
       ...(dc !== undefined && { dc }),
-      spend: charged ? { kind: "charges", cost: spend.cost, max } : spendOf(spend),
+      spend: spendOf(cast.spend, max, level, upcast),
     });
   });
   return byKey;
 }
 
-/** The spend a cast records, where it is not a charge cost: charges the item does not count are free. */
-const spendOf = (spend: ItemCastSpend): ItemCast["spend"] =>
-  spend.kind === "uses" ? spend : { kind: "free" };
+/**
+ * The spend a cast records: charges the item counts, with the extra ones its text lets raise the
+ * level to the cap it prints or the charges it holds and level 9; charges it does not count are free.
+ */
+function spendOf(
+  spend: ItemCastSpend,
+  max: number | undefined,
+  level: number,
+  upcast: { cap: number | null } | undefined,
+): ItemCast["spend"] {
+  if (spend.kind === "uses") return spend;
+  if (spend.kind !== "charges" || spend.cost <= 0 || max === undefined) return { kind: "free" };
+  const extra = Math.min((upcast?.cap ?? max) - spend.cost, max - spend.cost, 9 - level);
+  return { kind: "charges", cost: spend.cost, max, ...(upcast && extra > 0 && { extra }) };
+}
 
 /** The casts items offer of a spell the character picked, which ride on its first entry since no row of their own lists it. */
 function pickedItemCasts(

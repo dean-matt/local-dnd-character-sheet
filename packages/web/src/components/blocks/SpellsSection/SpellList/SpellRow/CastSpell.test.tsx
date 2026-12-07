@@ -1002,6 +1002,24 @@ describe("CastSpell", () => {
         expect(writes[0]?.itemCharges).toEqual([{ id, expended: 2 }]);
       });
 
+      it("lists a level more for each extra charge, each spending its own", async () => {
+        const writes = renderCast(
+          haste([{ ...wand, id: "wand", spend: { ...wand.spend, cost: 1, extra: 1 } }]),
+          {},
+          derived,
+          undefined,
+          false,
+          held,
+        );
+        const dialog = await openDialog("Haste");
+        fireEvent.click(dialog.getByRole("radio", { name: /level 4, DC 15, 2 charges/ }));
+        fireEvent.click(castButton(dialog));
+
+        await waitFor(() => expect(writes).toHaveLength(1));
+        expect(writes[0]?.itemCharges).toEqual([{ id: "wand", expended: 2 }]);
+        expect(writes[0]?.concentration).toMatchObject({ level: 4 });
+      });
+
       it("keeps the item's id where it has one, counting charges already spent", async () => {
         const writes = renderCast(
           haste([{ ...wand, id: "wand" }]),

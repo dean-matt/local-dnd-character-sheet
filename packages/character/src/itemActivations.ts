@@ -11,17 +11,8 @@
  * higher, as a worn item's do. `printedSpeedWhileActive` holds the speed change the item's row
  * prints back until the effect runs.
  */
-import { featureUsesKey } from "./keys.ts";
-import { effectRemoved, itemEffectStarted } from "./ongoingEffects.ts";
-import type { Ability, ContentRef } from "./refs.ts";
+import type { Ability } from "./refs.ts";
 import { type OngoingEffect, spellOngoingEffects } from "./spellOngoingEffects.ts";
-import {
-  type CharacterState,
-  featureUsesSpent,
-  itemChargesSpent,
-  withFeatureUse,
-  withItemChargesSpent,
-} from "./state.ts";
 
 export type ItemActivation = OngoingEffect & {
   consumes?: true;
@@ -64,10 +55,9 @@ const GIANT_STRENGTH = [
   ["Storm", 29],
 ] as const;
 
-/** The mechanics of the spell's recorded effect, for an item that grants the spell's effect on its user. */
+/** The recorded effect of the spell, for an item that grants the spell's effect on its user. */
 const likeSpell = (spell: string, source: string, effect = spell) =>
-  spellOngoingEffects({ name: spell, source }).find((each) => each.name === effect)?.mechanics ??
-  [];
+  spellOngoingEffects({ name: spell, source }).find((each) => each.name === effect);
 
 const consumed = (
   item: string,
@@ -101,19 +91,26 @@ const RECORDS: ActivationRecord[] = [
       abilityScores: { str: score },
     }),
   ),
-  consumed("Potion of Speed", ["DMG"], { rounds: MINUTE, mechanics: likeSpell("Haste", "PHB") }),
-  consumed("Potion of Speed", ["XDMG"], { rounds: MINUTE, mechanics: likeSpell("Haste", "XPHB") }),
+  consumed("Potion of Speed", ["DMG"], {
+    rounds: MINUTE,
+    mechanics: likeSpell("Haste", "PHB")?.mechanics ?? [],
+    after: likeSpell("Haste", "PHB")?.after,
+  }),
+  consumed("Potion of Speed", ["XDMG"], {
+    rounds: MINUTE,
+    mechanics: likeSpell("Haste", "XPHB")?.mechanics ?? [],
+  }),
   consumed("Potion of Growth", ["XDMG"], {
     rounds: MINUTE,
-    mechanics: likeSpell("Enlarge/Reduce", "XPHB", "Enlarge/Reduce (Enlarge)"),
+    mechanics: likeSpell("Enlarge/Reduce", "XPHB", "Enlarge/Reduce (Enlarge)")?.mechanics ?? [],
   }),
   consumed("Potion of Gaseous Form", ["DMG"], {
     rounds: HOUR,
-    mechanics: likeSpell("Gaseous Form", "PHB"),
+    mechanics: likeSpell("Gaseous Form", "PHB")?.mechanics ?? [],
   }),
   consumed("Potion of Gaseous Form", ["XDMG"], {
     rounds: HOUR,
-    mechanics: likeSpell("Gaseous Form", "XPHB"),
+    mechanics: likeSpell("Gaseous Form", "XPHB")?.mechanics ?? [],
   }),
   consumed("Antitoxin (vial)", ["PHB"], {
     rounds: HOUR,
@@ -186,6 +183,7 @@ const RECORDS: ActivationRecord[] = [
     activation: {
       name: "Boots of Speed",
       worn: true,
+      rounds: 100,
       printedSpeedWhileActive: true,
       mechanics: [{ kind: "speed", double: true }],
     },
@@ -315,39 +313,6 @@ export const itemEffectRecorded = (item: { name: string; source?: string }): boo
 export const ITEM_ACTIVATION_NAMES: readonly string[] = RECORDS.map(
   ({ activation }) => activation.name,
 );
-
-/** An item activation's entry in the state's `featureUses`, shared by every copy of the item. */
-export const itemUsesKey = (item: { name: string; source: string }): string =>
-  featureUsesKey(["item", item.source], item.name);
-
-/**
- * The state after using `item`: its effect running afresh, the charges it expends taken from
- * the entry `id` of `ids` (the entries the definition lists) with `max` charges, and a limited
- * use spent. Throws a RangeError where the item has no recorded activation, too few charges
- * are left or no use is.
- */
-export function itemActivated(
-  state: CharacterState,
-  item: ContentRef,
-  entry: { id: string; ids: ReadonlySet<string>; chargesMax: number | null },
-): CharacterState {
-  const activation = itemActivation(item);
-  if (!activation) throw new RangeError(`${item.name} records no effect on its user`);
-  let spent = state;
-  if (activation.charges !== undefined) {
-    if (entry.chargesMax === null) throw new RangeError(`${item.name} counts no charges`);
-    const used = itemChargesSpent(state, entry.id, entry.chargesMax) + activation.charges;
-    if (used > entry.chargesMax) throw new RangeError(`${item.name} has too few charges left`);
-    spent = withItemChargesSpent(spent, entry.ids, entry.id, used);
-  }
-  if (activation.uses) {
-    const key = itemUsesKey(item);
-    const used = featureUsesSpent(spent, key, activation.uses.count);
-    if (used >= activation.uses.count) throw new RangeError(`${item.name} has no use left`);
-    spent = withFeatureUse(spent, key, used + 1);
-  }
-  return itemEffectStarted(effectRemoved(spent, activation.name), activation.name, item);
-}
 
 /** The `(name, source)` of every item that records an activation or the narrative mark, for a check against the catalog. */
 export const ITEMS_WITH_EFFECTS: readonly (readonly [string, string])[] = [

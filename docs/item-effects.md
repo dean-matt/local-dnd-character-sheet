@@ -31,6 +31,9 @@ An equipped item's `attachedSpells` list its spells beside the spell's own row, 
 spell's own), the save DC it prints when it prints one, and what a cast spends. `charges` spends the
 key's count of the item's charges, `daily` and `rest` one of the casts their key counts (shared by the
 spells under one key, one each under `1e`), and `will`, a bare list and the groups that print no
-count cost nothing. A charge cost on an item that prints no charge count is free. A spell the
+count cost nothing. A charge cost on an item that prints no charge count is free. Where the item
+prints that a charge past the first raises the spell's level by one, as the wands of fireballs,
+lightning bolts and magic missiles do, each extra charge is a cast of its own at one level more, up to
+the cap the item prints or the charges it holds and level 9. A spell the
 character picked carries the casts on its own entry. The cast dialog lists them first and the cast
 applies as any cast does: concentration, a healing amount and an ongoing effect included.

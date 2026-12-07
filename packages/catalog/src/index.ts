@@ -147,6 +147,7 @@ export {
   homebrewItemSchema,
   itemRecordSchema,
   itemSpellDc,
+  itemUpcastCharges,
   weaponTraitSchema,
 } from "./item.ts";
 export {

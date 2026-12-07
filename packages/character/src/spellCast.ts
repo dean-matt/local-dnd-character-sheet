@@ -111,25 +111,32 @@ type ItemCastFacts = {
   dc?: number | undefined;
   spend:
     | { kind: "free" }
-    | { kind: "charges"; cost: number; max: number }
+    | { kind: "charges"; cost: number; max: number; extra?: number | undefined }
     | { kind: "uses"; key: string; count: number };
 };
 
-/** The casts an equipped item offers of a spell, each at the level the item casts it. */
+/** The casts an equipped item offers of a spell, each at the level the item casts it, and one more level for each extra charge it lets a cast take. */
 function itemCasts(spell: { itemCasts?: readonly ItemCastFacts[] }, state: CharacterState) {
-  return (spell.itemCasts ?? []).map(({ item, entry, id, level, dc, spend }): SpellCastOption => {
+  return (spell.itemCasts ?? []).flatMap(({ item, entry, id, level, dc, spend }) => {
     const named = { entry, name: item, ...(id && { id }), ...(dc !== undefined && { dc }) };
     if (spend.kind === "charges") {
       const spent = id ? itemChargesSpent(state, id, spend.max) : 0;
-      const charges = { cost: spend.cost, max: spend.max };
-      return { via: "item", level, left: spend.max - spent, item: { ...named, charges } };
+      return Array.from({ length: (spend.extra ?? 0) + 1 }, (_, more): SpellCastOption => {
+        const charges = { cost: spend.cost + more, max: spend.max };
+        return {
+          via: "item",
+          level: level + more,
+          left: spend.max - spent,
+          item: { ...named, charges },
+        };
+      });
     }
     if (spend.kind === "uses") {
       const uses = { key: spend.key, count: spend.count };
       const left = spend.count - featureUsesSpent(state, spend.key, spend.count);
-      return { via: "item", level, left, item: { ...named, uses } };
+      return [{ via: "item", level, left, item: { ...named, uses } } satisfies SpellCastOption];
     }
-    return { via: "item", level, left: null, item: named };
+    return [{ via: "item", level, left: null, item: named } satisfies SpellCastOption];
   });
 }
 

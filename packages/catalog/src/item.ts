@@ -286,6 +286,22 @@ export function attachedSpellCasts(row: Record<string, unknown>): ItemSpellCast[
   });
 }
 
+const UPCAST_BY_CHARGE =
+  /\bincrease the (?:spell(?: slot)?(?:'s)? )?level by (?:one|1) for each additional charge/i;
+const CHARGE_CAP = /\bexpend no more than (\d+) charges?\b/i;
+
+/**
+ * Where an item raises the level of its spell by one for each charge past the first, the most
+ * charges one cast may take (null where the item prints no cap); undefined for an item that
+ * prints no such rule.
+ */
+export function itemUpcastCharges(row: { entries?: unknown }): { cap: number | null } | undefined {
+  const text = JSON.stringify(row.entries ?? []);
+  if (!UPCAST_BY_CHARGE.test(text)) return undefined;
+  const cap = CHARGE_CAP.exec(text)?.[1];
+  return { cap: cap ? Number(cap) : null };
+}
+
 /**
  * The save DC an item prints for its spells, such as `{@dc 15}`, or undefined where it prints
  * none or several: the sheet cannot tell which spell each belongs to, so it names none.

@@ -90,14 +90,17 @@ const item = (name: string, attachedSpells: unknown, requiresAttunement: 0 | 1 =
   json: JSON.stringify({ name, source: "DMG", attachedSpells }),
 });
 
-const wand = (name: string, attachedSpells: unknown, charges?: number) => ({
+const wand = (name: string, attachedSpells: unknown, charges?: number, upcast?: string) => ({
   ...item(name, attachedSpells),
   json: JSON.stringify({
     name,
     source: "DMG",
     attachedSpells,
     ...(charges && { charges, recharge: "dawn" }),
-    entries: ["While holding it, you can cast a spell from it (save {@dc 15})."],
+    entries: [
+      "While holding it, you can cast a spell from it (save {@dc 15}).",
+      ...(upcast ? [upcast] : []),
+    ],
   }),
 });
 
@@ -106,6 +109,18 @@ const ITEMS: ItemFixtureRow[] = [
   wand("Wand of Warding", { charges: { "2": ["shield|PHB#3"] } }, 7),
   wand("Cape of Warding", { daily: { "1": ["shield|PHB"] } }),
   wand("Rod of Warding", { charges: { "1": ["shield|PHB"] } }),
+  wand(
+    "Wand of Raising",
+    { charges: { "1": ["shield|PHB"] } },
+    7,
+    "You can expend no more than 3 charges. You can increase the spell's level by 1 for each additional charge you expend.",
+  ),
+  wand(
+    "Wand of Mounting",
+    { charges: { "1": ["shield|PHB#8"] } },
+    7,
+    "You can increase the spell slot level by one for each additional charge.",
+  ),
   item("Cloak of Shade", ["darkness|PHB"]),
   item("Ring of Warding", ["shield|PHB"]),
   item("Staff of Seeing", ["Detect Magic|PHB", "no such spell"], 1),
@@ -1187,6 +1202,24 @@ describe("characterSpellsRoutes", () => {
           kind: "charges",
           cost: 2,
           max: 9,
+        });
+      });
+
+      it("lets each extra charge raise the level, to the cap the item prints", async () => {
+        store(withSpells([], [held("Wand of Raising", { equipped: true })]));
+        expect((await spells())[0]?.itemCasts?.[0]?.spend).toEqual({
+          kind: "charges",
+          cost: 1,
+          max: 7,
+          extra: 2,
+        });
+      });
+
+      it("stops the extra charges at level 9 where the item prints no cap", async () => {
+        store(withSpells([], [held("Wand of Mounting", { equipped: true })]));
+        expect((await spells())[0]?.itemCasts?.[0]).toMatchObject({
+          level: 8,
+          spend: { kind: "charges", cost: 1, max: 7, extra: 1 },
         });
       });
 

@@ -171,7 +171,7 @@ const contentRef = z.strictObject({ name: z.string().min(1), source: z.string().
  * One way an equipped item casts the spell: `entry` is the item's index in the inventory, `id` its
  * entry's id where it has one, `level` the level it casts the spell at, and `dc` the save DC the
  * item prints, absent where the character's own applies. `spend` is what a cast takes: nothing,
- * `cost` of the item's `max` charges, or one of the `count` casts `key` counts in the state's
+ * `cost` of the item's `max` charges, each of up to `extra` more raising the level cast by one, or one of the `count` casts `key` counts in the state's
  * `featureUses`, returned by a `reset` rest.
  */
 const itemCastSchema = z.strictObject({
@@ -186,6 +186,7 @@ const itemCastSchema = z.strictObject({
       kind: z.literal("charges"),
       cost: z.int().min(1),
       max: z.int().min(1),
+      extra: z.int().min(1).optional(),
     }),
     z.strictObject({
       kind: z.literal("uses"),

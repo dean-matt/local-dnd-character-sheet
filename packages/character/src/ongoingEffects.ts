@@ -2,6 +2,7 @@
 
 import type { CharacterDefinition } from "./definition.ts";
 import type { EffectEnd } from "./featureMechanics.ts";
+import { itemActivation } from "./itemActivations.ts";
 import { entryKey } from "./keys.ts";
 import type { ContentRef, EntryRef } from "./refs.ts";
 import { ongoingEffectOf } from "./spellOngoingEffects.ts";
@@ -109,8 +110,10 @@ export const effectRemoved = <S extends Effects>(state: S, name: string): S => (
 export function effectEnded<S extends Effects>(state: S, name: string): S {
   const running = state.activeEffects.find((effect) => effect.name === name);
   const ended = effectRemoved(state, name);
-  const spell = running?.spell;
-  const after = spell && "source" in spell && ongoingEffectOf(spell, name)?.after;
+  const { spell, item } = running ?? {};
+  const after =
+    (spell && "source" in spell && ongoingEffectOf(spell, name)?.after) ||
+    (item && itemActivation(item)?.after);
   if (!after || !ended.conditions || !ended.customConditions) return ended;
   const { conditions, customConditions } = ended;
   return {
