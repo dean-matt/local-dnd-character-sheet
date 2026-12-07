@@ -28,6 +28,8 @@ const POOL_RESETS: ReadonlyMap<string, Record<Edition, ResetTrigger>> = new Map(
   ["favored_enemy", { classic: "long", one: "long" }],
   ["energy_die_number", { classic: "long", one: "long" }],
   ["superiority_dice", { classic: "short", one: "short" }],
+  ["healing_light", { classic: "long", one: "long" }],
+  ["fey_energy", { classic: "long", one: "long" }],
 ]);
 
 /** The rest that restores every use of a class pool, or undefined for a key that is no pool. */

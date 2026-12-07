@@ -168,7 +168,7 @@ export {
   USES_PARTS,
   USES_RESTORED_BY,
 } from "./featureMechanics.ts";
-export { restoredState, restoreFor } from "./featureRestores.ts";
+export { poolDiceLeft, poolDiceSpent, restoredState, restoreFor } from "./featureRestores.ts";
 export {
   classFeatureGrantor,
   featureSpellPicks,

@@ -211,7 +211,7 @@ const spellModifierSchema = z.strictObject({
  * `tempHp`, of `dice` rolled plus `bonus`, at least 1. `others` falls on another creature, so
  * the sheet shows the amount and restores nothing to the character. Under `per`, the dice and
  * bonus land once for each level of the spell slot the player expends or each creature that
- * accepts or each die the player spends, or one for each Hit Die the target has, at most `most`
+ * accepts or each die the player spends from the class pool keyed `pool`, or one for each Hit Die the target has, at most `most`
  * where it is not null. `on` is the event it waits on in place of a use. `replaces` sets
  * temporary hit points over any the character has.
  */
@@ -225,6 +225,7 @@ const featureRestoreSchema = z.strictObject({
     .strictObject({
       unit: z.enum(["slotLevel", "creature", "die", "targetHitDie"]),
       most: z.int().min(1).nullable(),
+      pool: z.string().min(1).optional(),
     })
     .optional(),
   on: z.literal("zeroHp").optional(),

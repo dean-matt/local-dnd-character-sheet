@@ -5706,8 +5706,21 @@ const PLAYERS_HANDBOOK_2024_ACTIVE_AND_DC: FeatureMechanics[] = [
   ),
 ];
 
-const HEALING_LIGHT: Mechanic[] = [
-  { kind: "heal", dice: "1d6", per: "die", most: "cha", others: true },
+/** A pool of d6s that grows by one a level, `extra` more than the class level from the level it is gained. */
+const d6Pool = (key: string, gained: number, extra: number): Mechanic => ({
+  kind: "pool",
+  key,
+  count: gained + extra,
+  die: 6,
+  scales: Array.from({ length: 20 - gained }, (_, index) => ({
+    level: gained + 1 + index,
+    count: gained + 1 + index + extra,
+  })),
+});
+
+const healingLight = (gained: number): Mechanic[] => [
+  { kind: "heal", dice: "1d6", per: "die", most: "cha", pool: "healing_light", others: true },
+  d6Pool("healing_light", gained, 1),
 ];
 const INSPIRING_SMITE: Mechanic[] = [
   { kind: "tempHp", dice: "2d8", bonus: ["level"], others: true },
@@ -5727,7 +5740,7 @@ const PLAYERS_HANDBOOK_2024_RESTORES: FeatureMechanics[] = [
     { kind: "uses", count: 1, reset: "long", refresh: { pool: "sorcery_points", count: 7 } },
   ]),
   xphbFeature(barbarian24, ["Zealot", "XPHB"], "Warrior of the Gods", 3),
-  xphbFeature(warlock24, ["Celestial", "XPHB"], "Healing Light", 3, HEALING_LIGHT),
+  xphbFeature(warlock24, ["Celestial", "XPHB"], "Healing Light", 3, healingLight(3)),
   xphbFeature(paladin24, ["Glory", "XPHB"], "Inspiring Smite", 3, INSPIRING_SMITE),
   xphbFeature(bard24, ["Glamour", "XPHB"], "Mantle of Inspiration", 3),
   xphbFeature(warlock24, ["Great Old One", "XPHB"], "Create Thrall", 14),
@@ -9098,12 +9111,13 @@ const RECORDS: FeatureMechanics[] = [
     ],
   },
   // The amounts land on another creature, which the sheet shows and the player applies. The
-  // dice a pool spends are the player's to count, as are the creatures that share the temporary
-  // hit points and the 100 hit points of the cavalcade.
-  subclassFeature(warlock, ["Celestial", "XGE"], ["Healing Light", "XGE"], 1, HEALING_LIGHT),
+  // creatures that share the temporary hit points and the 100 hit points of the cavalcade are
+  // the player's to count.
+  subclassFeature(warlock, ["Celestial", "XGE"], ["Healing Light", "XGE"], 1, healingLight(1)),
   subclassFeature(druid, ["Dreams", "XGE"], ["Balm of the Summer Court", "XGE"], 2, [
-    { kind: "heal", dice: "1d6", per: "die", most: "halfLevel", others: true },
-    { kind: "tempHp", bonus: [1], per: "die", most: "halfLevel", others: true },
+    { kind: "heal", dice: "1d6", per: "die", most: "halfLevel", pool: "fey_energy", others: true },
+    { kind: "tempHp", bonus: [1], per: "die", most: "halfLevel", pool: "fey_energy", others: true },
+    d6Pool("fey_energy", 2, 0),
   ]),
   subclassFeature(paladin, ["Glory", "TCE"], ["Inspiring Smite", "TCE"], 3, INSPIRING_SMITE),
   subclassFeature(sorcerer, ["Clockwork Soul", "TCE"], ["Clockwork Cavalcade", "TCE"], 18, [
