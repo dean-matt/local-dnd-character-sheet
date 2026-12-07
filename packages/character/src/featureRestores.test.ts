@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { classResourcePools } from "./classResources.ts";
 import type { CharacterDefinition } from "./definition.ts";
 import {
+  featureHitDieConditions,
   featureHitDieFloor,
   featureRestores,
   poolDiceLeft,
@@ -176,9 +177,8 @@ describe("featureRestores", () => {
 describe("the healing feats and the Genie warlock", () => {
   const took = (name: string, source: string) => character({ feats: [{ ref: { name, source } }] });
 
-  it("gives Chef's extra 1d8 and treats to other creatures", () => {
-    expect(restoresOf(took("Chef", "TCE"), "Chef")).toMatchObject([
-      { kind: "heal", dice: "1d8", bonus: 0, others: true },
+  it.each(["TCE", "XPHB"])("gives Chef's treats to other creatures from %s", (source) => {
+    expect(restoresOf(took("Chef", source), "Chef")).toMatchObject([
       { kind: "tempHp", dice: null, bonus: 3, others: true },
     ]);
   });
@@ -196,17 +196,51 @@ describe("the healing feats and the Genie warlock", () => {
     expect(restoreFor(healer, 7)).toEqual({ dice: "1d6", bonus: 11 });
   });
 
-  it("adds the proficiency bonus to what a creature regains in Sanctuary Vessel", () => {
+  it("records Sanctuary Vessel's bonus under the vessel, not as a restore", () => {
     const genie = levelsOf("Warlock", "PHB", 10, { name: "The Genie", source: "TCE" });
-    expect(restoresOf(genie, "Sanctuary Vessel")).toMatchObject([
-      { kind: "heal", dice: null, bonus: 3, others: true },
+    expect(restoresOf(genie, "Sanctuary Vessel")).toEqual([]);
+    expect(featureHitDieConditions(genie, SHEET)).toEqual([
+      {
+        feature: { name: "Sanctuary Vessel", source: "TCE" },
+        when: "vessel",
+        floor: 0,
+        dice: null,
+        bonus: 3,
+      },
     ]);
     expect(
-      restoresOf(
+      featureHitDieConditions(
         levelsOf("Warlock", "PHB", 9, { name: "The Genie", source: "TCE" }),
-        "Sanctuary Vessel",
+        SHEET,
       ),
     ).toEqual([]);
+  });
+});
+
+describe("featureHitDieConditions", () => {
+  const took = (...names: [string, string][]) =>
+    character({ feats: names.map(([name, source]) => ({ ref: { name, source } })) });
+
+  it("records Dwarven Fortitude's minimum of 1 under the Dodge action", () => {
+    expect(featureHitDieConditions(took(["Dwarven Fortitude", "XGE"]), SHEET)).toEqual([
+      {
+        feature: { name: "Dwarven Fortitude", source: "XGE" },
+        when: "dodge",
+        floor: 1,
+        dice: null,
+        bonus: 0,
+      },
+    ]);
+  });
+
+  it.each(["TCE", "XPHB"])("records Chef's extra 1d8 under the meal from %s", (source) => {
+    expect(featureHitDieConditions(took(["Chef", source]), SHEET)).toEqual([
+      { feature: { name: "Chef", source }, when: "meal", floor: 0, dice: "1d8", bonus: 0 },
+    ]);
+  });
+
+  it("records nothing for a character with none", () => {
+    expect(featureHitDieConditions(took(), SHEET)).toEqual([]);
   });
 });
 

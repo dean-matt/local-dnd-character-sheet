@@ -74,7 +74,12 @@ import { featureBeastCompanions, featureCompanions } from "./featureCompanions.t
 import { featureConversions } from "./featureConversions.ts";
 import { featureDcs } from "./featureDcs.ts";
 import { featureLimitedUses } from "./featureLimitedUses.ts";
-import { featureHitDieFloor, featureRestores } from "./featureRestores.ts";
+import {
+  featureHitDieConditions,
+  featureHitDieFloor,
+  featureRestores,
+  type RestoreSheet,
+} from "./featureRestores.ts";
 import { featureRolls, rollBonusTerms } from "./featureRolls.ts";
 import { featureSpellModifiers } from "./featureSpellModifiers.ts";
 import { homebrewSpellPicks } from "./featureSpellPicks.ts";
@@ -1382,6 +1387,17 @@ export function deriveCharacter(
       state.hitPointMaximumReduction,
     ),
   );
+  const restoreSheet: RestoreSheet = {
+    column: tableColumn(definition, catalog),
+    die: (key) => pools.find((pool) => pool.key === key)?.die,
+    modifier: (ability) => abilityModifier(scores[ability].total),
+    proficiency: proficiencyBonus.total,
+    hitPointMaximum: hitPointMaximumUnder(
+      stored,
+      { hitPointMaximum: maximum },
+      state.hitPointMaximumReduction,
+    ),
+  };
   const block: CharacterDerived = {
     abilityScores: perAbility((ability) => fromBreakdown(scores[ability])),
     abilityModifiers: perAbility((ability) =>
@@ -1459,18 +1475,9 @@ export function deriveCharacter(
         spellcasting.find(({ class: held }) => "name" in held && held.name === className)
           ?.attackBonus,
     }),
-    featureRestores: featureRestores(definition, {
-      column: tableColumn(definition, catalog),
-      die: (key) => pools.find((pool) => pool.key === key)?.die,
-      modifier: (ability) => abilityModifier(scores[ability].total),
-      proficiency: proficiencyBonus.total,
-      hitPointMaximum: hitPointMaximumUnder(
-        stored,
-        { hitPointMaximum: maximum },
-        state.hitPointMaximumReduction,
-      ),
-    }),
+    featureRestores: featureRestores(definition, restoreSheet),
     hitDieFloor: featureHitDieFloor(definition, abilityModifier(scores.con.total)),
+    hitDieConditions: featureHitDieConditions(definition, restoreSheet),
     featureConversions: featureConversions(definition, proficiencyBonus.total),
     slotRecoveries: slotRecoveries(definition),
     regains: regains(definition),

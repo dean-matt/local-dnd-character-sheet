@@ -249,7 +249,6 @@ describe("the 2024 Player's Handbook proficiency features", () => {
       FEATURE_MECHANICS.find(({ ref }) => ref.name === name && ref.source === "XPHB")?.narrative;
     const marked = [
       "Boon of Skill",
-      "Chef",
       "Crafter",
       "Heavily Armored",
       "Keen Mind",

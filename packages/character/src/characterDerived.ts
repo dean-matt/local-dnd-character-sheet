@@ -12,6 +12,7 @@ import { derivedSchema } from "./derivedField.ts";
 import {
   dieSizeSchema,
   effectEndSchema,
+  HIT_DIE_CONDITIONS,
   spellFilterSchema,
   spellPickSchema,
   USES_PARTS,
@@ -230,6 +231,18 @@ const featureRestoreSchema = z.strictObject({
     .optional(),
   on: z.literal("zeroHp").optional(),
   replaces: z.literal(true).optional(),
+});
+
+/**
+ * What a held feature adds to a hit die spend that states its `when` condition: `floor`, the
+ * least the spend regains, extra `dice` rolled and a `bonus`.
+ */
+const hitDieConditionSchema = z.strictObject({
+  feature: contentRefSchema,
+  when: z.enum(HIT_DIE_CONDITIONS),
+  floor: z.int().min(0),
+  dice: z.string().min(1).nullable(),
+  bonus: z.int(),
 });
 
 /**
@@ -576,6 +589,8 @@ export const characterDerivedSchema = z.strictObject({
   featureRestores: z.array(featureRestoreSchema),
   /** The least a spent hit die regains under the held features, 0 where none sets one. */
   hitDieFloor: z.int().min(0),
+  /** What each held feature adds to a hit die spend that states its condition, in the order the features are held. */
+  hitDieConditions: z.array(hitDieConditionSchema),
   /** The save DC each held feature sets, in the order the features are held. */
   featureDcs: z.array(featureDcSchema),
   /** The creature each held feature grants, in the order the features are held. */

@@ -87,6 +87,7 @@ export const derivedInput = (traits: object = {}) => ({
   rollEffects: { computed: [] },
   rollOptions: { computed: [] },
   hitDieFloor: 0,
+  hitDieConditions: [],
   featureDcs: [],
   companions: [],
   beastCompanions: [],

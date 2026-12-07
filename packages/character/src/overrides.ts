@@ -14,7 +14,8 @@ type Lists = {
  * the skill, class or slot level it was typed over rather than its position. A list
  * added to the block fails to compile until it names one here.
  *
- * A container, an unproficient item, an armor that stops casting, a feature's restore, its uses,
+ * A container, an unproficient item, an armor that stops casting, a feature's restore, a hit die
+ * condition, its uses,
  * its conversion, its slot recovery, its regain and a feature a homebrew effect replaces hold no
  * overridable field, so a name or an index stands in for a key nothing reads. A feature's save
  * DC is overridable, keyed by the feature.
@@ -40,6 +41,7 @@ const ELEMENT_KEY: {
   companions: (companion) => featureKey(companion.feature),
   beastCompanions: (companion) => featureKey(companion.feature),
   spellModifiers: (modifier) => `${modifier.source}|${modifier.on}`,
+  hitDieConditions: (condition) => `${refKey(condition.feature)}|${condition.when}`,
   featureRestores: (restore) => `${refKey(restore.feature)}|${restore.kind}`,
   limitedUses: (uses) => uses.key,
   startableFeatures: refKey,

@@ -762,6 +762,92 @@ describe("RestMenu", () => {
       expect(sheet()).toHaveTextContent("12 hp; 1/3 d8");
     });
 
+    describe("under a condition a held feature records", () => {
+      const condition = (when: "dodge" | "meal" | "vessel", extra: object) => ({
+        feature: { name: "Feature", source: "XGE" },
+        when,
+        floor: 0,
+        dice: null,
+        bonus: 0,
+        ...extra,
+      });
+      const conditioned = (...hitDieConditions: CharacterDerived["hitDieConditions"]) => ({
+        character: classic(),
+        derivedBlock: {
+          ...derived(),
+          hitPointMaximum: { computed: 60, manual: null, terms: [] },
+          hitDieConditions,
+        },
+      });
+      const roll = (dialog: ReturnType<typeof within>, left: number) =>
+        fireEvent.click(dialog.getByRole("button", { name: `Roll d8, ${left} of 3 left` }));
+
+      it("offers a checkbox for no condition a character does not hold", async () => {
+        rollsA(1, 8);
+        renderLive(spent(), { character: classic() });
+        const dialog = await openShort();
+        expect(dialog.queryByRole("checkbox")).not.toBeInTheDocument();
+      });
+
+      it("floors only the spend marked as taken with the Dodge action", async () => {
+        rollsA(1, 8);
+        renderLive(
+          {
+            ...spent(),
+            hitPoints: { current: 1, temporary: 0 },
+            hitDice: [{ die: 8, total: 3, remaining: 3 }],
+          },
+          conditioned(condition("dodge", { floor: 9 })),
+        );
+        const dialog = await openShort();
+        const plain = Math.max(0, 1 + conModifier);
+
+        roll(dialog, 3);
+        fireEvent.click(dialog.getByRole("checkbox", { name: "Taking the Dodge action" }));
+        roll(dialog, 2);
+        expect(dialog.getByText(`+${plain + 9} HP`)).toBeInTheDocument();
+        expect(dialog.getByRole("img", { name: /floored to 9/ })).toBeInTheDocument();
+      });
+
+      it("adds the extra dice only to a spend that states the meal", async () => {
+        rollsA(5, 8);
+        renderLive(
+          {
+            ...spent(),
+            hitPoints: { current: 1, temporary: 0 },
+            hitDice: [{ die: 8, total: 3, remaining: 3 }],
+          },
+          conditioned(condition("meal", { dice: "1d8" })),
+        );
+        const dialog = await openShort();
+        const plain = Math.max(0, 5 + conModifier);
+
+        roll(dialog, 3);
+        fireEvent.click(dialog.getByRole("checkbox", { name: "Ate the meal Chef cooked" }));
+        roll(dialog, 2);
+        expect(dialog.getByText(`+${2 * plain + 5} HP`)).toBeInTheDocument();
+      });
+
+      it("adds the vessel's bonus once for each die spent in it", async () => {
+        rollsA(5, 8);
+        renderLive(
+          {
+            ...spent(),
+            hitPoints: { current: 1, temporary: 0 },
+            hitDice: [{ die: 8, total: 3, remaining: 3 }],
+          },
+          conditioned(condition("vessel", { bonus: 3 })),
+        );
+        const dialog = await openShort();
+        const plain = Math.max(0, 5 + conModifier);
+
+        fireEvent.click(dialog.getByRole("checkbox", { name: "In the vessel" }));
+        roll(dialog, 3);
+        roll(dialog, 2);
+        expect(dialog.getByText(`+${2 * (plain + 3)} HP`)).toBeInTheDocument();
+      });
+    });
+
     it("lists the dice spent and the hit points they heal with the rest's recovery", async () => {
       rollsA(5, 8);
       renderLive(spent(), { character: classic() });

@@ -7,6 +7,8 @@ import {
   deathSaveStatus,
   derivedValue,
   type HitDie,
+  type HitDieCondition,
+  hitDieSpendNotation,
   hitDieSpentState,
   sheetState,
 } from "@dnd/character";
@@ -18,18 +20,29 @@ import type { AppliedSpend, DialogSpend } from "./restChanges.ts";
 
 const signed = (modifier: number) => (modifier < 0 ? `- ${-modifier}` : `+ ${modifier}`);
 
-const hitDieNotation = (die: number, modifier: number) =>
-  `1d${die}${modifier === 0 ? "" : `${modifier < 0 ? "-" : "+"}${Math.abs(modifier)}`}`;
+const CONDITION_LABEL: Record<HitDieCondition, string> = {
+  dodge: "Taking the Dodge action",
+  meal: "Ate the meal Chef cooked",
+  vessel: "In the vessel",
+};
 
 const FORM_LABEL = { wildShape: "Wild Shape", polymorph: "Polymorph" };
 /** "d8: rolled 5 + 2 (Con) = 7 HP", with a note where the rules floor or the maximum cut it short. */
-function describeSpend({ die, face, modifier, regained, amount }: AppliedSpend<DialogSpend>) {
+function describeSpend({
+  die,
+  face,
+  modifier,
+  added,
+  regained,
+  amount,
+}: AppliedSpend<DialogSpend>) {
   const notes = [
-    face + modifier < regained && `floored to ${regained}`,
+    face + modifier < regained - added && `floored to ${regained - added}`,
     amount < regained && "capped at max HP",
   ].filter(Boolean);
   const note = notes.length ? ` (${notes.join(", ")})` : "";
-  return `d${die}: rolled ${face} ${signed(modifier)} (Con) = ${amount} HP${note}`;
+  const more = added === 0 ? "" : ` ${signed(added)} (features)`;
+  return `d${die}: rolled ${face} ${signed(modifier)} (Con)${more} = ${amount} HP${note}`;
 }
 
 /**
@@ -37,7 +50,8 @@ function describeSpend({ die, face, modifier, regained, amount }: AppliedSpend<D
  * Constitution modifier and hands `onChange` the spends with it added, writing nothing.
  * `state` is the state after `spends`, so the pools and the faces show them.
  * `spends` holds only those `spentState` applied. Undo hands back the spends without the
- * latest. A pool with none left, a dead character, a form with counted hit points,
+ * latest. A held feature that adds to a spend under a condition offers it as a checkbox; the
+ * spends rolled while it is checked state it, and add what the feature gives. A pool with none left, a dead character, a form with counted hit points,
  * or hit points at their maximum makes the roll buttons unavailable, and `busy` makes every
  * control unavailable. Each pool draws a die face per die: a die spent in this dialog shows
  * what it regained, a remaining die is blank. The hit points a pool regained show under its
@@ -59,6 +73,8 @@ export function SpendHitDice({
   onChange: (spends: DialogSpend[]) => void;
 }) {
   const [announced, setAnnounced] = useState({ text: "", count: 0 });
+  const [stated, setStated] = useState<HitDieCondition[]>([]);
+  const offered = [...new Set(derived.hitDieConditions.map(({ when }) => when))];
   const pools = sheetState(derived, state).hitDice;
   const maximum = derivedValue(derived.hitPointMaximum);
   const current = state.hitPoints.current ?? maximum;
@@ -77,9 +93,14 @@ export function SpendHitDice({
   function spend(die: HitDie) {
     if (busy) return;
     const modifier = derivedValue(derived.abilityModifiers.con);
-    const rolled = rollDice(hitDieNotation(die, modifier));
+    const conditions = offered.filter((when) => stated.includes(when));
+    const rolled = rollDice(hitDieSpendNotation(derived, die, conditions));
     const face = rolled.dice[0]?.value ?? 0;
-    const result = hitDieSpentState(character.definition, derived, state, die, face);
+    const extra = rolled.total - face - rolled.modifier;
+    const result = hitDieSpentState(character.definition, derived, state, die, face, {
+      conditions,
+      extra,
+    });
     if (!result) return;
     const hitPoints = result.state.hitPoints.current ?? maximum;
     onChange([
@@ -87,6 +108,8 @@ export function SpendHitDice({
       {
         die,
         face,
+        conditions,
+        extra,
         roll: {
           type: "hit-die",
           label: `Hit die d${die}`,
@@ -114,6 +137,28 @@ export function SpendHitDice({
   return (
     <div className="flex flex-col gap-2">
       <h3 className="font-semibold">Spend hit dice</h3>
+      {offered.length > 0 && (
+        <fieldset className="flex flex-wrap gap-x-4 gap-y-1">
+          <legend className="text-muted text-row">The next die spent</legend>
+          {offered.map((when) => (
+            <label key={when} className="flex min-h-11 items-center gap-2 text-row">
+              <input
+                type="checkbox"
+                checked={stated.includes(when)}
+                disabled={busy}
+                onChange={(event) =>
+                  setStated(
+                    event.target.checked
+                      ? [...stated, when]
+                      : stated.filter((each) => each !== when),
+                  )
+                }
+              />
+              {CONDITION_LABEL[when]}
+            </label>
+          ))}
+        </fieldset>
+      )}
       <ul className="flex flex-col gap-2">
         {pools.map((pool) => {
           const blocked = unavailable || pool.remaining < 1;

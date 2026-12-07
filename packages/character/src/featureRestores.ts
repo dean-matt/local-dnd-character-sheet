@@ -15,6 +15,7 @@ import { classLevels } from "./summaries.ts";
 
 type Restore = CharacterDerived["featureRestores"][number];
 type RestoreMechanic = Extract<Mechanic, { kind: "heal" | "tempHp" }>;
+type HitDieMechanic = Extract<Mechanic, { kind: "hitDie" }>;
 
 /**
  * What a restore reads off the sheet: a class table column's cell at the character's level, the
@@ -31,7 +32,12 @@ export type RestoreSheet = {
 
 /** The dice and bonus `mechanic` restores at `levels` in its feature's class; null where the sheet prints no cell. */
 function amount(
-  { dice, bonus = [], times = 1, scales = [] }: RestoreMechanic,
+  {
+    dice,
+    bonus = [],
+    times = 1,
+    scales = [],
+  }: Pick<RestoreMechanic, "dice" | "bonus" | "times" | "scales">,
   levels: number,
   sheet: RestoreSheet,
 ): Pick<Restore, "dice" | "bonus"> | null {
@@ -89,18 +95,46 @@ export function featureRestores(definition: HoldsFeatures, sheet: RestoreSheet):
   );
 }
 
+const floorOf = (floor: NonNullable<HitDieMechanic["floor"]> | undefined, constitution: number) =>
+  floor ? Math.max(floor.atLeast, floor.twiceCon ? 2 * constitution : 0) : 0;
+
 /**
- * The least a spent hit die regains under the held features: the most any of them sets. Durable's
- * minimum is on the total regained, the Constitution modifier included.
+ * The least a spent hit die regains under the held features: the most any of them sets
+ * without a condition. Durable's minimum is on the total regained, the Constitution modifier included.
  */
 export function featureHitDieFloor(definition: HoldsFeatures, constitution: number): number {
   return Math.max(
     0,
     ...heldFeatures(definition).flatMap(({ entry }) =>
-      mechanicsOfKind(entry, "hitDie").map(({ floor }) =>
-        Math.max(floor.atLeast, floor.twiceCon ? 2 * constitution : 0),
+      mechanicsOfKind(entry, "hitDie").flatMap(({ floor, when }) =>
+        when ? [] : [floorOf(floor, constitution)],
       ),
     ),
+  );
+}
+
+/**
+ * What each held feature adds to a hit die spend that states its condition: the `floor`, the
+ * extra `dice` and the `bonus` at the feature's level.
+ */
+export function featureHitDieConditions(
+  definition: HoldsFeatures,
+  sheet: RestoreSheet,
+): CharacterDerived["hitDieConditions"] {
+  return heldFeatures(definition).flatMap((held) =>
+    mechanicsOfKind(held.entry, "hitDie").flatMap((mechanic) => {
+      if (!mechanic.when) return [];
+      const added = amount(mechanic, held.levels, sheet);
+      return [
+        {
+          feature: held.ref,
+          when: mechanic.when,
+          floor: floorOf(mechanic.floor, sheet.modifier("con")),
+          dice: added?.dice ?? null,
+          bonus: added?.bonus ?? 0,
+        },
+      ];
+    }),
   );
 }
 
