@@ -4,6 +4,7 @@ import {
   type ItemActivation,
   itemActivated,
   itemActivation,
+  itemWorn,
 } from "@dnd/character";
 import type { InventoryEntry } from "../../../../lib/editInventoryEntry.ts";
 
@@ -18,10 +19,10 @@ export function activationOf(item: Resolved): {
     ? itemActivation({ name: item.name, source: item.source })
     : undefined;
   if (!activation || !item.carried) return null;
-  if (activation.worn && !(item.equipped && (item.attuned || !item.requiresAttunement))) {
+  if (!itemWorn(activation, item)) {
     return {
       activation,
-      blocked: `${item.name} must be worn${item.requiresAttunement ? " and attuned" : ""}`,
+      blocked: `${item.name} must be worn${activation.attunes ? " and attuned" : ""}`,
     };
   }
   return { activation, blocked: null };
@@ -44,7 +45,13 @@ export function activated(
   const ref = { name: item.name, source: item.source };
   return {
     state: (latest: CharacterState) =>
-      itemActivated(latest, ref, { id, ids, chargesMax: item.charges?.max ?? null }),
+      itemActivated(latest, ref, {
+        id,
+        ids,
+        chargesMax: item.charges?.max ?? null,
+        equipped: item.equipped,
+        attuned: item.attuned,
+      }),
     change: (at: InventoryEntry): InventoryEntry | null => {
       if (activation.consumes) return at.quantity > 1 ? { ...at, quantity: at.quantity - 1 } : null;
       return activation.charges !== undefined && !at.id ? { ...at, id } : at;

@@ -95,6 +95,7 @@ import {
   speedUnderArmor,
   speedWithItems,
 } from "./itemEffects.ts";
+import { itemWorn } from "./itemUse.ts";
 import { entryKey, itemKey, refKey } from "./keys.ts";
 import { carriedWeight, containerOverflows } from "./load.ts";
 import { martialArts } from "./martialArts.ts";
@@ -883,12 +884,16 @@ function runningCasts(
 ): CastEffect[] {
   return state.activeEffects.flatMap(({ name, spell, item }): CastEffect[] => {
     if (item) {
+      const activation = itemActivation(item);
       const worn =
-        itemActivation(item)?.worn &&
-        !inventory.some(
-          (entry) => "source" in entry.ref && refKey(entry.ref) === refKey(item) && entry.equipped,
+        !activation?.worn ||
+        inventory.some(
+          (entry) =>
+            "source" in entry.ref &&
+            refKey(entry.ref) === refKey(item) &&
+            itemWorn(activation, entry),
         );
-      return worn ? [] : [{ name, item }];
+      return worn ? [{ name, item }] : [];
     }
     return spell && "source" in spell ? [{ name, spell }] : [];
   });

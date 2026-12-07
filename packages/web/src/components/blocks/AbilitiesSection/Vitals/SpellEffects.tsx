@@ -23,7 +23,7 @@ export function SpellEffects({
   );
   if (running.length === 0) return null;
   return (
-    <ul aria-label="Spell effects" className="mt-2 flex flex-wrap gap-1">
+    <ul aria-label="Status effects" className="mt-2 flex flex-wrap gap-1">
       {running.map(({ name }) => {
         const rounds = startable.find((effect) => effect.name === name)?.rounds;
         const left = rounds === undefined ? null : effectRoundsLeft(state, name, rounds);

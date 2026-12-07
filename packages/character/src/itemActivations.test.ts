@@ -25,6 +25,8 @@ const entry = (id = "gem", ids: string[] = [id], chargesMax: number | null = 3) 
   id,
   ids: new Set(ids),
   chargesMax,
+  equipped: true,
+  attuned: true,
 });
 
 describe("itemActivation", () => {
@@ -93,6 +95,33 @@ describe("itemActivated", () => {
       [{ key, reset: "long" }],
     );
     expect(rested.featureUses).toEqual([]);
+  });
+
+  it("refuses a worn item that is not equipped or not attuned, changing nothing", () => {
+    expect(() => itemActivated(state, ARMOR, { ...entry("armor"), equipped: false })).toThrow(
+      "not worn",
+    );
+    expect(() => itemActivated(state, ARMOR, { ...entry("armor"), attuned: false })).toThrow(
+      "not worn",
+    );
+    const powered = { name: "Powered Armor", source: "QftIS" };
+    expect(
+      itemActivated(state, powered, { ...entry("p", ["p"], 24), attuned: false }),
+    ).toBeDefined();
+  });
+
+  it("prints the XDMG armor's immunity to every physical type and the DMG's to nonmagical", () => {
+    const immune = (source: string) =>
+      itemActivation({ name: "Armor of Invulnerability", source })?.mechanics;
+    expect(immune("XDMG")).toEqual([
+      { kind: "defense", immune: ["bludgeoning", "piercing", "slashing"] },
+    ]);
+    expect(immune("DMG")).toEqual([
+      {
+        kind: "defense",
+        immune: ["nonmagical bludgeoning", "nonmagical piercing", "nonmagical slashing"],
+      },
+    ]);
   });
 
   it("restarts an effect already running rather than holding two", () => {
@@ -177,6 +206,19 @@ describe("casting a spell from an item", () => {
       },
     });
     expect(options({ ...state, itemCharges: [{ id: "wand", expended: 4 }] })[0]?.left).toBe(3);
+  });
+
+  it("offers an item's cast of a cantrip ahead of the free cast", () => {
+    const options = spellCastOptions(
+      {
+        level: 0,
+        ritual: false,
+        itemCasts: [{ item: "Rod", entry: 0, level: 0, spend: { kind: "free" as const } }],
+      },
+      sheet,
+      state,
+    );
+    expect(options.map(({ via }) => via)).toEqual(["item", "cantrip"]);
   });
 
   it("offers a level more for each extra charge the item lets a cast take", () => {

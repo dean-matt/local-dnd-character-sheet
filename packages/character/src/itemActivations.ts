@@ -7,7 +7,7 @@
  *
  * `consumes` uses one up, `charges` expends that many of the item's charges, and `uses` limits
  * the activation to `count` between rests. `worn` offers it only while the item is equipped and
- * attuned where it must be. `abilityScores` are scores the effect sets, each counting only where
+ * attuned where `attunes` says it must be. `abilityScores` are scores the effect sets, each counting only where
  * higher, as a worn item's do. `printedSpeedWhileActive` holds the speed change the item's row
  * prints back until the effect runs.
  */
@@ -19,6 +19,8 @@ export type ItemActivation = OngoingEffect & {
   charges?: number;
   uses?: { count: number; reset: "short" | "long" };
   worn?: true;
+  /** A worn item that requires attunement offers it only while attuned. */
+  attunes?: true;
   abilityScores?: Partial<Record<Ability, number>>;
   /** The speed change the item's row prints applies only while this effect runs, not for as long as it is worn. */
   printedSpeedWhileActive?: true;
@@ -43,8 +45,9 @@ const RESISTANCES = [
   "radiant",
   "thunder",
 ];
-const ALL_DAMAGE = [...RESISTANCES, "bludgeoning", "piercing", "slashing"];
-const NONMAGICAL = ["bludgeoning", "piercing", "slashing"].map((type) => `nonmagical ${type}`);
+const PHYSICAL = ["bludgeoning", "piercing", "slashing"];
+const ALL_DAMAGE = [...RESISTANCES, ...PHYSICAL];
+const NONMAGICAL = PHYSICAL.map((type) => `nonmagical ${type}`);
 
 const GIANT_STRENGTH = [
   ["Hill", 21],
@@ -183,6 +186,7 @@ const RECORDS: ActivationRecord[] = [
     activation: {
       name: "Boots of Speed",
       worn: true,
+      attunes: true,
       rounds: 100,
       printedSpeedWhileActive: true,
       mechanics: [{ kind: "speed", double: true }],
@@ -190,13 +194,26 @@ const RECORDS: ActivationRecord[] = [
   },
   {
     item: "Armor of Invulnerability",
-    sources: BOTH,
+    sources: ["DMG"],
     activation: {
       name: "Armor of Invulnerability",
       worn: true,
+      attunes: true,
       rounds: 100,
       uses: { count: 1, reset: "long" },
       mechanics: [{ kind: "defense", immune: NONMAGICAL }],
+    },
+  },
+  {
+    item: "Armor of Invulnerability",
+    sources: ["XDMG"],
+    activation: {
+      name: "Armor of Invulnerability",
+      worn: true,
+      attunes: true,
+      rounds: 100,
+      uses: { count: 1, reset: "long" },
+      mechanics: [{ kind: "defense", immune: PHYSICAL }],
     },
   },
   {
@@ -215,6 +232,7 @@ const RECORDS: ActivationRecord[] = [
     activation: {
       name: "Winged Boots",
       worn: true,
+      attunes: true,
       rounds: HOUR,
       charges: 1,
       mechanics: [{ kind: "speed", fly: 30 }],
@@ -226,7 +244,7 @@ const RECORDS: ActivationRecord[] = [
     activation: {
       name: "Powered Armor",
       worn: true,
-      rounds: MINUTE,
+      rounds: HOUR,
       charges: 1,
       mechanics: [{ kind: "speed", equalToWalk: ["fly"] }],
     },

@@ -2758,6 +2758,11 @@ describe("deriveCharacter", () => {
       expect(derive([off], running(BOOTS)).speed.computed).toEqual({ walk: 30 });
     });
 
+    it("ends the effect of worn boots that are not attuned", () => {
+      const unattuned = { ...worn(BOOTS), attuned: false };
+      expect(derive([unattuned], running(BOOTS)).speed.computed).toEqual({ walk: 30 });
+    });
+
     it("sets a score for a potion's effect, named by the potion, where it is the higher", () => {
       const base = derive([]).abilityScores.str.computed;
       expect(base).toBeLessThan(21);

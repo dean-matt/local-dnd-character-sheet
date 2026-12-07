@@ -161,9 +161,10 @@ export function spellCastOptions(
   derived: Sheet,
   state: CharacterState,
 ): SpellCastOption[] {
-  const fromItems = itemCasts(spell, state);
-  if (spell.level === 0) return [{ via: "cantrip", level: 0, left: null }];
-  return [...fromItems, ...slotCastOptions(spell, derived, state)];
+  if (spell.level === 0) {
+    return [...itemCasts(spell, state), { via: "cantrip", level: 0, left: null }];
+  }
+  return [...itemCasts(spell, state), ...slotCastOptions(spell, derived, state)];
 }
 
 function slotCastOptions(

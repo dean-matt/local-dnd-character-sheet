@@ -221,7 +221,7 @@ export {
   itemActivation,
   itemEffectRecorded,
 } from "./itemActivations.ts";
-export { itemActivated, itemUsesKey } from "./itemUse.ts";
+export { itemActivated, itemUsesKey, itemWorn } from "./itemUse.ts";
 export {
   classFeatureKeyOf,
   classFeatureUsesKey,
