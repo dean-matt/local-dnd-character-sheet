@@ -782,7 +782,7 @@ describe("RestMenu", () => {
       const roll = (dialog: ReturnType<typeof within>, left: number) =>
         fireEvent.click(dialog.getByRole("button", { name: `Roll d8, ${left} of 3 left` }));
 
-      it("offers a checkbox for no condition a character does not hold", async () => {
+      it("offers no checkbox when the character holds no condition", async () => {
         rollsA(1, 8);
         renderLive(spent(), { character: classic() });
         const dialog = await openShort();
