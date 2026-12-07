@@ -8,10 +8,12 @@ import {
   turnMarkToggled,
   turnReset,
 } from "@dnd/character";
+import { Info } from "lucide-react";
 import { useAnnouncedStateWrite } from "../../../../hooks/useAnnouncedStateWrite.ts";
 import { useCharacterState } from "../../../../hooks/useCharacterState.ts";
 import { Announcer } from "../../../Announcer.tsx";
 import { Card } from "../../../Card.tsx";
+import { Popover } from "../../../Popover.tsx";
 
 const BUTTON =
   "h-8 rounded-control border border-border bg-surface px-3 font-semibold text-row hover:bg-subtle aria-disabled:cursor-not-allowed aria-disabled:opacity-50";
@@ -101,7 +103,7 @@ export function TurnEconomy({
     >
       <ul className="flex flex-wrap gap-2">
         {toggles.map((item) => (
-          <li key={item.key}>
+          <li key={item.key} className="flex items-center gap-1">
             <button
               type="button"
               aria-pressed={item.spent}
@@ -112,7 +114,15 @@ export function TurnEconomy({
               {item.label}
               <span className="ml-1.5 font-normal">{item.spent ? "spent" : "available"}</span>
             </button>
-            {item.note && <p className="mt-0.5 max-w-64 text-label text-muted">{item.note}</p>}
+            {item.note && (
+              <Popover
+                trigger={<Info aria-hidden="true" size={14} />}
+                triggerLabel={`What ${item.label} allows`}
+                label={`${item.label} action`}
+              >
+                <span className="text-row">{item.note}</span>
+              </Popover>
+            )}
           </li>
         ))}
       </ul>

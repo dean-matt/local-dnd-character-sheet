@@ -405,14 +405,6 @@ const RECORDS: SpellRecord[] = [
     effects: one("Holy Aura", { rounds: 10, mechanics: [savesAdvantage(undefined)] }),
   },
   {
-    spell: "Blade Ward",
-    sources: ["PHB"],
-    effects: one("Blade Ward", {
-      rounds: 2,
-      mechanics: [resist("bludgeoning, piercing, and slashing from weapon attacks")],
-    }),
-  },
-  {
     spell: "Wind Walk",
     sources: BOTH,
     effects: one("Wind Walk", {

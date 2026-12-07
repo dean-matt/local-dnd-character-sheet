@@ -113,7 +113,7 @@ const NARRATIVE_ONGOING: readonly (readonly [string, readonly string[]])[] = [
   ["Banishing Smite", BOTH],
   ["Beast Bond", ["XGE"]],
   ["Beast Sense", BOTH],
-  ["Blade Ward", ["XPHB"]],
+  ["Blade Ward", BOTH],
   ["Blinding Smite", BOTH],
   ["Blink", BOTH],
   ["Blur", BOTH],

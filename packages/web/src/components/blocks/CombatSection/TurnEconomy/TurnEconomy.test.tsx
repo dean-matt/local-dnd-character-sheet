@@ -107,11 +107,15 @@ describe("TurnEconomy", () => {
     const writes = renderCard({}, haste(only));
     const mark = await screen.findByRole("button", { name: /^Haste/ });
     expect(mark).toHaveTextContent("available");
+    const info = screen.getByRole("button", { name: "What Haste allows" });
+    expect(screen.queryByText(/^Only Attack/)).not.toBeInTheDocument();
+    fireEvent.click(info);
     expect(
       screen.getByText(
         "Only Attack (one weapon attack only), Dash, Disengage, Hide, Use an Object",
       ),
     ).toBeInTheDocument();
+    fireEvent.click(info);
     const order = screen.getAllByRole("button").map((button) => button.textContent);
     expect(order.findIndex((text) => text?.startsWith("Haste"))).toBe(
       order.findIndex((text) => text?.startsWith("Action")) + 1,
@@ -128,6 +132,7 @@ describe("TurnEconomy", () => {
   it("says Haste's action can be any action where the table's house rule allows it", async () => {
     renderCard({}, haste(null));
     await screen.findByRole("button", { name: /^Haste/ });
+    fireEvent.click(screen.getByRole("button", { name: "What Haste allows" }));
     expect(screen.getByText("Any action")).toBeInTheDocument();
   });
 

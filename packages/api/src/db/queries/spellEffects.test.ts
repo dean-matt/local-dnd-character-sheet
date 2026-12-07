@@ -109,8 +109,7 @@ describe.skipIf(!existsSync(SPELLS))("the rounds an ongoing effect records", () 
         .filter(({ rounds }) => rounds !== expected)
         .map((effect) => `${effect.name} ${source}: ${effect.rounds} of ${expected}`);
     });
-    // Blade Ward lasts until the end of the caster's next turn, which the sheet counts as 2.
-    expect(differing).toEqual(["Blade Ward PHB: 2 of 1"]);
+    expect(differing).toEqual([]);
   });
 });
 
