@@ -111,6 +111,14 @@ describe("TurnEconomy", () => {
       "Only Attack (one weapon attack only), Dash, Disengage, Hide, Use an Object",
     );
     expect(screen.queryByRole("button", { name: "What Haste allows" })).not.toBeInTheDocument();
+    const tooltip = screen.getByRole("tooltip");
+    expect(tooltip).toHaveTextContent(/^Only Attack/);
+    expect(tooltip).toHaveAttribute("data-dismissed", "false");
+    fireEvent.keyDown(mark, { key: "Escape" });
+    expect(tooltip).toHaveAttribute("data-dismissed", "true");
+    expect(mark).toHaveAccessibleDescription(/^Only Attack/);
+    fireEvent.focus(mark);
+    expect(tooltip).toHaveAttribute("data-dismissed", "false");
     const order = screen.getAllByRole("button").map((button) => button.textContent);
     expect(order.findIndex((text) => text?.startsWith("Haste"))).toBe(
       order.findIndex((text) => text?.startsWith("Action")) + 1,

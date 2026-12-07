@@ -9,7 +9,7 @@ import {
   turnReset,
 } from "@dnd/character";
 import { Info } from "lucide-react";
-import { useId } from "react";
+import { useEffect, useId, useState } from "react";
 import { useAnnouncedStateWrite } from "../../../../hooks/useAnnouncedStateWrite.ts";
 import { useCharacterState } from "../../../../hooks/useCharacterState.ts";
 import { Announcer } from "../../../Announcer.tsx";
@@ -46,6 +46,12 @@ export function TurnEconomy({
   derived: Pick<CharacterDerived, "turn">;
 }) {
   const tooltipId = useId();
+  const [dismissed, setDismissed] = useState(false);
+  useEffect(() => {
+    const dismiss = (event: KeyboardEvent) => event.key === "Escape" && setDismissed(true);
+    window.addEventListener("keydown", dismiss);
+    return () => window.removeEventListener("keydown", dismiss);
+  }, []);
   const play = useCharacterState(characterId);
   const replace = useAnnouncedStateWrite(characterId);
   if (!play.data) return null;
@@ -104,7 +110,12 @@ export function TurnEconomy({
     >
       <ul className="flex flex-wrap gap-2">
         {toggles.map((item) => (
-          <li key={item.key} className="group relative">
+          <li
+            key={item.key}
+            className="group relative"
+            onMouseEnter={() => setDismissed(false)}
+            onFocus={() => setDismissed(false)}
+          >
             <button
               type="button"
               aria-pressed={item.spent}
@@ -121,7 +132,8 @@ export function TurnEconomy({
               <span
                 id={`${tooltipId}-${item.key}`}
                 role="tooltip"
-                className="absolute top-full left-0 z-10 mt-1 hidden w-max max-w-64 rounded-control border border-border bg-surface px-2 py-1 text-row shadow group-focus-within:block group-hover:block"
+                data-dismissed={dismissed}
+                className="data-[dismissed=true]:hidden! absolute top-full left-0 z-10 mt-1 hidden w-max max-w-64 rounded-control border border-border bg-surface px-2 py-1 text-row shadow group-focus-within:block group-hover:block"
               >
                 {item.note}
               </span>

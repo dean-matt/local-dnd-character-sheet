@@ -3,8 +3,9 @@
  * mechanics the sheet applies while it lasts. A spell with several to choose from, such as
  * Protection from Energy's damage types, records one effect per choice. What a record leaves
  * out is the table's: a benefit on another creature, a trigger, or a rule the mechanics cannot
- * say, except what a spell leaves when it ends (`after`). `rounds` is the duration the sheet counts down in an encounter, ten to the minute, so
- * an hour is 600; `lasts: "long"` keeps an effect through a short rest.
+ * say, except what a spell leaves when it ends (`after`). `rounds` is the duration the sheet
+ * counts down in an encounter, ten to the minute, so an hour is 600; `lasts: "long"` keeps an
+ * effect through a short rest.
  *
  * A resistance to nonmagical damage names `nonmagical` and the type, or `nonmagical` alone for
  * every type, which damage entry applies unless the damage is marked magical.
