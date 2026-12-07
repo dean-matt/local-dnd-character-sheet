@@ -130,6 +130,33 @@ describe("itemActivated", () => {
     expect(after.featureUses).toEqual([{ key: itemUsesKey(BOOTS), expended: 5 }]);
   });
 
+  it("keeps the rounds a short rest charges to a budgeted effect, and re-activation respects them", () => {
+    const BOOTS = { name: "Boots of Speed", source: "DMG" };
+    const worn = entry("boots", ["boots"], null);
+    const at = (round: number, from: CharacterState) => ({
+      ...from,
+      encounter: { round, initiative: null },
+    });
+    const running = itemActivated(at(1, state), BOOTS, worn);
+    const rested = restedState(
+      { edition: "one", houseRules: {}, inventory: [], overrides: {} },
+      {
+        hitDice: [],
+        spellSlots: [],
+        pactSlots: null,
+        classResources: [],
+        hitPointMaximum: { computed: 10, manual: null, terms: [] },
+        startableFeatures: [{ ...BOOTS, endsOn: [], blockedBy: null }],
+      },
+      at(31, running),
+      "short",
+    );
+    expect(rested.activeEffects).toEqual([]);
+    expect(rested.featureUses).toEqual([{ key: itemUsesKey(BOOTS), expended: 30 }]);
+    const again = itemActivated(at(40, rested), BOOTS, worn);
+    expect(effectRoundsLeft(at(40, again), "Boots of Speed", 100)).toBe(70);
+  });
+
   it("refuses a worn item that is not equipped or not attuned, changing nothing", () => {
     expect(() => itemActivated(state, ARMOR, { ...entry("armor"), equipped: false })).toThrow(
       "not worn",

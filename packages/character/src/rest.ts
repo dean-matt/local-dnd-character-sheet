@@ -173,7 +173,7 @@ export function restedState(
         const left = itemChargesSpent(rested, id, recharge.max) - recharge.regained;
         return left > 0 ? [{ id, expended: left }] : [];
       }),
-    featureUses: rested.featureUses.filter(
+    featureUses: settled.featureUses.filter(
       (use) =>
         !features.some((feature) => feature.key === use.key && resets(feature.reset, length)),
     ),
