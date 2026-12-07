@@ -76,6 +76,55 @@ describe("the 2024 Player's Handbook proficiency features", () => {
     expect(granted(classOf("Ranger", 6, "Gloom Stalker")).savingThrows).toEqual([]);
   });
 
+  describe("Iron Mind", () => {
+    const stalker = (extra: Partial<CharacterDefinition> = {}) =>
+      classOf("Ranger", 7, "Gloom Stalker", extra);
+    const key = {
+      className: "Ranger",
+      classSource: "XPHB",
+      subclass: { shortName: "Gloom Stalker", source: "XPHB" },
+      name: "Iron Mind",
+      source: "XPHB",
+      level: 7,
+    };
+    const picking = (pick: "int" | "cha" | "wis"): Partial<CharacterDefinition> => ({
+      featureChoices: [{ feature: key, options: [], picks: { savingThrows: [pick] } }],
+    });
+    const proficient = (
+      extra: Partial<CharacterDefinition> = {},
+    ): Partial<CharacterDefinition> => ({
+      ...extra,
+      proficiencies: { ...definition.proficiencies, savingThrows: ["wis"] },
+    });
+
+    it("offers a pick of Intelligence or Charisma only to one already proficient in Wisdom saves", () => {
+      const offers = (held: readonly ("wis" | "str")[]) =>
+        featurePickOffers(key, undefined, held).map(({ from }) => from);
+      expect(offers(["wis"])).toEqual([["int", "cha"]]);
+      expect(offers(["str"])).toEqual([]);
+    });
+
+    it("grants Wisdom with no pick to one not proficient, and ignores a stored pick", () => {
+      const held = stalker({
+        ...picking("cha"),
+        proficiencies: { ...definition.proficiencies, savingThrows: [] },
+      });
+      expect(names(granted(held).savingThrows)).toEqual(["wis"]);
+    });
+
+    it("grants the picked saving throw to one already proficient in Wisdom saves", () => {
+      expect(names(granted(stalker(proficient(picking("cha")))).savingThrows)).toEqual([
+        "wis",
+        "cha",
+      ]);
+      expect(names(granted(stalker(proficient())).savingThrows)).toEqual(["wis"]);
+    });
+
+    it("refuses a pick of an ability outside the set", () => {
+      expect(names(granted(stalker(proficient(picking("wis")))).savingThrows)).toEqual(["wis"]);
+    });
+  });
+
   it.each([
     ["Bard", 2, "Expertise", { fields: ["expertise"], count: 2 }],
     ["Rogue", 1, "Expertise", { fields: ["expertise"], count: 2 }],

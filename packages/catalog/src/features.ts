@@ -8,6 +8,7 @@
  * A projection of a character rather than a catalog row, it lives here because it
  * carries `entriesSchema` and `packages/character` depends on `rules` alone.
  */
+import { ABILITIES } from "@dnd/rules";
 import { z } from "zod";
 import { entriesSchema } from "./entry.ts";
 
@@ -44,10 +45,21 @@ const featurePicksSchema = z.strictObject({
     .array(
       z.strictObject({
         fields: z
-          .array(z.enum(["skills", "expertise", "tools", "languages", "enemy", "terrain"]))
+          .array(
+            z.enum([
+              "savingThrows",
+              "skills",
+              "expertise",
+              "tools",
+              "languages",
+              "enemy",
+              "terrain",
+            ]),
+          )
           .min(1),
         count: z.int().min(1),
         from: z.array(z.string()).nullable(),
+        ifProficientIn: z.enum(ABILITIES).optional(),
         types: z.array(z.enum(["artisan", "instrument", "gaming", "other"])).optional(),
         expertise: z.literal(true).optional(),
       }),

@@ -14,10 +14,11 @@ import {
   featureOffers,
   type Mechanic,
   mechanicsOfKind,
+  offersFor,
   type SpellPick,
 } from "./featureMechanics.ts";
 import { classFeatureUsesKey, entryKey, featureKey, featureUsesKey, refKey } from "./keys.ts";
-import { type ContentRef, catalogRef, type FeatureKey } from "./refs.ts";
+import { type Ability, type ContentRef, catalogRef, type FeatureKey } from "./refs.ts";
 import { houseRule as houseRuleOf } from "./resolve.ts";
 import { classLevels, totalLevel } from "./summaries.ts";
 
@@ -261,9 +262,14 @@ export const spellPicks = (entry: FeatureMechanics): SpellPick[] =>
   mechanicsOfKind(entry, "spells").flatMap((mechanic) => mechanic.picks ?? []);
 
 /** The picks a class or subclass feature asks the player for, none where it records none. */
-export const featurePickOffers = (feature: FeatureKey, effects?: HomebrewEffects) => {
+export const featurePickOffers = (
+  feature: FeatureKey,
+  effects?: HomebrewEffects,
+  savingThrows?: readonly Ability[],
+) => {
   const entry = BY_KEY.get(featureKey(feature));
-  return entry ? featureOffers(ruled(entry, feature, effects)) : [];
+  const offers = entry ? featureOffers(ruled(entry, feature, effects)) : [];
+  return savingThrows ? offersFor(offers, savingThrows) : offers;
 };
 
 /** The spell picks a class or subclass feature asks the player for, none where it records none. */

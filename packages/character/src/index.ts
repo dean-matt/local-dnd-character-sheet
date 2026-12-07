@@ -163,6 +163,7 @@ export { FEATURE_MECHANICS } from "./featureMechanicRecords.ts";
 export {
   type Mechanic,
   mechanicListSchema,
+  offersFor,
   type SpellPick,
   USES_PARTS,
   USES_RESTORED_BY,

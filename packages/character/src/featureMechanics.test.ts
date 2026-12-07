@@ -68,6 +68,12 @@ describe("featureMechanicsSchema", () => {
     expect(parse({ fields: ["skills"], types: ["gaming"] })).toBe(false);
     expect(parse({ fields: ["tools"], types: ["gaming"] })).toBe(true);
     expect(parse({ fields: [] })).toBe(false);
+    expect(parse({ fields: ["savingThrows"], from: ["int", "cha"] })).toBe(true);
+    expect(parse({ fields: ["savingThrows"], from: ["int", "luck"] })).toBe(false);
+    expect(parse({ fields: ["savingThrows"] })).toBe(false);
+    expect(parse({ fields: ["savingThrows", "skills"], from: ["int"] })).toBe(false);
+    expect(parse({ fields: ["savingThrows"], from: ["int"], ifProficientIn: "wis" })).toBe(true);
+    expect(parse({ fields: ["skills"], from: ["arcana"], ifProficientIn: "wis" })).toBe(false);
   });
 
   it("refuses a defense mechanic that grants nothing, and an offeredBy that is not a feature key", () => {

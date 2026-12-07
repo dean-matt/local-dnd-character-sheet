@@ -6,7 +6,7 @@
 import { SENSES, SIZES } from "@dnd/rules";
 import { z } from "zod";
 import { featureKey, refKey } from "./keys.ts";
-import { abilitySchema, contentRefSchema, featureKeySchema } from "./refs.ts";
+import { type Ability, abilitySchema, contentRefSchema, featureKeySchema } from "./refs.ts";
 
 const bonusMechanicSchema = z.strictObject({
   kind: z.literal("bonus"),
@@ -105,17 +105,21 @@ const proficiencyMechanicSchema = z
  * names them and from the field's own pool where it does not. A tool pick restricted to
  * `types` takes only those kinds. `expertise` doubles the proficiency of each skill picked, as
  * the Knowledge domain does. An `enemy` or `terrain` pick has no pool, so it names `from`; a
- * `roll` mechanic with `of` names what it picked. The picks live on the character's
- * `featureChoices`.
+ * `roll` mechanic with `of` names what it picked. A pick of saving throws names its abilities in
+ * `from`, and `ifProficientIn` offers it only to a character already proficient in that saving
+ * throw. The picks live on the character's `featureChoices`.
  */
 const pickMechanicSchema = z
   .strictObject({
     kind: z.literal("pick"),
     fields: z
-      .array(z.enum(["skills", "expertise", "tools", "languages", "enemy", "terrain"]))
+      .array(
+        z.enum(["savingThrows", "skills", "expertise", "tools", "languages", "enemy", "terrain"]),
+      )
       .min(1),
     count: z.int().min(1),
     from: names,
+    ifProficientIn: abilitySchema.optional(),
     types: z
       .array(z.enum(["artisan", "instrument", "gaming", "other"]))
       .min(1)
@@ -134,6 +138,16 @@ const pickMechanicSchema = z
   )
   .refine((pick) => !pick.types || pick.fields.includes("tools"), {
     error: "only a pick of tools names tool types",
+  })
+  .refine(
+    (pick) =>
+      !pick.fields.includes("savingThrows") ||
+      (pick.fields.length === 1 &&
+        pick.from?.every((name) => abilitySchema.safeParse(name).success)),
+    { error: "a pick of saving throws names abilities and nothing else" },
+  )
+  .refine((pick) => !pick.ifProficientIn || pick.fields.includes("savingThrows"), {
+    error: "only a pick of saving throws is offered by a saving throw",
   });
 
 /** Half the proficiency bonus on `abilities` checks that do not already use proficiency, rounded as the feature says. */
@@ -891,13 +905,22 @@ export const mechanicsOfKind = <K extends Mechanic["kind"]>(
 export const featureOffers = (
   entry: FeatureMechanics,
 ): (Omit<Extract<Mechanic, { kind: "pick" }>, "kind" | "from"> & { from: string[] | null })[] =>
-  mechanicsOfKind(entry, "pick").map(({ fields, count, from, types, expertise }) => ({
-    fields,
-    count,
-    from: from ?? null,
-    ...(types && { types }),
-    ...(expertise && { expertise }),
-  }));
+  mechanicsOfKind(entry, "pick").map(
+    ({ fields, count, from, types, expertise, ifProficientIn }) => ({
+      fields,
+      count,
+      from: from ?? null,
+      ...(ifProficientIn && { ifProficientIn }),
+      ...(types && { types }),
+      ...(expertise && { expertise }),
+    }),
+  );
+
+/** The offers of `offers` open to a character proficient in the saving throws `held`. */
+export const offersFor = <T extends { ifProficientIn?: Ability }>(
+  offers: readonly T[],
+  held: readonly Ability[],
+): T[] => offers.filter(({ ifProficientIn }) => !ifProficientIn || held.includes(ifProficientIn));
 
 /** The mechanics a feature records: each target bonused once, one DC, and `while active` only on a feature that starts. */
 export const mechanicListSchema = z

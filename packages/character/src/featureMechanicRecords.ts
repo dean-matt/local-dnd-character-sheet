@@ -5428,8 +5428,8 @@ const bard24: [string, string] = ["Bard", "XPHB"];
  * A feat and a species trait grant through the row they sit on, which the sheet already reads
  * (Skilled, Resilient, the Armored feats, Keen Senses, Skillful), so each is the narrative mark
  * rather than a second copy of its grant. Weapon Master's mastery is the mastery mechanic's.
- * Iron Mind grants Wisdom saves, and a Gloom Stalker already proficient in them takes
- * Intelligence or Charisma by hand; Primal Knowledge's Strength checks while raging and Pact
+ * Iron Mind grants Wisdom saves, and a Gloom Stalker already proficient in them picks
+ * Intelligence or Charisma; Primal Knowledge's Strength checks while raging and Pact
  * of the Blade's weapon are what no vocabulary term holds.
  */
 const PLAYERS_HANDBOOK_2024_PROFICIENCIES: FeatureMechanics[] = [
@@ -5493,15 +5493,16 @@ const PLAYERS_HANDBOOK_2024_PROFICIENCIES: FeatureMechanics[] = [
       tools: ["herbalism kit"],
     }),
   ),
-  subclassFeature(
-    ranger24,
-    ["Gloom Stalker", "XPHB"],
-    ["Iron Mind", "XPHB"],
-    7,
-    grants({
-      savingThrows: ["wis"],
-    }),
-  ),
+  subclassFeature(ranger24, ["Gloom Stalker", "XPHB"], ["Iron Mind", "XPHB"], 7, [
+    { kind: "proficiency", savingThrows: ["wis"] },
+    {
+      kind: "pick",
+      fields: ["savingThrows"],
+      count: 1,
+      from: ["int", "cha"],
+      ifProficientIn: "wis",
+    },
+  ]),
   subclassFeature(fighter24, ["Battle Master", "XPHB"], ["Student of War", "XPHB"], 3, [
     { kind: "pick", fields: ["tools"], count: 1, types: ["artisan"] },
     skillsOf(1, [

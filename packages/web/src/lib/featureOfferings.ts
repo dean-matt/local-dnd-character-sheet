@@ -1,5 +1,11 @@
 import type { ClassGrants, SheetFeature } from "@dnd/catalog";
-import { type ContentRef, type FeatureKey, featurePickOffers, type Mechanic } from "@dnd/character";
+import {
+  type Ability,
+  type ContentRef,
+  type FeatureKey,
+  featurePickOffers,
+  type Mechanic,
+} from "@dnd/character";
 
 /** A feature that offers a choice of the features beside it, and every option it offers. */
 export type FeatureOffering = { feature: FeatureKey; options: ContentRef[] };
@@ -32,15 +38,20 @@ export type FeaturePicking = {
   offers: NonNullable<SheetFeature["picks"]>["offers"];
 };
 
-/** Each of `features` that records picks, keyed under `owner`, the class or subclass that grants them. */
+/**
+ * Each of `features` that records picks, keyed under `owner`, the class or subclass that grants
+ * them. `savingThrows` are those the character holds, which a pick offered only to the
+ * proficient reads; left out, every such pick is offered.
+ */
 export function featurePickings(
   features: readonly ClassGrants["features"][number][],
   owner: Owner,
   effects?: ReadonlyMap<string, readonly Mechanic[]>,
+  savingThrows?: readonly Ability[],
 ): FeaturePicking[] {
   return features.flatMap(({ name, source, level }) => {
     const feature = { ...owner, name, source, level };
-    const offers = featurePickOffers(feature, effects);
+    const offers = featurePickOffers(feature, effects, savingThrows);
     return offers.length > 0 ? [{ feature, offers }] : [];
   });
 }
