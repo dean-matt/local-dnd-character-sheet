@@ -127,6 +127,7 @@ data/               the three SQLite databases, gitignored
 | [`docs/class-tables.md`](docs/class-tables.md) | Class resource tables, what the ETL takes from them, and resource counters |
 | [`docs/optional-features.md`](docs/optional-features.md) | Optional-feature counts per level, and how the three tables sum |
 | [`docs/items.md`](docs/items.md) | The four item arrays, magic variants, and attunement |
+| [`docs/item-effects.md`](docs/item-effects.md) | What using an item does to the character, which items the coverage report counts, and the spells an item casts |
 | [`docs/item-ammunition.md`](docs/item-ammunition.md) | An item's range, the ammunition an attack lists, and the pieces fired and not yet recovered |
 | [`docs/item-skills.md`](docs/item-skills.md) | The skill proficiencies and expertise a homebrew item grants, and when they count |
 | [`docs/homebrew-skills.md`](docs/homebrew-skills.md) | How a character and an item cite a homebrew skill, and why a rename or delete is refused |
