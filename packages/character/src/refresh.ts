@@ -39,9 +39,20 @@ const mainUses = (derived: Pick<CharacterDerived, "limitedUses">, name: string, 
       uses.part === undefined && uses.feature.name === name && uses.feature.source === source,
   );
 
-/** What `refresh` spends, in words: `5 Sorcery points`, `a level 3+ spell slot`. */
+const POOL_PHRASES: Record<string, (count: number) => string> = {
+  energy_die_number: (count) =>
+    count === 1 ? "a Psionic Energy Die" : `${count} Psionic Energy Dice`,
+  rages: () => "a use of Rage",
+};
+
+/** What `refresh` spends, in words: `5 sorcery points`, `a level 3+ spell slot`. */
 export function refreshWords({ spends }: Pick<Refresh, "spends">): string {
-  if ("pool" in spends) return `${spends.count} ${resourceLabel(spends.pool).toLowerCase()}`;
+  if ("pool" in spends) {
+    return (
+      POOL_PHRASES[spends.pool]?.(spends.count) ??
+      `${spends.count} ${resourceLabel(spends.pool).toLowerCase()}`
+    );
+  }
   if ("feature" in spends) return `a use of ${spends.feature}`;
   if ("slot" in spends)
     return spends.slot === 1 ? "a spell slot" : `a level ${spends.slot}+ spell slot`;

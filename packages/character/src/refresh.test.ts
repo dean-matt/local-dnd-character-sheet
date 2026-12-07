@@ -59,6 +59,10 @@ describe("refreshes", () => {
     ["Sorcerer", "Draconic", 14, "Dragon Wings", { pool: "sorcery_points", count: 3 }],
     ["Bard", "Glamour", 3, "Beguiling Magic", { feature: "Bardic Inspiration" }],
     ["Paladin", "Ancients", 20, "Elder Champion", { slot: 5 }],
+    ["Paladin", "Vengeance", 20, "Avenging Angel", { slot: 5 }],
+    ["Paladin", "Glory", 20, "Living Legend", { slot: 5 }],
+    ["Sorcerer", "Clockwork", 18, "Clockwork Cavalcade", { pool: "sorcery_points", count: 7 }],
+    ["Barbarian", "Zealot", 10, "Zealous Presence", { pool: "rages", count: 1 }],
     ["Warlock", "Archfey", 10, "Beguiling Defenses", { pact: true }],
     ["Warlock", "Fiend", 14, "Hurl Through Hell", { pact: true }],
     ["Warlock", "Great Old One", 6, "Clairvoyant Combatant", { pact: true }],
@@ -192,6 +196,13 @@ describe("refreshedState", () => {
 describe("refreshWords", () => {
   it("names what a restore spends", () => {
     expect(refreshWords({ spends: { pool: "sorcery_points", count: 5 } })).toBe("5 sorcery points");
+    expect(refreshWords({ spends: { pool: "energy_die_number", count: 1 } })).toBe(
+      "a Psionic Energy Die",
+    );
+    expect(refreshWords({ spends: { pool: "energy_die_number", count: 3 } })).toBe(
+      "3 Psionic Energy Dice",
+    );
+    expect(refreshWords({ spends: { pool: "rages", count: 1 } })).toBe("a use of Rage");
     expect(refreshWords({ spends: { slot: 5 } })).toBe("a level 5+ spell slot");
     expect(refreshWords({ spends: { pact: true } })).toBe("a pact slot");
     expect(refreshWords({ spends: { feature: "Bardic Inspiration" } })).toBe(

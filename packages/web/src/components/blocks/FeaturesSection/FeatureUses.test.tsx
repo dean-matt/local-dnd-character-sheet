@@ -640,6 +640,7 @@ describe("FeatureUses", () => {
       const poor = await button();
       expect(poor).toHaveAttribute("aria-disabled", "true");
       expect(poor).toHaveAttribute("title", "Sorcery points: 2 left, 5 needed");
+      expect(poor).toHaveAccessibleDescription("Sorcery points: 2 left, 5 needed");
       fireEvent.click(poor);
       expect(broke.writes).toHaveLength(0);
     });

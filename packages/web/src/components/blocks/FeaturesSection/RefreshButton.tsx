@@ -5,6 +5,7 @@ import {
   refreshedState,
   refreshWords,
 } from "@dnd/character";
+import { useId } from "react";
 
 /**
  * Restores a spent use of the feature by spending what its restore costs, a die, slot, point or
@@ -28,6 +29,7 @@ export function RefreshButton({
   writing: boolean;
   onRefresh: (state: CharacterState, announcement: string) => Promise<boolean>;
 }) {
+  const reasonId = useId();
   const refresh = derived.refreshes.find(
     (each) => each.feature.name === name && each.feature.source === source,
   );
@@ -37,17 +39,25 @@ export function RefreshButton({
   const cost = refreshWords(refresh);
   const disabled = writing || "refused" in refreshed;
   return (
-    <button
-      type="button"
-      aria-label={`Restore ${name} with ${cost}`}
-      title={"refused" in refreshed ? refreshed.refused : `Restore a use, spending ${cost}`}
-      aria-disabled={disabled}
-      onClick={() =>
-        !disabled && onRefresh(refreshed.state, `${name}: restored a use, spending ${cost}.`)
-      }
-      className="h-6 rounded-control border border-border bg-surface px-2 font-semibold text-label hover:bg-subtle aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
-    >
-      Restore for {cost}
-    </button>
+    <>
+      <button
+        type="button"
+        aria-label={`Restore ${name} with ${cost}`}
+        title={"refused" in refreshed ? refreshed.refused : `Restore a use, spending ${cost}`}
+        aria-disabled={disabled}
+        aria-describedby={"refused" in refreshed ? reasonId : undefined}
+        onClick={() =>
+          !disabled && onRefresh(refreshed.state, `${name}: restored a use, spending ${cost}.`)
+        }
+        className="h-6 rounded-control border border-border bg-surface px-2 font-semibold text-label hover:bg-subtle aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+      >
+        Restore for {cost}
+      </button>
+      {"refused" in refreshed && (
+        <span id={reasonId} className="text-label text-muted">
+          {refreshed.refused}
+        </span>
+      )}
+    </>
   );
 }

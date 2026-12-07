@@ -5209,7 +5209,7 @@ const PLAYERS_HANDBOOK_2024_ROLLS: FeatureMechanics[] = [
     level: 3,
   }),
   subclassFeature(barbarian24, ["Zealot", "XPHB"], ["Zealous Presence", "XPHB"], 10, [
-    LONG_REST_USE,
+    { kind: "uses", count: 1, reset: "long", refresh: { pool: "rages", count: 1 } },
   ]),
   narrative({
     name: "Fanatical Focus",
@@ -5273,7 +5273,7 @@ const PLAYERS_HANDBOOK_2024_ROLLS: FeatureMechanics[] = [
     },
   ]),
   subclassFeature(paladin24, ["Glory", "XPHB"], ["Living Legend", "XPHB"], 20, [
-    LONG_REST_USE,
+    { kind: "uses", count: 1, reset: "long", refresh: { slot: 5 } },
     { kind: "active", rounds: 100 },
     { kind: "roll", roll: "check", abilities: ["cha"], advantage: true, while: "active" },
   ]),
@@ -5662,7 +5662,7 @@ const PLAYERS_HANDBOOK_2024_ACTIVE_AND_DC: FeatureMechanics[] = [
     FOR_10_MINUTES_OR_INCAPACITATED,
   ]),
   xphbFeature(paladin24, ["Vengeance", "XPHB"], "Avenging Angel", 20, [
-    LONG_REST_USE,
+    { kind: "uses", count: 1, reset: "long", refresh: { slot: 5 } },
     FOR_10_MINUTES,
     { kind: "speed", fly: 60, while: "active" },
   ]),
@@ -5709,7 +5709,7 @@ const PLAYERS_HANDBOOK_2024_RESTORES: FeatureMechanics[] = [
   xphbFeature(druid24, ["Stars", "XPHB"], "Chalice", 3),
   xphbFeature(sorcerer24, ["Clockwork", "XPHB"], "Clockwork Cavalcade", 18, [
     { kind: "heal", bonus: [100], others: true },
-    LONG_REST_USE,
+    { kind: "uses", count: 1, reset: "long", refresh: { pool: "sorcery_points", count: 7 } },
   ]),
   xphbFeature(barbarian24, ["Zealot", "XPHB"], "Warrior of the Gods", 3),
   xphbFeature(warlock24, ["Celestial", "XPHB"], "Healing Light", 3, HEALING_LIGHT),
