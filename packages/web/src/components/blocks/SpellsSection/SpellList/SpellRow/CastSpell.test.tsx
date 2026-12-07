@@ -957,6 +957,107 @@ describe("CastSpell", () => {
       expect(writes[0]?.activeEffects).toEqual([]);
     });
 
+    describe("from an item", () => {
+      const wand = {
+        item: "Wand of Warding",
+        entry: 0,
+        level: 3,
+        dc: 15,
+        spend: { kind: "charges" as const, cost: 2, max: 7 },
+      };
+      const held = [{ name: "Wand of Warding", quantity: 1 }];
+      const haste = (itemCasts: Resolved["itemCasts"]) =>
+        spell("Haste", 3, { concentration: true, itemCasts });
+      const itemOption = /Wand of Warding, level 3, DC 15, 2 charges \(7 of 7 left\)/;
+
+      it("offers the item's cast first, at its level and DC, with the charges left", async () => {
+        renderCast(haste([wand]), {}, derived, undefined, false, held);
+        const dialog = await openDialog("Haste");
+
+        const [first] = dialog.getAllByRole("radio");
+        expect(first).toBeChecked();
+        expect(dialog.getByRole("radio", { name: itemOption })).toBe(first);
+        expect(dialog.getByRole("radio", { name: /Level 3 slot/ })).toBeInTheDocument();
+      });
+
+      it("spends the charges and no slot, starting the effect and giving the entry an id, in one write", async () => {
+        const writes = renderCast(haste([wand]), {}, derived, undefined, false, held);
+        const dialog = await openDialog("Haste");
+        fireEvent.click(dialog.getByRole("checkbox", { name: "Cast on me, applying its effect" }));
+        fireEvent.click(castButton(dialog));
+
+        await waitFor(() =>
+          expect(screen.getByRole("status")).toHaveTextContent(
+            "Cast Haste from Wand of Warding at level 3, spending 2 charges, 5 left",
+          ),
+        );
+        expect(writes).toHaveLength(1);
+        expect(writes[0]?.activeEffects).toEqual([
+          { name: "Haste", spell: { name: "Haste", source: "XPHB" } },
+        ]);
+        expect(writes[0]?.spellSlots).toEqual([]);
+        const [written] = bothWrites[0]?.definition.inventory ?? [];
+        const id = (written as { id?: string } | undefined)?.id;
+        expect(id).toEqual(expect.any(String));
+        expect(writes[0]?.itemCharges).toEqual([{ id, expended: 2 }]);
+      });
+
+      it("keeps the item's id where it has one, counting charges already spent", async () => {
+        const writes = renderCast(
+          haste([{ ...wand, id: "wand" }]),
+          { itemCharges: [{ id: "wand", expended: 3 }] },
+          derived,
+          undefined,
+          false,
+          held,
+        );
+        const dialog = await openDialog("Haste");
+        expect(
+          dialog.getByRole("radio", { name: /2 charges \(4 of 7 left\)/ }),
+        ).toBeInTheDocument();
+        fireEvent.click(castButton(dialog));
+
+        await waitFor(() => expect(writes).toHaveLength(1));
+        expect(writes[0]?.itemCharges).toEqual([{ id: "wand", expended: 5 }]);
+        expect(bothWrites).toHaveLength(0);
+      });
+
+      it("refuses a cast the item has too few charges for, and offers the slot instead", async () => {
+        renderCast(
+          haste([{ ...wand, id: "wand" }]),
+          { itemCharges: [{ id: "wand", expended: 6 }] },
+          derived,
+          undefined,
+          false,
+          held,
+        );
+        const dialog = await openDialog("Haste");
+
+        expect(dialog.getByRole("radio", { name: /1 of 7 left/ })).toBeDisabled();
+        expect(dialog.getByRole("radio", { name: /Level 3 slot/ })).toBeChecked();
+      });
+
+      it("spends nothing for a free cast, and no slot with it", async () => {
+        const writes = renderCast(
+          haste([{ item: "Ring", entry: 0, level: 3, spend: { kind: "free" } }]),
+          {},
+          derived,
+          undefined,
+          false,
+          held,
+        );
+        const dialog = await openDialog("Haste");
+        expect(
+          dialog.getByRole("radio", { name: /Ring, level 3, spending nothing/ }),
+        ).toBeChecked();
+        fireEvent.click(castButton(dialog));
+
+        await waitFor(() => expect(writes).toHaveLength(1));
+        expect(writes[0]?.spellSlots).toEqual([]);
+        expect(writes[0]?.itemCharges).toEqual([]);
+      });
+    });
+
     it("asks which effect where the spell has several, and starts the one chosen", async () => {
       const writes = renderCast(spell("Protection from Energy", 3, { concentration: true }));
       const dialog = await openDialog("Protection from Energy");

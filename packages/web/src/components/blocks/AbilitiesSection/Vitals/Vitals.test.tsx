@@ -187,6 +187,20 @@ describe("Vitals", () => {
       expect(screen.queryByRole("list", { name: "Spell effects" })).toBeNull();
     });
 
+    it("lists the effect of an item used on the character beside the spells, and ends it the same way", async () => {
+      const { writes } = renderWriting({
+        activeEffects: [{ name: "Gem of Seeing", item: { name: "Gem of Seeing", source: "DMG" } }],
+      });
+      const list = await screen.findByRole("list", { name: "Spell effects" });
+      expect(list).toHaveTextContent("Gem of Seeing");
+      expect(screen.queryByText(/Active effects:/)).toBeNull();
+
+      fireEvent.click(screen.getByRole("button", { name: "End Gem of Seeing" }));
+
+      await waitFor(() => expect(writes).toHaveLength(1));
+      expect(writes[0]?.activeEffects).toEqual([]);
+    });
+
     it("shows no list while no spell effect runs", async () => {
       renderVitals({ activeEffects: [{ name: "Rage" }] });
       await card("Status Effects");

@@ -66,7 +66,9 @@ export function StatusEffects({
       ? held
       : held.filter((name) => name.toLowerCase() !== UNCONSCIOUS.toLowerCase());
   const { exhaustion } = state;
-  const ownEffects = state.activeEffects.filter(({ spell }) => spell === undefined);
+  const ownEffects = state.activeEffects.filter(
+    ({ spell, item }) => spell === undefined && item === undefined,
+  );
 
   function addCondition(added: CharacterState, name: string) {
     const after = concentrationLapsed(added);

@@ -1001,6 +1001,112 @@ describe("ItemList", () => {
     });
   });
 
+  describe("using an item's effect on the character", () => {
+    const seeing = (flags: object = {}): SheetItem[] => [
+      {
+        ...ITEMS[0],
+        name: "Gem of Seeing",
+        source: "DMG",
+        weapon: null,
+        requiresAttunement: false,
+        charges: { max: 3, printedMax: 3, recharge: "dawn", regains: { kind: "all" } },
+        ...flags,
+      } as SheetItem,
+    ];
+    const fire = (): SheetItem[] => [
+      {
+        ...ITEMS[0],
+        name: "Potion of Fire Resistance",
+        source: "DMG",
+        weapon: null,
+        quantity: 2,
+        type: { abbreviation: "P", name: "Potion" },
+      } as SheetItem,
+    ];
+    const boots = (flags: object): SheetItem[] => [
+      {
+        ...ITEMS[0],
+        name: "Boots of Speed",
+        source: "DMG",
+        weapon: null,
+        requiresAttunement: true,
+        ...flags,
+      } as SheetItem,
+    ];
+    const bothPuts = (fetchMock: ReturnType<typeof stubApi>) =>
+      fetchMock.mock.calls
+        .filter(
+          ([url, init]) =>
+            url === "/api/characters/1/definition-and-state" && init?.method === "PUT",
+        )
+        .map(([, init]) => JSON.parse(String(init?.body)));
+
+    it("starts the effect and spends the charge in one request, giving the entry its id", async () => {
+      const fetchMock = renderList(derivedRecord(), seeing(), {
+        firstEntry: { ref: { name: "Gem of Seeing", source: "DMG" } },
+      });
+
+      fireEvent.click(await screen.findByLabelText("Activate Gem of Seeing"));
+
+      expect(
+        await screen.findByText("Activated Gem of Seeing, Gem of Seeing running on you"),
+      ).toBeInTheDocument();
+      const [body, ...rest] = bothPuts(fetchMock);
+      expect(rest).toEqual([]);
+      const id = body.definition.inventory[0].id;
+      expect(id).toEqual(expect.any(String));
+      expect(body.state.itemCharges).toEqual([{ id, expended: 1 }]);
+      expect(body.state.activeEffects).toEqual([
+        { name: "Gem of Seeing", item: { name: "Gem of Seeing", source: "DMG" } },
+      ]);
+    });
+
+    it("uses a consumable up with the effect it starts", async () => {
+      const fetchMock = renderList(derivedRecord(), fire(), {
+        firstEntry: { ref: { name: "Potion of Fire Resistance", source: "DMG" }, quantity: 2 },
+      });
+
+      fireEvent.click(await screen.findByLabelText("Activate Potion of Fire Resistance"));
+
+      await screen.findByText(/^Activated Potion of Fire Resistance/);
+      const [body] = bothPuts(fetchMock);
+      expect(body.definition.inventory[0].quantity).toBe(1);
+      expect(body.state.activeEffects[0]).toMatchObject({ name: "Potion of Fire Resistance" });
+    });
+
+    it("offers worn gear its Activate only while it is worn and attuned", async () => {
+      renderList(derivedRecord(), boots({ equipped: true, attuned: false }));
+      await screen.findByText("Boots of Speed");
+      expect(screen.queryByLabelText("Activate Boots of Speed")).toBeNull();
+    });
+
+    it("offers it once the gear is worn and attuned", async () => {
+      renderList(derivedRecord(), boots({ equipped: true, attuned: true }));
+      expect(await screen.findByLabelText("Activate Boots of Speed")).toBeInTheDocument();
+    });
+
+    it("offers none on an item that records no effect", async () => {
+      renderList();
+      await screen.findByText("Longsword");
+      expect(screen.queryByLabelText("Activate Longsword")).toBeNull();
+    });
+
+    it("toasts a use the item cannot pay, writing nothing", async () => {
+      const fetchMock = renderList(derivedRecord(), seeing({ charges: null }), {
+        firstEntry: { ref: { name: "Gem of Seeing", source: "DMG" } },
+      });
+
+      fireEvent.click(await screen.findByLabelText("Activate Gem of Seeing"));
+
+      expect(
+        await saveToasts().findByText(
+          /Gem of Seeing was not activated: Gem of Seeing counts no charges/,
+        ),
+      ).toBeInTheDocument();
+      expect(bothPuts(fetchMock)).toEqual([]);
+    });
+  });
+
   describe("an item's charges", () => {
     const wand = (): SheetItem[] => [
       {

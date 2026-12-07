@@ -19,7 +19,9 @@ import {
   hitDieSpentState,
   hitPointMaximumUnder,
   houseRule,
+  itemActivation,
   itemChargesSpent,
+  itemUsesKey,
   type RestLength,
   type RollRecord,
   resourceLabel,
@@ -43,15 +45,47 @@ const left = (slot: Slot) => `${slot.total - slot.expended}/${slot.total}`;
 /** A feature's limited uses, with the name a rest's list shows it by. */
 export type FeatureUse = LimitedUses & { name: string };
 
-/** Each feature with limited uses, and each spell a grantor lets the character cast a limited number of times, once per key. */
+/** The spells a grantor or an item limits to a number of casts, keyed by the key their casts are counted under. */
+function spellUses({ spells }: CharacterSpells): FeatureUse[] {
+  return spells.flatMap((spell) => [
+    ...(spell.uses ? [{ name: spell.name, ...spell.uses }] : []),
+    ...(spell.itemCasts ?? []).flatMap(({ item, spend }) =>
+      spend.kind === "uses"
+        ? [
+            {
+              name: `${item}, ${spell.name}`,
+              key: spend.key,
+              count: spend.count,
+              reset: spend.reset,
+            },
+          ]
+        : [],
+    ),
+  ]);
+}
+
+/** The items whose activation a number of uses limits, once per item. */
+function activationUses(inventory: CharacterInventory): FeatureUse[] {
+  return inventory.items.flatMap((item) => {
+    if (!item.resolved || !item.source) return [];
+    const ref = { name: item.name, source: item.source };
+    const uses = itemActivation(ref)?.uses;
+    return uses ? [{ name: item.name, key: itemUsesKey(ref), ...uses }] : [];
+  });
+}
+
+/**
+ * Each feature with limited uses, each spell a grantor lets the character cast a limited number
+ * of times, each spell an item casts a limited number of times and each item whose activation
+ * is limited, once per key.
+ */
 export function featureUses(
   features: CharacterFeatures,
-  { spells }: CharacterSpells,
+  spells: CharacterSpells,
+  inventory: CharacterInventory = { items: [] },
 ): FeatureUse[] {
   const byKey = new Map<string, FeatureUse>();
-  for (const spell of spells) {
-    if (spell.uses) byKey.set(spell.uses.key, { name: spell.name, ...spell.uses });
-  }
+  for (const use of [...spellUses(spells), ...activationUses(inventory)]) byKey.set(use.key, use);
   for (const feature of features.groups.flatMap((group) => group.features)) {
     if (!feature.resolved) continue;
     for (const uses of [feature.uses, ...(feature.otherUses ?? [])]) {

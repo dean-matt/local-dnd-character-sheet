@@ -34,7 +34,9 @@ import { ChipFacet } from "../../../Filter/ChipFacet.tsx";
 import { FilterButton } from "../../../Filter/FilterButton.tsx";
 import { matchesFacets, useFacetPicks } from "../../../Filter/facets.ts";
 import { AddItemButton } from "./AddItemButton.tsx";
+import { activated, activationOf } from "./activateItem.ts";
 import { drunk } from "./drinkItem.ts";
+import { ItemActivate } from "./ItemActivate.tsx";
 import { ItemCharges } from "./ItemCharges.tsx";
 import { ItemDrink } from "./ItemDrink.tsx";
 import { ItemPicks } from "./ItemPicks.tsx";
@@ -207,6 +209,28 @@ export function ItemList({
     setUseFailure(undefined);
     speak(entry.quantity > 1 ? `${said}, ${entry.quantity - 1} left` : `${said}, none left`);
   };
+  /** Uses an item's recorded effect on the character: the effect starts and the charge or use is spent, in one write and one undo entry. */
+  const activate = async (index: number, item: Extract<SheetItem, { resolved: true }>) => {
+    const entry = drawn[index];
+    const found = activationOf(item);
+    if (!entry || !found || found.blocked || !settled()) return;
+    const { activation } = found;
+    try {
+      const result = activated(item, activation, drawn, entry);
+      await hold(() =>
+        both.mutateAsync({
+          state: result.state,
+          edit: (latest) => editInventoryEntry(latest, index, entry, result.change),
+        }),
+      );
+    } catch (error) {
+      setUseFailure(`${item.name} was not activated: ${(error as Error).message}`);
+      speak(`${item.name} was not activated`);
+      return;
+    }
+    setUseFailure(undefined);
+    speak(`Activated ${item.name}, ${activation.name} running on you`);
+  };
   const add = (entry: Pick<InventoryEntry, "ref" | "variant" | "variantOverride">) =>
     write(`add:${JSON.stringify([entry.ref, entry.variant])}`, (latest) => withItem(latest, entry));
 
@@ -248,6 +272,22 @@ export function ItemList({
         }
         onLanguage={(languagePick) => edit(index, (at) => ({ ...at, languagePick }))}
       />
+    );
+  };
+  const controlsFor = (index: number, item: Extract<SheetItem, { resolved: true }>) => {
+    const found = activationOf(item);
+    const consumable = item.carried && isConsumable(item.type?.abbreviation);
+    if (!found && !consumable) return null;
+    return (
+      <>
+        {found && !found.blocked && (
+          <ItemActivate name={item.name} busy={busy} onActivate={() => activate(index, item)} />
+        )}
+        {consumable && item.effect && (
+          <ItemDrink name={item.name} busy={busy} onDrink={() => drink(index, item)} />
+        )}
+        {consumable && <ItemUse name={item.name} busy={busy} onUse={() => use(index, item.name)} />}
+      </>
     );
   };
   const gated = houseRule(character.definition, "requireEquipProficiency");
@@ -317,20 +357,7 @@ export function ItemList({
                       />
                     )
                   }
-                  use={
-                    item.carried && isConsumable(item.type?.abbreviation) ? (
-                      <>
-                        {item.effect && (
-                          <ItemDrink
-                            name={item.name}
-                            busy={busy}
-                            onDrink={() => drink(index, item)}
-                          />
-                        )}
-                        <ItemUse name={item.name} busy={busy} onUse={() => use(index, item.name)} />
-                      </>
-                    ) : null
-                  }
+                  use={controlsFor(index, item)}
                   placement={placementField(index, item.name)}
                   picks={picksFor(index, item)}
                   busy={busy}

@@ -31,15 +31,24 @@ type CastChoice = {
 const NO_ENTRY = "none";
 
 const optionKey = (option: SpellCastOption) =>
-  `${option.via}:${option.level}${option.use && option.via !== "use" ? ":use" : ""}`;
+  `${option.via}:${option.item?.entry ?? ""}:${option.level}${option.use && option.via !== "use" ? ":use" : ""}`;
 
 const spendsResource = (option: SpellCastOption) =>
-  option.via === "slot" || option.via === "pact" || option.via === "pool" || option.via === "use";
+  option.via === "slot" ||
+  option.via === "pact" ||
+  option.via === "pool" ||
+  option.via === "use" ||
+  (option.via === "item" && (option.item?.charges || option.item?.uses) !== undefined);
 
-const affordable = ({ left, pool, use }: SpellCastOption) =>
-  (left === null || left >= (pool?.amount ?? 1)) && (use === undefined || use.left >= 1);
+const affordable = ({ left, pool, use, item }: SpellCastOption) =>
+  (left === null || left >= (pool?.amount ?? item?.charges?.cost ?? 1)) &&
+  (use === undefined || use.left >= 1);
 
-const spentLabel = ({ pool, use, via }: SpellCastOption) => {
+const plural = (count: number, noun: string) => `${count} ${noun}${count === 1 ? "" : "s"}`;
+
+const spentLabel = ({ pool, use, via, item }: SpellCastOption) => {
+  if (via === "item")
+    return item?.charges ? `Spend ${plural(item.charges.cost, "charge")}` : "Spend the cast";
   if (pool) return `Spend the ${resourceLabel(pool.key).toLowerCase()}`;
   if (!use) return "Spend the slot";
   return via === "use" ? "Spend the use" : "Spend the slot and the use";
@@ -52,7 +61,17 @@ function optionLabel(option: SpellCastOption) {
     : base;
 }
 
+function itemLabel({ item, level, left }: SpellCastOption) {
+  const dc = item?.dc === undefined ? "" : `, DC ${item.dc}`;
+  const base = `${item?.name}, level ${level}${dc}`;
+  if (item?.charges)
+    return `${base}, ${plural(item.charges.cost, "charge")} (${left} of ${item.charges.max} left)`;
+  if (item?.uses) return `${base}, ${left} of ${item.uses.count} casts left`;
+  return `${base}, spending nothing`;
+}
+
 function slotLabel(option: SpellCastOption) {
+  if (option.via === "item") return itemLabel(option);
   const left = option.left === 0 ? "none left" : `${option.left} left`;
   if (option.via === "use") return `Cast without a slot, ${left}`;
   if (option.pool) {
