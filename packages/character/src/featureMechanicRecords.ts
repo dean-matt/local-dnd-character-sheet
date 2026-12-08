@@ -1122,7 +1122,7 @@ const SPELLS_BY_INVOCATION: FeatureMechanics[] = [
 const ARCANUM_USES: Mechanic = { kind: "uses", count: 1, reset: "long" };
 
 const spellPicks = (
-  ...picks: { count: number; level?: number; from: string; counted?: true }[]
+  ...picks: { count: number; level?: number; from: string; counted?: true; ifKnown?: string }[]
 ): Mechanic[] => [{ kind: "spells", picks }];
 
 /** The class and subclass features that have the player pick spells no `additionalSpells` lists. */
@@ -1164,6 +1164,13 @@ const SPELLS_PICKED: FeatureMechanics[] = [
     ["Signature Spells", "PHB"],
     20,
     spellPicks({ count: 2, level: 3, from: "book" }),
+  ),
+  subclassFeature(
+    wizard,
+    ["Illusion", "PHB"],
+    ["Improved Minor Illusion", "PHB"],
+    2,
+    spellPicks({ count: 1, level: 0, from: "Wizard", ifKnown: "Minor Illusion" }),
   ),
 ];
 
@@ -1231,7 +1238,6 @@ const FEATURES_GRANTING_SPELLS: GrantingFeature[] = [
   ["Warlock", ["Fiend", "PHB"], "The Fiend", "PHB", 1],
   ["Warlock", ["Great Old One", "PHB"], "The Great Old One", "PHB", 1],
   ["Warlock", ["Hexblade", "XGE"], "The Hexblade", "XGE", 1],
-  ["Wizard", ["Illusion", "PHB"], "Improved Minor Illusion", "PHB", 2],
 ];
 
 const SPELLS_FROM_CLASS_FEATURES: FeatureMechanics[] = FEATURES_GRANTING_SPELLS.map(

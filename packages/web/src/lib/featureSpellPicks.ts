@@ -57,6 +57,13 @@ export function featurePickRows(
   });
 }
 
+/**
+ * Whether `row`'s feature offers its pick: always, unless the pick waits on a spell known
+ * elsewhere that `known`, lowercased names, does not hold.
+ */
+export const pickOffered = ({ pick }: FeaturePickRow, known: ReadonlySet<string>) =>
+  pick.ifKnown === undefined || known.has(pick.ifKnown.toLowerCase());
+
 /** Whether `row` still owes a pick. */
 export const owesPick = ({ pick, picked }: FeaturePickRow) => picked.length < pick.count;
 

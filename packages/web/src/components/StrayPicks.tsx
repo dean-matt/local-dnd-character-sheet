@@ -1,7 +1,6 @@
 import type { EntryRef } from "@dnd/character";
-import { PickChips } from "../../components/PickChips.tsx";
-import { PICK_HEADING } from "../../lib/chipStyles.ts";
-import type { strayPicks } from "../../lib/spellPicks.ts";
+import { PICK_HEADING } from "../lib/chipStyles.ts";
+import { PickChips } from "./PickChips.tsx";
 
 /**
  * The picks made for a row that offers none now, as a changed race or a removed feat
@@ -11,7 +10,11 @@ export function StrayPicks({
   strays,
   onRemove,
 }: {
-  strays: ReturnType<typeof strayPicks>;
+  strays: readonly {
+    key: string;
+    by: string;
+    spells: readonly { ref: EntryRef; name: string }[];
+  }[];
   onRemove: (ref: EntryRef) => void;
 }) {
   return strays.map(({ key, by, spells }) => (

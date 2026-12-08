@@ -4,6 +4,7 @@ import { searchHitKey } from "../../../lib/searchHitKey.ts";
 import { Card } from "../../Card.tsx";
 import { RowPickFields } from "../../RowPickFields.tsx";
 import { SpellBlockChoices } from "../../SpellBlockChoices.tsx";
+import { StrayPicks } from "../../StrayPicks.tsx";
 import { FeatureSpellPickField } from "./FeatureSpellPickField.tsx";
 import { useOwedSpellPicks } from "./useOwedSpellPicks.ts";
 
@@ -28,6 +29,7 @@ export function OwedSpellPicks({
   const {
     rows,
     featureRows,
+    strays,
     choosing,
     held,
     book,
@@ -40,7 +42,13 @@ export function OwedSpellPicks({
     unpickForFeature,
   } = useOwedSpellPicks(character, derived.homebrewSpellPicks);
   if (!failed && !ready) return null;
-  if (rows.length === 0 && featureRows.length === 0 && choosing.length === 0 && !failed) {
+  if (
+    rows.length === 0 &&
+    featureRows.length === 0 &&
+    strays.length === 0 &&
+    choosing.length === 0 &&
+    !failed
+  ) {
     return null;
   }
   const unavailableReason = (hit: SearchHit) =>
@@ -72,6 +80,13 @@ export function OwedSpellPicks({
             book={book}
             onPick={(ref, fromBook) => pickForFeature(ref, row.pickedFor, fromBook)}
             onRemove={(ref, fromBook) => unpickForFeature(ref, row.pickedFor, fromBook)}
+          />
+        ))}
+        {strays.map((stray) => (
+          <StrayPicks
+            key={stray.key}
+            strays={[stray]}
+            onRemove={(ref) => unpickForFeature(ref, stray.pickedFor, false)}
           />
         ))}
         {failed && <p className="text-error">Couldn't look up the spells these picks offer.</p>}

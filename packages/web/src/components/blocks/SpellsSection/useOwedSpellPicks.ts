@@ -7,11 +7,12 @@ import { type SpellGrantorRef, useGrantedSpells } from "../../../hooks/useGrante
 import { useHeldSave } from "../../../hooks/useHeldSave.ts";
 import { useHomebrewEffects } from "../../../hooks/useHomebrewEffects.ts";
 import { useRowWrites } from "../../../hooks/useRowWrites.ts";
-import { featurePickRows, owesPick } from "../../../lib/featureSpellPicks.ts";
+import { featurePickRows, owesPick, pickOffered } from "../../../lib/featureSpellPicks.ts";
 import {
   type BlockGrantor,
   heldSpellGrantors,
   type PickGrantor,
+  spellGrantorsOf,
   withChosenBlock,
   withSpellBlock,
 } from "../../../lib/spellGrantors.ts";
@@ -48,8 +49,9 @@ const subclassGrantors = (definition: CharacterRecord["definition"]): SpellGrant
  * pick, and which of them it has not made: each row owing a pick, and each row whose
  * alternative block, such as Magic Initiate's class, is still to choose. A row holding every
  * pick it owes appears in none. A class feature that picks from the spellbook, as Spell
- * Mastery does, marks a spell already known rather than adding one. The writes land in the
- * definition, so each enters the undo log.
+ * Mastery does, marks a spell already known rather than adding one. `strays` holds the spells
+ * picked for a pick its feature no longer offers. The writes land in the definition, so each
+ * enters the undo log.
  */
 export function useOwedSpellPicks(
   character: CharacterRecord,
@@ -84,14 +86,35 @@ export function useOwedSpellPicks(
       },
     ];
   });
+  const allFeatureRows = featurePickRows({ ...definition, homebrewEffects }, picked, homebrew);
+  // A subclass's own grant is what a pick waiting on a spell known elsewhere replaces.
+  const elsewhere = useGrantedSpells(
+    allFeatureRows.some(({ pick }) => pick.ifKnown !== undefined)
+      ? spellGrantorsOf(definition).filter(({ grantor }) => grantor !== "subclass")
+      : [],
+  );
+  const known = new Set(
+    [
+      ...definition.spells.flatMap(({ ref, granted }) =>
+        granted || "homebrewId" in ref ? [] : [ref.name],
+      ),
+      ...(elsewhere.lists ?? []).flatMap(({ spells: given }) => given.map(({ name }) => name)),
+    ].map((name) => name.toLowerCase()),
+  );
   const rows = rowPicks(offers, picked).filter(
     (row) =>
       cantripsOf(row.picked).length < row.owed.cantrips ||
       spellsOf(row.picked).length < row.owed.spells,
   );
-  const featureRows = featurePickRows({ ...definition, homebrewEffects }, picked, homebrew).filter(
-    owesPick,
-  );
+  const featureRows = allFeatureRows.filter((row) => pickOffered(row, known) && owesPick(row));
+  const strays = allFeatureRows
+    .filter((row) => !pickOffered(row, known) && row.picked.length > 0)
+    .map(({ feature, pickedFor, pick, picked: spells }) => ({
+      key: `${pickKey(pickedFor)}|${pick.level}`,
+      by: feature.name,
+      pickedFor,
+      spells,
+    }));
   const owing = new Set(rows.map(({ row }) => `${row.grantor}|${entryKey(row.ref)}`));
   const choosing = offers.filter(
     ({ row, blocks }) =>
@@ -115,11 +138,12 @@ export function useOwedSpellPicks(
   return {
     rows,
     featureRows,
+    strays,
     choosing,
     held,
     book,
-    ready: lists !== undefined && spells.data !== undefined,
-    failed: failed || spells.isError,
+    ready: lists !== undefined && elsewhere.lists !== undefined && spells.data !== undefined,
+    failed: failed || elsewhere.failed || spells.isError,
     chooseBlock: (grantor: BlockGrantor, block: number) =>
       edit(`block:${JSON.stringify(grantor)}`, (latest) => ({
         ...latest,

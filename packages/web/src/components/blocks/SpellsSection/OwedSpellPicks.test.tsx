@@ -1,7 +1,7 @@
 import type { CharacterSpells } from "@dnd/catalog";
 import type { CharacterDefinition, CharacterDerived, CharacterRecord } from "@dnd/character";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { characterKey } from "../../../hooks/characterKeys.ts";
 import { characterRecord } from "../../../test/records.ts";
@@ -250,6 +250,101 @@ describe("OwedSpellPicks", () => {
   it("says so when the offered spells cannot be looked up", async () => {
     renderOwed(tomePick(), {}, { spells: [] });
     expect(await screen.findByText(/Couldn't look up the spells/)).toBeInTheDocument();
+  });
+
+  describe("Improved Minor Illusion", () => {
+    const WIZARD = { name: "Wizard", source: "PHB" };
+    const MINOR_ILLUSION = { name: "Minor Illusion", source: "PHB" };
+    const HEADING = "Cantrips from Improved Minor Illusion, level 2";
+    const illusionist = (definition: Partial<CharacterDefinition> = {}) =>
+      holding({
+        levels: [
+          { class: WIZARD },
+          { class: WIZARD, subclass: { name: "School of Illusion", source: "PHB" } },
+        ],
+        race: { name: "Gnome", source: "PHB" },
+        subrace: { name: "Forest", source: "PHB" },
+        background: { name: "Sage", source: "PHB" },
+        optionalFeatures: [
+          { ref: TOME, featureType: "PB", grantedBy: { kind: "class", ref: WARLOCK }, level: 2 },
+        ],
+        ...definition,
+      });
+    const grants = (gnome: unknown[]) => ({
+      "/api/spells/granted?grantor=class&name=Wizard&source=PHB&level=2": offer({}),
+      "/api/spells/granted?grantor=subclass&name=School+of+Illusion&source=PHB&level=2&parentName=Wizard&parentSource=PHB":
+        { ...offer({}), spells: [MINOR_ILLUSION] },
+      "/api/spells/granted?grantor=subrace&name=Forest&source=PHB&level=2&parentName=Gnome&parentSource=PHB":
+        { ...offer({}), spells: gnome },
+      "/api/spells/granted?grantor=background&name=Sage&source=PHB&level=2": offer({}),
+      "/api/spells/granted?grantor=optionalFeature&name=Pact+of+the+Tome&source=PHB&level=2": offer(
+        { cantrips: 3 },
+      ),
+    });
+
+    it("offers a wizard cantrip where the wizard picked minor illusion before", async () => {
+      const record = illusionist({ spells: [{ ref: MINOR_ILLUSION, prepared: true }] });
+      const fetchMock = renderOwed(record, grants([]), { spells: [] });
+
+      expect(await screen.findByText(HEADING)).toBeInTheDocument();
+      fireEvent.focus(within(screen.getByRole("region", { name: HEADING })).getByRole("combobox"));
+      await screen.findByRole("option", { name: /Mage Hand/ });
+      const search = fetchMock.mock.calls
+        .map(([url]) => String(url))
+        .find((url) => url.startsWith("/api/search") && url.includes("class="));
+      expect(search).toContain("class=Wizard%7CPHB");
+      expect(search).toContain("maxLevel=0");
+    });
+
+    it("offers a wizard cantrip where the wizard's race gives minor illusion", async () => {
+      renderOwed(illusionist(), grants([MINOR_ILLUSION]), { spells: [] });
+
+      expect(await screen.findByText(HEADING)).toBeInTheDocument();
+    });
+
+    it("offers no pick where only the school gives minor illusion", async () => {
+      renderOwed(illusionist(), grants([]), { spells: [] });
+
+      await screen.findByText("Cantrips from Pact of the Tome");
+      expect(screen.queryByText(HEADING)).toBeNull();
+      expect(screen.queryByText(/Couldn't look up/)).toBeNull();
+    });
+
+    it("lists the cantrip picked once minor illusion is dropped, and removes it", async () => {
+      const hand = { name: "Mage Hand", source: "PHB" };
+      const pickedFor = {
+        kind: "classFeature" as const,
+        ref: { name: "Improved Minor Illusion", source: "PHB" },
+        class: WIZARD,
+        level: 2,
+        subclass: { shortName: "Illusion", source: "PHB" },
+      };
+      const record = illusionist({
+        spells: [{ ref: hand, prepared: true, origin: WIZARD, pickedFor }],
+      });
+      const fetchMock = renderOwed(record, grants([]), {
+        spells: [
+          {
+            ...hand,
+            resolved: true,
+            prepared: true,
+            level: 0,
+            school: "T",
+            concentration: false,
+            ritual: false,
+            entries: [],
+          },
+        ],
+      });
+
+      const stray = await screen.findByRole("region", {
+        name: "Picked for Improved Minor Illusion",
+      });
+      expect(screen.queryByText(HEADING)).toBeNull();
+      fireEvent.click(within(stray).getByRole("button", { name: "Remove Mage Hand" }));
+
+      await waitFor(() => expect(written(fetchMock)?.spells).toEqual([]));
+    });
   });
 
   describe("a class feature that has the player pick spells", () => {
