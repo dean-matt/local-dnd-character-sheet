@@ -229,26 +229,34 @@ describe("what else a started feature gives while it runs", () => {
   });
 
   it.each([
-    ["dao", "bludgeoning"],
-    ["djinni", "thunder"],
-    ["efreeti", "fire"],
-    ["marid", "cold"],
-  ])(
-    "gives a %s's Elemental Gift resistance to %s damage, the kind picked at 1st level",
-    (kind, damage) => {
+    ["dao", "bludgeoning", "PHB", 1],
+    ["djinni", "thunder", "PHB", 1],
+    ["efreeti", "fire", "PHB", 1],
+    ["marid", "cold", "PHB", 1],
+    ["marid", "cold", "XPHB", 3],
+  ] as const)(
+    "gives a %s's Elemental Gift resistance to %s damage under the %s warlock, the kind picked at level %i",
+    (kind, damage, classSource, level) => {
       const feature = {
         name: "The Genie",
         source: "TCE",
         className: "Warlock",
-        classSource: "PHB",
+        classSource,
         subclass: { shortName: "Genie", source: "TCE" },
-        level: 1,
+        level,
       };
       const resisted = (holder: Holder) =>
         featGrants(holder, catalog)
           .defenses.filter(({ from }) => from === "Elemental Gift")
           .flatMap(({ resist }) => resist);
-      const genie = levelled("Warlock", 6, ["Genie", "TCE"]);
+      const phb = levelled("Warlock", 6, ["Genie", "TCE"]);
+      const genie = {
+        ...phb,
+        levels: phb.levels.map((entry) => ({
+          ...entry,
+          class: { name: "Warlock", source: classSource },
+        })),
+      };
       expect(resisted(genie)).toEqual([]);
       expect(
         resisted({
