@@ -921,7 +921,7 @@ describe("CastSpell", () => {
         fireEvent.click(castButton(dialog));
 
         await waitFor(() => expect(writes).toHaveLength(1));
-        expect(screen.getByRole("status")).toHaveTextContent(/healing 89/);
+        await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(/healing 89/));
         expect(posted).toEqual([]);
       });
 
