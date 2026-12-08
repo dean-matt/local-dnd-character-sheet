@@ -10,24 +10,26 @@ import {
   type ConversionOption,
   conversionOptions,
   convertedState,
+  effectRunning,
+  effectStarted,
   isWildShape,
   TURN_LABELS,
   turnMarkSpent,
 } from "@dnd/character";
 import { useRef, useState } from "react";
-import { useAnnouncedStateWrite } from "../../../../hooks/useAnnouncedStateWrite.ts";
-import { useCharacterState } from "../../../../hooks/useCharacterState.ts";
-import { useFeatureRestore } from "../../../../hooks/useFeatureRestore.ts";
+import { useAnnouncedStateWrite } from "../../../hooks/useAnnouncedStateWrite.ts";
+import { useCharacterState } from "../../../hooks/useCharacterState.ts";
+import { useFeatureRestore } from "../../../hooks/useFeatureRestore.ts";
 import {
   amountSpent,
   type FeatureResource,
   featureResource,
-} from "../../../../lib/featureResource.ts";
-import { FORM_ENDED } from "../../../../lib/formEnded.ts";
-import { choiceBlocked, chosenValue, restoreChoice } from "../../../../lib/restoreChoice.ts";
-import { Announcer } from "../../../Announcer.tsx";
-import { RestoreChoiceSelect } from "../../../RestoreChoiceSelect.tsx";
-import { RestoreResults } from "../../../RestoreResults.tsx";
+} from "../../../lib/featureResource.ts";
+import { FORM_ENDED } from "../../../lib/formEnded.ts";
+import { choiceBlocked, chosenValue, restoreChoice } from "../../../lib/restoreChoice.ts";
+import { Announcer } from "../../Announcer.tsx";
+import { RestoreChoiceSelect } from "../../RestoreChoiceSelect.tsx";
+import { RestoreResults } from "../../RestoreResults.tsx";
 import { AmountInput } from "./AmountInput.tsx";
 import { ConvertDialog } from "./ConvertDialog.tsx";
 import { tradeWords } from "./tradeWords.ts";
@@ -60,6 +62,28 @@ const beastShapes = (derived: CharacterDerived, feature: { name: string; source:
   isWildShape(feature) ? derived.wildShape : null;
 
 const becoming = (beast?: BeastShape) => beast && `become ${beast.name}`;
+
+const effectOf = (derived: CharacterDerived, feature: { name: string; source: string }) =>
+  derived.startableFeatures.find(
+    ({ name, source }) => name === feature.name && source === feature.source,
+  );
+
+/**
+ * The effect a use spending `amount` starts. Only the least spend starts one, as Empty Body's
+ * 8 ki is Astral Projection; a ranged cost whose every amount starts one would need its record
+ * to say so.
+ */
+const startedBy = (
+  effect: CharacterDerived["startableFeatures"][number] | undefined,
+  resource: FeatureResource | null,
+  amount: number,
+) => (resource && amount !== resource.min ? undefined : effect);
+
+/** Why a feature whose effect starts with its use cannot start it now; undefined for one with no effect. */
+const effectBlocked = (
+  effect: CharacterDerived["startableFeatures"][number] | undefined,
+  state: CharacterState,
+) => effect && (effectRunning(state, effect.name) ? `${effect.name} is running` : effect.blockedBy);
 
 /**
  * `state` as the beast picked, where one was. A 2014 form has hit points of its own, at full. A
@@ -103,7 +127,8 @@ const temporaryWords = (held: number, granted: number) =>
  * the same one write. A Wild Shape offers the beasts it allows instead, whose pick lands as
  * the form with the spend and the mark in the same one write; a 2024 one offers the forms the
  * druid knows and grants the temporary hit points itself. Nothing shows until state loads,
- * since the count left is read from it.
+ * since the count left is read from it. `showCount` false leaves the count to a control beside
+ * it that already shows it.
  */
 export function FeatureUse({
   character,
@@ -114,6 +139,7 @@ export function FeatureUse({
   group,
   uses,
   usesOf,
+  showCount = true,
 }: {
   character: CharacterRecord;
   derived: CharacterDerived;
@@ -123,6 +149,7 @@ export function FeatureUse({
   group: Pick<FeatureGroup, "class">;
   uses: LimitedUses | undefined;
   usesOf?: (name: string) => LimitedUses | undefined;
+  showCount?: boolean;
 }) {
   const play = useCharacterState(character.id);
   const replace = useAnnouncedStateWrite(character.id);
@@ -144,9 +171,11 @@ export function FeatureUse({
     usesOf,
   );
   const triggered = waitsOnEvent(derived, { name, source });
-  if (!resource && !mark && !triggered) return null;
+  const effect = effectOf(derived, { name, source });
+  if (!resource && !mark && !triggered && !effect) return null;
 
   const amount = amountSpent(resource, chosen);
+  const starting = startedBy(effect, resource, amount);
   const choice = restoreChoice(derived, stored, { name, source });
   const count = chosenValue(choice, picked);
   const entering = entry(derived, { name, source }, count);
@@ -155,7 +184,10 @@ export function FeatureUse({
     (feature) => feature.name === name && feature.source === source,
   );
   const blocked =
-    resource?.blocked ?? choiceBlocked(choice) ?? addedBlocked(addsAction, stored, name);
+    resource?.blocked ??
+    effectBlocked(starting, stored) ??
+    choiceBlocked(choice) ??
+    addedBlocked(addsAction, stored, name);
   const disabled = replace.writing || blocked !== null || entering.waiting;
   const counted = resource?.total != null;
   const verb = triggered ? "Apply" : "Use";
@@ -166,7 +198,8 @@ export function FeatureUse({
   const spent = () => {
     const after = resource ? resource.spend(stored, amount) : stored;
     const marked = mark ? turnMarkSpent(after, mark) : after;
-    return addsAction ? actionAdded(marked, name) : marked;
+    const started = starting ? effectStarted(marked, name) : marked;
+    return addsAction ? actionAdded(started, name) : started;
   };
   const usedWords = (trade?: string) => {
     const used = `${name} used${trade ? ` to ${trade}` : ""}`;
@@ -174,6 +207,7 @@ export function FeatureUse({
       countLeft(resource, amount, used),
       ...(mark ? [`${TURN_LABELS[mark]} spent`] : []),
       ...(addsAction ? ["Action added to the turn"] : []),
+      ...(starting ? [`${name} started`] : []),
     ];
   };
 
@@ -240,7 +274,7 @@ export function FeatureUse({
 
   return (
     <span className="flex items-center gap-1.5">
-      {resource && (
+      {resource && showCount && (
         <span className="text-row">
           {counted ? `${resource.left} / ${resource.total}` : "Unlimited"}
           {resource.rest && <span className="text-muted"> {resource.rest}</span>}

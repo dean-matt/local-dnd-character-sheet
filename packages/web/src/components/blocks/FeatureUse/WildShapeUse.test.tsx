@@ -2,9 +2,9 @@ import type { CharacterDerived, CharacterRecord } from "@dnd/character";
 import { QueryClient, QueryClientProvider, skipToken, useQuery } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { characterKey } from "../../../../hooks/characterKeys.ts";
-import { characterRecord } from "../../../../test/records.ts";
-import { SaveToasts } from "../../../SaveToasts.tsx";
+import { characterKey } from "../../../hooks/characterKeys.ts";
+import { characterRecord } from "../../../test/records.ts";
+import { SaveToasts } from "../../SaveToasts.tsx";
 import { WildShapeUse } from "./WildShapeUse.tsx";
 
 const WOLF = { name: "Wolf", source: "MM" };

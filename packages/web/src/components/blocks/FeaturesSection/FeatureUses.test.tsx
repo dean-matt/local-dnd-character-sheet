@@ -57,12 +57,14 @@ const FEATURES: CharacterFeatures = {
 
 /**
  * The section over a stand-in API that keeps each state write and answers later reads with it.
- * A null `derived` stands for the derived block still loading.
+ * A null `derived` stands for the derived block still loading; `responses` answers other reads
+ * by URL.
  */
 function renderFeatures(
   state: Partial<CharacterState> = {},
   derived: CharacterDerived | null = derivedRecord(),
   features: CharacterFeatures = FEATURES,
+  responses: Record<string, unknown> = {},
 ) {
   let stored = { ...stateRecord(), state: { ...stateRecord().state, ...state } };
   const writes: CharacterState[] = [];
@@ -72,6 +74,7 @@ function renderFeatures(
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       if (url === "/api/characters/1/features") return new Response(JSON.stringify(features));
+      if (url in responses) return Response.json(responses[url]);
       if (url === "/api/characters/1/rolls" && init?.method === "POST") {
         const roll = JSON.parse(String(init.body));
         rolls.push(roll);
@@ -868,6 +871,219 @@ describe("FeatureUses", () => {
       await waitFor(() => expect(writes).toHaveLength(1));
       expect(writes[0]?.activeEffects).toEqual([{ name: "Lucky Streak" }]);
       expect(writes[0]?.featureUses).toEqual([{ key: STREAK, expended: 1 }]);
+    });
+  });
+
+  describe("the Use the Actions card offers", () => {
+    const FIGHTER = { name: "Fighter", source: "XPHB" };
+    const SECOND_WIND = {
+      resolved: true as const,
+      name: "Second Wind",
+      source: "XPHB",
+      level: 1,
+      entries: [],
+    };
+    const USES = { key: "feature|Druid|PHB|Wild Shape", count: 2, reset: "short" as const };
+    const ONE: CharacterFeatures = {
+      groups: [
+        {
+          origin: "class",
+          name: "Fighter",
+          class: FIGHTER,
+          features: [
+            SECOND_WIND,
+            { ...SECOND_WIND, name: "Wild Shape", source: "PHB", uses: USES },
+            { ...SECOND_WIND, name: "Fighting Style" },
+          ],
+        },
+      ],
+    };
+    const pooled = (expended: number): Partial<CharacterState> => ({
+      hitPoints: { current: 10, temporary: 0 },
+      classResources: [{ class: FIGHTER, key: "second_wind", maximum: 2, expended }],
+    });
+    const DERIVED: CharacterDerived = {
+      ...derivedRecord(),
+      hitPointMaximum: { computed: 40, manual: null, terms: [] },
+      classResources: [
+        { class: FIGHTER, key: "second_wind", maximum: { computed: 2, manual: null, terms: [] } },
+      ],
+      featureRestores: [
+        {
+          feature: { name: "Second Wind", source: "XPHB" },
+          kind: "heal",
+          dice: null,
+          bonus: 5,
+          others: false,
+        },
+      ],
+      wildShape: { maxCr: 0.25, swim: false, fly: false },
+    };
+
+    it("shows a Use on each feature the Actions card offers one for, and on no other", async () => {
+      renderFeatures(pooled(0), DERIVED, ONE);
+
+      expect(await screen.findByRole("button", { name: "Use Second Wind" })).toBeVisible();
+      expect(screen.getByRole("button", { name: "Use Wild Shape" })).toBeVisible();
+      expect(within(row("Fighting Style")).queryByRole("button", { name: /^Use / })).toBeNull();
+    });
+
+    it("spends the pool and the action type and heals, in the one write the Actions card makes", async () => {
+      const { writes, rolls } = renderFeatures(pooled(0), DERIVED, ONE);
+      fireEvent.click(await screen.findByRole("button", { name: "Use Second Wind" }));
+
+      await waitFor(() => expect(rolls).toHaveLength(1));
+      expect(writes).toHaveLength(1);
+      expect(writes[0]?.classResources[0]?.expended).toBe(1);
+      expect(writes[0]?.turn.bonusAction).toBe(true);
+      expect(writes[0]?.hitPoints.current).toBe(15);
+      expect(within(row("Second Wind")).getByRole("status")).toHaveTextContent(
+        "Second Wind used: 1 of 2 left. Bonus action spent. Second Wind: regained 5 hit points.",
+      );
+    });
+
+    it("spends a feature's own use beside its counters, which show the count once", async () => {
+      const { writes } = renderFeatures(pooled(0), DERIVED, ONE);
+      await screen.findByText("Wild Shape");
+      const wildShape = row("Wild Shape");
+      await waitFor(() => expect(wildShape).toHaveTextContent("2 / 2 Short rest"));
+      expect(wildShape.textContent?.match(/2 \/ 2/g)).toHaveLength(1);
+
+      fireEvent.click(within(wildShape).getByRole("button", { name: "Use Wild Shape" }));
+      const dialog = await screen.findByRole("dialog");
+      expect(dialog).toHaveTextContent("CR 1/4 or lower, no swimming or flying speed");
+      expect(writes).toHaveLength(0);
+    });
+
+    it("refuses a use at 0 left and says why", async () => {
+      const { writes } = renderFeatures(pooled(2), DERIVED, ONE);
+      const use = await screen.findByRole("button", { name: "Use Second Wind" });
+
+      expect(use).toHaveAttribute("aria-disabled", "true");
+      expect(use).toHaveAttribute("title", "No use left.");
+      fireEvent.click(use);
+      expect(writes).toHaveLength(0);
+    });
+
+    it("starts a feature's effect with its Use, the row's one control that spends, and ends it", async () => {
+      const DRUID = { name: "Druid", source: "PHB" };
+      const ENTITY: CharacterFeatures = {
+        groups: [
+          {
+            origin: "subclass",
+            name: "Spores",
+            class: DRUID,
+            features: [{ ...SECOND_WIND, name: "Symbiotic Entity", source: "TCE", level: 2 }],
+          },
+        ],
+      };
+      const { writes } = renderFeatures(
+        { classResources: [{ class: DRUID, key: "wild_shape", maximum: 2, expended: 0 }] },
+        {
+          ...derivedRecord(),
+          classResources: [
+            { class: DRUID, key: "wild_shape", maximum: { computed: 2, manual: null, terms: [] } },
+          ],
+          startableFeatures: [
+            { name: "Symbiotic Entity", source: "TCE", endsOn: [], rounds: 100, blockedBy: null },
+          ],
+        },
+        ENTITY,
+      );
+      const use = await screen.findByRole("button", { name: "Use Symbiotic Entity" });
+      expect(screen.queryByRole("button", { name: "Start Symbiotic Entity" })).toBeNull();
+
+      fireEvent.click(use);
+      await waitFor(() => expect(writes).toHaveLength(1));
+      expect(writes[0]?.activeEffects).toEqual([{ name: "Symbiotic Entity" }]);
+      expect(writes[0]?.classResources[0]?.expended).toBe(1);
+      expect(writes[0]?.turn.action).toBe(true);
+      await waitFor(() =>
+        expect(screen.getByRole("button", { name: "Use Symbiotic Entity" })).toHaveAttribute(
+          "title",
+          "Symbiotic Entity is running",
+        ),
+      );
+
+      fireEvent.click(screen.getByRole("button", { name: "End Symbiotic Entity" }));
+      await waitFor(() => expect(writes).toHaveLength(2));
+      expect(writes[1]?.activeEffects).toEqual([]);
+      expect(writes[1]?.classResources[0]?.expended).toBe(1);
+    });
+
+    it("starts an effect only from the least spend, so Empty Body's 8 ki starts none", async () => {
+      const MONK = { name: "Monk", source: "PHB" };
+      const EMPTY_BODY: CharacterFeatures = {
+        groups: [
+          {
+            origin: "class",
+            name: "Monk",
+            class: MONK,
+            features: [{ ...SECOND_WIND, name: "Empty Body", source: "PHB", level: 18 }],
+          },
+        ],
+      };
+      const { writes } = renderFeatures(
+        {
+          classResources: [{ class: MONK, key: "ki_points", maximum: 18, expended: 0 }],
+        },
+        {
+          ...derivedRecord(),
+          classResources: [
+            { class: MONK, key: "ki_points", maximum: { computed: 18, manual: null, terms: [] } },
+          ],
+          startableFeatures: [
+            { name: "Empty Body", source: "PHB", endsOn: [], rounds: 10, blockedBy: null },
+          ],
+        },
+        EMPTY_BODY,
+      );
+      const use = await screen.findByRole("button", { name: "Use Empty Body" });
+      fireEvent.change(screen.getByRole("spinbutton", { name: "Amount to spend on Empty Body" }), {
+        target: { value: "8" },
+      });
+      fireEvent.click(use);
+      await waitFor(() => expect(writes).toHaveLength(1));
+      expect(writes[0]?.classResources[0]?.expended).toBe(8);
+      expect(writes[0]?.activeEffects).toEqual([]);
+
+      fireEvent.change(screen.getByRole("spinbutton", { name: "Amount to spend on Empty Body" }), {
+        target: { value: "4" },
+      });
+      fireEvent.click(use);
+      await waitFor(() => expect(writes).toHaveLength(2));
+      expect(writes[1]?.classResources[0]?.expended).toBe(12);
+      expect(writes[1]?.activeEffects).toEqual([{ name: "Empty Body" }]);
+    });
+
+    it("offers no Use while a Polymorph replaces the character's features", async () => {
+      renderFeatures({ ...pooled(0), polymorph: { name: "Wolf", source: "MM" } }, DERIVED, ONE, {
+        "/api/catalog/monster/Wolf/MM": {
+          type: "monster",
+          name: "Wolf",
+          source: "MM",
+          edition: "classic",
+          json: {
+            name: "Wolf",
+            source: "MM",
+            size: ["M"],
+            type: "beast",
+            ac: [{ ac: 13, from: ["natural armor"] }],
+            hp: { average: 11, formula: "2d8 + 2" },
+            speed: { walk: 40 },
+            str: 12,
+            dex: 15,
+            con: 12,
+            int: 3,
+            wis: 12,
+            cha: 6,
+            cr: "1/4",
+          },
+        },
+      });
+
+      await waitFor(() => expect(row("Wild Shape")).toHaveTextContent("2 / 2"));
+      await waitFor(() => expect(screen.queryAllByRole("button", { name: /^Use / })).toEqual([]));
     });
   });
 });

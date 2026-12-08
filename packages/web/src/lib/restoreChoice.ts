@@ -61,7 +61,7 @@ export const choiceBlocked = (choice: RestoreChoice | null) =>
       : "No dice left in the pool."
     : null;
 
-/** Whether a feature with no uses and no effect to start restores something the player rolls. */
+/** Whether a feature with no uses, no effect to start and no Use restores something the player rolls. */
 export const restoresWithoutUse = (
   derived: CharacterDerived | undefined,
   { name }: { name: string },

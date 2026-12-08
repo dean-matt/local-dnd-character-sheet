@@ -21,7 +21,8 @@ import { RoundsLeft } from "./RoundsLeft.tsx";
  * Starts and ends a feature's effect, each one announced state write. A start spends what a
  * Use of the feature spends and gives what a use restores, and refuses where that is spent out
  * or the armor worn ends the effect; an end restores nothing. A restore per choice is left to
- * the spend, which holds the choice.
+ * the spend, which holds the choice. `endOnly` leaves the start to a Use beside it, which starts
+ * the effect as it spends, so the control shows only while the effect runs.
  */
 export function FeatureEffect({
   character,
@@ -29,12 +30,14 @@ export function FeatureEffect({
   startable,
   uses,
   group,
+  endOnly = false,
 }: {
   character: CharacterRecord;
   derived: CharacterDerived;
   startable: CharacterDerived["startableFeatures"][number];
   uses: LimitedUses | undefined;
   group: Pick<FeatureGroup, "class">;
+  endOnly?: boolean;
 }) {
   const state = useCharacterState(character.id);
   const replace = useAnnouncedStateWrite(character.id);
@@ -44,6 +47,7 @@ export function FeatureEffect({
   const { name, source } = startable;
   const stored = state.data.state;
   const running = effectRunning(stored, name);
+  if (endOnly && !running) return null;
   const resource = featureResource(
     derived,
     stored,
