@@ -199,7 +199,8 @@ const senseMechanicSchema = z.strictObject({
  * Resistances, damage immunities and condition immunities a feature grants, each lowercased as
  * upstream writes it. `raceResistance` grants immunity to the damage type the character picked
  * for its race's resistance. `races` keeps it to those of a shared trait's races that name it.
- * `option` keeps it to a character whose `option` pick on the feature names it.
+ * `option` keeps it to a character whose `option` pick names it: the pick on the feature, or on
+ * the held feature `pickedOn` names where the choice belongs to an earlier level.
  */
 const defenseMechanicSchema = z
   .strictObject({
@@ -209,6 +210,7 @@ const defenseMechanicSchema = z
     conditionImmune: names,
     raceResistance: z.literal(true).optional(),
     option: z.string().min(1).optional(),
+    pickedOn: contentRefSchema.optional(),
     while: whileSchema,
     races: sharedRaces,
   })
@@ -218,7 +220,10 @@ const defenseMechanicSchema = z
     {
       error: "a defense mechanic grants something",
     },
-  );
+  )
+  .refine((grant) => !grant.pickedOn || grant.option, {
+    error: "only a defense held by an option reads that option off another feature",
+  });
 
 const SPEED_MODES = z
   .array(z.enum(["climb", "swim", "fly"]))

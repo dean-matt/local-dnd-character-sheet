@@ -340,10 +340,20 @@ export function featGrants(
         vulnerable: [],
         from: trait.name,
       })),
-      ...heldFeatures(definition).flatMap(({ ref, entry }) =>
+      ...heldFeatures(definition).flatMap(({ ref, entry }, _, features) =>
         mechanicsOfKind(entry, "defense")
           .filter(
-            ({ option }) => !option || pickedNamesOf(definition, entry, "option").includes(option),
+            ({ option, pickedOn }) =>
+              !option ||
+              (pickedOn
+                ? features
+                    .filter(
+                      (held) =>
+                        held.ref.name === pickedOn.name && held.ref.source === pickedOn.source,
+                    )
+                    .map((held) => held.entry)
+                : [entry]
+              ).some((on) => pickedNamesOf(definition, on, "option").includes(option)),
           )
           .map((grant) => ({
             resist: grant.resist ?? [],

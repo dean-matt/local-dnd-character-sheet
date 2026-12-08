@@ -153,6 +153,14 @@ const GENIE_KINDS = [
   ["efreeti", "fire"],
   ["marid", "cold"],
 ] as const;
+/** The subclass's first feature, where the player picks the patron's kind. */
+const THE_GENIE = { name: "The Genie", source: "TCE" };
+const GENIE_KIND_PICK: Mechanic = {
+  kind: "pick",
+  fields: ["option"],
+  count: 1,
+  from: GENIE_KINDS.map(([kind]) => kind),
+};
 const sneakAttack = (option: string): Mechanic[] => [
   {
     kind: "extraDamage",
@@ -866,11 +874,11 @@ const LIMITED_USES: FeatureMechanics[] = [
     PROFICIENCY_USES,
     { kind: "active", rounds: 100 },
     { kind: "speed", fly: 30, while: "active" },
-    { kind: "pick", fields: ["option"], count: 1, from: GENIE_KINDS.map(([kind]) => kind) },
     ...GENIE_KINDS.map(([option, resist]) => ({
       kind: "defense" as const,
       resist: [resist],
       option,
+      pickedOn: THE_GENIE,
     })),
   ]),
   subclassFeature(rogue, ["Phantom", "TCE"], ["Ghost Walk", "TCE"], 13, [
@@ -1221,7 +1229,6 @@ const FEATURES_GRANTING_SPELLS: GrantingFeature[] = [
   ["Warlock", ["Celestial", "XGE"], "The Celestial", "XGE", 1],
   ["Warlock", ["Fathomless", "TCE"], "The Fathomless", "TCE", 1],
   ["Warlock", ["Fiend", "PHB"], "The Fiend", "PHB", 1],
-  ["Warlock", ["Genie", "TCE"], "The Genie", "TCE", 1],
   ["Warlock", ["Great Old One", "PHB"], "The Great Old One", "PHB", 1],
   ["Warlock", ["Hexblade", "XGE"], "The Hexblade", "XGE", 1],
   ["Wizard", ["Illusion", "PHB"], "Improved Minor Illusion", "PHB", 2],
@@ -4249,7 +4256,6 @@ const TASHAS_CAULDRON: FeatureMechanics[] = [
       [warlock, ["Fathomless", "TCE"], "Guardian Coil", 6],
       [warlock24, ["Fathomless", "TCE"], "The Fathomless", 3],
       [warlock, ["Genie", "TCE"], "Genie's Vessel", 1],
-      [warlock24, ["Genie", "TCE"], "The Genie", 3],
       [wizard, ["Bladesinging", "TCE"], "Bladesinging", 2],
       [wizard24, ["Bladesinging", "TCE"], "Bladesinging", 3],
       [wizard, ["Bladesinging", "TCE"], "Bladesinger Styles", 2],
@@ -4399,6 +4405,8 @@ const TASHAS_CAULDRON: FeatureMechanics[] = [
     { kind: "defense", resist: ["cold"] },
   ]),
   tceFeature(warlock, ["Fathomless", "TCE"], "Fathomless Plunge", 14, [SHORT_REST_USE]),
+  tceFeature(warlock, ["Genie", "TCE"], "The Genie", 1, [SPELLS, GENIE_KIND_PICK]),
+  tceFeature(warlock24, ["Genie", "TCE"], "The Genie", 3, [GENIE_KIND_PICK]),
   tceFeature(wizard, ["Scribes", "TCE"], "One with the Word", 14, [
     {
       kind: "roll",

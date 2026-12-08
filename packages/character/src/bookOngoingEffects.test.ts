@@ -233,28 +233,31 @@ describe("what else a started feature gives while it runs", () => {
     ["djinni", "thunder"],
     ["efreeti", "fire"],
     ["marid", "cold"],
-  ])("gives a %s's Elemental Gift resistance to %s damage", (kind, damage) => {
-    const feature = {
-      name: "Elemental Gift",
-      source: "TCE",
-      className: "Warlock",
-      classSource: "PHB",
-      subclass: { shortName: "Genie", source: "TCE" },
-      level: 6,
-    };
-    const resisted = (holder: Holder) =>
-      featGrants(holder, catalog)
-        .defenses.filter(({ from }) => from === "Elemental Gift")
-        .flatMap(({ resist }) => resist);
-    const genie = levelled("Warlock", 6, ["Genie", "TCE"]);
-    expect(resisted(genie)).toEqual([]);
-    expect(
-      resisted({
-        ...genie,
-        featureChoices: [{ feature, options: [], picks: { option: [kind] } }],
-      }),
-    ).toEqual([damage]);
-  });
+  ])(
+    "gives a %s's Elemental Gift resistance to %s damage, the kind picked at 1st level",
+    (kind, damage) => {
+      const feature = {
+        name: "The Genie",
+        source: "TCE",
+        className: "Warlock",
+        classSource: "PHB",
+        subclass: { shortName: "Genie", source: "TCE" },
+        level: 1,
+      };
+      const resisted = (holder: Holder) =>
+        featGrants(holder, catalog)
+          .defenses.filter(({ from }) => from === "Elemental Gift")
+          .flatMap(({ resist }) => resist);
+      const genie = levelled("Warlock", 6, ["Genie", "TCE"]);
+      expect(resisted(genie)).toEqual([]);
+      expect(
+        resisted({
+          ...genie,
+          featureChoices: [{ feature, options: [], picks: { option: [kind] } }],
+        }),
+      ).toEqual([damage]);
+    },
+  );
 });
 
 describe("a rest ends a started feature that lasts until one", () => {
