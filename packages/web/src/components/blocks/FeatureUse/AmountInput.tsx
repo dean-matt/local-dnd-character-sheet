@@ -1,4 +1,4 @@
-import type { FeatureResource } from "../../../../lib/featureResource.ts";
+import type { FeatureResource } from "../../../lib/featureResource.ts";
 
 /** How much of a pool a use spends, where its cost varies between the resource's least and most. */
 export function AmountInput({

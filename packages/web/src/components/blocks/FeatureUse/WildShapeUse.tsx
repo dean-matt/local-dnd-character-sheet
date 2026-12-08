@@ -6,9 +6,9 @@ import {
   refKey,
 } from "@dnd/character";
 import { useRef, useState } from "react";
-import { useHeldSave } from "../../../../hooks/useHeldSave.ts";
-import { PILL } from "../../../../lib/chipStyles.ts";
-import { BeastDialog } from "../../../BeastDialog.tsx";
+import { useHeldSave } from "../../../hooks/useHeldSave.ts";
+import { PILL } from "../../../lib/chipStyles.ts";
+import { BeastDialog } from "../../BeastDialog.tsx";
 
 const shapeKey = (beast: BeastShape) => refKey({ name: beast.name, source: beast.source });
 

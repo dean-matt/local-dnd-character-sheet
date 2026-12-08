@@ -8,13 +8,14 @@ import {
 } from "@dnd/character";
 import { useCharacterFeatures } from "../../../../hooks/useCharacterFeatures.ts";
 import { useHeldForm } from "../../../../hooks/useHeldForm.ts";
+import { usesOfFeature } from "../../../../lib/featureResource.ts";
 import { formLimits } from "../../../../lib/formLimits.ts";
 import { Card } from "../../../Card.tsx";
 import { DetailTrigger } from "../../../DetailTrigger.tsx";
 import { RulesEntries } from "../../../RulesEntries/RulesEntries.tsx";
 import { FeatureDc } from "../../FeatureDc.tsx";
+import { FeatureUse } from "../../FeatureUse/FeatureUse.tsx";
 import { ActionRules } from "./ActionRules.tsx";
-import { FeatureUse } from "./FeatureUse.tsx";
 import { LockedAction } from "./LockedAction.tsx";
 import { STANDARD_ACTIONS } from "./standardActions.ts";
 
@@ -50,14 +51,6 @@ const NEEDS = {
   Magic: "cast",
   Influence: "speech",
 } as const;
-
-/** The limited uses of the feature named `name` in any group, where it has any. */
-function usesOfFeature(groups: FeatureGroup[], name: string) {
-  for (const { features } of groups)
-    for (const feature of features)
-      if (feature.resolved && feature.name === name) return feature.uses;
-  return undefined;
-}
 
 /** How many attacks the Attack action allows, where held features raise it past one, then each higher count under its condition. */
 function attackCount({

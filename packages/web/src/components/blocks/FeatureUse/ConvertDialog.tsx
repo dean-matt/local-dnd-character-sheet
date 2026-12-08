@@ -1,7 +1,7 @@
 import type { ConversionOption } from "@dnd/character";
 import { useId, useState } from "react";
-import { Modal } from "../../../Modal.tsx";
-import { ModalEntry } from "../../../ModalEntry.tsx";
+import { Modal } from "../../Modal.tsx";
+import { ModalEntry } from "../../ModalEntry.tsx";
 import { tradeWords } from "./tradeWords.ts";
 
 const PRIMARY =

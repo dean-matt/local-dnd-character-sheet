@@ -132,3 +132,11 @@ export function amountSpent(resource: FeatureResource | null, chosen: number | n
   const whole = chosen !== null && Number.isFinite(chosen) ? Math.round(chosen) : resource.min;
   return Math.min(Math.max(whole, resource.min), resource.max);
 }
+
+/** The limited uses of the feature named `name` in any group, where it has any. */
+export function usesOfFeature(groups: FeatureGroup[], name: string) {
+  for (const { features } of groups)
+    for (const feature of features)
+      if (feature.resolved && feature.name === name) return feature.uses;
+  return undefined;
+}

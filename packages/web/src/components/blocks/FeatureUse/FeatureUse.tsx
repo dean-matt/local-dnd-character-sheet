@@ -15,19 +15,19 @@ import {
   turnMarkSpent,
 } from "@dnd/character";
 import { useRef, useState } from "react";
-import { useAnnouncedStateWrite } from "../../../../hooks/useAnnouncedStateWrite.ts";
-import { useCharacterState } from "../../../../hooks/useCharacterState.ts";
-import { useFeatureRestore } from "../../../../hooks/useFeatureRestore.ts";
+import { useAnnouncedStateWrite } from "../../../hooks/useAnnouncedStateWrite.ts";
+import { useCharacterState } from "../../../hooks/useCharacterState.ts";
+import { useFeatureRestore } from "../../../hooks/useFeatureRestore.ts";
 import {
   amountSpent,
   type FeatureResource,
   featureResource,
-} from "../../../../lib/featureResource.ts";
-import { FORM_ENDED } from "../../../../lib/formEnded.ts";
-import { choiceBlocked, chosenValue, restoreChoice } from "../../../../lib/restoreChoice.ts";
-import { Announcer } from "../../../Announcer.tsx";
-import { RestoreChoiceSelect } from "../../../RestoreChoiceSelect.tsx";
-import { RestoreResults } from "../../../RestoreResults.tsx";
+} from "../../../lib/featureResource.ts";
+import { FORM_ENDED } from "../../../lib/formEnded.ts";
+import { choiceBlocked, chosenValue, restoreChoice } from "../../../lib/restoreChoice.ts";
+import { Announcer } from "../../Announcer.tsx";
+import { RestoreChoiceSelect } from "../../RestoreChoiceSelect.tsx";
+import { RestoreResults } from "../../RestoreResults.tsx";
 import { AmountInput } from "./AmountInput.tsx";
 import { ConvertDialog } from "./ConvertDialog.tsx";
 import { tradeWords } from "./tradeWords.ts";
