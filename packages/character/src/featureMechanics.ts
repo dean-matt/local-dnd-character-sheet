@@ -889,7 +889,7 @@ const turnMechanicSchema = z
  * name of the class whose list it is. `counted` marks picks the class's table already
  * counts among its spells known, which the ordinary picks then leave out. `ifKnown` names a
  * spell the feature teaches: the pick is owed only where the character knows that spell from
- * another row, as Improved Minor Illusion's replacement cantrip is.
+ * a row other than a subclass, as Improved Minor Illusion's replacement cantrip is.
  */
 export const spellPickSchema = z.strictObject({
   count: z.int().min(1),

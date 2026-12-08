@@ -309,6 +309,42 @@ describe("OwedSpellPicks", () => {
       expect(screen.queryByText(HEADING)).toBeNull();
       expect(screen.queryByText(/Couldn't look up/)).toBeNull();
     });
+
+    it("lists the cantrip picked once minor illusion is dropped, and removes it", async () => {
+      const hand = { name: "Mage Hand", source: "PHB" };
+      const pickedFor = {
+        kind: "classFeature" as const,
+        ref: { name: "Improved Minor Illusion", source: "PHB" },
+        class: WIZARD,
+        level: 2,
+        subclass: { shortName: "Illusion", source: "PHB" },
+      };
+      const record = illusionist({
+        spells: [{ ref: hand, prepared: true, origin: WIZARD, pickedFor }],
+      });
+      const fetchMock = renderOwed(record, grants([]), {
+        spells: [
+          {
+            ...hand,
+            resolved: true,
+            prepared: true,
+            level: 0,
+            school: "T",
+            concentration: false,
+            ritual: false,
+            entries: [],
+          },
+        ],
+      });
+
+      const stray = await screen.findByRole("region", {
+        name: "Picked for Improved Minor Illusion",
+      });
+      expect(screen.queryByText(HEADING)).toBeNull();
+      fireEvent.click(within(stray).getByRole("button", { name: "Remove Mage Hand" }));
+
+      await waitFor(() => expect(written(fetchMock)?.spells).toEqual([]));
+    });
   });
 
   describe("a class feature that has the player pick spells", () => {

@@ -7,6 +7,7 @@ import { EmptyNote } from "../../components/EmptyNote.tsx";
 import { PickField } from "../../components/PickField.tsx";
 import { RowPickList } from "../../components/RowPickList.tsx";
 import { SpellBlockChoices } from "../../components/SpellBlockChoices.tsx";
+import { StrayPicks } from "../../components/StrayPicks.tsx";
 import { ErrorState } from "../../ErrorState.tsx";
 import { useCatalogOutOfDate } from "../../hooks/useCatalogOutOfDate.ts";
 import { LoadingState } from "../../LoadingState.tsx";
@@ -26,7 +27,6 @@ import { DepartureMark } from "./DepartureMark.tsx";
 import { GrantedSpells } from "./GrantedSpells.tsx";
 import { NoCastingNote } from "./NoCastingNote.tsx";
 import { OwnSpells } from "./OwnSpells.tsx";
-import { StrayPicks } from "./StrayPicks.tsx";
 import { useSpellChoices } from "./useSpellChoices.ts";
 
 /**

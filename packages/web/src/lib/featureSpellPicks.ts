@@ -25,14 +25,12 @@ export type FeaturePickRow = {
 /**
  * Each pick the held features leave to the player, the catalog class and subclass features
  * first, in the order the features list them, then the `homebrew` features'. A spell picked
- * for a feature counts against the pick of its own level, or the pick that names none. A pick
- * that waits on a spell known elsewhere appears only where `known`, lowercased names, holds it.
+ * for a feature counts against the pick of its own level, or the pick that names none.
  */
 export function featurePickRows(
   definition: Parameters<typeof featureSpellPicks>[0],
   picked: readonly PickedSpell[],
   homebrew: readonly HomebrewSpellPicks[] = [],
-  known: ReadonlySet<string> = new Set(),
 ): FeaturePickRow[] {
   const offered = [
     ...featureSpellPicks(definition).map(({ feature, picks }) => ({
@@ -50,16 +48,21 @@ export function featurePickRows(
     const made = picked.filter(
       (spell) => spell.pickedFor && pickKey(spell.pickedFor) === pickKey(pickedFor),
     );
-    return picks
-      .filter(({ ifKnown }) => ifKnown === undefined || known.has(ifKnown.toLowerCase()))
-      .map((pick) => ({
-        feature,
-        pickedFor,
-        pick,
-        picked: made.filter((spell) => pick.level === undefined || spell.level === pick.level),
-      }));
+    return picks.map((pick) => ({
+      feature,
+      pickedFor,
+      pick,
+      picked: made.filter((spell) => pick.level === undefined || spell.level === pick.level),
+    }));
   });
 }
+
+/**
+ * Whether `row`'s feature offers its pick: always, unless the pick waits on a spell known
+ * elsewhere that `known`, lowercased names, does not hold.
+ */
+export const pickOffered = ({ pick }: FeaturePickRow, known: ReadonlySet<string>) =>
+  pick.ifKnown === undefined || known.has(pick.ifKnown.toLowerCase());
 
 /** Whether `row` still owes a pick. */
 export const owesPick = ({ pick, picked }: FeaturePickRow) => picked.length < pick.count;
