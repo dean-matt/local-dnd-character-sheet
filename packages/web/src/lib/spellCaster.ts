@@ -77,13 +77,15 @@ export function withCastingOrigin<T extends SheetSpell>(derived: CharacterDerive
 /**
  * The resolved spells the character can cast as it stands: a cantrip, a prepared spell, one
  * granted or picked for a row, which is always prepared, and every spell of a class that knows
- * its spells rather than preparing them. A spell an item casts is the item's, so it is left out.
+ * its spells rather than preparing them. A spell an item or a grantor casts and the definition
+ * does not list is no spell of the character's own, so it is left out.
  */
 export function readySpells(spells: readonly SheetSpell[], casters: readonly Caster[]) {
   return spells.filter(
     (spell): spell is Extract<SheetSpell, { resolved: true }> =>
       spell.resolved &&
       !spell.fromItem &&
+      !spell.fromGrantor &&
       (spell.level === 0 ||
         spell.prepared ||
         !!spell.granted ||

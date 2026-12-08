@@ -1832,6 +1832,7 @@ describe("Attacks", () => {
       spell({ name: "Sleep", level: 1 }),
       spell({ name: "Shield", level: 1, prepared: true }),
       spell({ name: "Fly", level: 3, prepared: true, fromItem: "Winged Boots" }),
+      spell({ name: "Misty Step", level: 2, prepared: true, granted: true, fromGrantor: "Fey" }),
     ];
     const preparing = (derived: CharacterDerived): CharacterDerived => ({
       ...derived,
