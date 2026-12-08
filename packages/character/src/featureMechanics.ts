@@ -887,13 +887,16 @@ const turnMechanicSchema = z
  * or cantrips and any level the class can cast where `level` is absent, from `from` —
  * `any` for every class's list, `book` for the spells the character already holds, or the
  * name of the class whose list it is. `counted` marks picks the class's table already
- * counts among its spells known, which the ordinary picks then leave out.
+ * counts among its spells known, which the ordinary picks then leave out. `ifKnown` names a
+ * spell the feature teaches: the pick is owed only where the character knows that spell from
+ * another row, as Improved Minor Illusion's replacement cantrip is.
  */
 export const spellPickSchema = z.strictObject({
   count: z.int().min(1),
   level: z.int().min(0).max(9).optional(),
   from: z.string().min(1),
   counted: z.literal(true).optional(),
+  ifKnown: z.string().min(1).optional(),
 });
 
 /**

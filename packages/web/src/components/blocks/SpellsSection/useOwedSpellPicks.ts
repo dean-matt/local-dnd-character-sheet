@@ -12,6 +12,7 @@ import {
   type BlockGrantor,
   heldSpellGrantors,
   type PickGrantor,
+  spellGrantorsOf,
   withChosenBlock,
   withSpellBlock,
 } from "../../../lib/spellGrantors.ts";
@@ -63,6 +64,10 @@ export function useOwedSpellPicks(
     ...subclassGrantors(definition),
   ];
   const { lists, failed } = useGrantedSpells(grantors);
+  // A subclass's own grant is what a pick waiting on a spell known elsewhere replaces.
+  const elsewhere = useGrantedSpells(
+    spellGrantorsOf(definition).filter(({ grantor }) => grantor !== "subclass"),
+  );
   const write = useHeldSave(character.id, "Spells");
   const { hold } = useRowWrites(characterSpellsKey(character.id));
 
@@ -89,9 +94,20 @@ export function useOwedSpellPicks(
       cantripsOf(row.picked).length < row.owed.cantrips ||
       spellsOf(row.picked).length < row.owed.spells,
   );
-  const featureRows = featurePickRows({ ...definition, homebrewEffects }, picked, homebrew).filter(
-    owesPick,
+  const known = new Set(
+    [
+      ...definition.spells.flatMap(({ ref, granted }) =>
+        granted || "homebrewId" in ref ? [] : [ref.name],
+      ),
+      ...(elsewhere.lists ?? []).flatMap(({ spells: given }) => given.map(({ name }) => name)),
+    ].map((name) => name.toLowerCase()),
   );
+  const featureRows = featurePickRows(
+    { ...definition, homebrewEffects },
+    picked,
+    homebrew,
+    known,
+  ).filter(owesPick);
   const owing = new Set(rows.map(({ row }) => `${row.grantor}|${entryKey(row.ref)}`));
   const choosing = offers.filter(
     ({ row, blocks }) =>
@@ -118,8 +134,8 @@ export function useOwedSpellPicks(
     choosing,
     held,
     book,
-    ready: lists !== undefined && spells.data !== undefined,
-    failed: failed || spells.isError,
+    ready: lists !== undefined && elsewhere.lists !== undefined && spells.data !== undefined,
+    failed: failed || elsewhere.failed || spells.isError,
     chooseBlock: (grantor: BlockGrantor, block: number) =>
       edit(`block:${JSON.stringify(grantor)}`, (latest) => ({
         ...latest,
