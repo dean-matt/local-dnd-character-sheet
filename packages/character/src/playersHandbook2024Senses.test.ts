@@ -83,9 +83,110 @@ describe("the 2024 Player's Handbook sense, speed and defense features", () => {
         { kind: "uses", count: 1, reset: "long", refresh: { pact: true } },
       ]),
     );
-    expect(mechanics(classOf("Wizard", 10, "Diviner"), "The Third Eye")).toEqual([
-      { kind: "uses", count: 1, reset: "short" },
+    expect(mechanics(classOf("Wizard", 10, "Diviner"), "The Third Eye")).toEqual(
+      expect.arrayContaining([{ kind: "uses", count: 1, reset: "short" }]),
+    );
+  });
+
+  const featureOf = (name: string, className: string, shortName: string, level: number) => ({
+    name,
+    source: "XPHB",
+    className,
+    classSource: "XPHB",
+    subclass: { shortName, source: "XPHB" },
+    level,
+  });
+  const picking = (
+    character: CharacterDefinition,
+    feature: ReturnType<typeof featureOf>,
+    option: string,
+  ): CharacterDefinition => ({
+    ...character,
+    featureChoices: [{ feature, options: [], picks: { option: [option] } }],
+  });
+  const running = (character: CharacterDefinition, name: string) => ({
+    ...character,
+    started: new Set([name]),
+  });
+
+  it("gives a Wild Heart Barbarian the Aspect of the Wilds option picked, and none before a pick", () => {
+    const aspect = featureOf("Aspect of the Wilds", "Barbarian", "Wild Heart", 6);
+    const barbarian = classOf("Barbarian", 6, "Path of the Wild Heart");
+    const speed = (character: CharacterDefinition) =>
+      speedWithFeats({ walk: 30 }, character, undefined);
+    expect(sense(barbarian, "Aspect of the Wilds")).toBeUndefined();
+    expect(speed(barbarian).matches).toEqual([]);
+    expect(sense(picking(barbarian, aspect, "owl"), "Aspect of the Wilds")).toEqual({
+      name: "darkvision",
+      range: 60,
+      raceBonus: 60,
+      from: "Aspect of the Wilds",
+    });
+    expect(speed(picking(barbarian, aspect, "owl")).matches).toEqual([]);
+    expect(speed(picking(barbarian, aspect, "panther")).matches.map(({ mode }) => mode)).toEqual([
+      "climb",
     ]);
+    expect(speed(picking(barbarian, aspect, "salmon")).matches.map(({ mode }) => mode)).toEqual([
+      "swim",
+    ]);
+    expect(sense(picking(barbarian, aspect, "salmon"), "Aspect of the Wilds")).toBeUndefined();
+  });
+
+  it("gives The Third Eye's darkvision out to 120 feet only while it runs with darkvision picked", () => {
+    const eye = featureOf("The Third Eye", "Wizard", "Diviner", 10);
+    const diviner = classOf("Wizard", 10, "Diviner");
+    const seeing = picking(diviner, eye, "darkvision");
+    expect(sense(seeing, "The Third Eye")).toBeUndefined();
+    expect(sense(running(seeing, "The Third Eye"), "The Third Eye")).toEqual({
+      name: "darkvision",
+      range: 120,
+      from: "The Third Eye",
+    });
+    expect(
+      sense(running(picking(diviner, eye, "see invisibility"), "The Third Eye"), "The Third Eye"),
+    ).toBeUndefined();
+  });
+
+  it("gives a 2024 Dwarf tremorsense out to 60 feet only while Stonecunning runs", () => {
+    const dwarf = { ...classOf("Fighter", 1), race: { name: "Dwarf", source: "XPHB" } };
+    expect(sense(dwarf, "Stonecunning")).toBeUndefined();
+    expect(sense(running(dwarf, "Stonecunning"), "Stonecunning")).toEqual({
+      name: "tremorsense",
+      range: 60,
+      from: "Stonecunning",
+    });
+  });
+
+  it.each([
+    [0, "fire"],
+    [1, "cold"],
+    [2, "lightning"],
+    [3, "poison"],
+  ])("gives Nature's Ward the resistance of the land in spell block %i, %s", (block, damage) => {
+    const druid = classOf("Druid", 10, "Circle of the Land");
+    const ward = (character: CharacterDefinition) =>
+      grants(character).defenses.filter(({ from }) => from === "Nature's Ward");
+    const resisted = (character: CharacterDefinition) =>
+      ward(character).flatMap(({ resist }) => resist);
+    expect(resisted(druid)).toEqual([]);
+    const chosen = {
+      ...druid,
+      spellBlocks: [
+        {
+          grantor: {
+            kind: "subclass" as const,
+            ref: { name: "Circle of the Land", source: "XPHB" },
+            class: { name: "Druid", source: "XPHB" },
+          },
+          block,
+        },
+      ],
+    };
+    expect(resisted(chosen)).toEqual([damage]);
+    expect(ward(chosen).flatMap(({ conditionImmune }) => conditionImmune)).toEqual(["poisoned"]);
+    expect(
+      resisted(classOf("Druid", 9, "Circle of the Land", { spellBlocks: chosen.spellBlocks })),
+    ).toEqual([]);
   });
 
   it("gives a 2024 Barbarian 10 feet from level 5 unless heavy armor is worn", () => {
@@ -111,7 +212,6 @@ describe("the 2024 Player's Handbook sense, speed and defense features", () => {
         ({ narrative }) => narrative,
       );
     for (const name of [
-      "Aspect of the Wilds",
       "Blind Fighting",
       "Boon of Energy Resistance",
       "Boon of Truesight",
@@ -119,7 +219,6 @@ describe("the 2024 Player's Handbook sense, speed and defense features", () => {
       "Elven Lineage",
       "Epic Boon",
       "Shadow Arts",
-      "Stonecunning",
       "Unarmored Movement",
     ]) {
       const marks = narrative(name);

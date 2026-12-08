@@ -23,9 +23,10 @@ import {
   offersFor,
 } from "./featureMechanics.ts";
 import { heldFeatures } from "./heldFeatures.ts";
-import { entryKey, featureKey, itemKey, refKey } from "./keys.ts";
-import type { Ability, ContentRef } from "./refs.ts";
+import { entryKey, featureKey, itemKey, refKey, spellBlockKey } from "./keys.ts";
+import { type Ability, type ContentRef, catalogRef } from "./refs.ts";
 import { derivedValue } from "./resolve.ts";
+import { classLevels } from "./summaries.ts";
 
 type Picks = CharacterDefinition["feats"][number]["picks"];
 type Picked = Record<FeatPickField, string[]>;
@@ -92,6 +93,43 @@ export function pickedNamesOf(
     .flatMap(({ field, name }) =>
       field === "enemy" && name === HUMANOID_ENEMY && races.length > 0 ? races : [name],
     );
+}
+
+/**
+ * Whether a mechanic `entry` records holds for the character's `option` picks: always where it
+ * names no `option`, otherwise where the pick on `entry`, or on the held feature `pickedOn`
+ * names among `features`, is that option.
+ */
+export function optionPicked(
+  definition: Partial<Pick<CharacterDefinition, "featureChoices">>,
+  features: readonly { ref: ContentRef; entry: FeatureMechanics }[],
+  entry: FeatureMechanics,
+  { option, pickedOn }: { option?: string; pickedOn?: ContentRef },
+): boolean {
+  if (!option) return true;
+  const on = pickedOn
+    ? features
+        .filter(({ ref }) => ref.name === pickedOn.name && ref.source === pickedOn.source)
+        .map((held) => held.entry)
+    : [entry];
+  return on.some((held) => pickedNamesOf(definition, held, "option").includes(option));
+}
+
+/**
+ * The position of the block the character chose among the alternative spell blocks of the
+ * subclass the held feature `entry` belongs to; none for a feature of no subclass, or no choice.
+ */
+function subclassBlock(definition: CharacterDefinition, entry: FeatureMechanics) {
+  const { ref } = entry;
+  if (!("className" in ref) || !ref.subclass) return undefined;
+  const group = classLevels(definition).find(
+    (held) => entryKey(held.class) === entryKey({ name: ref.className, source: ref.classSource }),
+  );
+  const cls = catalogRef(group?.class);
+  const subclass = catalogRef(group?.subclass);
+  if (!cls || !subclass) return undefined;
+  const key = spellBlockKey({ kind: "subclass", ref: subclass, class: cls });
+  return definition.spellBlocks.find(({ grantor }) => spellBlockKey(grantor) === key)?.block;
 }
 
 function acceptedPicks(offers: readonly FeatOffer[], picks: Picks): Picked {
@@ -343,17 +381,10 @@ export function featGrants(
       ...heldFeatures(definition).flatMap(({ ref, entry }, _, features) =>
         mechanicsOfKind(entry, "defense")
           .filter(
-            ({ option, pickedOn }) =>
-              !option ||
-              (pickedOn
-                ? features
-                    .filter(
-                      (held) =>
-                        held.ref.name === pickedOn.name && held.ref.source === pickedOn.source,
-                    )
-                    .map((held) => held.entry)
-                : [entry]
-              ).some((on) => pickedNamesOf(definition, on, "option").includes(option)),
+            (grant) =>
+              optionPicked(definition, features, entry, grant) &&
+              (grant.spellBlock === undefined ||
+                subclassBlock(definition, entry) === grant.spellBlock),
           )
           .map((grant) => ({
             resist: grant.resist ?? [],
@@ -367,13 +398,15 @@ export function featGrants(
     ],
     senses: [
       ...held.flatMap(({ trait }) => trait.senses.map((sense) => ({ ...sense, from: trait.name }))),
-      ...heldFeatures(definition).flatMap(({ ref, entry }) =>
-        mechanicsOfKind(entry, "sense").map(({ name, range, raceBonus }) => ({
-          name,
-          range,
-          from: ref.name,
-          ...(raceBonus !== undefined && { raceBonus }),
-        })),
+      ...heldFeatures(definition).flatMap(({ ref, entry }, _, features) =>
+        mechanicsOfKind(entry, "sense")
+          .filter((sense) => optionPicked(definition, features, entry, sense))
+          .map(({ name, range, raceBonus }) => ({
+            name,
+            range,
+            from: ref.name,
+            ...(raceBonus !== undefined && { raceBonus }),
+          })),
       ),
     ],
     itemSkills: grantedSkills(definition, catalog, items, sources),

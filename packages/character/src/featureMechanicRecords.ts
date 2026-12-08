@@ -5586,13 +5586,12 @@ const DARKVISION_BONUS: Mechanic = { kind: "sense", name: "darkvision", range: 6
 
 /**
  * The 2024 Player's Handbook features whose effect is a sense, a speed or a defense. A species
- * trait whose effect the race row already gives (Darkvision, Stonecunning's tremorsense, which
- * has no duration to hold) is the narrative mark, as are the feats whose row gives theirs
- * (Blind Fighting, Boon of Truesight, Boon of Energy Resistance), as is Unarmored Movement, whose bonus the sheet
- * reads from the Monk's level. A feature that picks one of several effects (Aspect of the Wilds)
- * holds none, as no mechanic names a choice, and The Third Eye holds only its rest use. Nature's Ward records its Poisoned
- * immunity and not the resistance its land type picks, and Aura of Alacrity its own speed and
- * not the ally's.
+ * trait whose effect the race row already gives (Darkvision) is the narrative mark, as are the
+ * feats whose row gives theirs (Blind Fighting, Boon of Truesight, Boon of Energy Resistance),
+ * as is Unarmored Movement, whose bonus the sheet reads from the Monk's level. Aspect of the
+ * Wilds and The Third Eye hold the effect of each option the player picks, and Nature's Ward
+ * resists the damage type of the land chosen among the Circle of the Land's spell blocks, in
+ * their order. Aura of Alacrity records its own speed and not the ally's.
  */
 const PLAYERS_HANDBOOK_2024_SENSES_SPEEDS_DEFENSES: FeatureMechanics[] = [
   xphbTrait("Darkvision", [
@@ -5602,13 +5601,22 @@ const PLAYERS_HANDBOOK_2024_SENSES_SPEEDS_DEFENSES: FeatureMechanics[] = [
     ...XPHB_GNOMES,
     ...XPHB_TIEFLINGS,
   ]),
-  xphbTrait("Stonecunning", xphb("Dwarf")),
+  xphbTrait("Stonecunning", xphb("Dwarf"), [
+    PROFICIENCY_USES,
+    { kind: "active", rounds: 100 },
+    { kind: "sense", name: "tremorsense", range: 60, while: "active" },
+  ]),
   xphbTrait("Elven Lineage", xphb("Elf")),
   xphbTrait("Elven Lineage (Drow)", xphb("Elf; Drow Lineage")),
   xphbClassFeature(barbarian24, "Fast Movement", 5, [
     { kind: "speed", bonus: 10, unlessHeavyArmor: true },
   ]),
-  xphbFeature(barbarian24, ["Wild Heart", "XPHB"], "Aspect of the Wilds", 6),
+  xphbFeature(barbarian24, ["Wild Heart", "XPHB"], "Aspect of the Wilds", 6, [
+    { kind: "pick", fields: ["option"], count: 1, from: ["owl", "panther", "salmon"] },
+    { ...DARKVISION_BONUS, option: "owl" },
+    { kind: "speed", equalToWalk: ["climb"], option: "panther" },
+    { kind: "speed", equalToWalk: ["swim"], option: "salmon" },
+  ]),
   xphbClassFeature(monk24, "Unarmored Movement", 2),
   xphbFeature(monk24, ["Shadow", "XPHB"], "Darkvision", 3, [DARKVISION_BONUS]),
   xphbFeature(monk24, ["Shadow", "XPHB"], "Shadow Arts", 3),
@@ -5622,13 +5630,28 @@ const PLAYERS_HANDBOOK_2024_SENSES_SPEEDS_DEFENSES: FeatureMechanics[] = [
   ]),
   xphbFeature(druid24, ["Land", "XPHB"], "Nature's Ward", 10, [
     { kind: "defense", conditionImmune: ["poisoned"] },
+    ...["fire", "cold", "lightning", "poison"].map((resist, spellBlock) => ({
+      kind: "defense" as const,
+      resist: [resist],
+      spellBlock,
+    })),
   ]),
   xphbFeature(warlock24, ["Archfey", "XPHB"], "Beguiling Defenses", 10, [
     { kind: "defense", conditionImmune: ["charmed"] },
     { kind: "dc", spell: "Warlock" },
     { kind: "uses", count: 1, reset: "long", refresh: { pact: true } },
   ]),
-  xphbFeature(wizard24, ["Diviner", "XPHB"], "The Third Eye", 10, [SHORT_REST_USE]),
+  xphbFeature(wizard24, ["Diviner", "XPHB"], "The Third Eye", 10, [
+    SHORT_REST_USE,
+    { kind: "active" },
+    {
+      kind: "pick",
+      fields: ["option"],
+      count: 1,
+      from: ["darkvision", "greater comprehension", "see invisibility"],
+    },
+    { kind: "sense", name: "darkvision", range: 120, option: "darkvision", while: "active" },
+  ]),
   narrative({ name: "Blind Fighting", source: "XPHB" }),
   {
     ref: { name: "Witch Sight", source: "XPHB" },

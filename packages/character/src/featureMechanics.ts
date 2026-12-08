@@ -186,12 +186,17 @@ const halfProficiencyMechanicSchema = z.strictObject({
   rounding: z.enum(["down", "up"]),
 });
 
-/** A sense out to `range` feet; `raceBonus` instead lengthens the same sense the race gives, where it gives one. */
+/**
+ * A sense out to `range` feet; `raceBonus` instead lengthens the same sense the race gives,
+ * where it gives one. `option` keeps it to a character whose `option` pick on the feature
+ * names it.
+ */
 const senseMechanicSchema = z.strictObject({
   kind: z.literal("sense"),
   name: z.enum(SENSES),
   range: z.int().min(1),
   raceBonus: z.int().min(1).optional(),
+  option: z.string().min(1).optional(),
   while: whileActive,
 });
 
@@ -200,7 +205,9 @@ const senseMechanicSchema = z.strictObject({
  * upstream writes it. `raceResistance` grants immunity to the damage type the character picked
  * for its race's resistance. `races` keeps it to those of a shared trait's races that name it.
  * `option` keeps it to a character whose `option` pick names it: the pick on the feature, or on
- * the held feature `pickedOn` names where the choice belongs to an earlier level.
+ * the held feature `pickedOn` names where the choice belongs to an earlier level. `spellBlock`
+ * keeps it to a character who chose the block at that position among its subclass's
+ * alternative spell blocks, as the Circle of the Land's land type is chosen.
  */
 const defenseMechanicSchema = z
   .strictObject({
@@ -211,6 +218,7 @@ const defenseMechanicSchema = z
     raceResistance: z.literal(true).optional(),
     option: z.string().min(1).optional(),
     pickedOn: contentRefSchema.optional(),
+    spellBlock: z.int().min(0).optional(),
     while: whileSchema,
     races: sharedRaces,
   })
@@ -223,6 +231,9 @@ const defenseMechanicSchema = z
   )
   .refine((grant) => !grant.pickedOn || grant.option, {
     error: "only a defense held by an option reads that option off another feature",
+  })
+  .refine((grant) => grant.option === undefined || grant.spellBlock === undefined, {
+    error: "a defense waits on an option or a spell block, not both",
   });
 
 const SPEED_MODES = z
@@ -238,7 +249,8 @@ const SPEED_MODES = z
  * walking speed, after every later bonus, where it has less, and `fly` a flying speed of that
  * many feet where it has less. `double` doubles the walking speed instead. `races` keeps it to
  * those of a shared trait's races that name it. `while: "inactive"` holds it only while the
- * feature's effect does not run, as a speed the effect lowers.
+ * feature's effect does not run, as a speed the effect lowers. `option` keeps it to a character
+ * whose `option` pick on the feature names it.
  */
 const speedMechanicSchema = z
   .strictObject({
@@ -251,6 +263,7 @@ const speedMechanicSchema = z
     equalToWalk: SPEED_MODES,
     fly: z.int().min(1).optional(),
     label: z.string().min(1).optional(),
+    option: z.string().min(1).optional(),
     while: whileRunning,
     races: sharedRaces,
   })
