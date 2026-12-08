@@ -107,6 +107,12 @@ describe("spellRoll", () => {
       "1d8-1",
     );
   });
+
+  it("puts a flat base after the dice a bonus adds, since notation starts with a pool", () => {
+    const bond = { source: "Enhanced Bond", bonus: 0, dice: "1d8", offer: "x" };
+    expect(spellRoll("70", [bond]).notation).toBe("1d8+70");
+    expect(spellRoll("70+10", [{ ...bond, dice: null, bonus: 9 }]).notation).toBe("70+10+9");
+  });
 });
 
 describe("spellHealingDice", () => {

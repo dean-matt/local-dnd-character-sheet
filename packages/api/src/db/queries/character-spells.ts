@@ -70,8 +70,10 @@ const pick = <T>(schema: ZodType<T>, value: unknown): T | undefined => {
 const DAMAGE_TAG = /\{@damage ([^|}]+)/;
 const SCALE_TAG = /\{@scaledamage ([^|}]+)\|[^|}]*\|([^|}]+)\}/;
 
-const DICE_TAG = /\{@dice (\d+d\d+)\}/;
-const SCALE_DICE_TAG = /\{@scaledice (\d+d\d+)\|[^|}]*\|([^|}]+)\}/;
+const DICE_TAG = /\{@dice (\d+d\d+(?: ?\+ ?\d+)?)\}/;
+const SCALE_DICE_TAG = /\{@scaledice (\d+(?:d\d+)?)\|[^|}]*\|([^|}]+)\}/;
+const FLAT_HEALING = /(?:regain|restoring) (\d+) (?:\{@variantrule )?hit points/i;
+const FLAT_HEALING_STEP = /healing increases by (\d+) for each/;
 
 const BEAM_COUNTS = ["two", "three", "four", "five", "six"];
 const BEAMS = /\b(two|three|four|five|six) beams? at (?:level )?(\d+)/g;
@@ -112,14 +114,19 @@ function damageFacts(json: Record<string, unknown>) {
   };
 }
 
-/** The roll of a spell upstream tags `HL`, read as `damageFacts` reads damage. */
+/**
+ * The roll of a spell upstream tags `HL`, read as `damageFacts` reads damage: its first
+ * `{@dice}`, or a flat amount such as Heal's 70 where it prints none.
+ */
 export function healingFacts(json: Record<string, unknown>) {
   if (!(Array.isArray(json.miscTags) && json.miscTags.includes("HL"))) return {};
   const text = JSON.stringify(json.entries ?? []);
-  const dice = DICE_TAG.exec(text)?.[1];
+  const dice = (DICE_TAG.exec(text)?.[1] ?? FLAT_HEALING.exec(text)?.[1])?.replaceAll(" ", "");
   if (!dice) return {};
-  const scale = SCALE_DICE_TAG.exec(JSON.stringify(json.entriesHigherLevel ?? []));
-  const upcast = scale?.[1] === dice ? scale[2]?.trim() : undefined;
+  const higher = JSON.stringify(json.entriesHigherLevel ?? []);
+  const scale = SCALE_DICE_TAG.exec(higher);
+  const step = /d/.test(dice) ? undefined : FLAT_HEALING_STEP.exec(higher)?.[1];
+  const upcast = scale?.[1] === dice ? scale[2]?.trim() : step;
   return {
     healingDice: dice,
     ...(upcast && { healingUpcast: upcast }),

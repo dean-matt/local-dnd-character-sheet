@@ -1,4 +1,4 @@
-import { houseRule, type RollRecord } from "@dnd/character";
+import { flatAmount, houseRule, type RollRecord } from "@dnd/character";
 import { rollDice } from "@dnd/dice";
 import { useContext } from "react";
 import { OnRolled } from "../components/rollerContext.ts";
@@ -18,7 +18,8 @@ function naturalOutcome(rolled: Roll, type: RollRecord["type"], on: boolean) {
 /**
  * Rolls `notation`, records it under `named` in the character's roll log and hands the
  * recorded entry to the layout. A `mode` in `named` rolls in it and is recorded with the dice, the discarded one included. A `lowDice` one rerolls or raises its low dice, as Great Weapon Fighting does. A `critical` one doubles the dice and not the modifier, as a critical hit does, or counts one set at its maximum where the character's house rule says so. `settled` hears the roll, whether it was recorded and the automatic outcome a natural 20 or 1 gave a check or save under the house rule, which the log's label names too; a
- * notation that does not parse rolls nothing and returns the parser's error.
+ * notation that does not parse rolls nothing and returns the parser's error. A flat amount with
+ * no die, such as the "70+8" of Heal and a bonus, rolls nothing and is recorded at its total.
  */
 export function useRollAndRecord(characterId: string) {
   const record = useRecordRoll(characterId);
@@ -42,14 +43,18 @@ export function useRollAndRecord(characterId: string) {
     let outcome: string | undefined;
     try {
       const definition = character.data?.definition;
-      rolled = rollDice(notation, {
-        mode: named.mode,
-        critical: named.critical,
-        lowDice,
-        criticalDice,
-        maximumCritical:
-          definition !== undefined && houseRule(definition, "criticalHit") === "maximum",
-      });
+      const flat = flatAmount(notation);
+      rolled =
+        flat === undefined
+          ? rollDice(notation, {
+              mode: named.mode,
+              critical: named.critical,
+              lowDice,
+              criticalDice,
+              maximumCritical:
+                definition !== undefined && houseRule(definition, "criticalHit") === "maximum",
+            })
+          : { total: flat, dice: [], modifier: flat, notation, critical: false, mode: "normal" };
       outcome = naturalOutcome(
         rolled,
         named.type,
