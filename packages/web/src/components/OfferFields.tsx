@@ -7,12 +7,14 @@ import {
   type CharacterDerived,
   derivedValue,
   type FeatPick,
+  HUMANOID_ENEMY,
   offersFor,
 } from "@dnd/character";
 import { useCatalogSearch } from "../hooks/useCatalogSearch.ts";
-import { pickSlots, pickValue, withPick } from "../lib/featPicks.ts";
+import { pickSlots, pickValue, withHumanoid, withPick } from "../lib/featPicks.ts";
 import { titleCase } from "../lib/proficiencyGrants.ts";
 import { FormField } from "./FormField.tsx";
+import { InputField } from "./InputField.tsx";
 import { Select } from "./Select.tsx";
 
 const UNCHOSEN = "Choose one";
@@ -34,6 +36,17 @@ const FIELD_LABEL: Record<FeatPick["field"], string> = {
 };
 
 const option = (pick: FeatPick, label: string): Option => ({ value: pickValue(pick), label });
+
+const HUMANOID_RACES = 2;
+
+const isHumanoids = (pick: FeatPick | undefined) =>
+  pick?.field === "enemy" && pick.name === HUMANOID_ENEMY;
+
+/** A listed name's label: a saving throw's ability, the humanoid alternative, or the name. */
+function listedLabel(pick: FeatPick): string {
+  if (pick.field === "savingThrows") return ABILITY_LABEL[pick.name as Ability];
+  return isHumanoids(pick) ? "Two humanoid races" : titleCase(pick.name);
+}
 
 /** The names a pick of `field` may take where its offer names none. */
 function pool(
@@ -88,12 +101,7 @@ function offerOptions(offer: FeatOffer, pools: (field: FeatPick["field"]) => Opt
       field === "expertise" ? new Set(pools(field).map(({ value }) => value)) : undefined;
     return (offer.from ?? [])
       .filter((name) => !proficient || proficient.has(pickValue({ field, name })))
-      .map((name) =>
-        option(
-          { field, name },
-          field === "savingThrows" ? ABILITY_LABEL[name as Ability] : titleCase(name),
-        ),
-      );
+      .map((name) => option({ field, name }, listedLabel({ field, name })));
   });
   const any = offer.from === null || offer.types ? offer.fields.flatMap(pools) : [];
   const seen = new Set<string>();
@@ -115,7 +123,8 @@ export interface OfferFieldsProps {
 /**
  * One control for each slot of each offer open to the character's saving throws, filled from
  * `picks`. A name another slot of the same field holds is not offered again, and a pick stays
- * shown while the list it came from loads or after it leaves it.
+ * shown while the list it came from loads or after it leaves it. A favored enemy of two
+ * humanoid races adds a text field for each race, saved when it loses focus.
  */
 export function OfferFields({
   name,
@@ -153,7 +162,29 @@ export function OfferFields({
       );
       const field = offer.fields.map((each) => FIELD_LABEL[each]).join(" or ");
       const count = offer.count;
-      return (
+      const races = isHumanoids(held)
+        ? Array.from({ length: HUMANOID_RACES }, (_, race) => {
+            const stored = picks?.humanoids?.[race] ?? "";
+            return (
+              <InputField
+                // biome-ignore lint/suspicious/noArrayIndexKey: a race field is its position, keyed by what it holds so a save refills it.
+                key={`${at}-${slot}-race-${race}-${stored}`}
+                label={`${name} humanoid race, ${race + 1} of ${HUMANOID_RACES}`}
+                labelHidden
+                placeholder="Humanoid race"
+                defaultValue={stored}
+                onBlur={(event) => {
+                  if (event.currentTarget.value.trim() === stored) return;
+                  const typed = event.currentTarget.value;
+                  onChange(`${at}|${slot}|race|${race}`, (latest) =>
+                    withHumanoid(latest, race, typed),
+                  );
+                }}
+              />
+            );
+          })
+        : [];
+      return [
         <FormField
           // biome-ignore lint/suspicious/noArrayIndexKey: a slot is its position.
           key={`${at}-${slot}`}
@@ -165,7 +196,7 @@ export function OfferFields({
               {...control}
               options={[
                 ...(held && !options.some((each) => each.value === value)
-                  ? [option(held, titleCase(held.name))]
+                  ? [option(held, listedLabel(held))]
                   : []),
                 ...options.filter((each) => each.value === value || !elsewhere.has(each.value)),
               ]}
@@ -175,8 +206,9 @@ export function OfferFields({
               }
             />
           )}
-        </FormField>
-      );
+        </FormField>,
+        ...races,
+      ];
     });
   });
 }

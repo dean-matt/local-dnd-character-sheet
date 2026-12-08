@@ -114,12 +114,16 @@ const proficiencyMechanicSchema = z
  * names them and from the field's own pool where it does not. A tool pick restricted to
  * `types` takes only those kinds. `expertise` doubles the proficiency of each skill picked, as
  * the Knowledge domain does. An `enemy` or `terrain` pick has no pool, so it names `from`; a
- * `roll` mechanic with `of` names what it picked, and an `option` pick names the options a feature
+ * `roll` mechanic with `of` names what it picked, and an `enemy` pick of `HUMANOID_ENEMY` stands
+ * for the two humanoid races stored beside it. An `option` pick names the options a feature
  * offers that no catalog row stands for, such as an Eldritch Cannon, which a restore's `option`
  * reads. A pick of saving throws names its abilities in
  * `from`, and `ifProficientIn` offers it only to a character already proficient in that saving
  * throw. The picks live on the character's `featureChoices`.
  */
+/** The favored enemy a PHB ranger picks to name two humanoid races in place of a type. */
+export const HUMANOID_ENEMY = "humanoids";
+
 const pickMechanicSchema = z
   .strictObject({
     kind: z.literal("pick"),

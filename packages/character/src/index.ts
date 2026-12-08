@@ -162,6 +162,7 @@ export {
 export { FEATURE_MECHANICS } from "./featureMechanicRecords.ts";
 export {
   type HitDieCondition,
+  HUMANOID_ENEMY,
   type Mechanic,
   mechanicListSchema,
   offersFor,

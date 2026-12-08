@@ -2,6 +2,7 @@ import {
   type BonusActionAction,
   type FeatureMechanics,
   featureMechanicsKey,
+  HUMANOID_ENEMY,
   type Mechanic,
 } from "./featureMechanics.ts";
 import type { FeatureKey } from "./refs.ts";
@@ -4439,7 +4440,7 @@ const TASHAS_CAULDRON: FeatureMechanics[] = [
 const phbFeature = bookFeature("PHB");
 const phbClassFeature = bookClassFeature("PHB");
 
-/** The types of enemy a PHB ranger picks, which the alternative of two humanoid races is offered as one. */
+/** The types of enemy a PHB ranger picks, and the alternative of two humanoid races. */
 const FAVORED_ENEMIES = [
   "aberrations",
   "beasts",
@@ -4450,7 +4451,7 @@ const FAVORED_ENEMIES = [
   "fey",
   "fiends",
   "giants",
-  "humanoids",
+  HUMANOID_ENEMY,
   "monstrosities",
   "oozes",
   "plants",
