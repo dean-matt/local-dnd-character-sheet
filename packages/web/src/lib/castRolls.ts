@@ -3,6 +3,7 @@ import {
   type CharacterState,
   flatAmount,
   restoredState,
+  type SpellBonus,
   spellEffect,
   spellHealingDice,
   spellTempHpDice,
@@ -49,3 +50,7 @@ export function landedOnSelf(
       : `gained ${points(landed.amount, true)}`;
   return { state: landed.state, said };
 }
+
+/** `label` naming each bonus `taken` beside it, as a roll's record carries it. */
+export const spellRollLabel = (label: string, taken: readonly SpellBonus[]) =>
+  taken.length === 0 ? label : `${label} (${taken.map(({ source }) => source).join(", ")})`;

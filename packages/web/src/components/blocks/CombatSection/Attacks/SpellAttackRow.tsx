@@ -6,10 +6,13 @@ import {
   type RollEffectEntry,
   spellBonuses,
   spellDamageDice,
+  spellRoll,
 } from "@dnd/character";
 import { useState } from "react";
+import { spellRollLabel } from "../../../../lib/castRolls.ts";
 import { rollTerms } from "../../../../lib/rollTerms.ts";
 import { castingClass, spellCaster, withCastingOrigin } from "../../../../lib/spellCaster.ts";
+import { spellDamageParts } from "../../../../lib/spellDamageParts.ts";
 import { DetailTrigger } from "../../../DetailTrigger.tsx";
 import { RollBonusButton } from "../../../RollBonusButton.tsx";
 import { RulesEntries } from "../../../RulesEntries/RulesEntries.tsx";
@@ -33,12 +36,7 @@ function damageRoll(derived: CharacterDerived, spell: Spell, characterLevel: num
     "damage",
     spell.level,
   ).filter(({ offer }) => offer === null);
-  return {
-    dice: [base, ...always.flatMap(({ dice }) => (dice ? [dice] : []))].join("+"),
-    bonus: always.reduce((sum, { bonus }) => sum + bonus, 0),
-    terms: always.flatMap(({ source, bonus }) => (bonus === 0 ? [] : [{ source, value: bonus }])),
-    sources: always.map(({ source }) => ` with ${source}`).join(""),
-  };
+  return { ...spellRoll(base, always), label: spellRollLabel(`${spell.name} damage`, always) };
 }
 
 /**
@@ -67,7 +65,6 @@ export function SpellAttackRow({
   const attack = spell.attack && caster;
   const save = spell.saves && caster;
   const damage = damageRoll(derived, spell, characterLevel);
-  const types = (spell.damageTypes ?? []).join(", ");
   const numbers = [
     attack && signed(derivedValue(attack.attackBonus)),
     save &&
@@ -94,7 +91,7 @@ export function SpellAttackRow({
       bonus={numbers.length > 0 ? numbers.join(", ") : <AbsentValue />}
       damage={
         damage ? (
-          `${damage.dice}${damage.bonus ? signed(damage.bonus) : ""} ${types}`.trim()
+          spellDamageParts(spell, damage.notation, characterLevel).join(" · ")
         ) : (
           <AbsentValue />
         )
@@ -116,11 +113,11 @@ export function SpellAttackRow({
       rollDamage={
         damage && (
           <RollBonusButton
-            label={`${spell.name} damage${damage.sources}`}
+            label={damage.label}
             type="spell-damage"
             origin={spell.name}
-            dice={damage.dice}
-            bonus={damage.bonus}
+            dice={damage.notation}
+            bonus={0}
             terms={damage.terms.length > 0 ? damage.terms : undefined}
             critical={critical}
             onRolled={() => setCritical(false)}

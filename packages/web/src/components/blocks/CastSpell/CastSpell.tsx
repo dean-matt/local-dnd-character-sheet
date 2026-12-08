@@ -31,7 +31,13 @@ import { useConcentrationName } from "../../../hooks/useConcentrationName.ts";
 import { useReplaceDefinitionAndState } from "../../../hooks/useReplaceDefinitionAndState.ts";
 import { useRollAndRecord } from "../../../hooks/useRollAndRecord.ts";
 import { useRolling } from "../../../hooks/useRolling.ts";
-import { landedOnSelf, rollsLabel, rollsTempHp, selfEffectOf } from "../../../lib/castRolls.ts";
+import {
+  landedOnSelf,
+  rollsLabel,
+  rollsTempHp,
+  selfEffectOf,
+  spellRollLabel,
+} from "../../../lib/castRolls.ts";
 import { TOGGLE_PILL } from "../../../lib/chipStyles.ts";
 import { editInventoryEntry, type InventoryEntry } from "../../../lib/editInventoryEntry.ts";
 import { castingClass, withCastingOrigin } from "../../../lib/spellCaster.ts";
@@ -94,9 +100,6 @@ function castWords(name: string, { option, spend }: Choice) {
   const used = option.use ? ", spending a use" : "";
   return `Cast ${name} with ${slot}, ${(option.left ?? 1) - 1} left${used}`;
 }
-
-const named = (label: string, taken: SpellBonus[]) =>
-  taken.length === 0 ? label : `${label} (${taken.map(({ source }) => source).join(", ")})`;
 
 const spellRef = (spell: SheetSpell): EntryRef | undefined => {
   if (spell.source) return { name: spell.name, source: spell.source };
@@ -283,7 +286,7 @@ export function CastSpell({
     return rolled(
       healingRoll,
       roll.notation,
-      named(`${spell.name} healing`, healed),
+      spellRollLabel(`${spell.name} healing`, healed),
       "healing",
       false,
       roll.terms,
@@ -345,7 +348,7 @@ export function CastSpell({
         ? await rolled(
             damageRoll,
             damageRolled.notation,
-            named(`${spell.name} damage`, hurt),
+            spellRollLabel(`${spell.name} damage`, hurt),
             "spell-damage",
             hit?.natural20,
             damageRolled.terms,

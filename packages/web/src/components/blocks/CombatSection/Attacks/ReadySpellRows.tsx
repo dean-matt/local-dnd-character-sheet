@@ -13,13 +13,11 @@ export function ReadySpellRows({
   const levels = [...new Set(spells.map(({ level }) => level))].sort((a, b) => a - b);
   return levels.map((level) => [
     <tr key={`level-${level}`} className="border-border border-t">
-      <th
-        scope="colgroup"
-        colSpan={5}
-        className="px-0.5 pt-2 pb-0.5 text-left font-semibold text-label text-muted uppercase tracking-label"
-      >
-        {levelLabel(level)}
-      </th>
+      <td colSpan={5} className="px-0.5 pt-2 pb-0.5">
+        <h4 className="font-semibold text-label text-muted uppercase tracking-label">
+          {levelLabel(level)}
+        </h4>
+      </td>
     </tr>,
     ...spells
       .filter((spell) => spell.level === level)
