@@ -174,6 +174,43 @@ describe("FeaturePicks", () => {
     );
   });
 
+  it("shows a humanoid race only where it is stored", async () => {
+    const record = base();
+    const writes = stubApi(record);
+    const favoredEnemy = { ...EXPERTISE, name: "Favored Enemy", className: "Ranger" };
+    renderSeeded(record, "Favored Enemy", {
+      feature: favoredEnemy,
+      offers: [{ fields: ["enemy"], count: 1, from: ["humanoids", "undead"] }],
+    });
+    const field = (race: number) =>
+      screen.findByRole<HTMLInputElement>("textbox", {
+        name: `Favored Enemy humanoid race, ${race} of 2`,
+      });
+    const name = async (race: number, typed: string) => {
+      const input = await field(race);
+      fireEvent.change(input, { target: { value: typed } });
+      fireEvent.blur(input);
+    };
+    const shown = async () => [(await field(1)).value, (await field(2)).value];
+
+    await pick("Favored Enemy favored enemy", "Two humanoid races");
+    await name(2, "orcs");
+    await waitFor(() =>
+      expect(writes.at(-1)?.featureChoices?.[0]?.picks).toEqual({
+        enemy: ["humanoids"],
+        humanoids: ["orcs"],
+      }),
+    );
+    await waitFor(async () => expect(await shown()).toEqual(["orcs", ""]));
+
+    await name(2, "Orcs");
+    await waitFor(async () => expect(await shown()).toEqual(["orcs", ""]));
+    expect(writes.at(-1)?.featureChoices?.[0]?.picks).toEqual({
+      enemy: ["humanoids"],
+      humanoids: ["orcs"],
+    });
+  });
+
   it("saves the Eldritch Cannon built under the feature's key", async () => {
     const record = base();
     const writes = stubApi(record);

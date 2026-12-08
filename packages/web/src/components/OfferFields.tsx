@@ -174,8 +174,12 @@ export function OfferFields({
                 placeholder="Humanoid race"
                 defaultValue={stored}
                 onBlur={(event) => {
-                  if (event.currentTarget.value.trim() === stored) return;
                   const typed = event.currentTarget.value;
+                  if (typed.trim() === stored) return;
+                  // A blank or repeated name, or one that closes up a gap, does not land here,
+                  // and this field remounts only when its own position changes.
+                  event.currentTarget.value =
+                    withHumanoid(picks, race, typed).humanoids?.[race] ?? "";
                   onChange(`${at}|${slot}|race|${race}`, (latest) =>
                     withHumanoid(latest, race, typed),
                   );

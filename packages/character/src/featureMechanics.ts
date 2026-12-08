@@ -109,6 +109,9 @@ const proficiencyMechanicSchema = z
     },
   );
 
+/** The favored enemy a PHB ranger picks to name two humanoid races in place of a type. */
+export const HUMANOID_ENEMY = "humanoids";
+
 /**
  * A pick the player makes: `count` names, each landing in one of `fields`, from `from` where it
  * names them and from the field's own pool where it does not. A tool pick restricted to
@@ -121,9 +124,6 @@ const proficiencyMechanicSchema = z
  * `from`, and `ifProficientIn` offers it only to a character already proficient in that saving
  * throw. The picks live on the character's `featureChoices`.
  */
-/** The favored enemy a PHB ranger picks to name two humanoid races in place of a type. */
-export const HUMANOID_ENEMY = "humanoids";
-
 const pickMechanicSchema = z
   .strictObject({
     kind: z.literal("pick"),
