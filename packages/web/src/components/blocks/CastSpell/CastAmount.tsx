@@ -1,4 +1,4 @@
-import { ResultInput } from "../../../../ResultInput.tsx";
+import { ResultInput } from "../../ResultInput.tsx";
 import type { useCastResult } from "./useCastResult.ts";
 
 /** Where Display has rolling off, the field for the dice total of the amount that lands on the character. */

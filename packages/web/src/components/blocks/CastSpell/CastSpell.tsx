@@ -6,7 +6,6 @@ import {
   type CharacterState,
   derivedValue,
   type EntryRef,
-  entryKey,
   flatAmount,
   resourceLabel,
   type SpellBonus,
@@ -23,29 +22,25 @@ import {
 } from "@dnd/character";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
-import { characterKey } from "../../../../../hooks/characterKeys.ts";
-import { useAnnouncedStateWrite } from "../../../../../hooks/useAnnouncedStateWrite.ts";
-import { useCharacter } from "../../../../../hooks/useCharacter.ts";
-import { useCharacterInventory } from "../../../../../hooks/useCharacterInventory.ts";
-import { useCharacterState } from "../../../../../hooks/useCharacterState.ts";
-import { useConcentrationName } from "../../../../../hooks/useConcentrationName.ts";
-import { useReplaceDefinitionAndState } from "../../../../../hooks/useReplaceDefinitionAndState.ts";
-import { useRollAndRecord } from "../../../../../hooks/useRollAndRecord.ts";
-import { useRolling } from "../../../../../hooks/useRolling.ts";
-import {
-  landedOnSelf,
-  rollsLabel,
-  rollsTempHp,
-  selfEffectOf,
-} from "../../../../../lib/castRolls.ts";
-import { TOGGLE_PILL } from "../../../../../lib/chipStyles.ts";
-import { editInventoryEntry, type InventoryEntry } from "../../../../../lib/editInventoryEntry.ts";
-import { consumedComponent } from "../../../../../lib/spellFacts.ts";
-import { summonSpells } from "../../../../../lib/summonForms.ts";
-import { typedRoll } from "../../../../../lib/typedRoll.ts";
-import { Announcer } from "../../../../Announcer.tsx";
-import { AddSummon } from "../../../AddSummon/AddSummon.tsx";
-import { signed } from "../../../signed.ts";
+import { characterKey } from "../../../hooks/characterKeys.ts";
+import { useAnnouncedStateWrite } from "../../../hooks/useAnnouncedStateWrite.ts";
+import { useCharacter } from "../../../hooks/useCharacter.ts";
+import { useCharacterInventory } from "../../../hooks/useCharacterInventory.ts";
+import { useCharacterState } from "../../../hooks/useCharacterState.ts";
+import { useConcentrationName } from "../../../hooks/useConcentrationName.ts";
+import { useReplaceDefinitionAndState } from "../../../hooks/useReplaceDefinitionAndState.ts";
+import { useRollAndRecord } from "../../../hooks/useRollAndRecord.ts";
+import { useRolling } from "../../../hooks/useRolling.ts";
+import { landedOnSelf, rollsLabel, rollsTempHp, selfEffectOf } from "../../../lib/castRolls.ts";
+import { TOGGLE_PILL } from "../../../lib/chipStyles.ts";
+import { editInventoryEntry, type InventoryEntry } from "../../../lib/editInventoryEntry.ts";
+import { castingClass, withCastingOrigin } from "../../../lib/spellCaster.ts";
+import { consumedComponent } from "../../../lib/spellFacts.ts";
+import { summonSpells } from "../../../lib/summonForms.ts";
+import { typedRoll } from "../../../lib/typedRoll.ts";
+import { Announcer } from "../../Announcer.tsx";
+import { AddSummon } from "../AddSummon/AddSummon.tsx";
+import { signed } from "../signed.ts";
 import { CastDialog } from "./CastDialog.tsx";
 
 type Choice = Omit<Parameters<typeof spellCast>[2], "spell"> & {
@@ -108,24 +103,9 @@ const spellRef = (spell: SheetSpell): EntryRef | undefined => {
   return spell.homebrewId ? { homebrewId: spell.homebrewId } : undefined;
 };
 
-/** The casting class the spell names, else the first one; undefined for a character with none. */
-function casterOf(derived: CharacterDerived, spell: SheetSpell) {
-  const key = spell.origin && entryKey(spell.origin);
-  return (
-    derived.spellcasting.find((each) => entryKey(each.class) === key) ?? derived.spellcasting[0]
-  );
-}
-
-/** The spell with the class it is cast from as its origin, so a class-filtered bonus reaches a spell that names none. */
-function bonusFacts<T extends SheetSpell>(derived: CharacterDerived, spell: T) {
-  const held = casterOf(derived, spell)?.class;
-  const origin = spell.origin ?? (held && "source" in held ? held : undefined);
-  return { ...spell, origin };
-}
-
 /** The class's attack bonus where the spell names its class, else the first casting class's; undefined for a character with none. */
 function attackBonus(derived: CharacterDerived, spell: SheetSpell) {
-  const caster = casterOf(derived, spell);
+  const caster = castingClass(derived, spell);
   return caster && derivedValue(caster.attackBonus);
 }
 
@@ -226,7 +206,7 @@ export function CastSpell({
   const effects = spellOngoingEffects(spell);
   const rolls = bonus !== undefined || damages || heals || rollsTempHp(spell, selfEffect);
   const offers = (["damage", "healing"] as const).flatMap((on) =>
-    spellBonuses(derived.spellModifiers, bonusFacts(derived, spell), on, spell.level)
+    spellBonuses(derived.spellModifiers, withCastingOrigin(derived, spell), on, spell.level)
       .filter(({ offer }) => offer !== null)
       .map((each) => ({ key: offerKey(on, each), ...each })),
   );
@@ -284,7 +264,7 @@ export function CastSpell({
   function healingOf(level: number, healed: SpellBonus[]) {
     const base = spellHealingDice(spell, level);
     if (!base) return undefined;
-    const caster = casterOf(derived, spell);
+    const caster = castingClass(derived, spell);
     const ability =
       spell.healingModifier && caster
         ? [
@@ -319,7 +299,7 @@ export function CastSpell({
             level,
             spellBonuses(
               derived.spellModifiers,
-              bonusFacts(derived, spell),
+              withCastingOrigin(derived, spell),
               "healing",
               level,
             ).filter(
@@ -351,7 +331,7 @@ export function CastSpell({
     const level = choice.option.level;
     const base = spellDamageDice(spell, level, characterLevel);
     const applied = (on: "damage" | "healing") =>
-      spellBonuses(derived.spellModifiers, bonusFacts(derived, spell), on, level).filter(
+      spellBonuses(derived.spellModifiers, withCastingOrigin(derived, spell), on, level).filter(
         (each) => each.offer === null || choice.taken.includes(offerKey(on, each)),
       );
     const hit =

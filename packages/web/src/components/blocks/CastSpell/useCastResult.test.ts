@@ -1,7 +1,7 @@
 import type { SpellCastOption } from "@dnd/character";
 import { renderHook } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { setRolling } from "../../../../../lib/rolling.ts";
+import { setRolling } from "../../../lib/rolling.ts";
 import { useCastResult } from "./useCastResult.ts";
 
 const option = { level: 1 } as SpellCastOption;

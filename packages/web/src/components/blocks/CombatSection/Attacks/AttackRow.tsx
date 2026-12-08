@@ -5,8 +5,10 @@ import { AttacksLocked } from "./attacksLocked.ts";
 
 const CELL = "px-0.5 py-1.5 text-left align-top";
 
+/** `heading` stands in for `name` in the name cell, where the name is more than text. */
 export function AttackRow({
   name,
+  heading,
   bonus,
   damage,
   effects,
@@ -15,6 +17,7 @@ export function AttackRow({
   rollDamage,
 }: {
   name: string;
+  heading?: ReactNode;
   bonus: ReactNode;
   damage: ReactNode;
   effects: readonly RollEffectEntry[];
@@ -35,7 +38,7 @@ export function AttackRow({
   return (
     <tr className={`border-border border-t ${locked ? "opacity-50" : ""}`}>
       <th scope="row" className={`${CELL} font-normal`}>
-        <div className="truncate">{name}</div>
+        <div className="truncate">{heading ?? name}</div>
         {lock(notes)}
       </th>
       <td className={`${CELL} font-semibold`}>

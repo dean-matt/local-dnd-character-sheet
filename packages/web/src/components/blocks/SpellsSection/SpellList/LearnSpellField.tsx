@@ -18,10 +18,10 @@ import { useHomebrewNames } from "../../../../hooks/useHomebrewNames.ts";
 import { useSubclassGrants } from "../../../../hooks/useSubclassGrants.ts";
 import { castableCeiling } from "../../../../lib/casterFacts.ts";
 import { searchHitKey } from "../../../../lib/searchHitKey.ts";
+import { spellCaster } from "../../../../lib/spellCaster.ts";
 import { CatalogPicker } from "../../../CatalogPicker/CatalogPicker.tsx";
 import { FormField } from "../../../FormField.tsx";
 import { Select } from "../../../Select.tsx";
-import { spellCaster } from "./spellCaster.ts";
 
 type Caster = CharacterDerived["spellcasting"][number];
 

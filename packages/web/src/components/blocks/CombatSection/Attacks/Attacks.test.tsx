@@ -1799,4 +1799,147 @@ describe("Attacks", () => {
       expect(writes).toEqual(["POST /api/characters/1/rolls", "POST /api/characters/1/rolls"]);
     });
   });
+
+  describe("the spells the character has ready", () => {
+    const spell = (fields: Record<string, unknown>) => ({
+      resolved: true,
+      source: "PHB",
+      prepared: false,
+      level: 0,
+      school: "V",
+      concentration: false,
+      ritual: false,
+      entries: [`${fields.name} rules text.`],
+      ...fields,
+    });
+    const spells = [
+      spell({
+        name: "Eldritch Blast",
+        attack: true,
+        damageDice: "1d10",
+        damageTypes: ["force"],
+        damageTiers: [{ level: 5, dice: "2d10" }],
+      }),
+      spell({
+        name: "Burning Hands",
+        level: 1,
+        prepared: true,
+        saves: ["dex"],
+        damageDice: "3d6",
+        damageUpcast: "1d6",
+        damageTypes: ["fire"],
+      }),
+      spell({ name: "Sleep", level: 1 }),
+      spell({ name: "Shield", level: 1, prepared: true }),
+      spell({ name: "Fly", level: 3, prepared: true, fromItem: "Winged Boots" }),
+    ];
+    const preparing = (derived: CharacterDerived): CharacterDerived => ({
+      ...derived,
+      spellcasting: derived.spellcasting.map((caster) => ({
+        ...caster,
+        saveDc: { computed: 13, manual: null, terms: [] },
+        preparedSpells: { computed: 2, manual: null, terms: [] },
+      })),
+      spellSlots: [{ level: 1, total: { computed: 2, manual: null, terms: [] } }],
+      pactSlots: null,
+      spellModifiers: [
+        {
+          source: "Agonizing Blast",
+          on: "damage",
+          bonus: 3,
+          plusSlotLevel: false,
+          dice: null,
+          spells: { spell: "Eldritch Blast" },
+          offer: null,
+        },
+      ],
+    });
+
+    function renderSpells(derived = preparing(derivedRecord())) {
+      const posts: Record<string, unknown>[] = [];
+      const play = stateRecord();
+      const base = stubFetchByUrl({
+        "/api/characters/1/inventory": { items: [{ name: "Longsword" }] },
+        "/api/characters/1/state": play,
+        "/api/characters/1/spells": { spells },
+      });
+      vi.stubGlobal("fetch", async (url: RequestInfo | URL, init?: RequestInit) => {
+        if (String(url) !== "/api/characters/1/rolls") return base(url, init);
+        posts.push(JSON.parse(String(init?.body)));
+        return new Response("{}", { status: 500 });
+      });
+      const client = new QueryClient();
+      client.setQueryData(characterKey("1"), vex());
+      render(
+        <QueryClientProvider client={client}>
+          <RollingFor value="1">
+            <Attacks character={vex()} derived={derived} />
+          </RollingFor>
+        </QueryClientProvider>,
+      );
+      return { posts };
+    }
+
+    it("lists each ready spell by level after the class's spell attack, with its attack or save and damage", async () => {
+      renderSpells();
+
+      await screen.findByRole("button", { name: "Eldritch Blast" });
+      const cells = (row: HTMLElement) =>
+        [...(row as HTMLTableRowElement).cells].map(
+          (cell, i) => (i === 0 ? (cell.querySelector("div") ?? cell) : cell).textContent,
+        );
+      expect(
+        rows()
+          .slice(1)
+          .map((row) => cells(row).slice(0, 3)),
+      ).toEqual([
+        ["Unarmed Strike", "+1", "1d1-1 bludgeoningCritical hit"],
+        ["Warlock spell attack", "+5", "—None"],
+        ["Cantrips"],
+        ["Eldritch Blast", "+5", "1d10+3 force"],
+        ["1st Level"],
+        ["Burning Hands", "DC 13 DEX", "3d6 fire"],
+        ["Shield", "—None", "—None"],
+      ]);
+    });
+
+    it("rolls a spell's attack and its damage with the bonuses that always apply", async () => {
+      const { posts } = renderSpells();
+      fireEvent.click(await screen.findByRole("button", { name: "Roll Eldritch Blast attack" }));
+      fireEvent.click(
+        screen.getByRole("button", { name: "Roll Eldritch Blast damage with Agonizing Blast" }),
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Roll Burning Hands damage" }));
+
+      await waitFor(() => expect(posts).toHaveLength(3));
+      expect(posts.map((post) => [post.label, post.notation, post.type, post.origin])).toEqual([
+        ["Eldritch Blast attack", "1d20+5", "spell-attack", "Eldritch Blast"],
+        ["Eldritch Blast damage with Agonizing Blast", "1d10+3", "spell-damage", "Eldritch Blast"],
+        ["Burning Hands damage", "3d6", "spell-damage", "Burning Hands"],
+      ]);
+      expect(screen.queryByRole("button", { name: "Roll Burning Hands attack" })).toBeNull();
+    });
+
+    it("casts a spell from its row, offering the higher slot levels it allows", async () => {
+      renderSpells({
+        ...preparing(derivedRecord()),
+        spellSlots: [
+          { level: 1, total: { computed: 2, manual: null, terms: [] } },
+          { level: 2, total: { computed: 1, manual: null, terms: [] } },
+        ],
+      });
+      fireEvent.click(await screen.findByRole("button", { name: "Cast Burning Hands" }));
+
+      const dialog = await screen.findByRole("dialog");
+      expect(within(dialog).getByText(/level 2/i)).toBeInTheDocument();
+    });
+
+    it("opens a spell's rules text from its name", async () => {
+      renderSpells();
+      fireEvent.click(await screen.findByRole("button", { name: "Burning Hands" }));
+
+      const dialog = await screen.findByRole("dialog", { name: "Burning Hands" });
+      expect(within(dialog).getByText("Burning Hands rules text.")).toBeVisible();
+    });
+  });
 });
