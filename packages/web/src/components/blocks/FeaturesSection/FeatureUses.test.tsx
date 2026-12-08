@@ -1011,6 +1011,51 @@ describe("FeatureUses", () => {
       expect(writes[1]?.classResources[0]?.expended).toBe(1);
     });
 
+    it("starts an effect only from the least spend, so Empty Body's 8 ki starts none", async () => {
+      const MONK = { name: "Monk", source: "PHB" };
+      const EMPTY_BODY: CharacterFeatures = {
+        groups: [
+          {
+            origin: "class",
+            name: "Monk",
+            class: MONK,
+            features: [{ ...SECOND_WIND, name: "Empty Body", source: "PHB", level: 18 }],
+          },
+        ],
+      };
+      const { writes } = renderFeatures(
+        {
+          classResources: [{ class: MONK, key: "ki_points", maximum: 18, expended: 0 }],
+        },
+        {
+          ...derivedRecord(),
+          classResources: [
+            { class: MONK, key: "ki_points", maximum: { computed: 18, manual: null, terms: [] } },
+          ],
+          startableFeatures: [
+            { name: "Empty Body", source: "PHB", endsOn: [], rounds: 10, blockedBy: null },
+          ],
+        },
+        EMPTY_BODY,
+      );
+      const use = await screen.findByRole("button", { name: "Use Empty Body" });
+      fireEvent.change(screen.getByRole("spinbutton", { name: "Amount to spend on Empty Body" }), {
+        target: { value: "8" },
+      });
+      fireEvent.click(use);
+      await waitFor(() => expect(writes).toHaveLength(1));
+      expect(writes[0]?.classResources[0]?.expended).toBe(8);
+      expect(writes[0]?.activeEffects).toEqual([]);
+
+      fireEvent.change(screen.getByRole("spinbutton", { name: "Amount to spend on Empty Body" }), {
+        target: { value: "4" },
+      });
+      fireEvent.click(use);
+      await waitFor(() => expect(writes).toHaveLength(2));
+      expect(writes[1]?.classResources[0]?.expended).toBe(12);
+      expect(writes[1]?.activeEffects).toEqual([{ name: "Empty Body" }]);
+    });
+
     it("offers no Use while a Polymorph replaces the character's features", async () => {
       renderFeatures({ ...pooled(0), polymorph: { name: "Wolf", source: "MM" } }, DERIVED, ONE, {
         "/api/catalog/monster/Wolf/MM": {

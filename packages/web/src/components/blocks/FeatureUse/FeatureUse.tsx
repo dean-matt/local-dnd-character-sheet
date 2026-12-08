@@ -63,6 +63,22 @@ const beastShapes = (derived: CharacterDerived, feature: { name: string; source:
 
 const becoming = (beast?: BeastShape) => beast && `become ${beast.name}`;
 
+const effectOf = (derived: CharacterDerived, feature: { name: string; source: string }) =>
+  derived.startableFeatures.find(
+    ({ name, source }) => name === feature.name && source === feature.source,
+  );
+
+/**
+ * The effect a use spending `amount` starts. Only the least spend starts one, as Empty Body's
+ * 8 ki is Astral Projection; a ranged cost whose every amount starts one would need its record
+ * to say so.
+ */
+const startedBy = (
+  effect: CharacterDerived["startableFeatures"][number] | undefined,
+  resource: FeatureResource | null,
+  amount: number,
+) => (resource && amount !== resource.min ? undefined : effect);
+
 /** Why a feature whose effect starts with its use cannot start it now; undefined for one with no effect. */
 const effectBlocked = (
   effect: CharacterDerived["startableFeatures"][number] | undefined,
@@ -155,12 +171,11 @@ export function FeatureUse({
     usesOf,
   );
   const triggered = waitsOnEvent(derived, { name, source });
-  const effect = derived.startableFeatures.find(
-    (feature) => feature.name === name && feature.source === source,
-  );
+  const effect = effectOf(derived, { name, source });
   if (!resource && !mark && !triggered && !effect) return null;
 
   const amount = amountSpent(resource, chosen);
+  const starting = startedBy(effect, resource, amount);
   const choice = restoreChoice(derived, stored, { name, source });
   const count = chosenValue(choice, picked);
   const entering = entry(derived, { name, source }, count);
@@ -170,7 +185,7 @@ export function FeatureUse({
   );
   const blocked =
     resource?.blocked ??
-    effectBlocked(effect, stored) ??
+    effectBlocked(starting, stored) ??
     choiceBlocked(choice) ??
     addedBlocked(addsAction, stored, name);
   const disabled = replace.writing || blocked !== null || entering.waiting;
@@ -183,7 +198,7 @@ export function FeatureUse({
   const spent = () => {
     const after = resource ? resource.spend(stored, amount) : stored;
     const marked = mark ? turnMarkSpent(after, mark) : after;
-    const started = effect ? effectStarted(marked, name) : marked;
+    const started = starting ? effectStarted(marked, name) : marked;
     return addsAction ? actionAdded(started, name) : started;
   };
   const usedWords = (trade?: string) => {
@@ -192,7 +207,7 @@ export function FeatureUse({
       countLeft(resource, amount, used),
       ...(mark ? [`${TURN_LABELS[mark]} spent`] : []),
       ...(addsAction ? ["Action added to the turn"] : []),
-      ...(effect ? [`${name} started`] : []),
+      ...(starting ? [`${name} started`] : []),
     ];
   };
 

@@ -163,7 +163,7 @@ describe("FeatureEffect", () => {
     ).toBeNull();
   });
 
-  it("refuses a start with no use left, and starts a feature that spends nothing", async () => {
+  it("refuses a start with no use left, and leaves the start to a Use where the row offers one", async () => {
     const { writes } = renderFeatures({ featureUses: [{ key: BLADESONG_USES, expended: 2 }] });
 
     const start = await screen.findByRole("button", { name: "Start Bladesong" });
