@@ -920,8 +920,8 @@ describe("CastSpell", () => {
         fireEvent.click(dialog.getByRole("radio", { name: "Level 7 slot, 1 left" }));
         fireEvent.click(castButton(dialog));
 
-        await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(/healing 89/));
-        expect(writes).toHaveLength(1);
+        await waitFor(() => expect(writes).toHaveLength(1));
+        expect(screen.getByRole("status")).toHaveTextContent(/healing 89/);
         expect(posted).toEqual([]);
       });
 
