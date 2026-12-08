@@ -12,7 +12,8 @@ const list = createRoute({
   summary: "List the humanoid races",
   description:
     "The tags of the catalog's humanoids that name a race, lowercase and sorted, from both " +
-    "editions. A class, a template such as shapechanger, and any race are left out. " +
+    "editions. A class or role, a template such as shapechanger or simic hybrid, any race, " +
+    "and the few kinds a table does not count as a race, such as lava child, are left out. " +
     "Homebrew monsters are not read.",
   responses: {
     200: {

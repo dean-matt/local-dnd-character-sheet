@@ -183,6 +183,20 @@ describe("MultiSelect", () => {
     expect(within(list).getByRole("checkbox", { name: "Unknown (magic)" })).toBeEnabled();
   });
 
+  it("skips the disabled rows by arrow key", () => {
+    render(<Harness options={RARITIES} initial={["rare", "unknown (magic)"]} max={2} />);
+    const list = open();
+    const rare = within(list).getByRole("checkbox", { name: "Rare" });
+    const unknown = within(list).getByRole("checkbox", { name: "Unknown (magic)" });
+    expect(within(list).getByRole("checkbox", { name: "Very rare" })).toBeDisabled();
+
+    act(() => unknown.focus());
+    fireEvent.keyDown(unknown, { key: "ArrowDown" });
+    expect(rare).toHaveFocus();
+    fireEvent.keyDown(rare, { key: "ArrowUp" });
+    expect(unknown).toHaveFocus();
+  });
+
   it("adds the filter's text as a value where no option matches it", () => {
     render(<Harness options={RARITIES} addable max={2} />);
     const list = open();

@@ -30,7 +30,7 @@ const NOT_RACES = new Set([
   "wizard",
 ]);
 
-/** The races among humanoid `tags`, lowercase, each once, in order. */
+/** The races among humanoid `tags`, lowercase, each once, sorted. */
 export function humanoidRaces(tags: Iterable<string>): string[] {
   const races = new Set<string>();
   for (const tag of tags) {
