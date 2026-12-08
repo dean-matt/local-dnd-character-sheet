@@ -108,7 +108,8 @@ const typeLabel = ({ featureType }: SheetFeature) =>
  * feature that offers a choice of features carries the control that changes it, and a feat
  * the controls for what its own fields offer. A feature with limited uses carries its uses
  * left and the controls that spend them, and one whose effect runs the control that starts
- * and ends it. A feature the Actions card offers a Use for carries the same Use, unless
+ * and ends it. A feature the Actions card offers a Use for carries the same Use, which starts
+ * its effect in place of that control, unless
  * `featuresLocked`, as a Polymorph locks it there too; `usesOf` reads the uses a Use spends
  * from another feature. `featIndex` is a feat's place in `feats`.
  */
@@ -214,6 +215,7 @@ export function FeatureRow({
                 startable={startable}
                 uses={feature.uses}
                 group={group}
+                endOnly={actionType !== undefined}
               />
             )}
             <FeatureRestoreUse

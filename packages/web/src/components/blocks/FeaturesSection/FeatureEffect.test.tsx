@@ -171,7 +171,7 @@ describe("FeatureEffect", () => {
     expect(start).toHaveAttribute("title", "No use left.");
     fireEvent.click(start);
 
-    fireEvent.click(within(row("Empty Body")).getByRole("button", { name: "Start Empty Body" }));
+    fireEvent.click(within(row("Empty Body")).getByRole("button", { name: "Use Empty Body" }));
     await waitFor(() => expect(writes).toHaveLength(1));
     expect(writes[0]?.activeEffects).toEqual([{ name: "Empty Body" }]);
   });

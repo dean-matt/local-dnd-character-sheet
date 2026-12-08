@@ -965,6 +965,52 @@ describe("FeatureUses", () => {
       expect(writes).toHaveLength(0);
     });
 
+    it("starts a feature's effect with its Use, the row's one control that spends, and ends it", async () => {
+      const DRUID = { name: "Druid", source: "PHB" };
+      const ENTITY: CharacterFeatures = {
+        groups: [
+          {
+            origin: "subclass",
+            name: "Spores",
+            class: DRUID,
+            features: [{ ...SECOND_WIND, name: "Symbiotic Entity", source: "TCE", level: 2 }],
+          },
+        ],
+      };
+      const { writes } = renderFeatures(
+        { classResources: [{ class: DRUID, key: "wild_shape", maximum: 2, expended: 0 }] },
+        {
+          ...derivedRecord(),
+          classResources: [
+            { class: DRUID, key: "wild_shape", maximum: { computed: 2, manual: null, terms: [] } },
+          ],
+          startableFeatures: [
+            { name: "Symbiotic Entity", source: "TCE", endsOn: [], rounds: 100, blockedBy: null },
+          ],
+        },
+        ENTITY,
+      );
+      const use = await screen.findByRole("button", { name: "Use Symbiotic Entity" });
+      expect(screen.queryByRole("button", { name: "Start Symbiotic Entity" })).toBeNull();
+
+      fireEvent.click(use);
+      await waitFor(() => expect(writes).toHaveLength(1));
+      expect(writes[0]?.activeEffects).toEqual([{ name: "Symbiotic Entity" }]);
+      expect(writes[0]?.classResources[0]?.expended).toBe(1);
+      expect(writes[0]?.turn.action).toBe(true);
+      await waitFor(() =>
+        expect(screen.getByRole("button", { name: "Use Symbiotic Entity" })).toHaveAttribute(
+          "title",
+          "Symbiotic Entity is running",
+        ),
+      );
+
+      fireEvent.click(screen.getByRole("button", { name: "End Symbiotic Entity" }));
+      await waitFor(() => expect(writes).toHaveLength(2));
+      expect(writes[1]?.activeEffects).toEqual([]);
+      expect(writes[1]?.classResources[0]?.expended).toBe(1);
+    });
+
     it("offers no Use while a Polymorph replaces the character's features", async () => {
       renderFeatures({ ...pooled(0), polymorph: { name: "Wolf", source: "MM" } }, DERIVED, ONE, {
         "/api/catalog/monster/Wolf/MM": {
