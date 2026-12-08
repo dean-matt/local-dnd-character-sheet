@@ -14,8 +14,11 @@ import { useId, useState } from "react";
 import { EmptyState } from "../../../EmptyState.tsx";
 import { ErrorState } from "../../../ErrorState.tsx";
 import { useCharacterFeatures } from "../../../hooks/useCharacterFeatures.ts";
+import { useHeldForm } from "../../../hooks/useHeldForm.ts";
 import { useOptionalFeatureEntitlements } from "../../../hooks/useOptionalFeatureEntitlements.ts";
 import { LoadingState } from "../../../LoadingState.tsx";
+import { usesOfFeature } from "../../../lib/featureResource.ts";
+import { formLimits } from "../../../lib/formLimits.ts";
 import { Card } from "../../Card.tsx";
 import { CheckFacet } from "../../Filter/CheckFacet.tsx";
 import { FilterButton } from "../../Filter/FilterButton.tsx";
@@ -69,6 +72,14 @@ const USES_FACET: Facet<{ feature: SheetFeature }> = {
   valuesOf: ({ feature }) => (feature.resolved ? [feature.uses ? "has" : "none"] : []),
 };
 
+/** Whether the form holding the character locks its features, as a Polymorph does. */
+const formLocksFeatures = (
+  form: ReturnType<typeof useHeldForm>,
+  derived: CharacterDerived | undefined,
+  name: string,
+) =>
+  !!(form && derived && formLimits(form.kind, form.form.name, name, derived.beastSpells).features);
+
 export function FeaturesSection({
   character,
   derived,
@@ -78,6 +89,7 @@ export function FeaturesSection({
 }) {
   const features = useCharacterFeatures(character?.id ?? "", derived);
   const entitlements = useOptionalFeatureEntitlements(character?.id ?? "");
+  const form = useHeldForm(character?.id ?? "");
   const [query, setQuery] = useState("");
   const [ranges, setRanges] = useState<Record<string, Range>>({});
   const [usesPicks, setUsesPicks] = useState<Record<string, string[]>>({});
@@ -129,6 +141,8 @@ export function FeaturesSection({
     return { ...widget, entries, named, matches, range, uses, active };
   }).filter((widget) => widget.entries.length > 0 || (widget.picks && picking));
   const noMatches = widgets.every((widget) => widget.named.length === 0);
+  const { groups } = features.data;
+  const featuresLocked = formLocksFeatures(form, derived, character.name);
 
   return (
     <div className="flex flex-col gap-3">
@@ -201,6 +215,8 @@ export function FeaturesSection({
                     {...entry}
                     character={character}
                     derived={derived}
+                    usesOf={(name) => usesOfFeature(groups, name)}
+                    featuresLocked={featuresLocked}
                     featIndex={
                       entry.group.origin === "feat"
                         ? entry.group.features.indexOf(entry.feature)

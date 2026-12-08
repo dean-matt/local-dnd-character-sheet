@@ -1,5 +1,11 @@
-import type { FeatureGroup, FeatureOrigin, SheetFeature } from "@dnd/catalog";
-import type { CatalogKind, CharacterDerived, CharacterRecord, ContentRef } from "@dnd/character";
+import type { FeatureGroup, FeatureOrigin, LimitedUses, SheetFeature } from "@dnd/catalog";
+import {
+  type CatalogKind,
+  type CharacterDerived,
+  type CharacterRecord,
+  type ContentRef,
+  featureActionType,
+} from "@dnd/character";
 import { featureTypeLabel } from "../../../lib/featureTypeLabel.ts";
 import { heldSource } from "../../../lib/heldSource.ts";
 import { renamedRef } from "../../../lib/renamed.ts";
@@ -11,6 +17,7 @@ import { NotFoundTag } from "../../NotFoundTag.tsx";
 import { RulesEntries } from "../../RulesEntries/RulesEntries.tsx";
 import { Tag } from "../../Tag.tsx";
 import { FeatureDc } from "../FeatureDc.tsx";
+import { FeatureUse } from "../FeatureUse/FeatureUse.tsx";
 import { FeatPicks } from "./FeatPicks.tsx";
 import { FeatureEffect } from "./FeatureEffect.tsx";
 import { FeatureHomebrewEffect } from "./FeatureHomebrewEffect.tsx";
@@ -73,8 +80,8 @@ const startsRestore = (
   return startable !== undefined && !!restores?.length && restores.every(({ per }) => !per);
 };
 
-const hasNoOtherControl = (feature: { uses?: unknown }, startable: unknown) =>
-  !feature.uses && !startable;
+const hasNoOtherControl = (feature: { uses?: unknown }, startable: unknown, action: unknown) =>
+  !feature.uses && !startable && !action;
 
 const ownControls = (
   derived: CharacterDerived | undefined,
@@ -89,12 +96,21 @@ const hasFeatureDc = (
   source: string,
 ) => derived?.featureDcs.some(({ feature }) => feature.name === name && feature.source === source);
 
+/** The action type of a feature the Actions card offers a Use for; none while `locked`. */
+const offeredAction = ({ name, source }: { name: string; source?: string }, locked: boolean) =>
+  locked || source === undefined ? undefined : featureActionType({ name, source });
+
+const typeLabel = ({ featureType }: SheetFeature) =>
+  featureType === undefined ? undefined : featureTypeLabel(featureType);
+
 /**
  * An unresolved feature with no source is a homebrew reference, which names no source. A
  * feature that offers a choice of features carries the control that changes it, and a feat
  * the controls for what its own fields offer. A feature with limited uses carries its uses
  * left and the controls that spend them, and one whose effect runs the control that starts
- * and ends it. `featIndex` is a feat's place in `feats`.
+ * and ends it. A feature the Actions card offers a Use for carries the same Use, unless
+ * `featuresLocked`, as a Polymorph locks it there too; `usesOf` reads the uses a Use spends
+ * from another feature. `featIndex` is a feat's place in `feats`.
  */
 export function FeatureRow({
   feature,
@@ -102,13 +118,16 @@ export function FeatureRow({
   character,
   derived,
   featIndex,
+  usesOf,
+  featuresLocked = false,
 }: Entry & {
   character: CharacterRecord;
   derived: CharacterDerived | undefined;
   featIndex?: number;
+  usesOf?: (name: string) => LimitedUses | undefined;
+  featuresLocked?: boolean;
 }) {
-  const type =
-    feature.featureType === undefined ? undefined : featureTypeLabel(feature.featureType);
+  const type = typeLabel(feature);
   const level = feature.level;
   const chips = (
     <>
@@ -143,7 +162,8 @@ export function FeatureRow({
   const homebrew = derived?.homebrewEffects.some(
     (ref) => ref.name === feature.name && ref.source === source,
   );
-  const plain = hasNoOtherControl(feature, startable);
+  const actionType = offeredAction(feature, featuresLocked);
+  const plain = hasNoOtherControl(feature, startable, actionType);
   const hasOwn = ownControls(derived, feature, held, plain);
   return (
     <ListRow
@@ -157,7 +177,7 @@ export function FeatureRow({
       }
       preview={firstLine(feature.entries)}
       controls={
-        (feature.uses || controls || startable || hasOwn) && (
+        (feature.uses || controls || startable || hasOwn || actionType) && (
           <>
             <FeatureDc character={character} derived={derived} name={feature.name} source={held} />
             {[feature.uses, ...(feature.otherUses ?? [])].map(
@@ -173,6 +193,19 @@ export function FeatureRow({
                     startsRestore={startsRestored}
                   />
                 ),
+            )}
+            {actionType && derived && (
+              <FeatureUse
+                character={character}
+                derived={derived}
+                name={feature.name}
+                source={held}
+                type={actionType}
+                group={group}
+                uses={feature.uses}
+                usesOf={usesOf}
+                showCount={!feature.uses}
+              />
             )}
             {startable && derived && (
               <FeatureEffect

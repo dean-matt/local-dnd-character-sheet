@@ -103,7 +103,8 @@ const temporaryWords = (held: number, granted: number) =>
  * the same one write. A Wild Shape offers the beasts it allows instead, whose pick lands as
  * the form with the spend and the mark in the same one write; a 2024 one offers the forms the
  * druid knows and grants the temporary hit points itself. Nothing shows until state loads,
- * since the count left is read from it.
+ * since the count left is read from it. `showCount` false leaves the count to a control beside
+ * it that already shows it.
  */
 export function FeatureUse({
   character,
@@ -114,6 +115,7 @@ export function FeatureUse({
   group,
   uses,
   usesOf,
+  showCount = true,
 }: {
   character: CharacterRecord;
   derived: CharacterDerived;
@@ -123,6 +125,7 @@ export function FeatureUse({
   group: Pick<FeatureGroup, "class">;
   uses: LimitedUses | undefined;
   usesOf?: (name: string) => LimitedUses | undefined;
+  showCount?: boolean;
 }) {
   const play = useCharacterState(character.id);
   const replace = useAnnouncedStateWrite(character.id);
@@ -240,7 +243,7 @@ export function FeatureUse({
 
   return (
     <span className="flex items-center gap-1.5">
-      {resource && (
+      {resource && showCount && (
         <span className="text-row">
           {counted ? `${resource.left} / ${resource.total}` : "Unlimited"}
           {resource.rest && <span className="text-muted"> {resource.rest}</span>}
