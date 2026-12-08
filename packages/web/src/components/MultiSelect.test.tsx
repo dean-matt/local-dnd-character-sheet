@@ -17,7 +17,14 @@ const RARITIES: MultiSelectOption[] = [
   { value: "unknown (magic)", label: "Unknown (magic)" },
 ];
 
-function Harness({ options, initial = [] }: { options: MultiSelectOption[]; initial?: string[] }) {
+function Harness({
+  options,
+  initial = [],
+  ...rest
+}: { options: MultiSelectOption[]; initial?: string[] } & Pick<
+  MultiSelectProps,
+  "max" | "addable"
+>) {
   const [selected, setSelected] = useState(initial);
   return (
     <MultiSelect
@@ -26,6 +33,7 @@ function Harness({ options, initial = [] }: { options: MultiSelectOption[]; init
       options={options}
       selected={selected}
       onChange={setSelected}
+      {...rest}
     />
   );
 }
@@ -33,7 +41,7 @@ function Harness({ options, initial = [] }: { options: MultiSelectOption[]; init
 const button = () => screen.getByRole("button", { name: /^Source / });
 const open = () => {
   fireEvent.click(button());
-  return screen.getByRole("group", { name: "Sources to search" });
+  return screen.getByRole("group", { name: /^Sources to search/ });
 };
 
 describe("MultiSelect", () => {
@@ -163,6 +171,36 @@ describe("MultiSelect", () => {
     expect(within(list).getByRole("checkbox", { name: "Very rare" })).toBeChecked();
     expect(screen.getByRole("group", { name: "Sources to search" })).toBeInTheDocument();
     expect(button()).toHaveAccessibleName("Source Very rare");
+  });
+
+  it("disables the rows not chosen once max are chosen", () => {
+    render(<Harness options={RARITIES} initial={["rare"]} max={2} />);
+    const list = open();
+    expect(list).toHaveAccessibleName("Sources to search, up to 2");
+    fireEvent.click(within(list).getByRole("checkbox", { name: "Very rare" }));
+    expect(within(list).getByRole("checkbox", { name: "Unknown (magic)" })).toBeDisabled();
+    fireEvent.click(within(list).getByRole("checkbox", { name: "Rare" }));
+    expect(within(list).getByRole("checkbox", { name: "Unknown (magic)" })).toBeEnabled();
+  });
+
+  it("adds the filter's text as a value where no option matches it", () => {
+    render(<Harness options={RARITIES} addable max={2} />);
+    const list = open();
+    const filter = within(list).getByRole("searchbox", { name: "Filter sources" });
+
+    fireEvent.change(filter, { target: { value: "RARE" } });
+    expect(within(list).queryByRole("button", { name: /^Add/ })).not.toBeInTheDocument();
+    fireEvent.change(filter, { target: { value: " Legendary " } });
+    fireEvent.click(within(list).getByRole("button", { name: 'Add "Legendary"' }));
+    expect(button()).toHaveAccessibleName("Source Legendary");
+    expect(filter).toHaveValue("");
+
+    fireEvent.change(filter, { target: { value: "Artifact" } });
+    fireEvent.keyDown(filter, { key: "Enter" });
+    expect(button()).toHaveAccessibleName("Source Legendary, Artifact");
+
+    fireEvent.change(filter, { target: { value: "Common" } });
+    expect(within(list).getByRole("button", { name: 'Add "Common"' })).toBeDisabled();
   });
 
   it("closes when focus leaves it", () => {

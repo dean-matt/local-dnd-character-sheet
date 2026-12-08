@@ -26,6 +26,13 @@ export interface MultiSelectProps {
    * the label takes the form's style.
    */
   inForm?: boolean;
+  /** The most values it takes; once that many are chosen, the rows not chosen are disabled. */
+  max?: number;
+  /**
+   * The filter adds what it holds, trimmed, as a value where no option's value or label
+   * matches it, from a button under the rows or Enter.
+   */
+  addable?: boolean;
 }
 
 /** Past this many options the list opens with a filter input. */
@@ -68,6 +75,7 @@ const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1
  * input, focused, that narrows the rows by value or label. Arrow keys move through the shown
  * checkboxes, Space ticks one, and Escape or focus leaving closes the list, Escape returning
  * focus to the button. Clear, beside the heading while anything is chosen, unticks them all.
+ * An addable list always opens with the filter.
  */
 export function MultiSelect({
   label,
@@ -76,6 +84,8 @@ export function MultiSelect({
   selected,
   onChange,
   inForm = false,
+  max,
+  addable = false,
 }: MultiSelectProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -84,8 +94,17 @@ export function MultiSelect({
   const button = useRef<HTMLButtonElement>(null);
   const filter = useRef<HTMLInputElement>(null);
   const id = useId();
-  const filterable = options.length > FILTER_ABOVE;
+  const filterable = addable || options.length > FILTER_ABOVE;
+  const full = max !== undefined && selected.length >= max;
   const needle = query.trim().toLowerCase();
+  const other =
+    addable &&
+    needle !== "" &&
+    ![...selected, ...options.flatMap((o) => [o.value, o.label])].some(
+      (name) => name.toLowerCase() === needle,
+    )
+      ? query.trim()
+      : undefined;
   const shown = [
     ...options.filter((o) => leading.includes(o.value)),
     ...options.filter((o) => !leading.includes(o.value)),
@@ -101,10 +120,19 @@ export function MultiSelect({
     setOpen(!open);
   }
 
+  function add() {
+    if (other === undefined || full) return;
+    onChange([...selected, other]);
+    setQuery("");
+    filter.current?.focus();
+  }
+
   function onKeyDown(event: KeyboardEvent) {
     if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
     const boxes = [
-      ...event.currentTarget.querySelectorAll<HTMLInputElement>("input[type=checkbox]"),
+      ...event.currentTarget.querySelectorAll<HTMLInputElement>(
+        "input[type=checkbox]:not(:disabled)",
+      ),
     ];
     if (boxes.length === 0) return;
     event.preventDefault();
@@ -166,6 +194,7 @@ export function MultiSelect({
         >
           <legend className="sr-only">
             {capitalize(noun)} to {inForm ? "choose" : "search"}
+            {max !== undefined && `, up to ${max}`}
           </legend>
           {filterable && (
             <input
@@ -173,21 +202,27 @@ export function MultiSelect({
               type="search"
               autoComplete="off"
               aria-label={`Filter ${noun}`}
-              placeholder={`Filter ${noun}…`}
+              placeholder={addable ? `Filter or add ${noun}…` : `Filter ${noun}…`}
               value={query}
               onChange={(event) => setQuery(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key !== "Enter" || !addable) return;
+                event.preventDefault();
+                add();
+              }}
               className="mb-1 w-full min-w-0 rounded-control border border-border bg-surface px-2 py-1 text-row text-ink"
             />
           )}
           {shown.map((option) => (
             <label
               key={option.value}
-              className="flex cursor-pointer items-start gap-2 rounded-lg px-2 py-1.5 text-row text-ink hover:bg-subtle"
+              className="flex cursor-pointer items-start gap-2 rounded-lg px-2 py-1.5 text-row text-ink hover:bg-subtle has-[:disabled]:cursor-not-allowed has-[:disabled]:text-muted"
             >
               <input
                 type="checkbox"
                 className="mt-0.5 shrink-0"
                 checked={selected.includes(option.value)}
+                disabled={full && !selected.includes(option.value)}
                 onChange={() => onChange(toggled(selected, option.value))}
               />
               <span className="min-w-0 break-words">
@@ -209,7 +244,17 @@ export function MultiSelect({
               )}
             </label>
           ))}
-          {shown.length === 0 && (
+          {other !== undefined && (
+            <button
+              type="button"
+              disabled={full}
+              onClick={add}
+              className="w-full rounded-lg px-2 py-1.5 text-left text-row font-semibold text-accent-text hover:bg-subtle disabled:cursor-not-allowed disabled:text-muted disabled:hover:bg-transparent"
+            >
+              Add "{other}"
+            </button>
+          )}
+          {shown.length === 0 && other === undefined && (
             <p className="px-2 py-1.5 text-row text-muted italic">
               No {noun} match "{query}".
             </p>

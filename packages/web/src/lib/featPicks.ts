@@ -60,14 +60,9 @@ export function withPick(
   return next;
 }
 
-/** The entry's picks with humanoid race `at` named `name`, a blank or repeated name naming none. */
-export function withHumanoid(picks: FeatEntry["picks"], at: number, name: string): Picks {
-  const { humanoids: stored = [], ...rest } = picks ?? {};
-  const races = [...stored];
-  races[at] = name.trim();
-  const humanoids = races.filter(
-    (race, index) =>
-      race && races.findIndex((other) => other?.toLowerCase() === race.toLowerCase()) === index,
-  );
+/** The entry's picks naming humanoid races `names`, trimmed and lowercase, each once; none drops them. */
+export function withHumanoids(picks: FeatEntry["picks"], names: readonly string[]): Picks {
+  const { humanoids: _stored, ...rest } = picks ?? {};
+  const humanoids = [...new Set(names.map((name) => name.trim().toLowerCase()).filter(Boolean))];
   return humanoids.length > 0 ? { ...rest, humanoids } : rest;
 }

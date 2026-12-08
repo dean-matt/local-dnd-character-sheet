@@ -11,10 +11,11 @@ import {
   offersFor,
 } from "@dnd/character";
 import { useCatalogSearch } from "../hooks/useCatalogSearch.ts";
-import { pickSlots, pickValue, withHumanoid, withPick } from "../lib/featPicks.ts";
+import { useHumanoidRaces } from "../hooks/useHumanoidRaces.ts";
+import { pickSlots, pickValue, withHumanoids, withPick } from "../lib/featPicks.ts";
 import { titleCase } from "../lib/proficiencyGrants.ts";
 import { FormField } from "./FormField.tsx";
-import { InputField } from "./InputField.tsx";
+import { MultiSelect } from "./MultiSelect.tsx";
 import { Select } from "./Select.tsx";
 
 const UNCHOSEN = "Choose one";
@@ -124,7 +125,7 @@ export interface OfferFieldsProps {
  * One control for each slot of each offer open to the character's saving throws, filled from
  * `picks`. A name another slot of the same field holds is not offered again, and a pick stays
  * shown while the list it came from loads or after it leaves it. A favored enemy of two
- * humanoid races adds a text field for each race, saved when it loses focus.
+ * humanoid races adds a list of the catalog's humanoid races that also takes a typed name.
  */
 export function OfferFields({
   name,
@@ -148,6 +149,11 @@ export function OfferFields({
   const languages = useCatalogSearch({ ...search, type: "language", listAll: wants("languages") });
   const hits = { tools: tools.data?.items ?? [], languages: languages.data?.items ?? [] };
   const slots = pickSlots(offers, picks);
+  const humanoids = useHumanoidRaces(slots.flat().some(isHumanoids));
+  const races = picks?.humanoids ?? [];
+  const raceOptions = [...new Set([...(humanoids.data?.items ?? []), ...races])]
+    .sort()
+    .map((race) => ({ value: race, label: titleCase(race) }));
   return offers.map((offer, at) => {
     const options = offerOptions(offer, (field) =>
       pool(field, offer, derived, proficiencies, hits),
@@ -162,32 +168,6 @@ export function OfferFields({
       );
       const field = offer.fields.map((each) => FIELD_LABEL[each]).join(" or ");
       const count = offer.count;
-      const races = isHumanoids(held)
-        ? Array.from({ length: HUMANOID_RACES }, (_, race) => {
-            const stored = picks?.humanoids?.[race] ?? "";
-            return (
-              <InputField
-                // biome-ignore lint/suspicious/noArrayIndexKey: a race field is its position, keyed by what it holds so a save refills it.
-                key={`${at}-${slot}-race-${race}-${stored}`}
-                label={`${name} humanoid race, ${race + 1} of ${HUMANOID_RACES}`}
-                labelHidden
-                placeholder="Humanoid race"
-                defaultValue={stored}
-                onBlur={(event) => {
-                  const typed = event.currentTarget.value;
-                  if (typed.trim() === stored) return;
-                  // A blank or repeated name, or one that closes up a gap, does not land here,
-                  // and this field remounts only when its own position changes.
-                  event.currentTarget.value =
-                    withHumanoid(picks, race, typed).humanoids?.[race] ?? "";
-                  onChange(`${at}|${slot}|race|${race}`, (latest) =>
-                    withHumanoid(latest, race, typed),
-                  );
-                }}
-              />
-            );
-          })
-        : [];
       return [
         <FormField
           // biome-ignore lint/suspicious/noArrayIndexKey: a slot is its position.
@@ -211,7 +191,22 @@ export function OfferFields({
             />
           )}
         </FormField>,
-        ...races,
+        isHumanoids(held) && (
+          <MultiSelect
+            // biome-ignore lint/suspicious/noArrayIndexKey: a slot is its position.
+            key={`${at}-${slot}-races`}
+            label="Humanoid races"
+            noun="races"
+            inForm
+            max={HUMANOID_RACES}
+            addable
+            options={raceOptions}
+            selected={races}
+            onChange={(next) =>
+              onChange(`${at}|${slot}|races`, (latest) => withHumanoids(latest, next))
+            }
+          />
+        ),
       ];
     });
   });
