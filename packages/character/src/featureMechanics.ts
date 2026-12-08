@@ -25,9 +25,10 @@ export type EffectEnd = z.infer<typeof effectEndSchema>;
 
 /**
  * A feature's effect the player starts and ends from its card, spending what a use of the
- * feature spends. Its mechanics marked `while: "active"` hold only while it runs. `endsOn`
- * names what ends it early; an armor category it names also refuses the start while worn.
- * `rounds` is its duration, which ends it once that many rounds of an encounter have passed.
+ * feature spends. Its mechanics marked `while: "active"` hold only while it runs, and those
+ * marked `while: "inactive"` only while it does not. `endsOn` names what ends it early; an
+ * armor category it names also refuses the start while worn. `rounds` is its duration, which
+ * ends it once that many rounds of an encounter have passed.
  */
 const activeMechanicSchema = z.strictObject({
   kind: z.literal("active"),
@@ -1038,7 +1039,7 @@ export const offersFor = <T extends { ifProficientIn?: Ability }>(
   held: readonly Ability[],
 ): T[] => offers.filter(({ ifProficientIn }) => !ifProficientIn || held.includes(ifProficientIn));
 
-/** The mechanics a feature records: each target bonused once, one DC, and `while` its effect runs or not only on a feature that starts. */
+/** The mechanics a feature records: each target bonused once, one DC, and a `while` on its effect only where the feature starts one. */
 export const mechanicListSchema = z
   .array(mechanicSchema)
   .min(1)

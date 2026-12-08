@@ -503,7 +503,7 @@ function withHomebrewEffect(held: Held, effects?: HomebrewEffects): Held {
   return entry === held.entry ? held : { ...held, entry, homebrew: true };
 }
 
-/** `held` without the mechanics that hold only while its effect runs, unless it runs, nor those that hold only while it does not, if it does. */
+/** `held` without the mechanics its effect's state rules out: `while: "active"` ones when it is not running, `while: "inactive"` ones when it is. */
 function asStarted(held: Held, started: ReadonlySet<string>): Held {
   const { mechanics } = held.entry;
   if (!mechanics) return held;

@@ -212,7 +212,7 @@ describe("what else a started feature gives while it runs", () => {
     });
   });
 
-  it("makes a character smaller than Large Large only while Giant's Might runs", () => {
+  it("makes a character smaller than Large into a Large one only while Giant's Might runs", () => {
     const knight = levelled("Fighter", 3, ["Rune Knight", "TCE"]);
     const running = asRunning(knight, "Giant's Might");
     expect(sizeWithFeatures("medium", knight).size).toBe("medium");
