@@ -85,7 +85,7 @@ export function SpellAttackRow({
               <RulesEntries entries={spell.entries} />
             </RollingSpell>
           }
-          className="underline decoration-dotted"
+          className="block max-w-full truncate underline decoration-dotted"
         >
           {spell.name}
         </DetailTrigger>

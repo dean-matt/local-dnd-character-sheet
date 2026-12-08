@@ -5,7 +5,10 @@ import { AttacksLocked } from "./attacksLocked.ts";
 
 const CELL = "px-0.5 py-1.5 text-left align-top";
 
-/** `heading` stands in for `name` in the name cell, where the name is more than text. */
+/**
+ * `heading` stands in for `name` in the name cell, where the name is more than text. It truncates
+ * itself, since a truncating wrapper's `nowrap` would reach a modal it opens.
+ */
 export function AttackRow({
   name,
   heading,
@@ -38,7 +41,7 @@ export function AttackRow({
   return (
     <tr className={`border-border border-t ${locked ? "opacity-50" : ""}`}>
       <th scope="row" className={`${CELL} font-normal`}>
-        <div className="truncate">{heading ?? name}</div>
+        {heading ?? <div className="truncate">{name}</div>}
         {lock(notes)}
       </th>
       <td className={`${CELL} font-semibold`}>

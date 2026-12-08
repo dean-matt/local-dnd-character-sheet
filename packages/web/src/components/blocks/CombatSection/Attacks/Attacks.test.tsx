@@ -1887,7 +1887,7 @@ describe("Attacks", () => {
       await screen.findByRole("button", { name: "Eldritch Blast" });
       const cells = (row: HTMLElement) =>
         [...(row as HTMLTableRowElement).cells].map(
-          (cell, i) => (i === 0 ? (cell.querySelector("div") ?? cell) : cell).textContent,
+          (cell, i) => (i === 0 ? (cell.firstElementChild ?? cell) : cell).textContent,
         );
       expect(
         rows()
