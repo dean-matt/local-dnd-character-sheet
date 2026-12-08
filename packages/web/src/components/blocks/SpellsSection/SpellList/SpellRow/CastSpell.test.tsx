@@ -906,7 +906,23 @@ describe("CastSpell", () => {
           dice: [],
           terms: [{ source: "Disciple of Life", value: 9 }],
         });
-        expect(screen.getByRole("status")).toHaveTextContent(/healing 89/);
+        await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(/healing 89/));
+      });
+
+      it("heals by a flat amount with rolling off, and logs nothing", async () => {
+        setRolling(false);
+        const writes = renderCast(
+          spell("Heal", 6, { healingDice: "70", healingUpcast: "10" }),
+          {},
+          lifeCleric,
+        );
+        const dialog = await openDialog("Heal");
+        fireEvent.click(dialog.getByRole("radio", { name: "Level 7 slot, 1 left" }));
+        fireEvent.click(castButton(dialog));
+
+        await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(/healing 89/));
+        expect(writes).toHaveLength(1);
+        expect(posted).toEqual([]);
       });
 
       it("rolls dice with a flat part, adding a feature's bonus", async () => {

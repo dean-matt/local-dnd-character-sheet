@@ -61,7 +61,10 @@ type Choice = Omit<Parameters<typeof spellCast>[2], "spell"> & {
 
 const offerKey = (on: "damage" | "healing", { source }: SpellBonus) => `${on}|${source}`;
 
-/** `logged` is null for an amount nothing logs: one typed in, or a flat one other than healing. */
+/**
+ * `logged` is null for an amount nothing logs: one typed in, a flat one other than healing,
+ * or any flat one with rolling off.
+ */
 type Rolled = { total: number; natural20: boolean; logged: boolean | null };
 
 function itemCastWords(name: string, option: SpellCastOption, spend: boolean) {
