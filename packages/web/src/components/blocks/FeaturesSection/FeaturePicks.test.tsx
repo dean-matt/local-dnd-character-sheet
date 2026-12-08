@@ -60,6 +60,7 @@ function stubApi(record: CharacterRecord) {
       return json({ ...record, definition });
     }
     if (url.startsWith("/api/search?")) return json({ items: [], total: 0, limit: 200, offset: 0 });
+    if (url === "/api/humanoid-races") return json({ items: ["gnoll", "kuo-toa", "orc"] });
     return new Response(JSON.stringify({ error: `nothing at ${url}` }), { status: 404 });
   });
   return writes;
@@ -130,11 +131,55 @@ describe("FeaturePicks", () => {
       offers: [{ fields: ["enemy"], count: 1, from: ["fey", "undead"] }],
     });
 
-    await pick("Favored Enemy favored enemy", "Undead");
+    await pick("Favored Enemy enemy type", "Undead");
     await waitFor(() =>
       expect(writes.at(-1)?.featureChoices).toEqual([
         { feature: favoredEnemy, options: [], picks: { enemy: ["undead"] } },
       ]),
+    );
+  });
+
+  it("saves up to two humanoid races, listed or typed, and drops them for a type", async () => {
+    const record = base();
+    const writes = stubApi(record);
+    const favoredEnemy = { ...EXPERTISE, name: "Favored Enemy", className: "Ranger" };
+    renderSeeded(record, "Favored Enemy", {
+      feature: favoredEnemy,
+      offers: [{ fields: ["enemy"], count: 1, from: ["humanoids", "undead"] }],
+    });
+    const saved = (picks: object) =>
+      waitFor(() =>
+        expect(writes.at(-1)?.featureChoices).toEqual([
+          { feature: favoredEnemy, options: [], picks },
+        ]),
+      );
+
+    expect(
+      await screen.findByRole("combobox", { name: "Favored Enemy enemy type" }),
+    ).toHaveTextContent("Choose enemy type");
+    await pick("Favored Enemy enemy type", "Two humanoid races");
+    await saved({ enemy: ["humanoids"] });
+    const races = await screen.findByRole("button", { name: "Humanoid races Choose 2 races" });
+    fireEvent.click(races);
+    const list = screen.getByRole("group", { name: "Races to choose, up to 2" });
+    expect(
+      (await within(list).findAllByRole("checkbox")).map(
+        (box) => box.closest("label")?.textContent,
+      ),
+    ).toEqual(["Gnoll", "Kuo-toa", "Orc"]);
+
+    fireEvent.click(within(list).getByRole("checkbox", { name: "Gnoll" }));
+    await saved({ enemy: ["humanoids"], humanoids: ["gnoll"] });
+    fireEvent.change(within(list).getByRole("searchbox"), { target: { value: " Hobgoblin " } });
+    fireEvent.click(within(list).getByRole("button", { name: 'Add "Hobgoblin"' }));
+    await saved({ enemy: ["humanoids"], humanoids: ["gnoll", "hobgoblin"] });
+    await waitFor(() => expect(within(list).getByRole("checkbox", { name: "Orc" })).toBeDisabled());
+    expect(within(list).getByRole("checkbox", { name: "Hobgoblin" })).toBeChecked();
+
+    await pick("Favored Enemy enemy type", "Undead");
+    await saved({ enemy: ["undead"] });
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: /^Humanoid races/ })).toBeNull(),
     );
   });
 

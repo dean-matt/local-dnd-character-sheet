@@ -7,15 +7,17 @@ import {
   type CharacterDerived,
   derivedValue,
   type FeatPick,
+  HUMANOID_ENEMY,
   offersFor,
 } from "@dnd/character";
 import { useCatalogSearch } from "../hooks/useCatalogSearch.ts";
-import { pickSlots, pickValue, withPick } from "../lib/featPicks.ts";
+import { useHumanoidRaces } from "../hooks/useHumanoidRaces.ts";
+import { capitalize } from "../lib/capitalize.ts";
+import { pickSlots, pickValue, withHumanoids, withPick } from "../lib/featPicks.ts";
 import { titleCase } from "../lib/proficiencyGrants.ts";
 import { FormField } from "./FormField.tsx";
+import { MultiSelect } from "./MultiSelect.tsx";
 import { Select } from "./Select.tsx";
-
-const UNCHOSEN = "Choose one";
 
 type Picks = CharacterDefinition["feats"][number]["picks"];
 
@@ -28,12 +30,23 @@ const FIELD_LABEL: Record<FeatPick["field"], string> = {
   tools: "tool",
   languages: "language",
   resist: "resistance",
-  enemy: "favored enemy",
+  enemy: "enemy type",
   terrain: "favored terrain",
   option: "option",
 };
 
 const option = (pick: FeatPick, label: string): Option => ({ value: pickValue(pick), label });
+
+const HUMANOID_RACES = 2;
+
+const isHumanoids = (pick: FeatPick | undefined) =>
+  pick?.field === "enemy" && pick.name === HUMANOID_ENEMY;
+
+/** A listed name's label: a saving throw's ability, the humanoid alternative, or the name. */
+function listedLabel(pick: FeatPick): string {
+  if (pick.field === "savingThrows") return ABILITY_LABEL[pick.name as Ability];
+  return isHumanoids(pick) ? "Two humanoid races" : titleCase(pick.name);
+}
 
 /** The names a pick of `field` may take where its offer names none. */
 function pool(
@@ -88,12 +101,7 @@ function offerOptions(offer: FeatOffer, pools: (field: FeatPick["field"]) => Opt
       field === "expertise" ? new Set(pools(field).map(({ value }) => value)) : undefined;
     return (offer.from ?? [])
       .filter((name) => !proficient || proficient.has(pickValue({ field, name })))
-      .map((name) =>
-        option(
-          { field, name },
-          field === "savingThrows" ? ABILITY_LABEL[name as Ability] : titleCase(name),
-        ),
-      );
+      .map((name) => option({ field, name }, listedLabel({ field, name })));
   });
   const any = offer.from === null || offer.types ? offer.fields.flatMap(pools) : [];
   const seen = new Set<string>();
@@ -115,7 +123,8 @@ export interface OfferFieldsProps {
 /**
  * One control for each slot of each offer open to the character's saving throws, filled from
  * `picks`. A name another slot of the same field holds is not offered again, and a pick stays
- * shown while the list it came from loads or after it leaves it.
+ * shown while the list it came from loads or after it leaves it. A favored enemy of two
+ * humanoid races adds a list of the catalog's humanoid races that also takes a typed name.
  */
 export function OfferFields({
   name,
@@ -139,21 +148,26 @@ export function OfferFields({
   const languages = useCatalogSearch({ ...search, type: "language", listAll: wants("languages") });
   const hits = { tools: tools.data?.items ?? [], languages: languages.data?.items ?? [] };
   const slots = pickSlots(offers, picks);
+  const humanoids = useHumanoidRaces(slots.flat().some(isHumanoids));
+  const races = picks?.humanoids ?? [];
+  const raceOptions = [...new Set([...(humanoids.data?.items ?? []), ...races])]
+    .sort()
+    .map((race) => ({ value: race, label: titleCase(race) }));
   return offers.map((offer, at) => {
     const options = offerOptions(offer, (field) =>
       pool(field, offer, derived, proficiencies, hits),
     );
     return slots[at]?.map((held, slot) => {
-      const value = held ? pickValue(held) : UNCHOSEN;
+      const field = offer.fields.map((each) => FIELD_LABEL[each]).join(" or ");
+      const value = held ? pickValue(held) : `Choose ${field}`;
       const elsewhere = new Set(
         slots
           .flat()
           .filter((pick) => pick && pick !== held)
           .map((pick) => pickValue(pick as FeatPick)),
       );
-      const field = offer.fields.map((each) => FIELD_LABEL[each]).join(" or ");
       const count = offer.count;
-      return (
+      return [
         <FormField
           // biome-ignore lint/suspicious/noArrayIndexKey: a slot is its position.
           key={`${at}-${slot}`}
@@ -163,9 +177,10 @@ export function OfferFields({
           {(control) => (
             <Select
               {...control}
+              title={capitalize(field)}
               options={[
                 ...(held && !options.some((each) => each.value === value)
-                  ? [option(held, titleCase(held.name))]
+                  ? [option(held, listedLabel(held))]
                   : []),
                 ...options.filter((each) => each.value === value || !elsewhere.has(each.value)),
               ]}
@@ -175,8 +190,26 @@ export function OfferFields({
               }
             />
           )}
-        </FormField>
-      );
+        </FormField>,
+        isHumanoids(held) && (
+          <MultiSelect
+            // biome-ignore lint/suspicious/noArrayIndexKey: a slot is its position.
+            key={`${at}-${slot}-races`}
+            label="Humanoid races"
+            noun="races"
+            inForm
+            title="Humanoid races"
+            placeholder={`Choose ${HUMANOID_RACES} races`}
+            max={HUMANOID_RACES}
+            addable
+            options={raceOptions}
+            selected={races}
+            onChange={(next) =>
+              onChange(`${at}|${slot}|races`, (latest) => withHumanoids(latest, next))
+            }
+          />
+        ),
+      ];
     });
   });
 }

@@ -176,6 +176,34 @@ describe("featureRolls", () => {
     ]);
   });
 
+  it("names the two humanoid races a Ranger picked in place of an enemy type", () => {
+    const favoredEnemy = {
+      name: "Favored Enemy",
+      source: "PHB",
+      className: "Ranger",
+      classSource: "PHB",
+      level: 1,
+    };
+    const ranger = levelsOf("Ranger", "PHB", 1, {
+      featureChoices: [
+        {
+          feature: favoredEnemy,
+          options: [],
+          picks: { enemy: ["humanoids"], humanoids: ["gnolls", "orcs"] },
+        },
+      ],
+    });
+    const { effects } = rolls(ranger);
+    const on = (roll: Parameters<typeof effectsOnRoll>[1]) =>
+      effectsOnRoll(effects, roll).map(({ condition }) => condition);
+    expect(on({ roll: "skill", skill: "Survival", ability: "wis" })).toEqual([
+      "to track a favored enemy: gnolls, orcs",
+    ]);
+    expect(on({ roll: "check", ability: "int" })).toContain(
+      "to recall information about a favored enemy: gnolls, orcs",
+    );
+  });
+
   it("offers a Ranger's favored enemy and terrain rolls before anything is picked", () => {
     const { effects, options } = rolls(levelsOf("Ranger", "PHB", 1));
     expect(effectsOnRoll(effects, { roll: "skill", skill: "Survival", ability: "wis" })).toEqual([

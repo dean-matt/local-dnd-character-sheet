@@ -989,6 +989,20 @@ describe("featureChoices", () => {
     ]);
   });
 
+  it("keeps at most two distinct humanoid races named for a favored enemy", () => {
+    const favoredEnemy = { ...totemSpirit, name: "Favored Enemy", level: 1 };
+    const naming = (...humanoids: string[]) =>
+      characterDefinitionSchema.safeParse(
+        choosing({ feature: favoredEnemy, picks: { enemy: ["humanoids"], humanoids } }),
+      );
+    expect(naming(" Gnolls", "orcs").data?.featureChoices[0]?.picks?.humanoids).toEqual([
+      "gnolls",
+      "orcs",
+    ]);
+    expect(naming("gnolls", "orcs", "kobolds").success).toBe(false);
+    expect(naming("orcs", "Orcs").success).toBe(false);
+  });
+
   it("rejects a choice taking nothing, or taking one option twice", () => {
     const bear = { name: "Bear", source: "PHB" };
     expect(

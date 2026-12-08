@@ -18,6 +18,7 @@ import type { CharacterDefinition } from "./definition.ts";
 import {
   type FeatureMechanics,
   featureOffers,
+  HUMANOID_ENEMY,
   mechanicsOfKind,
   offersFor,
 } from "./featureMechanics.ts";
@@ -72,7 +73,10 @@ export function allocatePicks(offers: readonly FeatOffer[], picks: Picks): FeatP
   });
 }
 
-/** The names the picks stored for the held feature `entry` take into `field`; none for a feature with no class key. */
+/**
+ * The names the picks stored for the held feature `entry` take into `field`, an enemy pick of
+ * `HUMANOID_ENEMY` replaced by the races it names; none for a feature with no class key.
+ */
 export function pickedNamesOf(
   definition: Partial<Pick<CharacterDefinition, "featureChoices">>,
   entry: FeatureMechanics,
@@ -81,10 +85,13 @@ export function pickedNamesOf(
   if (!("className" in entry.ref)) return [];
   const key = featureKey(entry.ref);
   const stored = definition.featureChoices?.find((choice) => featureKey(choice.feature) === key);
+  const races = stored?.picks?.humanoids ?? [];
   return allocatePicks(featureOffers(entry), stored?.picks)
     .flat()
     .filter((pick) => pick.field === field)
-    .map((pick) => pick.name);
+    .flatMap(({ field, name }) =>
+      field === "enemy" && name === HUMANOID_ENEMY && races.length > 0 ? races : [name],
+    );
 }
 
 function acceptedPicks(offers: readonly FeatOffer[], picks: Picks): Picked {

@@ -330,6 +330,9 @@ const pickedNamesSchema = z
  * `fire` for `Dragonscarred` (FRHoF). A pick the feat does not offer grants nothing, so a
  * stale one stays stored and is ignored, as `raceResistance` is.
  *
+ * `humanoids` holds the two races an `enemy` pick of `HUMANOID_ENEMY` names, one while the
+ * player has named only one.
+ *
  * `ability` holds the increases of a feat taken outside an improvement, such as one added
  * from search. One taken at an improvement places its increases in `abilityIncreases` at
  * that level, so the refinement on the entry refuses both.
@@ -349,6 +352,11 @@ const featPicksSchema = z.strictObject({
   enemy: pickedNamesSchema,
   terrain: pickedNamesSchema,
   option: pickedNamesSchema,
+  humanoids: z
+    .array(z.string().trim().toLowerCase().min(1))
+    .max(2)
+    .refine((names) => isUnique(names, String), { error: "the same race is named twice" })
+    .optional(),
   ability: z
     .array(
       z.strictObject({

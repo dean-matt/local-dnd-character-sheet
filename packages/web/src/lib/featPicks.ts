@@ -8,6 +8,7 @@ import {
   allocatePicks,
   type CharacterDefinition,
   type FeatPick,
+  HUMANOID_ENEMY,
 } from "@dnd/character";
 
 type FeatEntry = CharacterDefinition["feats"][number];
@@ -34,7 +35,8 @@ export function pickSlots(
 
 /**
  * The entry's picks with slot `slot` of offer `offer` set to `value`, every other slot
- * kept and anything stored that no offer takes dropped. `ability` stays as it was.
+ * kept and anything stored that no offer takes dropped. `ability` stays as it was, and
+ * `humanoids` while an enemy pick still stands for them.
  */
 export function withPick(
   offers: readonly FeatOffer[],
@@ -54,5 +56,13 @@ export function withPick(
       next[field] = [...(next[field] ?? []), name];
     }
   }
+  if (picks?.humanoids && next.enemy?.includes(HUMANOID_ENEMY)) next.humanoids = picks.humanoids;
   return next;
+}
+
+/** The entry's picks naming humanoid races `names`, trimmed and lowercase, each once; none drops them. */
+export function withHumanoids(picks: FeatEntry["picks"], names: readonly string[]): Picks {
+  const { humanoids: _stored, ...rest } = picks ?? {};
+  const humanoids = [...new Set(names.map((name) => name.trim().toLowerCase()).filter(Boolean))];
+  return humanoids.length > 0 ? { ...rest, humanoids } : rest;
 }
