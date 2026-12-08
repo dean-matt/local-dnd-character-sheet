@@ -24,6 +24,44 @@ const all = (): Row[] =>
 
 const tagged = (tag: string) => all().filter(({ miscTags }) => miscTags?.includes(tag));
 
+describe("healingFacts", () => {
+  it("reads dice with a flat part", () => {
+    expect(
+      healingFacts({
+        miscTags: ["HL"],
+        entries: ["A creature you touch regains {@dice 4d8 + 15} {@variantrule Hit Points|XPHB}."],
+      }),
+    ).toEqual({ healingDice: "4d8+15" });
+  });
+
+  it("reads a flat amount and the step each slot level adds, printed or tagged", () => {
+    expect(
+      healingFacts({
+        miscTags: ["HL"],
+        entries: ["causing it to regain 70 hit points."],
+        entriesHigherLevel: [
+          { entries: ["the amount of healing increases by 10 for each slot level above 6th."] },
+        ],
+      }),
+    ).toEqual({ healingDice: "70", healingUpcast: "10" });
+    expect(
+      healingFacts({
+        miscTags: ["HL"],
+        entries: [
+          "Positive energy washes through the target, restoring 70 {@variantrule Hit Points|XPHB}.",
+        ],
+        entriesHigherLevel: [
+          {
+            entries: [
+              "The healing increases by {@scaledice 70|6-9|10} for each spell slot level above 6.",
+            ],
+          },
+        ],
+      }),
+    ).toEqual({ healingDice: "70", healingUpcast: "10" });
+  });
+});
+
 describe("tempHpFacts", () => {
   it("reads a dice amount and its per-slot-level step", () => {
     expect(
