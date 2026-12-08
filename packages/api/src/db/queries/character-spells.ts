@@ -36,6 +36,7 @@ import {
   spellBlockKey,
   spellGrantRecord,
 } from "@dnd/character";
+import { ABILITIES, ABILITY_LABEL } from "@dnd/rules";
 import type { ZodType } from "zod";
 import { getCatalogRow } from "./catalog-row.ts";
 import { homebrewEffects } from "./derived.ts";
@@ -89,6 +90,13 @@ function beamTiers(json: Record<string, unknown>) {
     .sort((a, b) => a.level - b.level);
 }
 
+/** Upstream's `savingThrow` as abilities, dropping a name that is none. */
+function savesOf(json: Record<string, unknown>) {
+  const named = pick(spellEffectSchema.shape.savingThrow, json.savingThrow) ?? [];
+  const saves = ABILITIES.filter((ability) => named.includes(ABILITY_LABEL[ability].toLowerCase()));
+  return saves.length > 0 ? { saves } : {};
+}
+
 /**
  * Scans the serialized text, whose key order is the order the entries print in. The upcast
  * step counts only where it scales the first roll, since a spell with two damage rolls
@@ -109,6 +117,7 @@ function damageFacts(json: Record<string, unknown>) {
     ...(beams.length > 0 && { beamTiers: beams }),
     damageTypes: pick(spellEffectSchema.shape.damageInflict, json.damageInflict),
     ...(pick(spellEffectSchema.shape.spellAttack, json.spellAttack) && { attack: true as const }),
+    ...savesOf(json),
     ...(tiers.length > 0 && { damageTiers: tiers }),
     ...(upcast && { damageUpcast: upcast }),
   };
