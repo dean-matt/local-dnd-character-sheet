@@ -7,6 +7,7 @@ import type { Term } from "@dnd/rules";
 import type { ArmorTrait } from "./catalog.ts";
 import type { Speed } from "./characterDerived.ts";
 import type { TermReference } from "./derivedField.ts";
+import { optionPicked } from "./featGrants.ts";
 import { type Mechanic, mechanicsOfKind } from "./featureMechanics.ts";
 import { type HoldsFeatures, heldFeatures } from "./heldFeatures.ts";
 import type { ContentRef } from "./refs.ts";
@@ -119,8 +120,10 @@ export function speedWithFeats(
     speed.walk += bonus.walk;
   }
   const applying = heldFeatures(definition)
-    .flatMap(({ ref, entry }) =>
-      mechanicsOfKind(entry, "speed").map((mechanic) => ({ ref, mechanic })),
+    .flatMap(({ ref, entry }, _, features) =>
+      mechanicsOfKind(entry, "speed")
+        .filter((mechanic) => optionPicked(definition, features, entry, mechanic))
+        .map((mechanic) => ({ ref, mechanic })),
     )
     .filter(
       ({ mechanic }) =>
