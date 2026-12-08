@@ -12,13 +12,12 @@ import {
 } from "@dnd/character";
 import { useCatalogSearch } from "../hooks/useCatalogSearch.ts";
 import { useHumanoidRaces } from "../hooks/useHumanoidRaces.ts";
+import { capitalize } from "../lib/capitalize.ts";
 import { pickSlots, pickValue, withHumanoids, withPick } from "../lib/featPicks.ts";
 import { titleCase } from "../lib/proficiencyGrants.ts";
 import { FormField } from "./FormField.tsx";
 import { MultiSelect } from "./MultiSelect.tsx";
 import { Select } from "./Select.tsx";
-
-const UNCHOSEN = "Choose one";
 
 type Picks = CharacterDefinition["feats"][number]["picks"];
 
@@ -31,7 +30,7 @@ const FIELD_LABEL: Record<FeatPick["field"], string> = {
   tools: "tool",
   languages: "language",
   resist: "resistance",
-  enemy: "favored enemy",
+  enemy: "enemy type",
   terrain: "favored terrain",
   option: "option",
 };
@@ -159,14 +158,14 @@ export function OfferFields({
       pool(field, offer, derived, proficiencies, hits),
     );
     return slots[at]?.map((held, slot) => {
-      const value = held ? pickValue(held) : UNCHOSEN;
+      const field = offer.fields.map((each) => FIELD_LABEL[each]).join(" or ");
+      const value = held ? pickValue(held) : `Choose ${field}`;
       const elsewhere = new Set(
         slots
           .flat()
           .filter((pick) => pick && pick !== held)
           .map((pick) => pickValue(pick as FeatPick)),
       );
-      const field = offer.fields.map((each) => FIELD_LABEL[each]).join(" or ");
       const count = offer.count;
       return [
         <FormField
@@ -178,6 +177,7 @@ export function OfferFields({
           {(control) => (
             <Select
               {...control}
+              title={capitalize(field)}
               options={[
                 ...(held && !options.some((each) => each.value === value)
                   ? [option(held, listedLabel(held))]
@@ -198,6 +198,8 @@ export function OfferFields({
             label="Humanoid races"
             noun="races"
             inForm
+            title="Humanoid races"
+            placeholder={`Choose ${HUMANOID_RACES} races`}
             max={HUMANOID_RACES}
             addable
             options={raceOptions}

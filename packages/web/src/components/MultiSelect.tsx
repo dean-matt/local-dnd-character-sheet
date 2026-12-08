@@ -33,6 +33,13 @@ export interface MultiSelectProps {
    * matches it, from a button under the rows or Enter.
    */
   addable?: boolean;
+  /**
+   * A heading atop the open list, with Clear beside it; the label above the button then
+   * reaches screen readers only.
+   */
+  title?: string;
+  /** What the closed button says with nothing chosen, in place of "None" or all. */
+  placeholder?: string;
 }
 
 /** Past this many options the list opens with a filter input. */
@@ -46,8 +53,9 @@ function summary(
   selected: string[],
   noun: string,
   inForm: boolean,
+  placeholder: string | undefined,
 ): string {
-  if (selected.length === 0) return inForm ? "None" : `All ${noun}`;
+  if (selected.length === 0) return placeholder ?? (inForm ? "None" : `All ${noun}`);
   const names = selected.map((value) => {
     const option = options.find((o) => o.value === value);
     return option?.short ?? option?.label ?? value;
@@ -74,7 +82,8 @@ const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1
  * wider than the button, the values already chosen first. A long list opens with a filter
  * input, focused, that narrows the rows by value or label. Arrow keys move through the shown
  * checkboxes, Space ticks one, and Escape or focus leaving closes the list, Escape returning
- * focus to the button. Clear, beside the heading while anything is chosen, unticks them all.
+ * focus to the button. Clear, beside the heading or the title while anything is chosen,
+ * unticks them all.
  * An addable list always opens with the filter.
  */
 export function MultiSelect({
@@ -86,6 +95,8 @@ export function MultiSelect({
   inForm = false,
   max,
   addable = false,
+  title,
+  placeholder,
 }: MultiSelectProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -139,12 +150,26 @@ export function MultiSelect({
     boxes[nextIndex(boxes, event.key === "ArrowDown" ? 1 : -1)]?.focus();
   }
 
+  const clear = selected.length > 0 && (
+    <button
+      type="button"
+      aria-label={`Clear ${noun}`}
+      onClick={() => {
+        onChange([]);
+        button.current?.focus();
+      }}
+      className="rounded-control px-2 py-0.5 text-row font-semibold text-accent-text hover:bg-subtle"
+    >
+      Clear
+    </button>
+  );
+
   return (
     <Dropdown
       open={open}
       onClose={() => setOpen(false)}
       onKeyDown={onKeyDown}
-      value={summary(options, selected, noun, inForm)}
+      value={summary(options, selected, noun, inForm, placeholder)}
       valueId={`${id}-value`}
       button={{
         ref: button,
@@ -153,33 +178,27 @@ export function MultiSelect({
         onClick: toggle,
       }}
       header={
-        // A fixed height, so Clear appearing moves nothing below it; in a form, a label's own
-        // height, so the button lines up with the controls beside it.
-        <div className={`flex items-center justify-between ${inForm ? "h-4" : "h-6"}`}>
-          <span
-            id={`${id}-label`}
-            className={
-              inForm
-                ? "text-muted text-row"
-                : "text-label font-semibold uppercase tracking-label text-muted"
-            }
-          >
+        title ? (
+          <span id={`${id}-label`} className="sr-only">
             {label}
           </span>
-          {selected.length > 0 && (
-            <button
-              type="button"
-              aria-label={`Clear ${noun}`}
-              onClick={() => {
-                onChange([]);
-                button.current?.focus();
-              }}
-              className="rounded-control px-2 py-0.5 text-row font-semibold text-accent-text hover:bg-subtle"
+        ) : (
+          // A fixed height, so Clear appearing moves nothing below it; in a form, a label's own
+          // height, so the button lines up with the controls beside it.
+          <div className={`flex items-center justify-between ${inForm ? "h-4" : "h-6"}`}>
+            <span
+              id={`${id}-label`}
+              className={
+                inForm
+                  ? "text-muted text-row"
+                  : "text-label font-semibold uppercase tracking-label text-muted"
+              }
             >
-              Clear
-            </button>
-          )}
-        </div>
+              {label}
+            </span>
+            {clear}
+          </div>
+        )
       }
     >
       {(panel) => (
@@ -196,6 +215,15 @@ export function MultiSelect({
             {capitalize(noun)} to {inForm ? "choose" : "search"}
             {max !== undefined && `, up to ${max}`}
           </legend>
+          {title && (
+            <div className="flex min-h-6 items-center justify-between gap-2 px-2">
+              <span aria-hidden className="text-label font-semibold text-muted">
+                {title}
+                {max !== undefined && ` (up to ${max})`}
+              </span>
+              {clear}
+            </div>
+          )}
           {filterable && (
             <input
               ref={filter}

@@ -11,9 +11,11 @@ const OPTIONS = ["Copper", "Silver", "Gold", "Platinum"].map((coin) => ({
 function Harness({
   onChange,
   disabled,
+  title,
 }: {
   onChange?: (next: string) => void;
   disabled?: boolean;
+  title?: string;
 }) {
   const [value, setValue] = useState("silver");
   return (
@@ -22,6 +24,7 @@ function Harness({
       <Select
         id="coin"
         aria-disabled={disabled}
+        title={title}
         options={OPTIONS}
         value={value}
         onChange={(next) => {
@@ -63,6 +66,22 @@ describe("Select", () => {
     expect(combobox()).toHaveAttribute("aria-haspopup", "listbox");
     expect(combobox()).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+  });
+
+  it("heads the open list with a title no key or click picks", () => {
+    const onChange = vi.fn();
+    render(<Harness onChange={onChange} title="Coins" />);
+    act(() => combobox().focus());
+    key("Home");
+    expect(screen.getByRole("listbox", { name: "Coin" })).toHaveTextContent(/^Coins/);
+    expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual(
+      OPTIONS.map(({ label }) => label),
+    );
+    expect(active()).toHaveTextContent("Copper");
+    key("ArrowUp");
+    expect(active()).toHaveTextContent("Copper");
+    fireEvent.click(screen.getByText("Coins"));
+    expect(onChange).not.toHaveBeenCalled();
   });
 
   it("opens on ArrowDown at the chosen option, moves without wrapping, and picks on Enter", () => {

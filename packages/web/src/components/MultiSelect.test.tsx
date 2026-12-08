@@ -23,7 +23,7 @@ function Harness({
   ...rest
 }: { options: MultiSelectOption[]; initial?: string[] } & Pick<
   MultiSelectProps,
-  "max" | "addable"
+  "max" | "addable" | "title" | "placeholder"
 >) {
   const [selected, setSelected] = useState(initial);
   return (
@@ -114,6 +114,29 @@ describe("MultiSelect", () => {
     expect(screen.queryByRole("button", { name: "Clear sources" })).not.toBeInTheDocument();
     expect(button()).toHaveFocus();
     expect(list).not.toContainElement(screen.queryByText("Clear"));
+  });
+
+  it("moves the heading and Clear into the open list under a title", () => {
+    render(
+      <Harness
+        options={RARITIES}
+        initial={["rare"]}
+        title="Rarity"
+        placeholder="Choose rarities"
+        max={2}
+      />,
+    );
+    expect(screen.getByText("Source")).toHaveClass("sr-only");
+    expect(screen.queryByRole("button", { name: "Clear sources" })).not.toBeInTheDocument();
+    const list = open();
+    expect(list).toHaveTextContent(/^Sources to search, up to 2Rarity \(up to 2\)Clear/);
+    expect(
+      within(list)
+        .getAllByRole("checkbox")
+        .map((box) => box.closest("label")?.textContent),
+    ).toEqual(["Rare", "Very rare", "Unknown (magic)"]);
+    fireEvent.click(within(list).getByRole("button", { name: "Clear sources" }));
+    expect(button()).toHaveAccessibleName("Source Choose rarities");
   });
 
   it("marks an option's hint with an icon and adds it to the row's name", () => {

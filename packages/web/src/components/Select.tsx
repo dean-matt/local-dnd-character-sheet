@@ -18,8 +18,11 @@ export type SelectProps = Pick<
   "id" | "aria-invalid" | "aria-describedby" | "aria-disabled"
 > & {
   options: SelectOption[];
+  /** Shown when no option holds it, as a prompt such as "Choose one". */
   value: string;
   onChange: (next: string) => void;
+  /** A heading atop the open list, never an option; the button keeps naming the list. */
+  title?: string;
 };
 
 /** How long a pause ends a typed run of letters, so the next letter starts a new search. */
@@ -33,7 +36,7 @@ const TYPEAHEAD_MS = 500;
  * half second, opening the list; Enter or Space picks it and closes; Escape or focus leaving
  * closes without picking. Picking the option already chosen calls nothing.
  */
-export function Select({ options, value, onChange, ...control }: SelectProps) {
+export function Select({ options, value, onChange, title, ...control }: SelectProps) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const button = useRef<HTMLButtonElement>(null);
@@ -138,6 +141,11 @@ export function Select({ options, value, onChange, ...control }: SelectProps) {
           // would otherwise wrap even a two-digit option onto two lines.
           style={{ ...panel.style, width: "max-content" }}
         >
+          {title && (
+            <div aria-hidden className="px-2 pt-1 pb-0.5 text-label font-semibold text-muted">
+              {title}
+            </div>
+          )}
           {options.map((option, index) => (
             // biome-ignore lint/a11y/useKeyWithClickEvents: the button handles the keys, pointing at this option.
             <div

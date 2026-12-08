@@ -131,7 +131,7 @@ describe("FeaturePicks", () => {
       offers: [{ fields: ["enemy"], count: 1, from: ["fey", "undead"] }],
     });
 
-    await pick("Favored Enemy favored enemy", "Undead");
+    await pick("Favored Enemy enemy type", "Undead");
     await waitFor(() =>
       expect(writes.at(-1)?.featureChoices).toEqual([
         { feature: favoredEnemy, options: [], picks: { enemy: ["undead"] } },
@@ -154,9 +154,13 @@ describe("FeaturePicks", () => {
         ]),
       );
 
-    await pick("Favored Enemy favored enemy", "Two humanoid races");
+    expect(
+      await screen.findByRole("combobox", { name: "Favored Enemy enemy type" }),
+    ).toHaveTextContent("Choose enemy type");
+    await pick("Favored Enemy enemy type", "Two humanoid races");
     await saved({ enemy: ["humanoids"] });
-    fireEvent.click(await screen.findByRole("button", { name: /^Humanoid races/ }));
+    const races = await screen.findByRole("button", { name: "Humanoid races Choose 2 races" });
+    fireEvent.click(races);
     const list = screen.getByRole("group", { name: "Races to choose, up to 2" });
     expect(
       (await within(list).findAllByRole("checkbox")).map(
@@ -172,7 +176,7 @@ describe("FeaturePicks", () => {
     await waitFor(() => expect(within(list).getByRole("checkbox", { name: "Orc" })).toBeDisabled());
     expect(within(list).getByRole("checkbox", { name: "Hobgoblin" })).toBeChecked();
 
-    await pick("Favored Enemy favored enemy", "Undead");
+    await pick("Favored Enemy enemy type", "Undead");
     await saved({ enemy: ["undead"] });
     await waitFor(() =>
       expect(screen.queryByRole("button", { name: /^Humanoid races/ })).toBeNull(),

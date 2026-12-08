@@ -1363,7 +1363,7 @@ describe("LevelUp", () => {
       choose("Fighter subclass", "Cavalier");
       expect(
         await within(dialog()).findByRole("combobox", { name: "Bonus Proficiency skill" }),
-      ).toHaveTextContent("Choose one");
+      ).toHaveTextContent("Choose skill");
       choose("Bonus Proficiency skill", "Insight");
       fireEvent.click(within(dialog()).getByRole("button", { name: "Average (6)" }));
       fireEvent.click(applyButton());
