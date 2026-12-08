@@ -6,7 +6,7 @@ import {
   entryKey,
   type HomebrewNames,
 } from "@dnd/character";
-import { rowPickedFor } from "../../../../lib/spellGrantors.ts";
+import { rowPickedFor } from "./spellGrantors.ts";
 
 type Caster = CharacterDerived["spellcasting"][number];
 
@@ -57,4 +57,39 @@ export function preparedTallies(
       },
     ];
   });
+}
+
+/** The casting class the spell names, else the first one; undefined for a character with none. */
+export function castingClass(derived: CharacterDerived, spell: SheetSpell) {
+  const key = spell.origin && entryKey(spell.origin);
+  return (
+    derived.spellcasting.find((each) => entryKey(each.class) === key) ?? derived.spellcasting[0]
+  );
+}
+
+/** The spell with the class it is cast from as its origin, so a class-filtered bonus reaches a spell that names none. */
+export function withCastingOrigin<T extends SheetSpell>(derived: CharacterDerived, spell: T) {
+  const held = castingClass(derived, spell)?.class;
+  const origin = spell.origin ?? (held && "source" in held ? held : undefined);
+  return { ...spell, origin };
+}
+
+/**
+ * The resolved spells the character can cast as it stands: a cantrip, a prepared spell, one
+ * granted or picked for a row, which is always prepared, and every spell of a class that knows
+ * its spells rather than preparing them. A spell an item or a grantor casts and the definition
+ * does not list is no spell of the character's own, so it is left out.
+ */
+export function readySpells(spells: readonly SheetSpell[], casters: readonly Caster[]) {
+  return spells.filter(
+    (spell): spell is Extract<SheetSpell, { resolved: true }> =>
+      spell.resolved &&
+      !spell.fromItem &&
+      !spell.fromGrantor &&
+      (spell.level === 0 ||
+        spell.prepared ||
+        !!spell.granted ||
+        !!rowPickedFor(spell) ||
+        !spellCaster(spell, casters)?.preparedSpells),
+  );
 }

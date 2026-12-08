@@ -1,7 +1,7 @@
 import type { SpellCastOption } from "@dnd/character";
 import { useState } from "react";
-import { useRolling } from "../../../../../hooks/useRolling.ts";
-import { tryDiceRange, typedResult } from "../../../../../lib/typedRoll.ts";
+import { useRolling } from "../../../hooks/useRolling.ts";
+import { tryDiceRange, typedResult } from "../../../lib/typedRoll.ts";
 
 /**
  * The dice total a player types for a spell that lands on them where Display has rolling off:

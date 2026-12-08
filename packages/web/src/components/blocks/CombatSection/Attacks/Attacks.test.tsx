@@ -1552,22 +1552,24 @@ describe("Attacks", () => {
       held: Partial<CharacterState> = {},
       character: CharacterRecord = vex(),
       derived: Partial<CharacterDerived> = {},
+      spells: Record<string, unknown>[] = [],
     ) {
       const posts: Record<string, unknown>[] = [];
       const writes: string[] = [];
       const play = stateRecord();
       const form = { name: monster.name, source: monster.source };
       const state = { ...play, state: { ...play.state, polymorph: form, ...held } };
+      const listed: Record<string, unknown> = {
+        "/api/characters/1/inventory": { items: [{ name: "Longsword" }] },
+        "/api/characters/1/spells": { spells },
+      };
       vi.stubGlobal("fetch", async (url: RequestInfo | URL, init?: RequestInit) => {
         if (init?.method && init.method !== "GET") writes.push(`${init.method} ${url}`);
         if (String(url) === "/api/characters/1/rolls") {
           posts.push(JSON.parse(String(init?.body)));
           return Response.json({ id: posts.length, characterId: "1", total: 9, dice: [] });
         }
-        if (String(url) === "/api/characters/1/inventory") {
-          return Response.json({ items: [{ name: "Longsword" }] });
-        }
-        return Response.json(state);
+        return Response.json(listed[String(url)] ?? state);
       });
       const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
       client.setQueryData(characterKey("1"), character);
@@ -1717,6 +1719,52 @@ describe("Attacks", () => {
       ).toHaveClass("opacity-50");
     });
 
+    it("keeps the ready spells of a class Beast Spells reaches out of the locked group, and counts the rest in it", async () => {
+      const own = vex();
+      const classic = {
+        ...own,
+        edition: "classic" as const,
+        definition: { ...own.definition, edition: "classic" as const },
+      };
+      const shape = { name: giantSpider.name, source: giantSpider.source };
+      const druid = { name: "Druid", source: "PHB" };
+      const casters = derivedRecord().spellcasting;
+      const cantrip = (name: string, origin: { name: string; source: string }) => ({
+        resolved: true,
+        name,
+        source: "PHB",
+        prepared: false,
+        level: 0,
+        school: "V",
+        concentration: false,
+        ritual: false,
+        entries: [],
+        origin,
+      });
+      renderPolymorphed(
+        giantSpider,
+        { polymorph: null, wildShape: shape },
+        classic,
+        {
+          beastSpells: "classic",
+          spellcasting: [...casters, ...casters.map((caster) => ({ ...caster, class: druid }))],
+        },
+        [
+          cantrip("Shillelagh", druid),
+          cantrip("Eldritch Blast", { name: "Warlock", source: "XPHB" }),
+        ],
+      );
+
+      expect(await screen.findByRole("button", { name: "Shillelagh" })).toBeEnabled();
+      expect(screen.queryByRole("button", { name: "Eldritch Blast" })).toBeNull();
+      fireEvent.click(
+        screen.getByRole("button", { name: /'s attacks, unavailable as Giant Spider \(4\)$/ }),
+      );
+      expect(screen.getByRole("button", { name: "Eldritch Blast" }).closest("tr")).toHaveClass(
+        "opacity-50",
+      );
+    });
+
     it("doubles the dice of the next damage roll of the row that scored a critical hit, once", async () => {
       vi.spyOn(Math, "random").mockReturnValue(0.99);
       const { posts } = renderPolymorphed(giantApe);
@@ -1797,6 +1845,172 @@ describe("Attacks", () => {
       await waitFor(() => expect(posts).toHaveLength(2));
       expect(posts[1]).toMatchObject({ notation: "1d20+5" });
       expect(writes).toEqual(["POST /api/characters/1/rolls", "POST /api/characters/1/rolls"]);
+    });
+  });
+
+  describe("the spells the character has ready", () => {
+    const spell = (fields: Record<string, unknown>) => ({
+      resolved: true,
+      source: "PHB",
+      prepared: false,
+      level: 0,
+      school: "V",
+      concentration: false,
+      ritual: false,
+      entries: [`${fields.name} rules text.`],
+      ...fields,
+    });
+    const spells = [
+      spell({
+        name: "Eldritch Blast",
+        attack: true,
+        damageDice: "1d10",
+        damageTypes: ["force"],
+        damageTiers: [{ level: 5, dice: "2d10" }],
+      }),
+      spell({
+        name: "Burning Hands",
+        level: 1,
+        prepared: true,
+        saves: ["dex"],
+        damageDice: "3d6",
+        damageUpcast: "1d6",
+        damageTypes: ["fire"],
+      }),
+      spell({ name: "Sleep", level: 1 }),
+      spell({ name: "Shield", level: 1, prepared: true }),
+      spell({ name: "Fly", level: 3, prepared: true, fromItem: "Winged Boots" }),
+      spell({ name: "Misty Step", level: 2, prepared: true, granted: true, fromGrantor: "Fey" }),
+    ];
+    const preparing = (derived: CharacterDerived): CharacterDerived => ({
+      ...derived,
+      spellcasting: derived.spellcasting.map((caster) => ({
+        ...caster,
+        saveDc: { computed: 13, manual: null, terms: [] },
+        preparedSpells: { computed: 2, manual: null, terms: [] },
+      })),
+      spellSlots: [{ level: 1, total: { computed: 2, manual: null, terms: [] } }],
+      pactSlots: null,
+      spellModifiers: [
+        {
+          source: "Agonizing Blast",
+          on: "damage",
+          bonus: 3,
+          plusSlotLevel: false,
+          dice: null,
+          spells: { spell: "Eldritch Blast" },
+          offer: null,
+        },
+      ],
+    });
+
+    function renderSpells(derived = preparing(derivedRecord()), listed = spells) {
+      const posts: Record<string, unknown>[] = [];
+      const play = stateRecord();
+      const base = stubFetchByUrl({
+        "/api/characters/1/inventory": { items: [{ name: "Longsword" }] },
+        "/api/characters/1/state": play,
+        "/api/characters/1/spells": { spells: listed },
+      });
+      vi.stubGlobal("fetch", async (url: RequestInfo | URL, init?: RequestInit) => {
+        if (String(url) !== "/api/characters/1/rolls") return base(url, init);
+        posts.push(JSON.parse(String(init?.body)));
+        return new Response("{}", { status: 500 });
+      });
+      const client = new QueryClient();
+      client.setQueryData(characterKey("1"), vex());
+      render(
+        <QueryClientProvider client={client}>
+          <RollingFor value="1">
+            <Attacks character={vex()} derived={derived} />
+          </RollingFor>
+        </QueryClientProvider>,
+      );
+      return { posts };
+    }
+
+    it("lists each ready spell by level after the class's spell attack, with its attack or save and damage", async () => {
+      renderSpells();
+
+      await screen.findByRole("button", { name: "Eldritch Blast" });
+      expect(screen.getByRole("heading", { level: 4, name: "1st Level" })).toBeVisible();
+      expect(screen.queryByRole("columnheader", { name: "1st Level" })).toBeNull();
+      const cells = (row: HTMLElement) =>
+        [...(row as HTMLTableRowElement).cells].map(
+          (cell, i) => (i === 0 ? (cell.firstElementChild ?? cell) : cell).textContent,
+        );
+      expect(
+        rows()
+          .slice(1)
+          .map((row) => cells(row).slice(0, 3)),
+      ).toEqual([
+        ["Unarmed Strike", "+1", "1d1-1 bludgeoningCritical hit"],
+        ["Warlock spell attack", "+5", "—None"],
+        ["Cantrips"],
+        ["Eldritch Blast", "+5", "1d10+3 force"],
+        ["1st Level"],
+        ["Burning Hands", "DC 13 DEX", "3d6 fire"],
+        ["Shield", "—None", "—None"],
+      ]);
+    });
+
+    it("keeps a spell's die apart from two damage types, and counts a cantrip's beams", async () => {
+      renderSpells(preparing(derivedRecord()), [
+        spell({ ...spells[0], beamTiers: [{ level: 1, count: 2 }] }),
+        spell({
+          name: "Ice Storm",
+          level: 1,
+          prepared: true,
+          saves: ["dex"],
+          damageDice: "2d8",
+          damageTypes: ["bludgeoning", "cold"],
+        }),
+      ]);
+
+      const row = (name: string) =>
+        within(screen.getByRole("row", { name: new RegExp(`^${name}`) })).getAllByRole("cell");
+      await screen.findByRole("button", { name: "Ice Storm" });
+      expect(row("Ice Storm")[1]).toHaveTextContent(/^2d8 · bludgeoning, cold$/);
+      expect(row("Eldritch Blast")[1]).toHaveTextContent(/^1d10\+3 force · 2 beams$/);
+    });
+
+    it("rolls a spell's attack and its damage with the bonuses that always apply", async () => {
+      const { posts } = renderSpells();
+      fireEvent.click(await screen.findByRole("button", { name: "Roll Eldritch Blast attack" }));
+      fireEvent.click(
+        screen.getByRole("button", { name: "Roll Eldritch Blast damage (Agonizing Blast)" }),
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Roll Burning Hands damage" }));
+
+      await waitFor(() => expect(posts).toHaveLength(3));
+      expect(posts.map((post) => [post.label, post.notation, post.type, post.origin])).toEqual([
+        ["Eldritch Blast attack", "1d20+5", "spell-attack", "Eldritch Blast"],
+        ["Eldritch Blast damage (Agonizing Blast)", "1d10+3", "spell-damage", "Eldritch Blast"],
+        ["Burning Hands damage", "3d6", "spell-damage", "Burning Hands"],
+      ]);
+      expect(screen.queryByRole("button", { name: "Roll Burning Hands attack" })).toBeNull();
+    });
+
+    it("casts a spell from its row, offering the higher slot levels it allows", async () => {
+      renderSpells({
+        ...preparing(derivedRecord()),
+        spellSlots: [
+          { level: 1, total: { computed: 2, manual: null, terms: [] } },
+          { level: 2, total: { computed: 1, manual: null, terms: [] } },
+        ],
+      });
+      fireEvent.click(await screen.findByRole("button", { name: "Cast Burning Hands" }));
+
+      const dialog = await screen.findByRole("dialog");
+      expect(within(dialog).getByText(/level 2/i)).toBeInTheDocument();
+    });
+
+    it("opens a spell's rules text from its name", async () => {
+      renderSpells();
+      fireEvent.click(await screen.findByRole("button", { name: "Burning Hands" }));
+
+      const dialog = await screen.findByRole("dialog", { name: "Burning Hands" });
+      expect(within(dialog).getByText("Burning Hands rules text.")).toBeVisible();
     });
   });
 });

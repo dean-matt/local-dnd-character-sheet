@@ -1,4 +1,4 @@
-import type { PreparedTally } from "./spellCaster.ts";
+import type { PreparedTally } from "../../../../lib/spellCaster.ts";
 
 /**
  * How many spells each preparing class has prepared against how many it may. A count past

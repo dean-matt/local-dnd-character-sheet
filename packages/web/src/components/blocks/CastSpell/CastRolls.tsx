@@ -1,5 +1,5 @@
-import { useRolling } from "../../../../../hooks/useRolling.ts";
-import { signed } from "../../../signed.ts";
+import { useRolling } from "../../../hooks/useRolling.ts";
+import { signed } from "../signed.ts";
 
 type Offer = {
   key: string;

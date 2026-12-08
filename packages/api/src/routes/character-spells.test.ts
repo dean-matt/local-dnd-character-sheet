@@ -359,6 +359,7 @@ describe("characterSpellsRoutes", () => {
             level: 3,
             school: "V",
             damageInflict: ["fire"],
+            savingThrow: ["dexterity", "not an ability"],
             entries: ["It takes {@damage 8d6} fire damage."],
             entriesHigherLevel: [
               { type: "entries", entries: ["Damage rises by {@scaledamage 8d6|3-9|1d6}."] },
@@ -631,6 +632,19 @@ describe("characterSpellsRoutes", () => {
     });
     expect(fireball).toMatchObject({ damageDice: "8d6", damageUpcast: "1d6" });
     expect(fireball).not.toHaveProperty("attack");
+  });
+
+  it("carries the abilities a spell's save names, and none for a spell attack", async () => {
+    store(
+      withSpells([
+        { ref: { name: "Fire Bolt", source: "PHB" } },
+        { ref: { name: "Fireball", source: "PHB" } },
+      ]),
+    );
+    const [bolt, fireball] = await spells();
+
+    expect(fireball).toHaveProperty("saves", ["dex"]);
+    expect(bolt).not.toHaveProperty("saves");
   });
 
   it("carries the dice a healing spell restores, its upcast step and its ability modifier", async () => {

@@ -31,6 +31,8 @@ const DESCRIPTIONS: { [K in keyof Shape]: string } = {
   damageInflict: 'Damage types the spell deals, such as ["fire"].',
   spellAttack:
     'Set to ["R"] for a ranged spell attack or ["M"] for a melee one, and a cast rolls the attack.',
+  savingThrow:
+    'The abilities the target saves with, such as ["dexterity"]; the sheet shows the caster\'s save DC beside them.',
   scalingLevelDice:
     'A cantrip\'s damage by character level, such as {"label": "Fire damage", "scaling": {"1": "1d10", "5": "2d10", "11": "3d10", "17": "4d10"}}.',
   entries:

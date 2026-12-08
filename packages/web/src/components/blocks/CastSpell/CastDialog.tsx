@@ -1,8 +1,8 @@
 import { resourceLabel, type SpellCastOption } from "@dnd/character";
 import { useId, useState } from "react";
-import { levelLabel } from "../../../../../lib/spellLevel.ts";
-import { Modal } from "../../../../Modal.tsx";
-import { ModalEntry } from "../../../../ModalEntry.tsx";
+import { levelLabel } from "../../../lib/spellLevel.ts";
+import { Modal } from "../../Modal.tsx";
+import { ModalEntry } from "../../ModalEntry.tsx";
 import { CastAmount } from "./CastAmount.tsx";
 import { CastConcentrate } from "./CastConcentrate.tsx";
 import { CastEffects } from "./CastEffects.tsx";

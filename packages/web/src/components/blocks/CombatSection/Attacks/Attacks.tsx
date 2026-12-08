@@ -1,9 +1,10 @@
 /**
  * The Attacks & Spellcasting card: a row per equipped weapon, the off-hand attack of a
- * second light weapon, an unarmed strike for every character, then a row per casting class's spell attack. Every number comes off the derived
+ * second light weapon, an unarmed strike for every character, then a row per casting class's spell attack for a spell the list below does not cover. Every number comes off the derived
  * block; a weapon's name comes off `/characters/{id}/inventory`, since the derived block keys a weapon by its entry.
  * Where an item deals extra damage by a target's alignment, the damage cell asks for the target's alignment, since an attack carries no target.
  * Damage a feature offers is taken by checkbox, and its slot or once-a-turn use is spent before the damage roll.
+ * After them, every spell the character has ready, grouped by level, each with its attack or save, its damage and a Cast control.
  * While Polymorphed, the form's attacks stand in for every row, spell attacks included, since a form that casts carries its spellcasting in its stat block.
  * A weapon with Cleave adds a row for its second attack, and Nick moves the off-hand attack into the Attack action; each is spent once a turn as it is rolled.
  */
@@ -41,6 +42,7 @@ import {
 import { type ComponentProps, type ReactNode, useContext, useState } from "react";
 import { useAnnouncedStateWrite } from "../../../../hooks/useAnnouncedStateWrite.ts";
 import { useCharacterInventory } from "../../../../hooks/useCharacterInventory.ts";
+import { useCharacterSpells } from "../../../../hooks/useCharacterSpells.ts";
 import { useCharacterState } from "../../../../hooks/useCharacterState.ts";
 import { useHeldForm } from "../../../../hooks/useHeldForm.ts";
 import { useHomebrewNames } from "../../../../hooks/useHomebrewNames.ts";
@@ -50,6 +52,7 @@ import { useRollingFor } from "../../../../hooks/useRollingFor.ts";
 import { editInventoryEntry } from "../../../../lib/editInventoryEntry.ts";
 import { beastSpellsCovers, formLimits } from "../../../../lib/formLimits.ts";
 import { rollTerms } from "../../../../lib/rollTerms.ts";
+import { readySpells, spellCaster } from "../../../../lib/spellCaster.ts";
 import { Announcer } from "../../../Announcer.tsx";
 import { Card } from "../../../Card.tsx";
 import { RollBonusButton } from "../../../RollBonusButton.tsx";
@@ -66,6 +69,7 @@ import { AttackRow } from "./AttackRow.tsx";
 import { AttackTrades } from "./AttackTrades.tsx";
 import { FeatureDamage } from "./FeatureDamage.tsx";
 import { FormAttacks } from "./FormAttacks.tsx";
+import { ReadySpellRows } from "./ReadySpellRows.tsx";
 import { UnavailableAttacks } from "./UnavailableAttacks.tsx";
 import { WeaponMastery } from "./WeaponMastery.tsx";
 import { WeaponMasteryChoice } from "./WeaponMasteryChoice.tsx";
@@ -317,6 +321,7 @@ export function Attacks({
   const open = useContext(RollingFor) !== null;
   const rolling = useRollingFor() !== null;
   const inventory = useCharacterInventory(character.id);
+  const spells = useCharacterSpells(character.id);
   const { definition } = character;
   const rollEffects = derivedValue(derived.rollEffects);
   const replace = useAnnouncedStateWrite(character.id);
@@ -835,6 +840,21 @@ export function Attacks({
   const keptInForm = derived.spellcasting.map(castsInForm);
   const formSpellAttacks = spellAttacks.filter((_, i) => keptInForm[i]);
   const own = [...strikes, ...spellAttacks.filter((_, i) => !keptInForm[i])].filter(Boolean);
+  const ready = readySpells(spells.data?.spells ?? [], derived.spellcasting);
+  const spellKeptInForm = (spell: (typeof ready)[number]) => {
+    const caster = spellCaster(spell, derived.spellcasting);
+    return caster !== undefined && castsInForm(caster);
+  };
+  const spellRows = (kept: boolean) => (
+    <ReadySpellRows
+      spells={ready.filter((spell) => spellKeptInForm(spell) === kept)}
+      characterId={character.id}
+      derived={derived}
+      characterLevel={definition.levels.length}
+      waiveComponents={houseRule(definition, "waiveMaterialComponents")}
+      effects={attackEffects}
+    />
+  );
 
   return (
     <Card title="Attacks & Spellcasting">
@@ -874,18 +894,23 @@ export function Attacks({
                 effects={heldEffects}
               />
               {formSpellAttacks}
+              {spellRows(true)}
             </>
           ) : (
-            own
+            <>
+              {own}
+              {spellRows(false)}
+            </>
           )}
         </tbody>
         {limits && (
           <UnavailableAttacks
             label={`${character.name}'s attacks, ${limits.unavailable}`}
             why={limits.attacks}
-            count={own.length}
+            count={own.length + ready.filter((spell) => !spellKeptInForm(spell)).length}
           >
             {own}
+            {spellRows(false)}
           </UnavailableAttacks>
         )}
       </table>

@@ -18,6 +18,7 @@ import { useRowWrites } from "../../../../hooks/useRowWrites.ts";
 import { LoadingState } from "../../../../LoadingState.tsx";
 import { withSpell } from "../../../../lib/addedEntries.ts";
 import { grantedByFeature } from "../../../../lib/featureSpellPicks.ts";
+import { preparedTallies, spellCaster } from "../../../../lib/spellCaster.ts";
 import { levelLabel } from "../../../../lib/spellLevel.ts";
 import { SCHOOLS, schoolName } from "../../../../lib/spellSchool.ts";
 import { Card } from "../../../Card.tsx";
@@ -37,7 +38,6 @@ import { editSpellEntry } from "./editSpellEntry.ts";
 import { LearnSpellField } from "./LearnSpellField.tsx";
 import { PreparedTallies } from "./PreparedTallies.tsx";
 import { SpellRow } from "./SpellRow/SpellRow.tsx";
-import { preparedTallies, spellCaster } from "./spellCaster.ts";
 import { holdsEvery, ONLY_OPTIONS, TIME_FACET, TIME_OPTIONS } from "./spellFilters.ts";
 
 const SCHOOL_FACET: Facet<SheetSpell> = {

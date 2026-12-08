@@ -9,7 +9,7 @@
  * Passthrough rather than strict: see `item.ts` for why homebrew JSON does not carry the
  * same "an open object loses an edit" risk a character definition does.
  */
-import { EDITIONS } from "@dnd/rules";
+import { ABILITIES, EDITIONS } from "@dnd/rules";
 import { z } from "zod";
 import { entriesSchema } from "./entry.ts";
 
@@ -135,6 +135,7 @@ export const spellCastingFactsSchema = z.strictObject({
 export const spellEffectSchema = z.looseObject({
   damageInflict: z.array(z.string().min(1)).min(1).optional(),
   spellAttack: z.array(z.string().min(1)).min(1).optional(),
+  savingThrow: z.array(z.string().min(1)).min(1).optional(),
   scalingLevelDice: z.looseObject({ scaling: z.record(z.string(), z.string().min(1)) }).optional(),
   entriesHigherLevel: entriesSchema.optional(),
 });
@@ -238,6 +239,8 @@ const sheetSpellSchema = z.discriminatedUnion("resolved", [
     damageTypes: z.array(z.string().min(1)).min(1).optional(),
     /** Set where the spell makes a spell attack roll. */
     attack: z.literal(true).optional(),
+    /** The abilities upstream's `savingThrow` names for the save the spell forces. */
+    saves: z.array(z.enum(ABILITIES)).min(1).optional(),
     /** A cantrip's damage dice from each character level up, lowest first. */
     damageTiers: z
       .array(z.strictObject({ level: z.int().min(1), dice: z.string().min(1) }))
