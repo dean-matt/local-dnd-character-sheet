@@ -276,6 +276,20 @@ describe("the mechanics a spell's ongoing effect records", () => {
     expect(parse({ kind: "size", change: 2 })).toBe(false);
   });
 
+  it("takes a size set to its least, never with a step as well", () => {
+    expect(parse({ kind: "size", atLeast: "large" })).toBe(true);
+    expect(parse({ kind: "size", atLeast: "large", change: 1 })).toBe(false);
+    expect(parse({ kind: "size" })).toBe(false);
+  });
+
+  it("holds a speed while an effect does not run only on a feature whose effect starts", () => {
+    const speed = { kind: "speed", fly: 60, while: "inactive" };
+    expect(parse(speed)).toBe(false);
+    expect(
+      featureMechanicsSchema.safeParse({ ref, mechanics: [{ kind: "active" }, speed] }).success,
+    ).toBe(true);
+  });
+
   it("takes dice on a save, any check or initiative, naming when, and refuses them on a death save or unconditioned", () => {
     expect(parse({ kind: "roll", roll: "save", dice: "1d4", against: "any save" })).toBe(true);
     expect(parse({ kind: "roll", roll: "check", dice: "1d4", against: "one check" })).toBe(true);

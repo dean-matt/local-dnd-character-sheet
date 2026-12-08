@@ -1,9 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { armorClassEffects } from "./armorClassEffects.ts";
+import type { CharacterCatalog } from "./catalog.ts";
 import type { CharacterDefinition } from "./definition.ts";
 import { speedWithFeats } from "./featEffects.ts";
+import { featGrants } from "./featGrants.ts";
 import { featureRolls } from "./featureRolls.ts";
+import { sizeWithFeatures } from "./featureSize.ts";
 import { SUBCLASS_NAMES, startableFeatures } from "./heldFeatures.ts";
+import { restedState } from "./rest.ts";
+import { defaultCharacterState } from "./state.ts";
 import { definition } from "./test/vex.ts";
 
 type Holder = CharacterDefinition & { started?: ReadonlySet<string> };
@@ -180,5 +185,108 @@ describe("what a started feature gives while it runs", () => {
       expect(fly(holder)).toBeUndefined();
       expect(fly(asRunning(holder, name))).toBe(speed);
     }
+  });
+});
+
+describe("what else a started feature gives while it runs", () => {
+  const catalog = {
+    featGrants: new Map(),
+    itemSkills: new Map(),
+    skills: [],
+    raceDefenses: { resistChoice: [] },
+  } as unknown as CharacterCatalog;
+  const asRunning = (holder: Holder, name: string): Holder => ({
+    ...holder,
+    started: new Set([name]),
+  });
+
+  it("gives Mortal Bulwark truesight out to 120 feet only while it runs", () => {
+    const truesight = (holder: Holder) =>
+      featGrants(holder, catalog).senses.find(({ from }) => from === "Mortal Bulwark");
+    const watcher = levelled("Paladin", 20, ["Watchers", "TCE"]);
+    expect(truesight(watcher)).toBeUndefined();
+    expect(truesight(asRunning(watcher, "Mortal Bulwark"))).toEqual({
+      name: "truesight",
+      range: 120,
+      from: "Mortal Bulwark",
+    });
+  });
+
+  it("makes a character smaller than Large into a Large one only while Giant's Might runs", () => {
+    const knight = levelled("Fighter", 3, ["Rune Knight", "TCE"]);
+    const running = asRunning(knight, "Giant's Might");
+    expect(sizeWithFeatures("medium", knight).size).toBe("medium");
+    expect(sizeWithFeatures("medium", running).size).toBe("large");
+    expect(sizeWithFeatures("small", running).size).toBe("large");
+    expect(sizeWithFeatures("huge", running).size).toBe("huge");
+  });
+
+  it("lowers Wind Soul's flying speed from 60 to 30 feet while it runs", () => {
+    const fly = (holder: Holder) => speedWithFeats({ walk: 30 }, holder, undefined).speed.fly;
+    const storm = levelled("Sorcerer", 18, ["Storm", "XGE"]);
+    expect(fly(storm)).toBe(60);
+    expect(fly(asRunning(storm, "Wind Soul"))).toBe(30);
+  });
+
+  it.each([
+    ["dao", "bludgeoning", "PHB", 1],
+    ["djinni", "thunder", "PHB", 1],
+    ["efreeti", "fire", "PHB", 1],
+    ["marid", "cold", "PHB", 1],
+    ["marid", "cold", "XPHB", 3],
+  ] as const)(
+    "gives a %s's Elemental Gift resistance to %s damage under the %s warlock, the kind picked at level %i",
+    (kind, damage, classSource, level) => {
+      const feature = {
+        name: "The Genie",
+        source: "TCE",
+        className: "Warlock",
+        classSource,
+        subclass: { shortName: "Genie", source: "TCE" },
+        level,
+      };
+      const resisted = (holder: Holder) =>
+        featGrants(holder, catalog)
+          .defenses.filter(({ from }) => from === "Elemental Gift")
+          .flatMap(({ resist }) => resist);
+      const phb = levelled("Warlock", 6, ["Genie", "TCE"]);
+      const genie = {
+        ...phb,
+        levels: phb.levels.map((entry) => ({
+          ...entry,
+          class: { name: "Warlock", source: classSource },
+        })),
+      };
+      expect(resisted(genie)).toEqual([]);
+      expect(
+        resisted({
+          ...genie,
+          featureChoices: [{ feature, options: [], picks: { option: [kind] } }],
+        }),
+      ).toEqual([damage]);
+    },
+  );
+});
+
+describe("a rest ends a started feature that lasts until one", () => {
+  const sheet = {
+    hitDice: [],
+    spellSlots: [],
+    pactSlots: null,
+    classResources: [],
+    hitPointMaximum: { computed: 30, manual: null, terms: [] },
+  };
+
+  it.each([
+    ["Slayer's Prey", levelled("Ranger", 3, ["Monster Slayer", "XGE"])],
+    ["The Third Eye", levelled("Wizard", 10, ["Divination", "PHB"])],
+  ] as const)("ends %s on a short or long rest", (name, holder) => {
+    const running = { ...defaultCharacterState(), activeEffects: [{ name }] };
+    const derived = {
+      ...sheet,
+      startableFeatures: startableFeatures(holder).map((each) => ({ ...each, blockedBy: null })),
+    };
+    for (const length of ["short", "long"] as const)
+      expect(restedState(holder, derived, running, length).activeEffects).toEqual([]);
   });
 });

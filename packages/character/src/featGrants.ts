@@ -340,15 +340,29 @@ export function featGrants(
         vulnerable: [],
         from: trait.name,
       })),
-      ...heldFeatures(definition).flatMap(({ ref, entry }) =>
-        mechanicsOfKind(entry, "defense").map((grant) => ({
-          resist: grant.resist ?? [],
-          immune: [...(grant.immune ?? []), ...(grant.raceResistance ? racePick : [])],
-          conditionImmune: grant.conditionImmune ?? [],
-          vulnerable: [],
-          from: ref.name,
-          ...(grant.while === "raging" && { whileRaging: true as const }),
-        })),
+      ...heldFeatures(definition).flatMap(({ ref, entry }, _, features) =>
+        mechanicsOfKind(entry, "defense")
+          .filter(
+            ({ option, pickedOn }) =>
+              !option ||
+              (pickedOn
+                ? features
+                    .filter(
+                      (held) =>
+                        held.ref.name === pickedOn.name && held.ref.source === pickedOn.source,
+                    )
+                    .map((held) => held.entry)
+                : [entry]
+              ).some((on) => pickedNamesOf(definition, on, "option").includes(option)),
+          )
+          .map((grant) => ({
+            resist: grant.resist ?? [],
+            immune: [...(grant.immune ?? []), ...(grant.raceResistance ? racePick : [])],
+            conditionImmune: grant.conditionImmune ?? [],
+            vulnerable: [],
+            from: ref.name,
+            ...(grant.while === "raging" && { whileRaging: true as const }),
+          })),
       ),
     ],
     senses: [

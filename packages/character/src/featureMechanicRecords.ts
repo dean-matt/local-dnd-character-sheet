@@ -145,6 +145,22 @@ const INDOMITABLE_USES: Mechanic = {
   ],
 };
 const PROFICIENCY_USES: Mechanic = { kind: "uses", count: "proficiency", reset: "long" };
+
+/** A Genie patron's kind, and the damage type Elemental Gift resists for it. */
+const GENIE_KINDS = [
+  ["dao", "bludgeoning"],
+  ["djinni", "thunder"],
+  ["efreeti", "fire"],
+  ["marid", "cold"],
+] as const;
+/** The subclass's first feature, where the player picks the patron's kind. */
+const THE_GENIE = { name: "The Genie", source: "TCE" };
+const GENIE_KIND_PICK: Mechanic = {
+  kind: "pick",
+  fields: ["option"],
+  count: 1,
+  from: GENIE_KINDS.map(([kind]) => kind),
+};
 const sneakAttack = (option: string): Mechanic[] => [
   {
     kind: "extraDamage",
@@ -295,6 +311,7 @@ const ATTACK_CHANGES: FeatureMechanics[] = [
   subclassFeature(paladin, ["Watchers", "TCE"], ["Mortal Bulwark", "TCE"], 20, [
     LONG_REST_USE,
     { kind: "active", rounds: 10 },
+    { kind: "sense", name: "truesight", range: 120, while: "active" },
     {
       kind: "attack",
       advantage: true,
@@ -367,6 +384,8 @@ const ATTACK_CHANGES: FeatureMechanics[] = [
       RUNE_USES,
     ],
   },
+  // A roll's bonus falls on saves or named skills, so the +2 to Strength and Constitution
+  // checks is the player's to add.
   {
     ref: { name: "Frost Rune", source: "TCE" },
     mechanics: [
@@ -498,6 +517,8 @@ const ONGOING_EFFECTS: FeatureMechanics[] = [
   subclassFeature(cleric, ["Trickery", "PHB"], ["Channel Divinity: Cloak of Shadows", "PHB"], 6, [
     { kind: "active", rounds: 2 },
   ]),
+  // The sheet heals nothing as a round passes, so the 10 hit points each turn are the player's
+  // to restore.
   subclassFeature(paladin, ["Ancients", "PHB"], ["Elder Champion", "PHB"], 20, [
     LONG_REST_USE,
     { kind: "active", rounds: 10 },
@@ -525,6 +546,8 @@ const ONGOING_EFFECTS: FeatureMechanics[] = [
   subclassFeature(druid, ["Stars", "TCE"], ["Starry Form", "TCE"], 2, [
     { kind: "active", rounds: 100, endsOn: ["incapacitated"] },
   ]),
+  // No mechanic swaps the ability a check or save uses, so Wisdom in place of Strength is the
+  // player's to apply.
   subclassFeature(monk, ["Astral Self", "TCE"], ["Arms of the Astral Self", "TCE"], 3, [
     { kind: "active", rounds: 100, endsOn: ["incapacitated"] },
   ]),
@@ -851,6 +874,12 @@ const LIMITED_USES: FeatureMechanics[] = [
     PROFICIENCY_USES,
     { kind: "active", rounds: 100 },
     { kind: "speed", fly: 30, while: "active" },
+    ...GENIE_KINDS.map(([option, resist]) => ({
+      kind: "defense" as const,
+      resist: [resist],
+      option,
+      pickedOn: THE_GENIE,
+    })),
   ]),
   subclassFeature(rogue, ["Phantom", "TCE"], ["Ghost Walk", "TCE"], 13, [
     { kind: "uses", count: 1, reset: "long", restoredBy: "soulTrinket" },
@@ -1200,7 +1229,6 @@ const FEATURES_GRANTING_SPELLS: GrantingFeature[] = [
   ["Warlock", ["Celestial", "XGE"], "The Celestial", "XGE", 1],
   ["Warlock", ["Fathomless", "TCE"], "The Fathomless", "TCE", 1],
   ["Warlock", ["Fiend", "PHB"], "The Fiend", "PHB", 1],
-  ["Warlock", ["Genie", "TCE"], "The Genie", "TCE", 1],
   ["Warlock", ["Great Old One", "PHB"], "The Great Old One", "PHB", 1],
   ["Warlock", ["Hexblade", "XGE"], "The Hexblade", "XGE", 1],
   ["Wizard", ["Illusion", "PHB"], "Improved Minor Illusion", "PHB", 2],
@@ -3949,7 +3977,8 @@ const XANATHARS_GUIDE: FeatureMechanics[] = [
     SHORT_REST_USE,
     { kind: "active", rounds: 600 },
     { kind: "defense", immune: ["lightning", "thunder"] },
-    { kind: "speed", fly: 60 },
+    { kind: "speed", fly: 60, while: "inactive" },
+    { kind: "speed", fly: 30, while: "active" },
   ]),
   // Warlock
   xgeFeature(warlock, ["Celestial", "XGE"], "Radiant Soul", 6, [
@@ -4227,7 +4256,6 @@ const TASHAS_CAULDRON: FeatureMechanics[] = [
       [warlock, ["Fathomless", "TCE"], "Guardian Coil", 6],
       [warlock24, ["Fathomless", "TCE"], "The Fathomless", 3],
       [warlock, ["Genie", "TCE"], "Genie's Vessel", 1],
-      [warlock24, ["Genie", "TCE"], "The Genie", 3],
       [wizard, ["Bladesinging", "TCE"], "Bladesinging", 2],
       [wizard24, ["Bladesinging", "TCE"], "Bladesinging", 3],
       [wizard, ["Bladesinging", "TCE"], "Bladesinger Styles", 2],
@@ -4368,6 +4396,7 @@ const TASHAS_CAULDRON: FeatureMechanics[] = [
     PSYCHIC_RESISTANCE,
     saveAdvantage(CHARMED_OR_FRIGHTENED),
   ]),
+  // The sheet rolls no d20 with a floor, so treating 9 or lower as 10 is the player's to apply.
   tceFeature(sorcerer, ["Clockwork Soul", "TCE"], "Trance of Order", 14, [
     LONG_REST_USE,
     { kind: "active", rounds: 10 },
@@ -4376,6 +4405,8 @@ const TASHAS_CAULDRON: FeatureMechanics[] = [
     { kind: "defense", resist: ["cold"] },
   ]),
   tceFeature(warlock, ["Fathomless", "TCE"], "Fathomless Plunge", 14, [SHORT_REST_USE]),
+  tceFeature(warlock, ["Genie", "TCE"], "The Genie", 1, [SPELLS, GENIE_KIND_PICK]),
+  tceFeature(warlock24, ["Genie", "TCE"], "The Genie", 3, [GENIE_KIND_PICK]),
   tceFeature(wizard, ["Scribes", "TCE"], "One with the Word", 14, [
     {
       kind: "roll",
@@ -8477,6 +8508,7 @@ const RECORDS: FeatureMechanics[] = [
       while: "active",
     },
     { kind: "active", rounds: 10 },
+    { kind: "size", atLeast: "large", while: "active" },
     { kind: "roll", roll: "check", abilities: ["str"], advantage: true, while: "active" },
     { kind: "roll", roll: "save", abilities: ["str"], advantage: true, while: "active" },
     PROFICIENCY_USES,
