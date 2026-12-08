@@ -38,6 +38,8 @@ const activeMechanicSchema = z.strictObject({
 /** Held only while the feature's effect runs, or only during a rage. */
 const whileSchema = z.enum(["active", "raging"]).optional();
 const whileActive = z.literal("active").optional();
+/** Held only while the feature's effect runs, or only while it does not. */
+const whileRunning = z.enum(["active", "inactive"]).optional();
 
 /** Keeps a mechanic of a trait shared across races to those it names, keyed as the entry's `races`. */
 const sharedRaces = z.array(z.string().min(1)).min(1).optional();
@@ -189,12 +191,14 @@ const senseMechanicSchema = z.strictObject({
   name: z.enum(SENSES),
   range: z.int().min(1),
   raceBonus: z.int().min(1).optional(),
+  while: whileActive,
 });
 
 /**
  * Resistances, damage immunities and condition immunities a feature grants, each lowercased as
  * upstream writes it. `raceResistance` grants immunity to the damage type the character picked
  * for its race's resistance. `races` keeps it to those of a shared trait's races that name it.
+ * `option` keeps it to a character whose `option` pick on the feature names it.
  */
 const defenseMechanicSchema = z
   .strictObject({
@@ -203,6 +207,7 @@ const defenseMechanicSchema = z
     immune: names,
     conditionImmune: names,
     raceResistance: z.literal(true).optional(),
+    option: z.string().min(1).optional(),
     while: whileSchema,
     races: sharedRaces,
   })
@@ -226,7 +231,8 @@ const SPEED_MODES = z
  * character already has them; `equalToWalk` gives the character those speeds at the final
  * walking speed, after every later bonus, where it has less, and `fly` a flying speed of that
  * many feet where it has less. `double` doubles the walking speed instead. `races` keeps it to
- * those of a shared trait's races that name it.
+ * those of a shared trait's races that name it. `while: "inactive"` holds it only while the
+ * feature's effect does not run, as a speed the effect lowers.
  */
 const speedMechanicSchema = z
   .strictObject({
@@ -239,7 +245,7 @@ const speedMechanicSchema = z
     equalToWalk: SPEED_MODES,
     fly: z.int().min(1).optional(),
     label: z.string().min(1).optional(),
-    while: whileActive,
+    while: whileRunning,
     races: sharedRaces,
   })
   .refine(
@@ -952,11 +958,20 @@ const companionMechanicSchema = z.union([
   }),
 ]);
 
-/** The character's size category raised, or lowered, by one step, within the sizes there are. */
-const sizeMechanicSchema = z.strictObject({
-  kind: z.literal("size"),
-  change: z.union([z.literal(1), z.literal(-1)]),
-});
+/**
+ * The character's size category raised, or lowered, by one step, within the sizes there are, or
+ * raised to `atLeast` where it is smaller.
+ */
+const sizeMechanicSchema = z
+  .strictObject({
+    kind: z.literal("size"),
+    change: z.union([z.literal(1), z.literal(-1)]).optional(),
+    atLeast: z.enum(SIZES).optional(),
+    while: whileActive,
+  })
+  .refine(({ change, atLeast }) => (change === undefined) !== (atLeast === undefined), {
+    error: "a size mechanic steps the size or sets its least, one of them",
+  });
 
 const mechanicSchema = z.union([
   sizeMechanicSchema,
@@ -1023,7 +1038,7 @@ export const offersFor = <T extends { ifProficientIn?: Ability }>(
   held: readonly Ability[],
 ): T[] => offers.filter(({ ifProficientIn }) => !ifProficientIn || held.includes(ifProficientIn));
 
-/** The mechanics a feature records: each target bonused once, one DC, and `while active` only on a feature that starts. */
+/** The mechanics a feature records: each target bonused once, one DC, and `while` its effect runs or not only on a feature that starts. */
 export const mechanicListSchema = z
   .array(mechanicSchema)
   .min(1)
@@ -1047,8 +1062,8 @@ export const mechanicListSchema = z
   .refine(
     (all) =>
       all.some((m) => m.kind === "active") ||
-      all.every((m) => !("while" in m) || m.while !== "active"),
-    { error: "only a feature whose effect starts holds a mechanic while active" },
+      all.every((m) => !("while" in m) || (m.while !== "active" && m.while !== "inactive")),
+    { error: "only a feature whose effect starts holds a mechanic while it runs or not" },
   );
 
 /** A class or subclass feature carries its whole key; a feat, race trait or the like, its `(name, source)`. */

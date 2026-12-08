@@ -503,11 +503,12 @@ function withHomebrewEffect(held: Held, effects?: HomebrewEffects): Held {
   return entry === held.entry ? held : { ...held, entry, homebrew: true };
 }
 
-/** `held` without the mechanics that hold only while its effect runs, unless it runs. */
+/** `held` without the mechanics that hold only while its effect runs, unless it runs, nor those that hold only while it does not, if it does. */
 function asStarted(held: Held, started: ReadonlySet<string>): Held {
   const { mechanics } = held.entry;
-  if (!mechanics || started.has(held.ref.name)) return held;
-  const now = mechanics.filter((mechanic) => !("while" in mechanic) || mechanic.while !== "active");
+  if (!mechanics) return held;
+  const idle = started.has(held.ref.name) ? "inactive" : "active";
+  const now = mechanics.filter((mechanic) => !("while" in mechanic) || mechanic.while !== idle);
   return now.length === mechanics.length
     ? held
     : { ...held, entry: { ...held.entry, mechanics: now } };
