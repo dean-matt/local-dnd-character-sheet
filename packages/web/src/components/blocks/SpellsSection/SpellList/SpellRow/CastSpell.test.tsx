@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { characterKey } from "../../../../../hooks/characterKeys.ts";
+import { setRolling } from "../../../../../lib/rolling.ts";
 import { characterRecord, derivedRecord, stateRecord } from "../../../../../test/records.ts";
 import { CastSpell } from "./CastSpell.tsx";
 
@@ -890,6 +891,26 @@ describe("CastSpell", () => {
       expect(writes[0]?.hitPoints.current).toBe(7);
       expect(writes[0]?.spellSlots).toEqual([{ level: 2, total: 2, expended: 1 }]);
       expect(posted).toMatchObject([{ type: "healing", notation: "2d8" }]);
+    });
+
+    it("heals by the dice typed with rolling off, at the level cast, and logs nothing", async () => {
+      setRolling(false);
+      const cure = spell("Cure Wounds", 1, { healingDice: "1d8", healingUpcast: "1d8" });
+      const writes = renderCast(cure, { hitPoints: { current: 5, temporary: 0 } });
+      const dialog = await openDialog("Cure Wounds");
+      fireEvent.click(dialog.getByRole("radio", { name: "Level 2 slot, 2 left" }));
+      expect(dialog.queryByRole("checkbox", { name: /^Roll/ })).toBeNull();
+      fireEvent.click(dialog.getByRole("checkbox", { name: "Heal me" }));
+      expect(castButton(dialog)).toHaveAttribute("aria-disabled", "true");
+      fireEvent.change(dialog.getByRole("spinbutton", { name: "Healing dice result" }), {
+        target: { value: "4" },
+      });
+      fireEvent.click(castButton(dialog));
+
+      await waitFor(() => expect(writes).toHaveLength(1));
+      expect(writes[0]?.hitPoints.current).toBe(9);
+      expect(writes[0]?.spellSlots).toEqual([{ level: 2, total: 2, expended: 1 }]);
+      expect(posted).toEqual([]);
     });
 
     it("leaves the hit points alone where the spell does not target the character", async () => {

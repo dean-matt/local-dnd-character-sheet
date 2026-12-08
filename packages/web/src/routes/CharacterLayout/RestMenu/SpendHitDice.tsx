@@ -17,6 +17,7 @@ import { useState } from "react";
 import { Announcer } from "../../../components/Announcer.tsx";
 import { CalculatedDie } from "./CalculatedDie.tsx";
 import type { AppliedSpend, DialogSpend } from "./restChanges.ts";
+import { useTypedSpend } from "./useTypedSpend.tsx";
 
 const signed = (modifier: number) => (modifier < 0 ? `- ${-modifier}` : `+ ${modifier}`);
 
@@ -25,6 +26,25 @@ const CONDITION_LABEL: Record<HitDieCondition, string> = {
   meal: "Ate the meal Chef cooked",
   vessel: "In the vessel",
 };
+
+/** A hit die rolled: the face, the extra dice and the roll to log. */
+function rolledSpend(notation: string, die: HitDie) {
+  const made = rollDice(notation);
+  const face = made.dice[0]?.value ?? 0;
+  return {
+    face,
+    extra: made.total - face - made.modifier,
+    roll: {
+      type: "hit-die" as const,
+      label: `Hit die d${die}`,
+      notation: made.notation,
+      total: made.total,
+      dice: made.dice,
+      modifier: made.modifier,
+      critical: made.critical,
+    },
+  };
+}
 
 const FORM_LABEL = { wildShape: "Wild Shape", polymorph: "Polymorph" };
 /** "d8: rolled 5 + 2 (Con) = 7 HP", with a note where the rules floor or the maximum cut it short. */
@@ -75,6 +95,10 @@ export function SpendHitDice({
   const [announced, setAnnounced] = useState({ text: "", count: 0 });
   const [stated, setStated] = useState<HitDieCondition[]>([]);
   const offered = [...new Set(derived.hitDieConditions.map(({ when }) => when))];
+  const entry = useTypedSpend(
+    derived,
+    offered.filter((when) => stated.includes(when)),
+  );
   const pools = sheetState(derived, state).hitDice;
   const maximum = derivedValue(derived.hitPointMaximum);
   const current = state.hitPoints.current ?? maximum;
@@ -94,33 +118,18 @@ export function SpendHitDice({
     if (busy) return;
     const modifier = derivedValue(derived.abilityModifiers.con);
     const conditions = offered.filter((when) => stated.includes(when));
-    const rolled = rollDice(hitDieSpendNotation(derived, die, conditions));
-    const face = rolled.dice[0]?.value ?? 0;
-    const extra = rolled.total - face - rolled.modifier;
+    const picked = entry.rolling
+      ? rolledSpend(hitDieSpendNotation(derived, die, conditions), die)
+      : entry.take(die);
+    if (!picked) return;
+    const { face, extra, roll } = picked;
     const result = hitDieSpentState(character.definition, derived, state, die, face, {
       conditions,
       extra,
     });
     if (!result) return;
     const hitPoints = result.state.hitPoints.current ?? maximum;
-    onChange([
-      ...spends,
-      {
-        die,
-        face,
-        conditions,
-        extra,
-        roll: {
-          type: "hit-die",
-          label: `Hit die d${die}`,
-          notation: rolled.notation,
-          total: rolled.total,
-          dice: rolled.dice,
-          modifier: rolled.modifier,
-          critical: rolled.critical,
-        },
-      },
-    ]);
+    onChange([...spends, { die, face, conditions, extra, roll }]);
     announce(
       `d${die}: rolled ${face} ${signed(modifier)}, regained ${hitPoints - current} hit points. Hit points ${hitPoints} of ${maximum}.`,
     );
@@ -159,6 +168,7 @@ export function SpendHitDice({
           ))}
         </fieldset>
       )}
+      {entry.extra()}
       <ul className="flex flex-col gap-2">
         {pools.map((pool) => {
           const blocked = unavailable || pool.remaining < 1;
@@ -169,14 +179,15 @@ export function SpendHitDice({
           return (
             <li key={pool.die} className="flex flex-col gap-1">
               <div className="flex flex-wrap items-center gap-3">
+                {entry.face(pool.die)}
                 <button
                   type="button"
-                  aria-label={`Roll d${pool.die}, ${pool.remaining} of ${pool.total} left`}
+                  aria-label={`${entry.verb} d${pool.die}, ${pool.remaining} of ${pool.total} left`}
                   aria-disabled={blocked || busy}
                   onClick={() => (blocked ? undefined : spend(pool.die))}
                   className="min-h-11 rounded-control border border-border px-3 font-semibold text-row hover:bg-subtle aria-disabled:cursor-not-allowed aria-disabled:text-muted"
                 >
-                  {`Roll d${pool.die}`}
+                  {`${entry.verb} d${pool.die}`}
                 </button>
                 <span className="flex flex-wrap gap-1">
                   {Array.from({ length: pool.total }, (_, index) => {

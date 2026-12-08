@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { setRolling } from "../../lib/rolling.ts";
 import { renderWithClient } from "../../test/renderWithClient.tsx";
 import { stubFetch, stubFetchByUrl } from "../../test/stubFetch.ts";
 import { OnRolled, RollingFor, RollingSpell } from "../rollerContext.ts";
@@ -292,6 +293,14 @@ describe("reference resolution", () => {
         </RollingFor>,
       );
     }
+
+    it("shows a roll as plain text, notation kept, with rolling off", () => {
+      setRolling(false);
+      onSheet("Deals {@damage 2d6+3}.");
+
+      expect(screen.queryByRole("button")).not.toBeInTheDocument();
+      expect(screen.getByText("2d6+3")).toHaveAttribute("data-notation", "2d6+3");
+    });
 
     it("rolls and records the roll, showing no result beside the button", async () => {
       const fetchMock = stubFetch(new Response(JSON.stringify(entry(9)), { status: 201 }));

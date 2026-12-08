@@ -3,9 +3,11 @@ import { useId, useState } from "react";
 import { levelLabel } from "../../../../../lib/spellLevel.ts";
 import { Modal } from "../../../../Modal.tsx";
 import { ModalEntry } from "../../../../ModalEntry.tsx";
+import { CastAmount } from "./CastAmount.tsx";
 import { CastConcentrate } from "./CastConcentrate.tsx";
 import { CastEffects } from "./CastEffects.tsx";
 import { CastRolls } from "./CastRolls.tsx";
+import { useCastResult } from "./useCastResult.ts";
 
 const PRIMARY =
   "min-h-11 rounded-control bg-accent px-3.5 font-semibold text-row text-white hover:bg-accent-hover aria-disabled:cursor-not-allowed aria-disabled:bg-subtle aria-disabled:text-muted";
@@ -26,6 +28,8 @@ type CastChoice = {
   spendEntry: number | undefined;
   /** The keys of the offered bonuses taken. */
   taken: string[];
+  /** The dice total typed for the amount that lands on the character, where Display has rolling off. */
+  typed: number | undefined;
 };
 
 const NO_ENTRY = "none";
@@ -99,6 +103,7 @@ export function CastDialog({
   level,
   concentration,
   rolls,
+  typedNotation,
   rollsLabel,
   selfEffect,
   effects,
@@ -117,6 +122,11 @@ export function CastDialog({
   concentration: boolean;
   /** Whether the spell has an attack or damage to roll. */
   rolls: boolean;
+  /**
+   * The dice a spell that lands on the character has the player type where rolling is off, at
+   * the level cast and with the bonuses taken; undefined where it has none to type.
+   */
+  typedNotation: (level: number, taken: readonly string[]) => string | undefined;
   /** What the roll checkbox says. */
   rollsLabel: string;
   /** What the spell does to the character when it targets them, where the sheet applies it. */
@@ -161,7 +171,9 @@ export function CastDialog({
   const option = options.find((each) => optionKey(each) === picked);
   // An effect that ends with concentration needs the concentration that ends it.
   const concentrating = concentration && (concentrate || applied);
-  const ready = option !== undefined && usable(option) && !(consumed && paidBy === "");
+  const amount = useCastResult(self, option, taken, typedNotation);
+  const ready =
+    option !== undefined && usable(option) && !(consumed && paidBy === "") && !amount.waiting;
   const cantrip = level === 0;
 
   function cast() {
@@ -174,6 +186,7 @@ export function CastDialog({
       self: self && selfEffect !== undefined,
       effect: applied && effect !== "" ? effect : undefined,
       taken,
+      typed: amount.typed,
       spendEntry: consumed && paidBy !== NO_ENTRY ? Number(paidBy) : undefined,
     });
   }
@@ -248,6 +261,7 @@ export function CastDialog({
           onSelf={setSelf}
           onTaken={setTaken}
         />
+        <CastAmount selfEffect={selfEffect} amount={amount} />
         <CastEffects
           effects={effects}
           applied={applied}

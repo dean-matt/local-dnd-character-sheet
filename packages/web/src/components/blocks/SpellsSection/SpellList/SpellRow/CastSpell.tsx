@@ -31,6 +31,7 @@ import { useCharacterState } from "../../../../../hooks/useCharacterState.ts";
 import { useConcentrationName } from "../../../../../hooks/useConcentrationName.ts";
 import { useReplaceDefinitionAndState } from "../../../../../hooks/useReplaceDefinitionAndState.ts";
 import { useRollAndRecord } from "../../../../../hooks/useRollAndRecord.ts";
+import { useRolling } from "../../../../../hooks/useRolling.ts";
 import {
   landedOnSelf,
   rollsLabel,
@@ -41,6 +42,7 @@ import { TOGGLE_PILL } from "../../../../../lib/chipStyles.ts";
 import { editInventoryEntry, type InventoryEntry } from "../../../../../lib/editInventoryEntry.ts";
 import { consumedComponent } from "../../../../../lib/spellFacts.ts";
 import { summonSpells } from "../../../../../lib/summonForms.ts";
+import { typedRoll } from "../../../../../lib/typedRoll.ts";
 import { Announcer } from "../../../../Announcer.tsx";
 import { AddSummon } from "../../../AddSummon/AddSummon.tsx";
 import { signed } from "../../../signed.ts";
@@ -53,6 +55,8 @@ type Choice = Omit<Parameters<typeof spellCast>[2], "spell"> & {
   spendEntry: number | undefined;
   /** The offered bonuses the player took, as `offerKey` keys them. */
   taken: readonly string[];
+  /** The dice the player typed for the amount that lands on them, where Display has rolling off. */
+  typed?: number;
 };
 
 const offerKey = (on: "damage" | "healing", { source }: SpellBonus) => `${on}|${source}`;
@@ -207,6 +211,7 @@ export function CastSpell({
   const inventory = useCharacterInventory(characterId, open && consumed !== undefined);
   const stored = state.data?.state;
   const held = useConcentrationName(stored?.concentration ?? null);
+  const rolling = useRolling();
   const attackRoll = useRollAndRecord(characterId);
   const damageRoll = useRollAndRecord(characterId);
   const healingRoll = useRollAndRecord(characterId);
@@ -243,10 +248,19 @@ export function CastSpell({
     type: "spell-attack" | "spell-damage" | "healing" | "temporary-hp",
     critical = false,
     terms?: { source: string; value: number }[],
+    typed?: number,
   ) {
     const flat = flatAmount(notation);
     if (flat !== undefined) {
       return Promise.resolve<Rolled>({ total: flat, natural20: false, logged: null });
+    }
+    if (!rolling) {
+      const taken = type === "healing" || type === "temporary-hp" ? typed : undefined;
+      return Promise.resolve<Rolled | undefined>(
+        taken === undefined
+          ? undefined
+          : { total: typedRoll(notation, taken).total, natural20: false, logged: null },
+      );
     }
     return new Promise<Rolled | undefined>((resolve) => {
       const failed = hook.roll(
@@ -263,7 +277,7 @@ export function CastSpell({
     });
   }
 
-  async function rollHealing(level: number, healed: SpellBonus[]) {
+  function healingOf(level: number, healed: SpellBonus[]) {
     const base = spellHealingDice(spell, level);
     if (!base) return undefined;
     const caster = casterOf(derived, spell);
@@ -276,22 +290,57 @@ export function CastSpell({
             },
           ]
         : [];
-    const { notation, terms } = spellRoll(base, healed, ability);
+    return spellRoll(base, healed, ability);
+  }
+
+  async function rollHealing(level: number, healed: SpellBonus[], typed?: number) {
+    const roll = healingOf(level, healed);
+    if (!roll) return undefined;
     return rolled(
       healingRoll,
-      notation,
+      roll.notation,
       named(`${spell.name} healing`, healed),
       "healing",
       false,
-      terms,
+      roll.terms,
+      typed,
     );
   }
 
+  /** The dice the player types where rolling is off and the spell lands on them; none for a flat amount. */
+  function typedNotation(level: number, takenKeys: readonly string[]) {
+    const notation =
+      selfEffect === "heal"
+        ? healingOf(
+            level,
+            spellBonuses(
+              derived.spellModifiers,
+              bonusFacts(derived, spell),
+              "healing",
+              level,
+            ).filter(
+              (each) => each.offer === null || takenKeys.includes(offerKey("healing", each)),
+            ),
+          )?.notation
+        : selfEffect === "tempHp"
+          ? spellTempHpDice(spell, level)
+          : undefined;
+    return notation !== undefined && flatAmount(notation) === undefined ? notation : undefined;
+  }
+
   /** The temporary hit points a spell that grants them on the character rolls; none for another spell. */
-  async function rollTempHp(level: number) {
+  async function rollTempHp(level: number, typed?: number) {
     const notation = selfEffect === "tempHp" ? spellTempHpDice(spell, level) : undefined;
     if (!notation) return undefined;
-    return rolled(tempHpRoll, notation, `${spell.name} temporary hit points`, "temporary-hp");
+    return rolled(
+      tempHpRoll,
+      notation,
+      `${spell.name} temporary hit points`,
+      "temporary-hp",
+      false,
+      undefined,
+      typed,
+    );
   }
 
   async function rollParts(choice: Choice) {
@@ -302,23 +351,24 @@ export function CastSpell({
         (each) => each.offer === null || choice.taken.includes(offerKey(on, each)),
       );
     const hit =
-      bonus === undefined
+      bonus === undefined || !rolling
         ? undefined
         : await rolled(attackRoll, `1d20${signed(bonus)}`, `${spell.name} attack`, "spell-attack");
     const hurt = applied("damage");
     const damageRolled = base && spellRoll(base, hurt);
-    const damage = damageRolled
-      ? await rolled(
-          damageRoll,
-          damageRolled.notation,
-          named(`${spell.name} damage`, hurt),
-          "spell-damage",
-          hit?.natural20,
-          damageRolled.terms,
-        )
-      : undefined;
-    const healing = await rollHealing(level, applied("healing"));
-    const temporary = await rollTempHp(level);
+    const damage =
+      damageRolled && rolling
+        ? await rolled(
+            damageRoll,
+            damageRolled.notation,
+            named(`${spell.name} damage`, hurt),
+            "spell-damage",
+            hit?.natural20,
+            damageRolled.terms,
+          )
+        : undefined;
+    const healing = await rollHealing(level, applied("healing"), choice.typed);
+    const temporary = await rollTempHp(level, choice.typed);
     const words = (name: string, roll: Rolled | undefined) =>
       roll && `${name} ${roll.total}${roll.logged === false ? ", not logged" : ""}`;
     const amount = healing ?? temporary;
@@ -442,6 +492,7 @@ export function CastSpell({
           level={spell.level}
           concentration={spell.concentration}
           rolls={rolls}
+          typedNotation={typedNotation}
           rollsLabel={rollsLabel(bonus !== undefined || damages, selfEffect)}
           selfEffect={selfEffect}
           effects={effects}

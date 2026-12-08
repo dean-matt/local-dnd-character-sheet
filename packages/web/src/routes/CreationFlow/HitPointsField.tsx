@@ -9,6 +9,7 @@ import {
 import { useEffect, useState } from "react";
 import { useFormContext } from "react-hook-form";
 import { ChoicePills } from "../../components/ChoicePills.tsx";
+import { useRolling } from "../../hooks/useRolling.ts";
 import {
   type HitPointMethod,
   hitPointMethodOf,
@@ -45,6 +46,7 @@ export interface HitPointsFieldProps {
  */
 export function HitPointsField({ memory, onMemory }: HitPointsFieldProps) {
   const { setValue, getValues } = useFormContext<CharacterDefinition>();
+  const rolling = useRolling();
   const { levels, entries } = useClassEntries();
   const dieOf = new Map(entries.map((entry) => [entryKey(entry.cls), entry.hitDie]));
   const dice = levels.map((level) => dieOf.get(entryKey(level.class)) ?? 0) as HitDie[];
@@ -122,7 +124,7 @@ export function HitPointsField({ memory, onMemory }: HitPointsFieldProps) {
             ? "Each level after the first, on its class's hit die"
             : `Each level after the first, on a d${first}`
         }
-        options={METHODS}
+        options={rolling ? METHODS : METHODS.filter(({ value }) => value !== "roll")}
         value={method}
         onChange={(value) => choose(value as HitPointMethod)}
       />

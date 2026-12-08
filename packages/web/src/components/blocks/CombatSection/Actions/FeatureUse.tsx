@@ -27,6 +27,7 @@ import { FORM_ENDED } from "../../../../lib/formEnded.ts";
 import { choiceBlocked, chosenValue, restoreChoice } from "../../../../lib/restoreChoice.ts";
 import { Announcer } from "../../../Announcer.tsx";
 import { RestoreChoiceSelect } from "../../../RestoreChoiceSelect.tsx";
+import { RestoreResults } from "../../../RestoreResults.tsx";
 import { AmountInput } from "./AmountInput.tsx";
 import { ConvertDialog } from "./ConvertDialog.tsx";
 import { tradeWords } from "./tradeWords.ts";
@@ -125,7 +126,7 @@ export function FeatureUse({
 }) {
   const play = useCharacterState(character.id);
   const replace = useAnnouncedStateWrite(character.id);
-  const restore = useFeatureRestore(character.id);
+  const { restore, entry } = useFeatureRestore(character.id);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [chosen, setChosen] = useState<number | null>(null);
   const [picked, setPicked] = useState<number | null>(null);
@@ -148,13 +149,14 @@ export function FeatureUse({
   const amount = amountSpent(resource, chosen);
   const choice = restoreChoice(derived, stored, { name, source });
   const count = chosenValue(choice, picked);
+  const entering = entry(derived, { name, source }, count);
 
   const addsAction = derived.turn.addsAction.some(
     (feature) => feature.name === name && feature.source === source,
   );
   const blocked =
     resource?.blocked ?? choiceBlocked(choice) ?? addedBlocked(addsAction, stored, name);
-  const disabled = replace.writing || blocked !== null;
+  const disabled = replace.writing || blocked !== null || entering.waiting;
   const counted = resource?.total != null;
   const verb = triggered ? "Apply" : "Use";
   const conversion = derived.featureConversions.find(
@@ -246,6 +248,7 @@ export function FeatureUse({
       )}
       <AmountInput name={name} resource={resource} amount={amount} onChange={setChosen} />
       <RestoreChoiceSelect name={name} choice={choice} value={count} onChange={setPicked} />
+      <RestoreResults name={name} entry={entering} />
       {conversion ? (
         <button
           ref={opener}

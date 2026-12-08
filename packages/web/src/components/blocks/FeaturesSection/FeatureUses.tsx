@@ -16,6 +16,7 @@ import { choiceBlocked, chosenValue, restoreChoice } from "../../../lib/restoreC
 import { Announcer } from "../../Announcer.tsx";
 import { PoolButton } from "../../PoolButton.tsx";
 import { RestoreChoiceSelect } from "../../RestoreChoiceSelect.tsx";
+import { RestoreResults } from "../../RestoreResults.tsx";
 import { RefreshButton } from "./RefreshButton.tsx";
 import { RegainButton } from "./RegainButton.tsx";
 import { SlotRecoveryDialog } from "./SlotRecoveryDialog.tsx";
@@ -63,7 +64,7 @@ export function FeatureUses({
 }) {
   const state = useCharacterState(characterId);
   const replace = useAnnouncedStateWrite(characterId);
-  const restore = useFeatureRestore(characterId);
+  const { restore, entry } = useFeatureRestore(characterId);
   const [picked, setPicked] = useState<number | null>(null);
   const [recovering, setRecovering] = useState(false);
   if (!state.isSuccess) return null;
@@ -72,6 +73,7 @@ export function FeatureUses({
   const choice = derived ? restoreChoice(derived, stored, { name, source }) : null;
   const count = chosenValue(choice, picked);
   const expended = featureUsesSpent(stored, uses.key, uses.count);
+  const entering = entry(derived, { name, source }, count);
   const reset = uses.restoredBy
     ? `${RESET[uses.reset]} or ${RESTORED_BY[uses.restoredBy]}`
     : RESET[uses.reset];
@@ -109,13 +111,18 @@ export function FeatureUses({
         {uses.count - expended} / {uses.count} <span className="text-muted">{reset}</span>
       </span>
       <RestoreChoiceSelect name={name} choice={choice} value={count} onChange={setPicked} />
+      {!startsRestore && <RestoreResults name={name} entry={entering} />}
       {!startsRestore && (
         <PoolButton
           icon={Minus}
           label={`Spend a use of ${name}`}
           tooltip="Spend a use"
           disabled={
-            replace.writing || !derived || expended >= uses.count || choiceBlocked(choice) !== null
+            replace.writing ||
+            !derived ||
+            expended >= uses.count ||
+            choiceBlocked(choice) !== null ||
+            entering.waiting
           }
           onPress={async () => {
             if (!derived) return;

@@ -67,7 +67,8 @@ function activated(
 /**
  * Everything Activate does to `item`: its recorded activation, if any, and the healing or temporary
  * hit points it records, if any, with what is said once it lands. An item that only heals is
- * used up as a drink is. Throws where the use cannot be paid.
+ * used up as a drink is. `typed` is the dice total the player typed in place of rolling the
+ * amount. Throws where the use cannot be paid.
  */
 export function used(
   item: Resolved,
@@ -76,8 +77,9 @@ export function used(
   entry: InventoryEntry,
   definition: CharacterDefinition,
   derived: CharacterDerived | undefined,
+  typed?: number,
 ) {
-  const drank = item.effect && derived && drunk(item.name, item.effect, definition, derived);
+  const drank = item.effect && derived && drunk(item.name, item.effect, definition, derived, typed);
   const started = found && activated(item, found.activation, entries, entry, Boolean(drank));
   const left = entry.quantity - 1;
   const remaining = left > 0 ? `${left} left` : "none left";

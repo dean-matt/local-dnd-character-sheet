@@ -9,6 +9,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { characterKey, characterStateKey } from "../../../../hooks/characterKeys.ts";
 import { monsterRowQuery } from "../../../../hooks/useMonsterRow.ts";
+import { setRolling } from "../../../../lib/rolling.ts";
 import { characterRecord, derivedRecord, stateRecord } from "../../../../test/records.ts";
 import { renderWithClient } from "../../../../test/renderWithClient.tsx";
 import { stubFetchByUrl } from "../../../../test/stubFetch.ts";
@@ -414,6 +415,15 @@ describe("Attacks", () => {
         ["Longsword damage", "1d8-1", "damage", "Longsword"],
         ["Warlock spell attack", "1d20+5", "spell-attack", "Warlock"],
       ]);
+    });
+
+    it("shows each attack bonus and damage without a roll button once rolling is off", async () => {
+      setRolling(false);
+      renderRolling({ ...derivedRecord(), attacks: [attack(0, 5)] });
+
+      expect(await screen.findByText("1d8-1 slashing")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /^Roll / })).not.toBeInTheDocument();
+      expect(screen.queryByRole("checkbox", { name: "Critical hit" })).not.toBeInTheDocument();
     });
 
     it("rolls the unarmed strike's attack and damage, each labelled and from its origin", async () => {

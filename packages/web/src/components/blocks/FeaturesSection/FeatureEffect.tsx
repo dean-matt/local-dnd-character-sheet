@@ -14,6 +14,7 @@ import { useFeatureRestore } from "../../../hooks/useFeatureRestore.ts";
 import { featureResource } from "../../../lib/featureResource.ts";
 import { Announcer } from "../../Announcer.tsx";
 import { PoolButton } from "../../PoolButton.tsx";
+import { RestoreResults } from "../../RestoreResults.tsx";
 import { RoundsLeft } from "./RoundsLeft.tsx";
 
 /**
@@ -37,7 +38,7 @@ export function FeatureEffect({
 }) {
   const state = useCharacterState(character.id);
   const replace = useAnnouncedStateWrite(character.id);
-  const restore = useFeatureRestore(character.id);
+  const { restore, entry } = useFeatureRestore(character.id);
   if (!state.isSuccess) return null;
 
   const { name, source } = startable;
@@ -52,15 +53,21 @@ export function FeatureEffect({
   );
   const left =
     startable.rounds === undefined ? null : effectRoundsLeft(stored, name, startable.rounds);
+  const starting = {
+    ...derived,
+    featureRestores: derived.featureRestores.filter(({ per }) => !per),
+  };
+  const entering = entry(running ? undefined : starting, { name, source });
   const blocked = running ? null : (startable.blockedBy ?? resource?.blocked ?? null);
 
   return (
     <>
+      <RestoreResults name={name} entry={entering} />
       <PoolButton
         icon={running ? X : Play}
         label={running ? `End ${name}` : `Start ${name}`}
         tooltip={running ? "End" : (blocked ?? "Start")}
-        disabled={replace.writing || blocked !== null}
+        disabled={replace.writing || blocked !== null || entering.waiting}
         on={running}
         onPress={async () => {
           if (running) {
@@ -68,7 +75,7 @@ export function FeatureEffect({
             return;
           }
           const restored = restore(
-            { ...derived, featureRestores: derived.featureRestores.filter(({ per }) => !per) },
+            starting,
             { name, source },
             resource ? resource.spend(stored) : stored,
           );

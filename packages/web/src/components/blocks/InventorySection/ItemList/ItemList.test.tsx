@@ -9,6 +9,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { characterKey } from "../../../../hooks/characterKeys.ts";
 import { useCharacter } from "../../../../hooks/useCharacter.ts";
+import { setRolling } from "../../../../lib/rolling.ts";
 import { characterRecord, derivedRecord } from "../../../../test/records.ts";
 import { saveToasts } from "../../../../test/saveToasts.ts";
 import { SaveToasts } from "../../../SaveToasts.tsx";
@@ -934,6 +935,45 @@ describe("ItemList", () => {
         origin: "Potion of Healing",
       });
       expect(body.state.turn).toMatchObject({ action: true, bonusAction: false });
+    });
+
+    it("takes the dice typed with rolling off, adds the flat bonus and logs no roll", async () => {
+      setRolling(false);
+      const fetchMock = renderList(derivedRecord(), healing, {
+        firstEntry: entry("Potion of Healing"),
+        edition: "classic",
+      });
+      const activate = await screen.findByLabelText("Activate Potion of Healing");
+      expect(activate).toHaveAttribute("aria-disabled", "true");
+
+      fireEvent.change(screen.getByRole("spinbutton", { name: "Potion of Healing result" }), {
+        target: { value: "5" },
+      });
+      fireEvent.click(activate);
+
+      expect(
+        await screen.findByText("Activated Potion of Healing, regained 7 hit points, 1 left"),
+      ).toBeInTheDocument();
+      const body = JSON.parse(String(bothPuts(fetchMock)[0]?.[1]?.body));
+      expect(body.roll).toBeUndefined();
+    });
+
+    it("still lists an item whose amount does not parse, with rolling off", async () => {
+      setRolling(false);
+      renderList(derivedRecord(), drinkable("Potion of Healing", { kind: "heal", amount: "??" }), {
+        firstEntry: entry("Potion of Healing"),
+        edition: "classic",
+      });
+
+      expect(await screen.findByLabelText("Activate Potion of Healing")).toBeInTheDocument();
+      expect(
+        screen.queryByRole("spinbutton", { name: "Potion of Healing result" }),
+      ).not.toBeInTheDocument();
+
+      fireEvent.click(screen.getByLabelText("Activate Potion of Healing"));
+      expect(
+        await saveToasts().findByText(/Potion of Healing was not activated: /),
+      ).toBeInTheDocument();
     });
 
     it("applies a flat temporary hit point amount without a roll", async () => {

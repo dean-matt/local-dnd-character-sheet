@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { characterKey, characterStateKey } from "../../../../hooks/characterKeys.ts";
+import { setRolling } from "../../../../lib/rolling.ts";
 import { characterRecord, derivedRecord, stateRecord } from "../../../../test/records.ts";
 import { Encounter } from "./Encounter.tsx";
 
@@ -71,6 +72,24 @@ describe("Encounter", () => {
     expect(write?.body.roll?.notation).toMatch(/^1d20/);
     expect(write?.body.state.encounter).toEqual({ round: 1, initiative: write?.body.roll?.total });
     expect(await screen.findByRole("button", { name: "Reroll initiative" })).toBeInTheDocument();
+  });
+
+  it("takes the initiative total typed with rolling off, logging no roll", async () => {
+    setRolling(false);
+    const writes = renderEncounter();
+    expect(screen.queryByRole("button", { name: "Roll initiative" })).not.toBeInTheDocument();
+
+    const set = await screen.findByRole("button", { name: "Set initiative" });
+    expect(set).toHaveAttribute("aria-disabled", "true");
+    fireEvent.change(screen.getByRole("spinbutton", { name: "Initiative total" }), {
+      target: { value: "17" },
+    });
+    fireEvent.click(set);
+
+    await waitFor(() => expect(writes).toHaveLength(1));
+    expect(writes[0]?.body.roll).toBeUndefined();
+    expect(writes[0]?.body.state.encounter).toEqual({ round: 1, initiative: 17 });
+    expect(await screen.findByRole("button", { name: "Change initiative" })).toBeInTheDocument();
   });
 
   it("restores a spent use initiative restores, in the same write as the roll", async () => {

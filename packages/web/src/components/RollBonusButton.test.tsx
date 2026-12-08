@@ -1,8 +1,9 @@
 import { characterDefinitionSchema } from "@dnd/character";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useCharacter } from "../hooks/useCharacter.ts";
+import { setRolling } from "../lib/rolling.ts";
 import { characterRecord } from "../test/records.ts";
 import { RollBonusButton } from "./RollBonusButton.tsx";
 import { RollingFor } from "./rollerContext.ts";
@@ -106,5 +107,25 @@ describe("RollBonusButton announcement", () => {
       ),
     );
     expect(screen.getByRole("status")).not.toHaveTextContent("critical hit");
+  });
+});
+
+describe("RollBonusButton with rolling off", () => {
+  it("shows no roll button, and shows it again once rolling is back on", async () => {
+    stub(true);
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <RollingFor.Provider value="1">
+          <RollBonusButton label="Stealth" type="check" origin="x" bonus={5} />
+        </RollingFor.Provider>
+      </QueryClientProvider>,
+    );
+    expect(screen.getByRole("button", { name: "Roll Stealth" })).toBeInTheDocument();
+
+    act(() => setRolling(false));
+    expect(screen.queryByRole("button", { name: "Roll Stealth" })).not.toBeInTheDocument();
+
+    act(() => setRolling(true));
+    expect(screen.getByRole("button", { name: "Roll Stealth" })).toBeInTheDocument();
   });
 });

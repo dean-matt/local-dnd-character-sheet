@@ -1,6 +1,7 @@
 import "@testing-library/jest-dom/vitest";
 import { cleanup } from "@testing-library/react";
 import { afterEach } from "vitest";
+import { setRolling } from "./src/lib/rolling.ts";
 import { clearSaveToasts } from "./src/lib/saveToasts.ts";
 
 // jsdom lays nothing out and logs on every call to this, which `RootLayout` makes per navigation.
@@ -16,4 +17,5 @@ window.ResizeObserver = class {
 afterEach(() => {
   cleanup();
   clearSaveToasts();
+  setRolling(true);
 });

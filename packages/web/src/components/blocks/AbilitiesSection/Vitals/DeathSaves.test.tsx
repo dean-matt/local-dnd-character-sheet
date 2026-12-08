@@ -1,6 +1,7 @@
 import type { CharacterState } from "@dnd/character";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { setRolling } from "../../../../lib/rolling.ts";
 import { renderVitals } from "./renderVitals.tsx";
 
 const d20 = vi.hoisted(() => ({
@@ -289,5 +290,56 @@ describe("DeathSaves", () => {
 
     expect(await card().findByText("Dying")).toBeVisible();
     expect(card().queryByText("Rolled 12")).not.toBeInTheDocument();
+  });
+});
+
+describe("DeathSaves with rolling off", () => {
+  async function enter(value: string, bonus?: string) {
+    fireEvent.change(await screen.findByRole("spinbutton", { name: "Death save d20 result" }), {
+      target: { value },
+    });
+    if (bonus) {
+      fireEvent.change(screen.getByRole("spinbutton", { name: "Death save bonus" }), {
+        target: { value: bonus },
+      });
+    }
+    fireEvent.click(screen.getByRole("button", { name: "Enter death save" }));
+  }
+
+  it("takes the d20 typed in place of the roll button", async () => {
+    setRolling(false);
+    renderVitals(atZero(0, 0));
+
+    await screen.findByRole("spinbutton", { name: "Death save d20 result" });
+    expect(rollButton()).not.toBeInTheDocument();
+  });
+
+  it("applies a typed 1 as a natural 1 and a typed 20 as waking, as the roll would", async () => {
+    setRolling(false);
+    const { writes } = renderVitals(atZero(1, 0));
+    await enter("1");
+
+    await waitFor(() =>
+      expect(announced()).toHaveTextContent("a natural 1, two failures. 1 success, 2 failures"),
+    );
+    expect(writes[0]?.deathSaves).toEqual({ successes: 1, failures: 2 });
+    expect(d20.notations).toEqual([]);
+  });
+
+  it("adds the typed bonus to the d20", async () => {
+    setRolling(false);
+    const { writes } = renderVitals(atZero(0, 0));
+    await enter("8", "2");
+
+    await waitFor(() => expect(announced()).toHaveTextContent("a success"));
+    expect(writes[0]?.deathSaves).toEqual({ successes: 1, failures: 0 });
+  });
+
+  it("writes nothing for a d20 outside 1 to 20", async () => {
+    setRolling(false);
+    const { writes } = renderVitals(atZero(0, 0));
+    await enter("21");
+
+    expect(writes).toHaveLength(0);
   });
 });

@@ -1,3 +1,4 @@
+import { useRolling } from "../../../../../hooks/useRolling.ts";
 import { signed } from "../../../signed.ts";
 
 type Offer = {
@@ -36,7 +37,10 @@ export function CastRolls({
   onSelf: (self: boolean) => void;
   onTaken: (taken: string[]) => void;
 }) {
+  const rollable = useRolling();
   const rolling = roll || self;
+  // Rolling off leaves only the bonuses to the healing that lands on the character.
+  const shown = rollable ? offers : offers.filter(({ key }) => key.startsWith("healing|"));
   return (
     <>
       {selfEffect && (
@@ -45,15 +49,15 @@ export function CastRolls({
           {selfEffect === "heal" ? "Heal me" : "Give me the temporary hit points"}
         </label>
       )}
-      {rolls && (
+      {rolls && rollable && (
         <label className="flex items-center gap-2 text-row">
           <input type="checkbox" checked={rolling} disabled={self} onChange={() => onRoll(!roll)} />
           {rollsLabel}
         </label>
       )}
       {rolls &&
-        rolling &&
-        offers.map(({ key, source, bonus, dice, offer }) => (
+        (rollable ? rolling : self) &&
+        shown.map(({ key, source, bonus, dice, offer }) => (
           <label key={key} className="flex items-start gap-2 text-row">
             <input
               type="checkbox"

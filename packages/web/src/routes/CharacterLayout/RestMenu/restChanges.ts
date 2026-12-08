@@ -30,6 +30,7 @@ import {
 } from "@dnd/character";
 import { rollDice } from "@dnd/dice";
 import { levelLabel, ORDINAL } from "../../../lib/spellLevel.ts";
+import { diceRange, typedResult, typedRoll } from "../../../lib/typedRoll.ts";
 
 /** Why the long rest is unavailable to a character at 0 hit points. */
 export const LONG_REST_REFUSAL =
@@ -138,6 +139,30 @@ export function rechargeOf(item: ChargedItem): RolledRecharge {
   return { ...item, regained: item.max };
 }
 
+/** The dice a player types for an item whose recharge prints a roll, or undefined where it prints none. */
+export function rechargeDice({ regains }: ChargedItem): { min: number; max: number } | undefined {
+  if (regains.kind !== "roll") return undefined;
+  try {
+    return diceRange(regains.notation);
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * What the item's recharge returns where the player typed the dice's total in place of a roll,
+ * or none until a valid total is typed. A recharge that prints no roll is as `rechargeOf` has it.
+ */
+export function enteredRecharge(item: ChargedItem, text: string): RolledRecharge {
+  const range = rechargeDice(item);
+  if (item.regains.kind !== "roll" || !range) return rechargeOf(item);
+  const dice = typedResult(text, range.min, range.max);
+  return {
+    ...item,
+    regained: dice === undefined ? 0 : Math.max(0, typedRoll(item.regains.notation, dice).total),
+  };
+}
+
 function usesLeft(state: CharacterState, feature: FeatureUse): string {
   return `${feature.count - featureUsesSpent(state, feature.key, feature.count)}/${feature.count}`;
 }
@@ -234,8 +259,11 @@ function restChanges(
 
 type HitDieSpend = HitDieSpendTerms & { die: HitDie; face: number };
 
-/** A tentative spend in the Short rest dialog: the face it rolled and the roll it logs once the rest is taken. */
-export type DialogSpend = HitDieSpend & { roll: RollRecord };
+/**
+ * A tentative spend in the Short rest dialog: the face it rolled and the roll it logs once the
+ * rest is taken, which a face typed in place of a roll has none of.
+ */
+export type DialogSpend = HitDieSpend & { roll?: RollRecord };
 
 /** A spend `spentState` applied, with what it healed and the Constitution modifier it added. */
 export type AppliedSpend<Spend extends HitDieSpend> = Spend & {

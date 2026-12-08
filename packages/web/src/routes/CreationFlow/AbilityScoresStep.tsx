@@ -16,6 +16,7 @@ import { ChoicePills } from "../../components/ChoicePills.tsx";
 import { FormField } from "../../components/FormField.tsx";
 import { InputField } from "../../components/InputField.tsx";
 import { Select } from "../../components/Select.tsx";
+import { useRolling } from "../../hooks/useRolling.ts";
 import { withDeparture } from "../../lib/departures.ts";
 import { NO_GRANTS } from "../../lib/proficiencyGrants.ts";
 import { AbilityIncreasesField } from "./AbilityIncreasesField.tsx";
@@ -76,6 +77,7 @@ export function AbilityScoresStep({
   memory: AbilitiesMemory | undefined;
   onMemory: (memory: AbilitiesMemory) => void;
 }) {
+  const rolling = useRolling();
   const { setValue, getValues } = useFormContext<CharacterDefinition>();
   const [stored, increases, proficiencies, levels, edition = "one", feats] = useWatch<
     CharacterDefinition,
@@ -131,7 +133,7 @@ export function AbilityScoresStep({
     <div className="flex flex-col gap-4">
       <ChoicePills
         legend="Method"
-        options={METHODS}
+        options={rolling ? METHODS : METHODS.filter(({ value }) => value !== "roll")}
         value={method}
         onChange={(value) => {
           const next = value as Method;

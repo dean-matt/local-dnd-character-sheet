@@ -3,6 +3,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
 import { useWatch } from "react-hook-form";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { setRolling } from "../../lib/rolling.ts";
 import { renderWithClient } from "../../test/renderWithClient.tsx";
 import { AbilityScoresStep } from "./AbilityScoresStep.tsx";
 import type { AbilitiesMemory } from "./abilityMethods.ts";
@@ -201,6 +202,13 @@ describe("AbilityScoresStep", () => {
     type("Intelligence", "8");
     type("Constitution", "8");
     expect(scoresDeparture()).toBeUndefined();
+  });
+
+  it("offers no Roll method with rolling off", () => {
+    setRolling(false);
+    renderStep();
+    expect(screen.getByRole("button", { name: "Standard Array" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Roll" })).not.toBeInTheDocument();
   });
 
   it("rolls 4d6 dropping the lowest for each ability, and shows every die", () => {

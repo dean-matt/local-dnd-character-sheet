@@ -9,21 +9,81 @@ import {
   slotSpent,
 } from "@dnd/character";
 import { rollDice } from "@dnd/dice";
-import { useContext } from "react";
+import { useContext, useState } from "react";
 import { OnRolled } from "../components/rollerContext.ts";
+import { diceRange, typedResult, typedRoll } from "../lib/typedRoll.ts";
 import { useRecordRoll } from "./useRecordRoll.ts";
+import { useRolling } from "./useRolling.ts";
 
 type Restore = CharacterDerived["featureRestores"][number];
 
 const ROLL_TYPE = { heal: "healing", tempHp: "temporary-hp" } as const;
 
-/** The dice plus the bonus, rolled; a bonus alone, which notation cannot start with, is its own total. */
-function rolled({ dice, bonus }: Restore): Omit<RollRecord, "type" | "label"> {
-  if (dice === null) {
+type Parts = Omit<RollRecord, "type" | "label">;
+
+/** The dice plus the bonus as notation, or undefined for a bonus alone, which notation cannot start with. */
+function notationOf({ dice, bonus }: Pick<Restore, "dice" | "bonus">): string | undefined {
+  if (dice === null) return undefined;
+  const sign = bonus < 0 ? "-" : "+";
+  return bonus === 0 ? dice : `${dice}${sign}${Math.abs(bonus)}`;
+}
+
+/** The dice plus the bonus, rolled; a bonus alone is its own total. */
+function rolled(restore: Restore): Parts {
+  const notation = notationOf(restore);
+  if (notation === undefined) {
+    const { bonus } = restore;
     return { notation: String(bonus), total: bonus, dice: [], modifier: bonus, critical: false };
   }
-  const sign = bonus < 0 ? "-" : "+";
-  return rollDice(bonus === 0 ? dice : `${dice}${sign}${Math.abs(bonus)}`);
+  return rollDice(notation);
+}
+
+type RestoreEntry = { label: string; min: number; max: number };
+
+/** The restores of `feature` that roll dice, which the player types where rolling is off. */
+function rollingRestores(derived: CharacterDerived, feature: ContentRef, count: number) {
+  return derived.featureRestores
+    .filter(
+      (restore) =>
+        restore.feature.name === feature.name &&
+        restore.feature.source === feature.source &&
+        !restore.all,
+    )
+    .map((restore) => ({ restore, ...restoreFor(restore, count) }))
+    .flatMap(({ restore, dice, bonus }) => {
+      const notation = notationOf({ dice, bonus });
+      return dice === null || notation === undefined ? [] : [{ restore, dice, notation }];
+    });
+}
+
+/** The fields one use of `feature` asks for in place of its rolls, at `count`. */
+function restoreEntries(
+  derived: CharacterDerived,
+  feature: ContentRef,
+  count: number,
+): RestoreEntry[] {
+  return rollingRestores(derived, feature, count).map(({ restore, dice }) => ({
+    label: restore.kind === "heal" ? "Healing" : "Temporary hit points",
+    ...diceRange(dice),
+  }));
+}
+
+/** What the fields hold as numbers, or undefined while one is blank or out of range. */
+function enteredTotals(
+  entries: readonly RestoreEntry[],
+  values: readonly string[],
+): number[] | undefined {
+  const totals = entries.map(({ min, max }, index) => typedResult(values[index] ?? "", min, max));
+  return totals.every((total) => total !== undefined) ? totals : undefined;
+}
+
+/** Each restore that rolls takes the next of `totals` in place of its dice. */
+function entered(totals: readonly number[]): (restore: Restore) => Parts {
+  let next = 0;
+  return (restore) => {
+    const notation = notationOf(restore);
+    return notation === undefined ? rolled(restore) : typedRoll(notation, totals[next++] ?? 0);
+  };
 }
 
 const points = (amount: number, temporary = false) =>
@@ -62,7 +122,7 @@ export function featureRestore(
   feature: ContentRef,
   state: CharacterState,
   count = 1,
-  roll: (restore: Restore) => Omit<RollRecord, "type" | "label"> = rolled,
+  roll: (restore: Restore) => Parts = rolled,
 ): { state: CharacterState; text: string[]; rolls: RollRecord[] } {
   const restores = derived.featureRestores.filter(
     (restore) => restore.feature.name === feature.name && restore.feature.source === feature.source,
@@ -96,21 +156,44 @@ export function featureRestore(
 }
 
 /**
- * Rolls what one use of a held feature restores, for the caller to write with its spend as
- * one state write. `log` records the rolls once that write lands. A feature that restores
- * nothing leaves `state` as given.
+ * What one use of a held feature restores, for the caller to write with its spend as one state
+ * write. `restore` rolls it; where Display has rolling off it takes the dice totals the player
+ * typed in `entry`'s fields instead, one for each restore that rolls, and logs nothing. `log`
+ * records the rolls once that write lands. A feature that restores nothing leaves `state` as
+ * given.
  */
 export function useFeatureRestore(characterId: string) {
   const record = useRecordRoll(characterId);
   const onRolled = useContext(OnRolled);
+  const rolling = useRolling();
+  const [values, setValues] = useState<string[]>([]);
 
-  return (derived: CharacterDerived, feature: ContentRef, state: CharacterState, count = 1) => {
-    const restored = featureRestore(derived, feature, state, count);
+  /** The fields the player types the dice into, and whether one is still missing. */
+  function entry(derived: CharacterDerived | undefined, feature: ContentRef, count = 1) {
+    const entries = rolling || !derived ? [] : restoreEntries(derived, feature, count);
+    const waiting = !rolling && enteredTotals(entries, values) === undefined;
+    return { entries, values, onChange: setValues, waiting };
+  }
+
+  function restore(
+    derived: CharacterDerived,
+    feature: ContentRef,
+    state: CharacterState,
+    count = 1,
+  ) {
+    const typed = rolling
+      ? undefined
+      : enteredTotals(restoreEntries(derived, feature, count), values);
+    const restored = featureRestore(derived, feature, state, count, typed && entered(typed));
     return {
       ...restored,
       log: () => {
-        for (const roll of restored.rolls) record.mutate(roll, { onSuccess: onRolled });
+        if (!typed) {
+          for (const roll of restored.rolls) record.mutate(roll, { onSuccess: onRolled });
+        } else setValues([]);
       },
     };
-  };
+  }
+
+  return { restore, entry };
 }

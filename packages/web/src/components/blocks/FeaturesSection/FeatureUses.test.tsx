@@ -2,6 +2,7 @@ import type { CharacterFeatures } from "@dnd/catalog";
 import type { CharacterDerived, CharacterState } from "@dnd/character";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { setRolling } from "../../../lib/rolling.ts";
 import { characterRecord, derivedRecord, stateRecord } from "../../../test/records.ts";
 import { renderWithClient } from "../../../test/renderWithClient.tsx";
 import { FeaturesSection } from "./FeaturesSection.tsx";
@@ -249,6 +250,38 @@ describe("FeatureUses", () => {
     expect(within(row("Relentless Endurance")).getByRole("status")).toHaveTextContent(
       "Relentless Endurance: 1 of 2 left. Relentless Endurance: regained 1 hit point.",
     );
+  });
+
+  it("takes the dice typed with rolling off, adds the bonus as the roll would and logs nothing", async () => {
+    setRolling(false);
+    const derived: CharacterDerived = {
+      ...derivedRecord(),
+      featureRestores: [
+        {
+          feature: { name: "Relentless Endurance", source: "PHB" },
+          kind: "heal",
+          dice: "1d6",
+          bonus: 1,
+          others: false,
+        },
+      ],
+    };
+    const { writes, rolls } = renderFeatures({ hitPoints: { current: 0, temporary: 0 } }, derived);
+    await waitFor(() => expect(row("Relentless Endurance")).toHaveTextContent("2 / 2"));
+    const feature = within(row("Relentless Endurance"));
+    const spend = feature.getByRole("button", { name: "Spend a use of Relentless Endurance" });
+    expect(spend).toHaveAttribute("aria-disabled", "true");
+
+    fireEvent.change(
+      feature.getByRole("spinbutton", { name: "Relentless Endurance healing result" }),
+      { target: { value: "3" } },
+    );
+    fireEvent.click(spend);
+
+    await waitFor(() => expect(writes).toHaveLength(1));
+    expect(writes[0]?.hitPoints.current).toBe(4);
+    expect(writes[0]?.featureUses).toEqual([{ key: RELENTLESS, expended: 1 }]);
+    expect(rolls).toEqual([]);
   });
 
   it("gives the amount once for each creature the player picks, up to the most", async () => {
