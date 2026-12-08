@@ -79,7 +79,7 @@ const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1
 
 /**
  * A button naming the chosen values that opens a list of checkboxes, one per option, no
- * wider than the button, the values already chosen first. A long list opens with a filter
+ * wider than the button unless titled, the values already chosen first. A long list opens with a filter
  * input, focused, that narrows the rows by value or label. Arrow keys move through the shown
  * checkboxes, Space ticks one, and Escape or focus leaving closes the list, Escape returning
  * focus to the button. Clear, beside the heading or the title while anything is chosen,
@@ -209,7 +209,8 @@ export function MultiSelect({
           // checkbox, so the dropdown's blur would close the list before the click toggled it.
           tabIndex={-1}
           className={panel.className}
-          style={panel.style}
+          // A titled list sits under a button sized to its value, too narrow for its title row.
+          style={title ? { ...panel.style, width: "max-content" } : panel.style}
         >
           <legend className="sr-only">
             {capitalize(noun)} to {inForm ? "choose" : "search"}
