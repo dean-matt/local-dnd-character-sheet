@@ -61,7 +61,7 @@ type Choice = Omit<Parameters<typeof spellCast>[2], "spell"> & {
 
 const offerKey = (on: "damage" | "healing", { source }: SpellBonus) => `${on}|${source}`;
 
-/** `logged` is null for a flat amount, which nothing rolls and nothing logs. */
+/** `logged` is null for an amount nothing logs: one typed in, or a flat one other than healing. */
 type Rolled = { total: number; natural20: boolean; logged: boolean | null };
 
 function itemCastWords(name: string, option: SpellCastOption, spend: boolean) {
@@ -251,7 +251,8 @@ export function CastSpell({
     typed?: number,
   ) {
     const flat = flatAmount(notation);
-    if (flat !== undefined) {
+    // A flat healing amount, such as Heal's 70, is logged so the bonuses it took are named.
+    if (flat !== undefined && (type !== "healing" || !rolling)) {
       return Promise.resolve<Rolled>({ total: flat, natural20: false, logged: null });
     }
     if (!rolling) {

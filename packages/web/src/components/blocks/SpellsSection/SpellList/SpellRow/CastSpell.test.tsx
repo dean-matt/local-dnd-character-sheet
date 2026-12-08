@@ -875,6 +875,56 @@ describe("CastSpell", () => {
       });
     });
 
+    describe("a healing spell with a flat part", () => {
+      const lifeCleric: CharacterDerived = {
+        ...withCaster,
+        spellSlots: [
+          { level: 6, total: computed(1) },
+          { level: 7, total: computed(1) },
+        ],
+        spellModifiers: [
+          modifier("Disciple of Life", {
+            on: "healing",
+            bonus: 2,
+            plusSlotLevel: true,
+            spells: { minLevel: 1 },
+          }),
+        ],
+      };
+
+      it("logs a flat amount, upcast and raised by a feature that names it", async () => {
+        renderCast(spell("Heal", 6, { healingDice: "70", healingUpcast: "10" }), {}, lifeCleric);
+        const dialog = await openDialog("Heal");
+        fireEvent.click(dialog.getByRole("radio", { name: "Level 7 slot, 1 left" }));
+        fireEvent.click(castButton(dialog));
+
+        await waitFor(() => expect(posted).toHaveLength(1));
+        expect(posted[0]).toMatchObject({
+          type: "healing",
+          label: "Heal healing (Disciple of Life)",
+          total: 89,
+          dice: [],
+          terms: [{ source: "Disciple of Life", value: 9 }],
+        });
+        expect(screen.getByRole("status")).toHaveTextContent(/healing 89/);
+      });
+
+      it("rolls dice with a flat part, adding a feature's bonus", async () => {
+        vi.spyOn(Math, "random").mockReturnValue(0);
+        renderCast(spell("Regenerate", 7, { healingDice: "4d8+15" }), {}, lifeCleric);
+        const dialog = await openDialog("Regenerate");
+        fireEvent.click(castButton(dialog));
+
+        await waitFor(() => expect(posted).toHaveLength(1));
+        expect(posted[0]).toMatchObject({
+          label: "Regenerate healing (Disciple of Life)",
+          notation: "4d8+24",
+          total: 28,
+          terms: [{ source: "Disciple of Life", value: 9 }],
+        });
+      });
+    });
+
     it("heals the character by the roll, at the level cast, in the one write that spends the slot", async () => {
       vi.spyOn(Math, "random").mockReturnValue(0);
       const cure = spell("Cure Wounds", 1, { healingDice: "1d8", healingUpcast: "1d8" });

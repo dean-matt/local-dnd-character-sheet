@@ -418,9 +418,11 @@ export function spellRoll(
     ({ value }) => value !== 0,
   );
   const flat = terms.reduce((sum, { value }) => sum + value, 0);
-  const dice = taken.flatMap((each) => (each.dice ? [`+${each.dice}`] : []));
+  const dice = taken.flatMap((each) => (each.dice ? [each.dice] : []));
+  // Notation starts with a pool, so a flat base such as Heal's 70 follows any dice a bonus adds.
+  const parts = flatAmount(base) === undefined ? [base, ...dice] : [...dice, base];
   return {
-    notation: `${base}${dice.join("")}${flat === 0 ? "" : flat > 0 ? `+${flat}` : flat}`,
+    notation: `${parts.join("+")}${flat === 0 ? "" : flat > 0 ? `+${flat}` : flat}`,
     terms,
   };
 }
