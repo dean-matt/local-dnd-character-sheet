@@ -8971,8 +8971,7 @@ const RECORDS: FeatureMechanics[] = [
   subclassFeature(wizard, ["Necromancy", "PHB"], ["Grim Harvest", "PHB"], 2, [
     { kind: "heal", bonus: [2], per: "spellLevel", necromancy: 3, on: "spellKill" },
   ]),
-  // Each regains on rolling initiative where none is left, as printed. Tireless Spirit regains a
-  // use of Fighting Spirit, whose count is the catalog's, which a roll of initiative does not read.
+  // Each regains on rolling initiative where none is left, as printed.
   classFeature(monk, ["Perfect Self", "PHB"], 20, [
     { kind: "regain", target: "pool", pool: "ki_points", count: 4, on: "initiative" },
   ]),
@@ -8982,14 +8981,9 @@ const RECORDS: FeatureMechanics[] = [
   classFeature(bard, ["Superior Inspiration", "PHB"], 20, [
     { kind: "regain", target: "uses", of: "Bardic Inspiration", count: 1, on: "initiative" },
   ]),
-  narrative({
-    name: "Tireless Spirit",
-    source: "XGE",
-    className: "Fighter",
-    classSource: "PHB",
-    subclass: { shortName: "Samurai", source: "XGE" },
-    level: 10,
-  }),
+  subclassFeature(fighter, ["Samurai", "XGE"], ["Tireless Spirit", "XGE"], 10, [
+    { kind: "regain", target: "uses", of: "Fighting Spirit", count: 1, on: "initiative" },
+  ]),
   {
     ref: { name: "Relentless Endurance", source: "PHB" },
     races: ["Half-Orc|PHB"],
