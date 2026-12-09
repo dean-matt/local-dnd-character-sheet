@@ -75,8 +75,9 @@ export function SourcesCard({ character }: { character: CharacterRecord }) {
           onTurn={(list, on) =>
             save((next) => {
               for (const source of list) {
+                if (global.includes(source)) continue;
                 if (on) next.delete(source);
-                else if (!global.includes(source)) next.add(source);
+                else next.add(source);
               }
             })
           }

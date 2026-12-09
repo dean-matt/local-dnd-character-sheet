@@ -151,10 +151,10 @@ describe("SourcesCard", () => {
     await waitFor(() => expect(written(fetchMock)?.excludedSources).toEqual(["CoS", "XPHB"]));
   });
 
-  it("turns everything the filter shows back on, leaving a source Settings turned off off", async () => {
+  it("turns everything the filter shows back on, keeping a source Settings turned off excluded", async () => {
     setDisabledSources(["PHB"]);
     const fetchMock = stubFetchByUrl(shelved);
-    const card = renderCard(withExcluded(["CoS", "XPHB"]));
+    const card = renderCard(withExcluded(["CoS", "PHB", "XPHB"]));
     await card.findByRole("switch", { name: /^PHB/ });
 
     fireEvent.change(card.getByRole("searchbox", { name: "Filter sources" }), {
@@ -164,7 +164,7 @@ describe("SourcesCard", () => {
       .parentElement as HTMLElement;
     fireEvent.click(within(matched).getByRole("button", { name: "Turn all on" }));
 
-    await waitFor(() => expect(written(fetchMock)?.excludedSources).toEqual(["CoS"]));
+    await waitFor(() => expect(written(fetchMock)?.excludedSources).toEqual(["CoS", "PHB"]));
     expect(card.getByRole("switch", { name: /^PHB/ })).not.toBeChecked();
   });
 });
