@@ -1,6 +1,6 @@
 import type { CharacterDefinition, CharacterRecord } from "@dnd/character";
 import { QueryClient, QueryClientProvider, skipToken, useQuery } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from "vitest";
 import { characterKey } from "../../../hooks/characterKeys.ts";
 import { characterRecord, derivedRecord } from "../../../test/records.ts";
@@ -65,6 +65,7 @@ const WIZARD = { name: "Wizard", source: "PHB" };
 const ROGUE = XPHB("Rogue");
 const PALADIN = XPHB("Paladin");
 const BARD = XPHB("Bard");
+const BARBARIAN = { name: "Barbarian", source: "PHB" };
 
 /** A class row a character multiclasses into, with what its `multiclassing` grants. */
 const entryRow = (ref: { name: string; source: string }, hitDie: number, json: object) => ({
@@ -300,6 +301,19 @@ const ROWS: Record<string, unknown> = {
   "/api/classes/Bard/XPHB/subclasses?edition=one&limit=200": page([]),
   "/api/classes/Bard/XPHB/at/1": grants(1, 0, [feature("Bardic Inspiration", 1)]),
   "/api/classes/Paladin/XPHB/at/1": grants(1, 0, [feature("Lay On Hands", 1)]),
+  "/api/classes/Barbarian/PHB": { ...BARBARIAN, edition: "classic", hitDie: 12, json: BARBARIAN },
+  "/api/classes/Barbarian/PHB/subclasses?edition=classic&limit=200": page([]),
+  "/api/classes/Barbarian/PHB/at/10": {
+    ...casterGrants(10, {}, []),
+    features: [
+      {
+        name: "Primal Knowledge",
+        source: "TCE",
+        level: 3,
+        json: { name: "Primal Knowledge", source: "TCE" },
+      },
+    ],
+  },
   "/api/classes/Sorcerer/PHB": { ...SORCERER, edition: "classic", hitDie: 6, json: SORCERER },
   "/api/classes/Sorcerer/PHB/subclasses?edition=classic&limit=200": page([]),
   "/api/classes/Sorcerer/PHB/at/3": casterGrants(
@@ -1592,6 +1606,32 @@ describe("LevelUp", () => {
       expect(within(dialog()).queryByRole("region", { name: "New spells" })).toBeNull();
       expect(within(dialog()).queryByRole("region", { name: "New cantrips" })).toBeNull();
     });
+  });
+
+  it("asks for Primal Knowledge's second skill at 10th level only under the optional class features rule", async () => {
+    const barbarian = (optionalClassFeatures: boolean) => {
+      const base = sorcerer(9);
+      return {
+        ...base,
+        definition: {
+          ...base.definition,
+          levels: Array.from({ length: 9 }, () => ({ class: BARBARIAN })),
+          spells: [],
+          houseRules: { optionalClassFeatures },
+        },
+      };
+    };
+    const skill = { name: /Primal Knowledge/ };
+
+    renderSeeded(barbarian(true));
+    await open();
+    expect(await within(dialog()).findAllByRole("combobox", skill)).not.toHaveLength(0);
+    cleanup();
+
+    renderSeeded(barbarian(false));
+    await open();
+    await within(dialog()).findByRole("button", { name: "Average (7)" });
+    expect(within(dialog()).queryAllByRole("combobox", skill)).toHaveLength(0);
   });
 
   describe("removing a level", () => {

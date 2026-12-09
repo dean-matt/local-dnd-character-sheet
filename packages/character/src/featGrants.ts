@@ -53,8 +53,10 @@ export type FeatPick = { field: FeatPickField; name: string };
  * item row and not here; only the sheet's control holds a pick to the kind. Carrying the
  * kinds on the offer and the tool rows on the catalog is the way out. Two offers sharing a
  * field read its names in offer order, so a name stored for the later one fills the earlier
- * first; no feat at the pinned tag offers two such picks, and keying a pick by its offer is
- * the way out. A field the offer names in `orAny` takes any name, past `from`.
+ * first: a weapon stored for Path of the Kensei's any-weapon pick fills its melee or ranged
+ * pick if that one is open, and the any-weapon pick reads empty though the weapons granted
+ * are the same. Keying a pick by its offer is the way out. A field the offer names in
+ * `orAny` takes any name, past `from`.
  */
 export function allocatePicks(offers: readonly FeatOffer[], picks: Picks): FeatPick[][] {
   const left = new Map(FIELDS.map((field) => [field, [...(picks?.[field] ?? [])]]));

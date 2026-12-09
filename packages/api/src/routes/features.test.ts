@@ -167,6 +167,11 @@ describe("featuresRoutes", () => {
         classFeature("Ability Score Improvement", BARBARIAN, 4),
         classFeature("Expertise", BARD, 3),
         {
+          ...classFeature("Primal Knowledge", BARBARIAN, 3),
+          source: "TCE",
+          json: json({ name: "Primal Knowledge", source: "TCE" }, { isClassFeatureVariant: true }),
+        },
+        {
           ...classFeature("Martial Versatility", FIGHTER, 4),
           source: "TCE",
           json: json(
@@ -437,6 +442,23 @@ describe("featuresRoutes", () => {
     expect(expertise).toMatchObject({
       picks: { offers: [{ fields: ["expertise"], count: 4, from: null }] },
     });
+  });
+
+  it("sizes a class feature's growing pick by the character's level in the class", async () => {
+    const primalAt = async (level: number) => {
+      store(
+        definitionWith({
+          levels: Array.from({ length: level }, () => ({ class: BARBARIAN })),
+          houseRules: { optionalClassFeatures: true },
+        }),
+      );
+      const [barbarian] = (await features()).groups;
+      return barbarian?.features.find(({ name }) => name === "Primal Knowledge")?.picks?.offers;
+    };
+
+    expect(await primalAt(9)).toEqual([expect.objectContaining({ fields: ["skills"], count: 1 })]);
+    opened.charactersDb.$client.exec("DELETE FROM characters");
+    expect(await primalAt(10)).toEqual([expect.objectContaining({ fields: ["skills"], count: 2 })]);
   });
 
   it("stops each class of a multiclass character at that class's own level", async () => {
