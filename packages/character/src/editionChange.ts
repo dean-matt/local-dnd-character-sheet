@@ -14,7 +14,7 @@
 import type { Edition } from "@dnd/rules";
 import type { CharacterDefinition } from "./definition.ts";
 import { IMPROVEMENT_FEAT } from "./improvements.ts";
-import { entryKey, refKey } from "./keys.ts";
+import { entryKey, optionalFeaturePickKey, refKey } from "./keys.ts";
 import type { ContentRef, EntryRef, FeatureKey } from "./refs.ts";
 
 export type EditionPickType =
@@ -438,8 +438,18 @@ export function changeEdition(
       crossedFeats.push({ ref, grantedBy: by, ...(option.level && { level: option.level }) });
       return [];
     }
-    return [{ ...option, ref, grantedBy: by }];
+    const { spell, ...rest } = option;
+    const kept = spell && entryKey(ref) === entryKey(option.ref) && { spell };
+    return [{ ...rest, ref, grantedBy: by, ...kept }];
   });
+  // Takings of an option taken once per spell drop their spells when it moves, so they collapse
+  // to one: the first, whose grantor the others lose.
+  optionalFeatures = optionalFeatures.filter(
+    (option, at) =>
+      optionalFeatures.findIndex(
+        (each) => optionalFeaturePickKey(each) === optionalFeaturePickKey(option),
+      ) === at,
+  );
 
   const featureChoices = definition.featureChoices.map((choice) => {
     const feature = features(choice.feature);

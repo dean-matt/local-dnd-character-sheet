@@ -612,6 +612,43 @@ describe("optional features", () => {
     expect(characterDefinitionSchema.safeParse(twice).success).toBe(false);
   });
 
+  describe("an option taken once per spell", () => {
+    const taking = (spell?: string) => ({
+      ...pick("EI", { kind: "class", ref: WARLOCK }),
+      ref: { name: "Agonizing Blast", source: "XPHB" },
+      ...(spell && { spell: { name: spell, source: "XPHB" } }),
+    });
+    const holding = (...takings: ReturnType<typeof taking>[]) => ({
+      ...definition,
+      optionalFeatures: takings,
+    });
+
+    it("keeps each taking and the spell it chose", () => {
+      const both = holding(taking("Eldritch Blast"), taking("Toll the Dead"));
+      expect(characterDefinitionSchema.parse(structuredClone(both))).toEqual(both);
+    });
+
+    it("keeps one taking yet to choose beside one that has", () => {
+      const both = holding(taking("Eldritch Blast"), taking());
+      expect(characterDefinitionSchema.safeParse(both).success).toBe(true);
+    });
+
+    it.each([
+      ["the same spell", taking("Eldritch Blast")],
+      ["no spell", taking()],
+    ])("rejects two takings that choose %s", (_name, twice) => {
+      expect(characterDefinitionSchema.safeParse(holding(twice, twice)).success).toBe(false);
+    });
+
+    it("rejects a spell on an option that takes none", () => {
+      const classic = {
+        ...taking("Eldritch Blast"),
+        ref: { name: "Agonizing Blast", source: "PHB" },
+      };
+      expect(characterDefinitionSchema.safeParse(holding(classic)).success).toBe(false);
+    });
+  });
+
   it("accepts a homebrew option, and tells its id from a catalog pair", () => {
     const homebrew = {
       ...definition,

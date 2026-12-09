@@ -69,7 +69,13 @@ const HITS = [
   HOMEBREW_HIT,
 ];
 
-function holding(picks: ReturnType<typeof invocation>[]): CharacterRecord {
+/** A taking of Agonizing Blast (XPHB), which the player takes once per cantrip. */
+const agonizing = (cantrip: string) => ({
+  ...invocation("Agonizing Blast", FROM_WARLOCK),
+  spell: { name: cantrip, source: "XPHB" },
+});
+
+function holding(picks: CharacterRecord["definition"]["optionalFeatures"]): CharacterRecord {
   const record = warlockRecord();
   return { ...record, definition: { ...record.definition, optionalFeatures: picks } };
 }
@@ -216,6 +222,33 @@ describe("OptionalFeaturePicks", () => {
     expect(await written(fetchMock)).toEqual([invocation("Armor of Shadows", FROM_WARLOCK)]);
     expect(String(fetchMock.mock.calls[0]?.[0])).toContain("edition=one");
     expect(screen.getByRole("combobox", { name: "Add an eldritch invocation" })).toHaveFocus();
+  });
+
+  it("offers Agonizing Blast again once its taking has chosen a cantrip, naming that cantrip", async () => {
+    const fetchMock = stubApi();
+    renderSeeded(holding([agonizing("Eldritch Blast")]));
+
+    expect(
+      screen.getByRole("button", { name: "Remove Agonizing Blast (Eldritch Blast)" }),
+    ).toBeInTheDocument();
+    fireEvent.focus(screen.getByRole("combobox", { name: "Add an eldritch invocation" }));
+    const option = await screen.findByRole("option", { name: /Agonizing Blast/ });
+    expect(option).not.toHaveAttribute("aria-disabled");
+    fireEvent.click(option);
+
+    expect(await written(fetchMock)).toEqual([
+      agonizing("Eldritch Blast"),
+      invocation("Agonizing Blast", FROM_ADEPT),
+    ]);
+  });
+
+  it("removes one taking of an option taken twice, leaving the other", async () => {
+    const fetchMock = stubApi();
+    renderSeeded(holding([agonizing("Eldritch Blast"), agonizing("Toll the Dead")]));
+
+    fireEvent.click(screen.getByRole("button", { name: "Remove Agonizing Blast (Toll the Dead)" }));
+
+    expect(await written(fetchMock)).toEqual([agonizing("Eldritch Blast")]);
   });
 
   it("removes a pick", async () => {

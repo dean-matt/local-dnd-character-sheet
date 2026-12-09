@@ -374,7 +374,12 @@ type SpellFacts = SpellDamageFacts & {
   damageTypes?: readonly string[];
 };
 
-function reaches(filter: SpellModifier["spells"], spell: SpellFacts, castLevel: number) {
+/** Whether `spell` cast at `castLevel` matches every term of `filter`. */
+export function spellReaches(
+  filter: SpellModifier["spells"],
+  spell: Omit<SpellFacts, keyof SpellDamageFacts> & { level: number },
+  castLevel: number,
+) {
   return (
     (!filter.cantrip || spell.level === 0) &&
     (filter.minLevel === undefined || castLevel >= filter.minLevel) &&
@@ -397,7 +402,7 @@ export function spellBonuses(
 ): SpellBonus[] {
   if ((on === "damage" ? spell.damageDice : spell.healingDice) === undefined) return [];
   return modifiers
-    .filter(({ spells, on: kind }) => kind === on && reaches(spells, spell, castLevel))
+    .filter(({ spells, on: kind }) => kind === on && spellReaches(spells, spell, castLevel))
     .map(({ source, bonus, plusSlotLevel, dice, offer }) => ({
       source,
       bonus: bonus + (plusSlotLevel ? castLevel : 0),

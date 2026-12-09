@@ -5103,6 +5103,18 @@ const PLAYERS_HANDBOOK_FEATS: FeatureMechanics[] = [
     ],
   },
   {
+    ref: { name: "Agonizing Blast", source: "XPHB" },
+    mechanics: [
+      {
+        kind: "spellDamage",
+        on: "damage",
+        bonus: "cha",
+        spells: { cantrip: true, class: "Warlock" },
+        chosenSpell: true,
+      },
+    ],
+  },
+  {
     ref: { name: "Lightly Armored", source: "PHB" },
     mechanics: grants({ armor: ["light"] }),
   },

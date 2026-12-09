@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CharacterDefinition } from "./definition.ts";
-import { featureSpellModifiers } from "./featureSpellModifiers.ts";
+import { featureSpellModifiers, optionSpellChoice } from "./featureSpellModifiers.ts";
 import { spellBonuses, spellHealingDice, spellRoll } from "./spellCast.ts";
 import { definition } from "./test/vex.ts";
 
@@ -41,6 +41,48 @@ describe("featureSpellModifiers", () => {
       { source: "Agonizing Blast", bonus: 4, dice: null, offer: null },
     ]);
     expect(spellBonuses(held, { ...BLAST, name: "Fire Bolt" }, "damage", 0)).toEqual([]);
+  });
+
+  describe("Agonizing Blast (XPHB)", () => {
+    const WARLOCK = { name: "Warlock", source: "XPHB" };
+    const taking = (spell?: string) => ({
+      featureType: "EI",
+      ref: { name: "Agonizing Blast", source: "XPHB" },
+      grantedBy: { kind: "class" as const, ref: WARLOCK },
+      ...(spell && { spell: { name: spell, source: "XPHB" } }),
+    });
+    const warlock = (...takings: ReturnType<typeof taking>[]) =>
+      ({ ...levelsOf("Warlock", "XPHB", 2), optionalFeatures: takings }) as CharacterDefinition;
+    const cast = (name: string) => ({ ...BLAST, name, origin: WARLOCK });
+    const AGONIZING = { source: "Agonizing Blast", bonus: 4, dice: null, offer: null };
+
+    it("adds the Charisma modifier to the chosen cantrip alone", () => {
+      const held = featureSpellModifiers(warlock(taking("Toll the Dead")), modifier);
+      expect(spellBonuses(held, cast("Toll the Dead"), "damage", 0)).toEqual([AGONIZING]);
+      expect(spellBonuses(held, cast("Eldritch Blast"), "damage", 0)).toEqual([]);
+    });
+
+    it("adds nothing to any spell until a cantrip is chosen", () => {
+      expect(featureSpellModifiers(warlock(taking()), modifier)).toEqual([]);
+    });
+
+    it("adds the modifier once to each cantrip a taking chose", () => {
+      const held = featureSpellModifiers(
+        warlock(taking("Eldritch Blast"), taking("Toll the Dead")),
+        modifier,
+      );
+      expect(spellBonuses(held, cast("Eldritch Blast"), "damage", 0)).toEqual([AGONIZING]);
+      expect(spellBonuses(held, cast("Toll the Dead"), "damage", 0)).toEqual([AGONIZING]);
+      expect(spellBonuses(held, cast("Chill Touch"), "damage", 0)).toEqual([]);
+    });
+
+    it("offers a choice of Warlock cantrips, as Agonizing Blast (PHB) does not", () => {
+      expect(optionSpellChoice({ name: "Agonizing Blast", source: "XPHB" })).toEqual({
+        cantrip: true,
+        class: "Warlock",
+      });
+      expect(optionSpellChoice({ name: "Agonizing Blast", source: "PHB" })).toBeUndefined();
+    });
   });
 
   it("adds Potent Spellcasting to a cleric cantrip's damage and to no other spell", () => {

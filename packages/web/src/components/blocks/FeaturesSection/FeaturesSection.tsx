@@ -222,6 +222,11 @@ export function FeaturesSection({
                         ? entry.group.features.indexOf(entry.feature)
                         : undefined
                     }
+                    optionIndex={
+                      entry.group.origin === "optionalFeature"
+                        ? entry.group.features.indexOf(entry.feature)
+                        : undefined
+                    }
                   />
                 ))}
               </ul>
