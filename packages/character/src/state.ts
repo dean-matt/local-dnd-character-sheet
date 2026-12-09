@@ -127,11 +127,14 @@ const spentAmmunitionSchema = z.strictObject({
 export const MAX_ROUND = 999;
 
 /**
- * Something in force until the user ends it, such as a rage. Keyed by `name`, so a second
- * effect needs no change to this shape; what an effect does is the rule that reads the name.
+ * Something in force until the user ends it, such as a rage. Keyed by `key` where present, else
+ * by `name`, so a second effect needs no change to this shape; what an effect does is the rule
+ * that reads the name.
  */
 const activeEffectSchema = z.strictObject({
   name: z.string().min(1),
+  /** The uses key of the feature that started it, set where another feature the character holds shares its name. */
+  key: z.string().min(1).optional(),
   /** The spell cast on the character that started it, which its recorded effect is read from and which ends it with concentration. */
   spell: entryRefSchema.optional(),
   /** The item whose use started it, which its recorded activation is read from. */
@@ -351,7 +354,7 @@ export const characterStateSchema = z.strictObject({
     .default([]),
   activeEffects: z
     .array(activeEffectSchema)
-    .refine((effects) => isUnique(effects, (effect) => effect.name), {
+    .refine((effects) => isUnique(effects, (effect) => effect.key ?? effect.name), {
       error: "the same effect is listed twice",
     })
     .default([]),

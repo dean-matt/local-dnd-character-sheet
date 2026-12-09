@@ -4,6 +4,7 @@ import {
   type CharacterState,
   derivedValue,
   effectDurations,
+  effectsGone,
   effectsOnRoll,
   encounterEnded,
   encounterStarted,
@@ -134,9 +135,7 @@ export function Encounter({
     state,
     effectDurations(character.definition.edition, derived.startableFeatures),
   );
-  const lapsed = state.activeEffects
-    .filter(({ name }) => !advanced.activeEffects.some((left) => left.name === name))
-    .map(({ name }) => `${name} ended`);
+  const lapsed = effectsGone(state, advanced).map((name) => `${name} ended`);
 
   return (
     <Card title="Encounter">

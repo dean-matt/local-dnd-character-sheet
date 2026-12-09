@@ -6,6 +6,8 @@ import {
   type CharacterState,
   characterDefinitionSchema,
   defaultCharacterState,
+  effectEnded,
+  effectStarted,
   PRESET_PAGES,
   rageEnded,
   rageStarted,
@@ -824,6 +826,22 @@ describe("the undo log", () => {
 
       await undo();
       expect(await readState()).toEqual(raging);
+      await undo();
+      expect(await readState()).toEqual(before);
+    });
+
+    it("undoes the start and end of one of two effects of one name without merging them", async () => {
+      const race = { name: "Keen Senses", key: "trait|homebrew|r|Keen Senses" };
+      const subrace = { name: "Keen Senses", key: "trait|homebrew|r|1|Keen Senses" };
+      const before = effectStarted(defaultCharacterState(), race);
+      const both = effectStarted(before, subrace);
+      await putState(before);
+      await putState(both);
+      await putState(effectEnded(both, race));
+      expect(await readState()).toEqual({ ...defaultCharacterState(), activeEffects: [subrace] });
+
+      await undo();
+      expect(await readState()).toEqual(both);
       await undo();
       expect(await readState()).toEqual(before);
     });

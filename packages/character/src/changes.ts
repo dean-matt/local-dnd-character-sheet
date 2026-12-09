@@ -464,15 +464,19 @@ const STATE_CHANGES: {
       () => "Ammunition",
       (spent) => `${spent.count} spent`,
     ),
-  activeEffects: (before, after) =>
-    keyed(
+  activeEffects: (before, after) => {
+    const named = new Map(
+      [...before.activeEffects, ...after.activeEffects].map(({ name, key }) => [key ?? name, name]),
+    );
+    return keyed(
       "activeEffects",
       before.activeEffects,
       after.activeEffects,
-      (effect) => effect.name,
-      (name) => name,
+      (effect) => effect.key ?? effect.name,
+      (id) => named.get(id) ?? id,
       () => "active",
-    ),
+    );
+  },
   temporaryModifiers: (before, after) =>
     keyed(
       "temporaryModifiers",

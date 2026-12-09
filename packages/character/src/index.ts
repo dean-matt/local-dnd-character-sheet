@@ -259,6 +259,7 @@ export {
   effectRunning,
   effectStarted,
   effectsEndedBy,
+  effectsGone,
   RAGE,
   VEX,
 } from "./ongoingEffects.ts";

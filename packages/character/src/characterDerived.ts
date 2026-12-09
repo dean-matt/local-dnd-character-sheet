@@ -654,6 +654,8 @@ export const characterDerivedSchema = z.strictObject({
    */
   startableFeatures: z.array(
     contentRefSchema.extend({
+      /** The uses key its effect is held by too, set where another held feature shares its name. */
+      key: z.string().min(1).optional(),
       endsOn: z.array(effectEndSchema),
       rounds: z.int().min(1).optional(),
       lasts: z.literal("long").optional(),

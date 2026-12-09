@@ -46,7 +46,7 @@ export function FeatureEffect({
 
   const { name, source } = startable;
   const stored = state.data.state;
-  const running = effectRunning(stored, name);
+  const running = effectRunning(stored, startable);
   if (endOnly && !running) return null;
   const resource = featureResource(
     derived,
@@ -56,7 +56,7 @@ export function FeatureEffect({
     group,
   );
   const left =
-    startable.rounds === undefined ? null : effectRoundsLeft(stored, name, startable.rounds);
+    startable.rounds === undefined ? null : effectRoundsLeft(stored, startable, startable.rounds);
   const starting = {
     ...derived,
     featureRestores: derived.featureRestores.filter(({ per }) => !per),
@@ -75,7 +75,7 @@ export function FeatureEffect({
         on={running}
         onPress={async () => {
           if (running) {
-            await replace.write(effectEnded(stored, name), `${name} ended.`);
+            await replace.write(effectEnded(stored, startable), `${name} ended.`);
             return;
           }
           const restored = restore(
@@ -84,7 +84,7 @@ export function FeatureEffect({
             resource ? resource.spend(stored) : stored,
           );
           const text = [`${name} started.`, ...restored.text.map((part) => `${part}.`)].join(" ");
-          if (await replace.write(effectStarted(restored.state, name), text)) restored.log();
+          if (await replace.write(effectStarted(restored.state, startable), text)) restored.log();
         }}
       />
       {running && <RoundsLeft rounds={left} />}

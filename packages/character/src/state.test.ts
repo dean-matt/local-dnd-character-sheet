@@ -209,6 +209,15 @@ describe("active effects", () => {
     expect(characterStateSchema.safeParse(twice).success).toBe(false);
   });
 
+  it("stores two effects of one name apart by their keys, and refuses a key listed twice", () => {
+    const race = { name: "Keen Senses", key: "trait|homebrew|r|Keen Senses" };
+    const subrace = { name: "Keen Senses", key: "trait|homebrew|r|1|Keen Senses" };
+    const twins = { ...state, activeEffects: [race, subrace, { name: "Keen Senses" }] };
+    expect(characterStateSchema.parse(structuredClone(twins))).toEqual(twins);
+    const twice = { ...state, activeEffects: [race, { ...race, round: 2 }] };
+    expect(characterStateSchema.safeParse(twice).success).toBe(false);
+  });
+
   it("parses a state stored before them with none active", () => {
     const { activeEffects: _, ...stored } = state;
     expect(characterStateSchema.parse(structuredClone(stored)).activeEffects).toEqual([]);

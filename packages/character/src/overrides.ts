@@ -43,7 +43,7 @@ const ELEMENT_KEY: {
   hitDieConditions: (condition) => `${refKey(condition.feature)}|${condition.when}`,
   featureRestores: (restore) => `${refKey(restore.feature)}|${restore.kind}`,
   limitedUses: (uses) => uses.key,
-  startableFeatures: refKey,
+  startableFeatures: (feature) => feature.key ?? refKey(feature),
   homebrewEffects: refKey,
   homebrewSpellPicks: ({ origin, feature }) =>
     `${origin}|${"className" in feature ? featureKey(feature) : refKey(feature)}`,

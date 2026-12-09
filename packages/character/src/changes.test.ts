@@ -332,6 +332,15 @@ describe("describeStateChange", () => {
     expect(stateChangePhrases(raging, state)).toEqual(["Rage cleared"]);
   });
 
+  it("names each of two effects of one name by its name, apart", () => {
+    const race = { name: "Keen Senses", key: "trait|homebrew|r|Keen Senses" };
+    const subrace = { name: "Keen Senses", key: "trait|homebrew|r|1|Keen Senses" };
+    const one: CharacterState = { ...state, activeEffects: [race] };
+    const both: CharacterState = { ...state, activeEffects: [race, subrace] };
+    expect(stateChangePhrases(one, both)).toEqual(["Keen Senses set to active"]);
+    expect(stateChangePhrases(both, state)).toEqual(["Keen Senses cleared", "Keen Senses cleared"]);
+  });
+
   it("records inspiration gained and spent", () => {
     const inspired: CharacterState = { ...state, inspiration: true };
     expect(describeStateChange(state, inspired)).toBe("Inspiration set to held");
