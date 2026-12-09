@@ -150,7 +150,7 @@ export function CastDialog({
   /** The entries a consumed component can be spent from, by their index in the inventory. */
   inventory: readonly { index: number; label: string }[];
   busy: boolean;
-  /** A cast is still rolling: Cast waits, but the dialog can still be dismissed. */
+  /** A cast is still rolling: Cast waits, but the dialog can still be dismissed, cancelling it. */
   casting: boolean;
   error: string | undefined;
   onCast: (choice: CastChoice) => void;

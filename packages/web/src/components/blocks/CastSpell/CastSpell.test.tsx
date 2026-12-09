@@ -982,10 +982,6 @@ describe("CastSpell", () => {
       fireEvent.click(castButton(dialog));
       fireEvent.click(castButton(dialog));
       expect(castButton(dialog)).toHaveAttribute("aria-disabled", "true");
-      expect(dialog.getByRole("button", { name: "Cancel" })).not.toHaveAttribute(
-        "aria-disabled",
-        "true",
-      );
       release();
 
       await waitFor(() =>
@@ -994,6 +990,24 @@ describe("CastSpell", () => {
       expect(posted).toMatchObject([{ type: "healing", total: 5 }]);
       expect(writes).toHaveLength(1);
       expect(writes[0]?.hitPoints.current).toBe(6);
+    });
+
+    it("cancels a cast on the character dismissed while it rolls, spending and landing nothing", async () => {
+      const release = holdRollLogs();
+      const cure = spell("Cure Wounds", 1, { healingDice: "1d8" });
+      const writes = renderCast(cure, { hitPoints: { current: 1, temporary: 0 } });
+      const dialog = await openDialog("Cure Wounds");
+      fireEvent.click(dialog.getByRole("checkbox", { name: "Heal me" }));
+      fireEvent.click(castButton(dialog));
+      fireEvent.click(dialog.getByRole("button", { name: "Cancel" }));
+      expect(screen.queryByRole("dialog")).toBeNull();
+      release();
+
+      const cast = screen.getByRole("button", { name: "Cast Cure Wounds" });
+      await waitFor(() => expect(cast).not.toHaveAttribute("aria-disabled"));
+      expect(posted).toMatchObject([{ type: "healing" }]);
+      expect(writes).toHaveLength(0);
+      expect((await openDialog("Cure Wounds")).queryByRole("alert")).toBeNull();
     });
 
     it("heals by the dice typed with rolling off, at the level cast, and logs nothing", async () => {

@@ -172,7 +172,8 @@ function itemIdentity(
  * with a recorded ongoing effect can be cast on the character too: the effect starts in that one
  * write, ending with the concentration it holds.
  * Neither the Cast button nor the dialog's Cast starts another cast until the last cast's rolls
- * settle; the dialog can still be dismissed while they roll.
+ * settle. Dismissing the dialog while a cast on the character rolls cancels it: the rolls stay
+ * logged, and nothing is spent or lands.
  */
 export function CastSpell({
   characterId,
@@ -194,6 +195,8 @@ export function CastSpell({
   const [casting, setCasting] = useState(false);
   // A second press can land before the first one's render marks the cast busy.
   const castRunning = useRef(false);
+  // A dialog dismissed while the cast on the character rolls cancels it before anything lands.
+  const dismissed = useRef(false);
   const character = useCharacter(characterId).data;
   const summons = summonSpells([spell])[0];
   const button = useRef<HTMLButtonElement>(null);
@@ -233,6 +236,11 @@ export function CastSpell({
   function close() {
     setOpen(false);
     button.current?.focus();
+  }
+
+  function dismiss() {
+    dismissed.current = true;
+    close();
   }
 
   function rolled(
@@ -436,6 +444,7 @@ export function CastSpell({
   async function cast(choice: Choice) {
     if (castRunning.current) return;
     castRunning.current = true;
+    dismissed.current = false;
     setCasting(true);
     try {
       await castOnce(choice);
@@ -475,6 +484,7 @@ export function CastSpell({
     edits: readonly Edit[],
   ) {
     const { said: rolls, landing } = await rollParts(choice);
+    if (dismissed.current) return;
     if (!landing) return setRefused("the amount could not be rolled, so nothing was cast");
     const result = landedOnSelf(derived, after, landing.kind, landing.total);
     const text = [said, result.said, ...rolls].filter((part) => part !== undefined).join("; ");
@@ -519,7 +529,7 @@ export function CastSpell({
           casting={casting}
           error={refused ?? (both.error ?? replace.error)?.message}
           onCast={cast}
-          onClose={close}
+          onClose={dismiss}
         />
       )}
       <Announcer announced={replace.announced} />
