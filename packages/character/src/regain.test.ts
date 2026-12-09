@@ -325,6 +325,41 @@ describe("initiativeRegained", () => {
     expect(initiativeRegained(derived, some).features).toEqual([]);
   });
 
+  it("regains 1 use of Fighting Spirit when none are left, from Samurai level 10", () => {
+    const samurai = { name: "Samurai", source: "XGE" };
+    const tireless = regains(levelsOf(FIGHTER, 10, samurai));
+    expect(tireless).toEqual([
+      {
+        feature: { name: "Tireless Spirit", source: "XGE" },
+        class: FIGHTER,
+        target: "uses",
+        of: "Fighting Spirit",
+        count: 1,
+        on: "initiative",
+      },
+    ]);
+    expect(regains(levelsOf(FIGHTER, 9, samurai))).toEqual([]);
+    const fightingSpirit = {
+      feature: { name: "Fighting Spirit", source: "XGE" },
+      origin: "subclass" as const,
+      level: 3,
+      key: "fighting-spirit",
+      count: 3,
+      reset: "long" as const,
+    };
+    const derived = initiative(tireless, { limitedUses: [fightingSpirit] });
+    const none = state({ featureUses: [{ key: "fighting-spirit", expended: 3 }] });
+    const regained = initiativeRegained(derived, none);
+    expect(regained.features).toEqual(["Tireless Spirit"]);
+    expect(regained.state.featureUses).toContainEqual({ key: "fighting-spirit", expended: 2 });
+    const some = state({ featureUses: [{ key: "fighting-spirit", expended: 2 }] });
+    expect(initiativeRegained(derived, some)).toEqual({ state: some, features: [] });
+    expect(initiativeRegained(initiative([], { limitedUses: [fightingSpirit] }), none)).toEqual({
+      state: none,
+      features: [],
+    });
+  });
+
   it("leaves a regain made on a use to the feature's button", () => {
     const spent = state({
       classResources: [{ class: SORCERER, key: "sorcery_points", maximum: 20, expended: 20 }],

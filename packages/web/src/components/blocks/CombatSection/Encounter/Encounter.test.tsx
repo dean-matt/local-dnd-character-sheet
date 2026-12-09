@@ -145,6 +145,41 @@ describe("Encounter", () => {
     );
   });
 
+  it("regains a Fighting Spirit use when initiative finds none left, in the same write as the roll", async () => {
+    const key = "fighting-spirit";
+    const fightingSpirit = {
+      feature: { name: "Fighting Spirit", source: "XGE" },
+      origin: "subclass" as const,
+      level: 3,
+      key,
+      count: 3,
+      reset: "long" as const,
+    };
+    const writes = renderEncounter(
+      { featureUses: [{ key, expended: 3 }] },
+      "classic",
+      [fightingSpirit],
+      {
+        regains: [
+          {
+            feature: { name: "Tireless Spirit", source: "XGE" },
+            class: { name: "Fighter", source: "PHB" },
+            target: "uses",
+            of: "Fighting Spirit",
+            count: 1,
+            on: "initiative",
+          },
+        ],
+      },
+    );
+
+    fireEvent.click(await screen.findByRole("button", { name: "Roll initiative" }));
+
+    await waitFor(() => expect(writes).toHaveLength(1));
+    expect(writes[0]?.body.roll?.label).toBe("Initiative");
+    expect(writes[0]?.body.state.featureUses).toEqual([{ key, expended: 2 }]);
+  });
+
   it("announces only what the write's latest state regained, not the stale render's", async () => {
     const monk = { name: "Monk", source: "PHB" };
     const spent = { class: monk, key: "ki_points", maximum: 20, expended: 20 };
