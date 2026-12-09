@@ -188,27 +188,19 @@ describe("SpeedValue", () => {
     expect(screen.getByText(/swim 30 ft\./)).toBeInTheDocument();
   });
 
-  it("names a Prone 2024 character's crawling and righting at the speed shown", async () => {
+  it("names what standing up and crawling cost a Prone character at the speed shown", async () => {
     onPage(computed, { edition: "one" }, 1, ["Prone"]);
     expect(await screen.findByText(/swim 25 ft\./)).toBeInTheDocument();
     open("Speed 25");
-    expect(screen.getByRole("group", { name: "Speed breakdown" })).toHaveTextContent(
-      "Prone: crawling costs 1 extra foot per foot, 2 in difficult terrain. Righting yourself costs 12 ft., half your Speed rounded down, and ends Prone.",
-    );
+    const breakdown = screen.getByRole("group", { name: "Speed breakdown" });
+    expect(breakdown).toHaveTextContent("Stand up12 ft.");
+    expect(breakdown).toHaveTextContent("Crawl2 ft. per ft. (3 in difficult terrain)");
   });
 
-  it("names a Prone classic character's standing up in classic words", async () => {
-    onPage(computed, { edition: "classic" }, 0, ["Prone"]);
-    open("Speed 30");
-    expect(
-      await screen.findByText(/Standing up costs 15 ft\., half your speed, and ends Prone\./),
-    ).toBeInTheDocument();
-  });
-
-  it("says nothing of crawling while the character is not Prone", async () => {
-    onPage(computed, { edition: "classic" }, 0, ["Poisoned"]);
-    open("Speed 30");
-    await screen.findByRole("group", { name: "Speed breakdown" });
-    expect(screen.queryByText(/crawling/)).not.toBeInTheDocument();
+  it("names no Prone cost while the character is not Prone", async () => {
+    onPage(computed, { edition: "classic" }, 2, ["Poisoned"]);
+    expect(await screen.findByText(/swim 15 ft\./)).toBeInTheDocument();
+    open("Speed 15");
+    expect(screen.queryByText("Crawl")).not.toBeInTheDocument();
   });
 });

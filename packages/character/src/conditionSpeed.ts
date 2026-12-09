@@ -1,4 +1,4 @@
-import { type Edition, reducedSpeed, type Term } from "@dnd/rules";
+import { reducedSpeed, type Term } from "@dnd/rules";
 import type { Speed } from "./characterDerived.ts";
 import type { TermReference } from "./derivedField.ts";
 
@@ -19,25 +19,20 @@ export function speedWithConditions(
 }
 
 /**
- * What moving costs a Prone character walking `walk` feet, in its edition's words: crawling
- * costs an extra foot per foot, and standing up half the speed, rounded down, which a speed
- * of 0 cannot pay. Undefined while the character is not Prone.
+ * What moving costs a Prone character walking `walk` feet, as breakdown rows: standing up costs
+ * half the speed, rounded down, which a speed of 0 cannot pay, and crawling an extra foot per
+ * foot. None while the character is not Prone.
  */
 export function proneMovement(
-  conditions: readonly { name: string }[],
-  edition: Edition,
   walk: number,
-): string | undefined {
-  if (!conditions.some(({ name }) => name === "Prone")) return undefined;
-  const crawl = "Prone: crawling costs 1 extra foot per foot, 2 in difficult terrain.";
-  const half = reducedSpeed({ base: walk, halved: true });
-  const rise =
-    edition === "one"
-      ? walk === 0
-        ? "You can't right yourself at Speed 0."
-        : `Righting yourself costs ${half} ft., half your Speed rounded down, and ends Prone.`
-      : walk === 0
-        ? "You can't stand up at speed 0."
-        : `Standing up costs ${half} ft., half your speed, and ends Prone.`;
-  return `${crawl} ${rise}`;
+  conditions: readonly { name: string }[] = [],
+): { label: string; value: string }[] {
+  if (!conditions.some(({ name }) => name === "Prone")) return [];
+  return [
+    {
+      label: "Stand up",
+      value: walk === 0 ? "can't" : `${reducedSpeed({ base: walk, halved: true })} ft.`,
+    },
+    { label: "Crawl", value: "2 ft. per ft. (3 in difficult terrain)" },
+  ];
 }
