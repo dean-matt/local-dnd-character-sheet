@@ -102,9 +102,31 @@ describe("a chosen alternative block", () => {
     expect(offeredPicks(initiate, 1, 5)).toEqual(offeredPicks(initiate, 1));
   });
 
-  it("labels each block by its name, or its position where unnamed", () => {
-    expect(blockLabels(initiate)).toEqual(["Cleric Spells", "Option 2"]);
-    expect(blockLabels(row({ known: {} }))).toEqual([]);
+  it("labels each block by its name, or its position where unnamed and naming no spell", () => {
+    expect(blockLabels(initiate, new Map())).toEqual(["Cleric Spells", "Option 2"]);
+    expect(blockLabels(row({ known: {} }), new Map())).toEqual([]);
+  });
+
+  it("labels an unnamed block by every spell it names, and a named block by its name", () => {
+    const archer = row(
+      { known: { "3": ["prestidigitation#c"] } },
+      { known: { "3": ["druidcraft#c"] } },
+    );
+    expect(
+      blockLabels(
+        archer,
+        new Map([
+          [0, ["Prestidigitation"]],
+          [1, ["Druidcraft"]],
+        ]),
+      ),
+    ).toEqual(["Prestidigitation", "Druidcraft"]);
+    const several = new Map([
+      [0, ["Dancing Lights", "Light"]],
+      [1, ["Guidance"]],
+    ]);
+    expect(blockLabels(archer, several)).toEqual(["Dancing Lights, Light", "Guidance"]);
+    expect(blockLabels(initiate, several)).toEqual(["Cleric Spells", "Guidance"]);
   });
 });
 
