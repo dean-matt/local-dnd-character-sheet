@@ -589,7 +589,9 @@ describe("characterSpellsRoutes", () => {
     store(withSpells(grantors.map((pickedFor) => ({ ref: SHIELD_REF, pickedFor }))));
 
     expect((await spells()).map((spell) => spell.pickedFor)).toEqual(
-      grantors.map((by) => (by.kind === "classFeature" ? { kind: by.kind, ref: by.ref } : by)),
+      grantors.map((by) =>
+        by.kind === "classFeature" ? { kind: by.kind, ref: by.ref, level: by.level } : by,
+      ),
     );
   });
 

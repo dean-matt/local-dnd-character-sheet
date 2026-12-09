@@ -545,7 +545,7 @@ describe("CastSpell", () => {
       };
       const writes = renderCast(
         spell("Mass Suggestion", 6, {
-          pickedFor: { kind: "classFeature", ref: arcanum },
+          pickedFor: { kind: "classFeature", ref: arcanum, level: 11 },
         }),
         {},
         sheet,

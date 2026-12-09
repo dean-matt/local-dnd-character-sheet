@@ -61,10 +61,16 @@ describe("featureLimitedUses", () => {
     ]);
   });
 
-  it("counts the 2024 Mystic Arcanum one more for each arcanum spell the warlock has gained", () => {
-    const arcanum = (level: number) =>
-      usesOf(levelsOf("Warlock", "XPHB", level), "Mystic Arcanum")?.count;
-    expect([11, 13, 15, 17].map(arcanum)).toEqual([1, 2, 3, 4]);
+  it("counts each 2024 Mystic Arcanum the warlock has gained one use of its own", () => {
+    const arcanum = featureLimitedUses(levelsOf("Warlock", "XPHB", 17), values(3)).filter(
+      ({ feature }) => feature.name === "Mystic Arcanum",
+    );
+    expect(arcanum.map(({ level, count }) => [level, count])).toEqual([
+      [11, 1],
+      [13, 1],
+      [15, 1],
+      [17, 1],
+    ]);
   });
 
   it("counts Divine Sense as 1 plus the Charisma modifier", () => {

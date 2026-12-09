@@ -60,7 +60,7 @@ type SpellUses = { key: string; count: number; slot?: true };
 export function spellUses(
   spell: {
     uses?: SpellUses;
-    pickedFor?: { kind: string; ref: { name: string; source: string } };
+    pickedFor?: { kind: string; ref: { name: string; source: string }; level?: number };
   },
   derived: Pick<CharacterDerived, "limitedUses">,
 ): SpellUses | undefined {
@@ -68,11 +68,12 @@ export function spellUses(
   const { pickedFor } = spell;
   if (pickedFor?.kind !== "classFeature") return undefined;
   const held = derived.limitedUses.find(
-    ({ feature, origin, part }) =>
+    ({ feature, origin, part, level }) =>
       (origin === "class" || origin === "subclass") &&
       !part &&
       feature.name === pickedFor.ref.name &&
-      feature.source === pickedFor.ref.source,
+      feature.source === pickedFor.ref.source &&
+      level === pickedFor.level,
   );
   return held && { key: held.key, count: held.count };
 }

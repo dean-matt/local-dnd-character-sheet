@@ -34,8 +34,9 @@
       "triggered": 0,
       "size": 0,
       "spellEffect": 0,
+      "itemEffect": 0,
       "uses": 38,
-      "unclassified": 386
+      "unclassified": 383
     }
   }
 }

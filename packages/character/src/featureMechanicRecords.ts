@@ -1275,19 +1275,17 @@ const SPELLS_FROM_CLASS_FEATURES_2024: FeatureMechanics[] = [
   classFeature(ranger24, ["Favored Enemy", "XPHB"], 1, [SPELLS]),
   classFeature(paladin24, ["Paladin's Smite", "XPHB"], 2, [SPELLS]),
   classFeature(["Bard", "XPHB"], ["Words of Creation", "XPHB"], 20, [SPELLS]),
-  classFeature(["Warlock", "XPHB"], ["Mystic Arcanum", "XPHB"], 11, [
-    SPELLS,
-    {
-      kind: "uses",
-      count: 1,
-      reset: "long",
-      scales: [
-        { level: 13, count: 2 },
-        { level: 15, count: 3 },
-        { level: 17, count: 4 },
-      ],
-    },
-  ]),
+  ...[
+    [11, 6],
+    [13, 7],
+    [15, 8],
+    [17, 9],
+  ].map(([level, spell]) =>
+    classFeature(["Warlock", "XPHB"], ["Mystic Arcanum", "XPHB"], level as number, [
+      ...spellPicks({ count: 1, level: spell as number, from: "Warlock" }),
+      ARCANUM_USES,
+    ]),
+  ),
   classFeature(["Wizard", "XPHB"], ["Spell Mastery", "XPHB"], 18, [SPELLS]),
   subclassFeature(sorcerer24, ["Draconic", "XPHB"], ["Draconic Spells", "XPHB"], 3, [SPELLS]),
   subclassFeature(["Warlock", "XPHB"], ["Fiend", "XPHB"], ["Fiend Spells", "XPHB"], 3, [SPELLS]),

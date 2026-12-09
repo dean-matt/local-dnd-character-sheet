@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { featureLimitedUses } from "./featureLimitedUses.ts";
 import {
+  classFeatureGrantor,
   defaultCharacterState,
   flatAmount,
+  restedState,
   spellBeams,
   spellCast,
   spellCastOptions,
@@ -10,6 +13,7 @@ import {
   spellTempHpDice,
   spellUses,
 } from "./index.ts";
+import { definition } from "./test/vex.ts";
 
 const total = (computed: number, manual: number | null = null) => ({ computed, manual, terms: [] });
 
@@ -269,7 +273,9 @@ describe("spellUses", () => {
   });
 
   it("takes the uses of the class feature a spell was picked for", () => {
-    expect(spellUses({ pickedFor: { kind: "classFeature", ref: arcanum } }, limited)).toEqual({
+    expect(
+      spellUses({ pickedFor: { kind: "classFeature", ref: arcanum, level: 11 } }, limited),
+    ).toEqual({
       key: limited.limitedUses[0]?.key,
       count: 1,
     });
@@ -278,9 +284,64 @@ describe("spellUses", () => {
   it("finds none for a feature that counts none, or a pick made for a race", () => {
     const magical = { name: "Magical Secrets", source: "PHB" };
     expect(
-      spellUses({ pickedFor: { kind: "classFeature", ref: magical } }, limited),
+      spellUses({ pickedFor: { kind: "classFeature", ref: magical, level: 11 } }, limited),
     ).toBeUndefined();
     expect(spellUses({ pickedFor: { kind: "race", ref: arcanum } }, limited)).toBeUndefined();
+  });
+});
+
+describe("a spell picked for a 2024 Mystic Arcanum", () => {
+  const warlock = {
+    ...definition,
+    feats: [],
+    optionalFeatures: [],
+    levels: Array.from({ length: 13 }, () => ({ class: { name: "Warlock", source: "XPHB" } })),
+  };
+  const limitedUses = featureLimitedUses(warlock, () => 0);
+  const pickedFor = classFeatureGrantor({
+    name: "Mystic Arcanum",
+    source: "XPHB",
+    className: "Warlock",
+    classSource: "XPHB",
+    level: 13,
+  });
+  const uses = spellUses({ pickedFor }, { limitedUses });
+  const derived = {
+    ...sheet,
+    hitPointMaximum: total(80),
+    startableFeatures: [],
+  };
+  const [option] = spellCastOptions({ level: 7, ritual: false, uses }, derived, state);
+  const cast = spellCast(derived, state, {
+    spell: { name: "Forcecage", source: "XPHB" },
+    option: option as NonNullable<typeof option>,
+    spend: true,
+    concentrate: false,
+  }).state;
+
+  it("spends the level 13 feature's one use instead of a slot", () => {
+    expect(option).toEqual({
+      via: "use",
+      level: 7,
+      left: 1,
+      use: { key: uses?.key, count: 1, left: 1 },
+    });
+    expect(cast.featureUses).toEqual([{ key: uses?.key, expended: 1 }]);
+    expect(cast.spellSlots).toEqual(state.spellSlots);
+    expect(cast.pactSlots).toEqual(state.pactSlots);
+  });
+
+  it("leaves the level 11 feature's use unspent", () => {
+    const level11 = spellUses({ pickedFor: { ...pickedFor, level: 11 } }, { limitedUses });
+    expect(level11?.key).toBeDefined();
+    expect(level11?.key).not.toBe(uses?.key);
+  });
+
+  it("has its spent use restored by a long rest", () => {
+    const resting = { edition: "one" as const, houseRules: {}, inventory: [], overrides: {} };
+    expect(restedState(resting, derived, cast, "long", undefined, limitedUses).featureUses).toEqual(
+      [],
+    );
   });
 });
 
