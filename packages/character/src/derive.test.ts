@@ -1196,6 +1196,67 @@ describe("deriveCharacter", () => {
         expect(skills(block).Athletics).toBeUndefined();
       });
 
+      it("grants a Cavalier a language in place of a listed skill, and no skill off the list", () => {
+        const fighter = featureCatalog("Fighter");
+        const bonus = { name: "Bonus Proficiency", source: "XGE", level: 3, subclass: "Cavalier" };
+        const cavalier = (picks: { skills?: string[]; languages?: string[] }) =>
+          deriveCharacter(pick("Fighter", 3, bonus, picks, "Cavalier", "XGE"), fighter);
+        const language = cavalier({ languages: ["elvish"] });
+        expect(language.featGrants.computed.languages).toEqual([
+          { name: "elvish", from: ["Bonus Proficiency"] },
+        ]);
+        expect(skills(language)).toEqual({});
+        expect(Object.keys(skills(cavalier({ skills: ["performance"] })))).toEqual(["Performance"]);
+        expect(skills(cavalier({ skills: ["athletics"] }))).toEqual({});
+        const both = cavalier({ skills: ["performance"], languages: ["elvish"] });
+        expect(Object.keys(skills(both))).toEqual(["Performance"]);
+        expect(both.featGrants.computed.languages).toEqual([]);
+      });
+
+      it("doubles a rogue's proficiency with thieves' tools that Expertise names, where the rogue holds it", () => {
+        const rogue = featureCatalog("Rogue");
+        const expertise = { name: "Expertise", source: "PHB", level: 1 };
+        const holding = (tools: CharacterDefinition["proficiencies"]["tools"]) => ({
+          ...pick("Rogue", 1, expertise, { expertise: ["thieves' tools", "deception"] }),
+          proficiencies: { ...definition.proficiencies, tools },
+        });
+        const held = deriveCharacter(
+          holding([{ name: "Thieves' Tools", level: "proficient" }]),
+          rogue,
+        );
+        expect(held.featGrants.computed.toolExpertise).toEqual([
+          { name: "thieves' tools", from: ["Expertise"] },
+        ]);
+        expect(skills(held).Deception).toMatchObject({ level: "expertise" });
+        expect(deriveCharacter(holding([]), rogue).featGrants.computed.toolExpertise).toEqual([]);
+      });
+
+      it("applies Deft Explorer's and Primal Knowledge's picks only under the optional class features rule", () => {
+        const optional = { houseRules: { optionalClassFeatures: true } };
+        const ranger = featureCatalog("Ranger");
+        const deft = { name: "Deft Explorer", source: "TCE", level: 1 };
+        const canny = pick("Ranger", 1, deft, { languages: ["elvish", "dwarvish"] });
+        expect(deriveCharacter(canny, ranger).featGrants.computed.languages).toEqual([]);
+        expect(
+          deriveCharacter({ ...canny, ...optional }, ranger).featGrants.computed.languages.map(
+            ({ name }) => name,
+          ),
+        ).toEqual(["elvish", "dwarvish"]);
+        const barbarian = featureCatalog("Barbarian");
+        const primal = { name: "Primal Knowledge", source: "TCE", level: 3 };
+        const knowing = (level: number, extra: Partial<CharacterDefinition> = {}) => ({
+          ...pick("Barbarian", level, primal, { skills: ["athletics", "perception"] }),
+          ...extra,
+        });
+        expect(skills(deriveCharacter(knowing(3), barbarian))).toEqual({});
+        expect(Object.keys(skills(deriveCharacter(knowing(3, optional), barbarian)))).toEqual([
+          "Athletics",
+        ]);
+        expect(
+          Object.keys(skills(deriveCharacter(knowing(10, optional), barbarian))).sort(),
+        ).toEqual(["Athletics", "Perception"]);
+      });
+
       it("takes a pick back when the feature goes, and keeps it stored", () => {
         const base = featureCatalog("Cleric");
         const cleric = {
@@ -1867,6 +1928,45 @@ describe("deriveCharacter", () => {
           inventory: [...definition.inventory, longsword({ equipped: true })],
         });
         expect(monk.unarmedStrike.damage.dice).toBe("1d1");
+      });
+
+      it("keeps Martial Arts with a kensei weapon equipped, and grants proficiency with each from its level", () => {
+        const kensei = (level: number, weapons: string[]) =>
+          classed("Monk", level, [{ key: "martial_arts", value: "1d6" }], {
+            levels: Array.from({ length: level }, (_, index) => ({
+              class: { name: "Monk", source: "PHB" },
+              ...(index === 0 && { subclass: { name: "Way of the Kensei", source: "XGE" } }),
+            })),
+            inventory: [...definition.inventory, longsword({ equipped: true })],
+            featureChoices: [
+              {
+                feature: {
+                  name: "Path of the Kensei",
+                  source: "XGE",
+                  className: "Monk",
+                  classSource: "PHB",
+                  subclass: { shortName: "Kensei", source: "XGE" },
+                  level: 3,
+                },
+                options: [],
+                picks: { weapons },
+              },
+            ],
+          });
+        const granted = (block: CharacterDerived) =>
+          block.featGrants.computed.weapons.map(({ name }) => name);
+        expect(kensei(5, ["longsword", "shortbow"]).unarmedStrike.damage.dice).toBe("1d6");
+        expect(kensei(5, ["dagger", "shortbow"]).unarmedStrike.damage.dice).toBe("1d1");
+        expect(granted(kensei(5, ["longsword", "shortbow", "rapier"]))).toEqual([
+          "longsword",
+          "shortbow",
+        ]);
+        expect(granted(kensei(6, ["longsword", "shortbow", "rapier"]))).toEqual([
+          "longsword",
+          "shortbow",
+          "rapier",
+        ]);
+        expect(granted(kensei(5, ["greatsword", "shortbow"]))).toEqual(["shortbow"]);
       });
 
       it("drops Martial Arts while a shield alone is equipped", () => {

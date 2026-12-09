@@ -36,8 +36,9 @@ const featureChoiceSchema = z.strictObject({
 /**
  * What a feature such as `Expertise` (PHB) asks the player to pick: the key a definition
  * stores the picks under, and each offer's `count` names, each landing in one of `fields`,
- * from `from` or, where it is `null`, the field's own pool. `types` restricts a pick of tools
- * to those kinds, and `expertise` marks skills whose proficiency the pick doubles.
+ * from `from` or, where it is `null`, the field's own pool. `orAny` names fields that take
+ * any name of their own pool past `from`. `types` restricts a pick of tools to those kinds, and
+ * `expertise` marks skills whose proficiency the pick doubles.
  */
 const featurePicksSchema = z.strictObject({
   feature: featureChoiceSchema.shape.feature,
@@ -52,6 +53,7 @@ const featurePicksSchema = z.strictObject({
               "expertise",
               "tools",
               "languages",
+              "weapons",
               "enemy",
               "terrain",
               "option",
@@ -60,6 +62,7 @@ const featurePicksSchema = z.strictObject({
           .min(1),
         count: z.int().min(1),
         from: z.array(z.string()).nullable(),
+        orAny: z.array(z.enum(["skills", "expertise", "tools", "languages"])).optional(),
         ifProficientIn: z.enum(ABILITIES).optional(),
         types: z.array(z.enum(["artisan", "instrument", "gaming", "other"])).optional(),
         expertise: z.literal(true).optional(),

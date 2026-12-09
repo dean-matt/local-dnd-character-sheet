@@ -210,7 +210,7 @@ export {
   homebrewFeatureEffectInputSchema,
   homebrewFeatureEffectRecordSchema,
 } from "./homebrewFeatureEffect.ts";
-export { type HouseRule, withTableHouseRules } from "./houseRules.ts";
+export { type HouseRule, type HouseRules, withTableHouseRules } from "./houseRules.ts";
 export {
   IMPROVEMENT_FEAT,
   type Improvement,

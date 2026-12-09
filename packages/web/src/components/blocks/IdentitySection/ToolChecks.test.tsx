@@ -159,6 +159,31 @@ describe("ToolChecks", () => {
     expect(posts[0]?.notation).toBe("1d20+7");
   });
 
+  it("doubles the proficiency bonus where a feature's expertise pick names the tool", async () => {
+    const { posts } = renderChecks(
+      holding("proficient"),
+      () => Response.json(thievesTools),
+      (derived) => ({
+        ...derived,
+        featGrants: {
+          ...derived.featGrants,
+          computed: {
+            ...derived.featGrants.computed,
+            toolExpertise: [{ name: "thieves' tools", from: ["Expertise"] }],
+          },
+        },
+      }),
+    );
+
+    await waitFor(() =>
+      expect(screen.getByRole("combobox", { name: "Thieves' Tools ability" })).toHaveValue("dex"),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Roll Thieves' Tools check" }));
+
+    await waitFor(() => expect(posts).toHaveLength(1));
+    expect(posts[0]?.notation).toBe("1d20+7");
+  });
+
   it("rolls on the ability the player picks", async () => {
     const { posts } = renderChecks(holding("proficient"));
 

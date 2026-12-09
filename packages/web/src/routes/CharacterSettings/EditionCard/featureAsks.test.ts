@@ -26,7 +26,7 @@ const grants: ClassGrants = {
   ],
 };
 const owner = { className: "Fighter", classSource: "XPHB" };
-const asks = featureAsks([{ owner, row: xphb("Fighter"), grants }]);
+const asks = featureAsks([{ owner, row: xphb("Fighter"), grants }], undefined);
 const style = { ...owner, name: "Style", source: "XPHB", level: 1 };
 
 describe("featureAsks", () => {

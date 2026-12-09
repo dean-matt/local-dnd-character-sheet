@@ -1,10 +1,12 @@
 /**
  * What a Monk's Martial Arts does to the unarmed strike and the monk weapons, read from held
  * features' `martialArts` mechanics: Dexterity offered as finesse offers it, and the class
- * table's die rolled in place of a smaller one.
+ * table's die rolled in place of a smaller one. A weapon a held feature's pick makes a monk
+ * weapon, such as a kensei weapon, is one beside those the edition prints.
  */
 import { isHeavy, isLight, isTwoHanded } from "@dnd/rules";
 import type { WeaponTrait } from "./catalog.ts";
+import { pickedNamesOf } from "./featGrants.ts";
 import { mechanicsOfKind } from "./featureMechanics.ts";
 import { type HoldsFeatures, heldFeatures } from "./heldFeatures.ts";
 
@@ -63,7 +65,15 @@ export function martialArts(
   );
   const [first] = mechanics;
   if (!first || armored) return null;
-  const covers = MONK_WEAPONS[first.monkWeapons];
+  const kensei = new Set(
+    heldFeatures(definition).flatMap(({ entry, levels }) =>
+      mechanicsOfKind(entry, "pick").some((pick) => pick.monkWeapon)
+        ? pickedNamesOf(definition, entry, "weapons", levels)
+        : [],
+    ),
+  );
+  const printed = MONK_WEAPONS[first.monkWeapons];
+  const covers = (weapon: MonkWeapon) => printed(weapon) || kensei.has(weapon.name.toLowerCase());
   if (!equipped.every(covers)) return null;
   const key = mechanics.find((mechanic) => mechanic.die)?.die;
   const die = key === undefined ? undefined : column(key);

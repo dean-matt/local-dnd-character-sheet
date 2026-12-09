@@ -74,6 +74,13 @@ describe("featureMechanicsSchema", () => {
     expect(parse({ fields: ["savingThrows", "skills"], from: ["int"] })).toBe(false);
     expect(parse({ fields: ["savingThrows"], from: ["int"], ifProficientIn: "wis" })).toBe(true);
     expect(parse({ fields: ["skills"], from: ["arcana"], ifProficientIn: "wis" })).toBe(false);
+    expect(parse({ fields: ["weapons"], from: ["dagger"], monkWeapon: true })).toBe(true);
+    expect(parse({ fields: ["weapons"] })).toBe(false);
+    expect(parse({ fields: ["tools"], from: ["dagger"], monkWeapon: true })).toBe(false);
+    expect(parse({ fields: ["skills"], from: ["arcana"], orAny: ["languages"] })).toBe(true);
+    expect(parse({ fields: ["skills"], orAny: ["languages"] })).toBe(false);
+    expect(parse({ fields: ["skills"], count: 0, moreAt: [10] })).toBe(true);
+    expect(parse({ fields: ["skills"], count: 0 })).toBe(false);
   });
 
   it("refuses a defense mechanic that grants nothing, and an offeredBy that is not a feature key", () => {

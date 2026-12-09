@@ -69,6 +69,7 @@ export type FeatPickField =
   | "expertise"
   | "tools"
   | "languages"
+  | "weapons"
   | "resist"
   | "enemy"
   | "terrain"
@@ -86,6 +87,8 @@ export type FeatOffer = {
   types?: readonly string[];
   /** A pick of saving throws offered only to a character already proficient in this one. */
   ifProficientIn?: Ability;
+  /** Fields the pick may instead take any name of its own pool in, past `from`. */
+  orAny?: readonly FeatPickField[];
 };
 
 /**

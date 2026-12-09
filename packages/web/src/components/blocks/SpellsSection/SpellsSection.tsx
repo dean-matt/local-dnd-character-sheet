@@ -36,7 +36,13 @@ export function SpellsSection({
     if (spells.isPending) return <LoadingState label="Loading spells…" />;
     if (spells.isError) return <ErrorState error={spells.error} />;
     if (spells.data.spells.length === 0) {
-      return <EmptyState>{character.name} doesn't cast spells.</EmptyState>;
+      // A non-caster's subclass may grant spells from blocks it has yet to choose among.
+      return (
+        <div className="flex flex-col gap-3">
+          <OwedSpellPicks character={character} derived={derived} />
+          <EmptyState>{character.name} doesn't cast spells.</EmptyState>
+        </div>
+      );
     }
   }
 

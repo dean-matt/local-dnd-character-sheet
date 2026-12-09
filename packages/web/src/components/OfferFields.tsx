@@ -29,6 +29,7 @@ const FIELD_LABEL: Record<FeatPick["field"], string> = {
   expertise: "expertise",
   tools: "tool",
   languages: "language",
+  weapons: "weapon",
   resist: "resistance",
   enemy: "enemy type",
   terrain: "favored terrain",
@@ -48,6 +49,20 @@ function listedLabel(pick: FeatPick): string {
   return isHumanoids(pick) ? "Two humanoid races" : titleCase(pick.name);
 }
 
+const isProficient = ({ level }: { level: string }) =>
+  level === "proficient" || level === "expertise";
+
+/** The lowercased names of the tools the character stores proficiency in or a feature grants. */
+function proficientTools(
+  derived: CharacterDerived | undefined,
+  proficiencies: CharacterDefinition["proficiencies"],
+): Set<string> {
+  return new Set([
+    ...proficiencies.tools.filter(isProficient).map(({ name }) => name.toLowerCase()),
+    ...(derived ? derivedValue(derived.featGrants).tools.map(({ name }) => name) : []),
+  ]);
+}
+
 /** The names a pick of `field` may take where its offer names none. */
 function pool(
   field: FeatPick["field"],
@@ -61,12 +76,7 @@ function pool(
     ? [...derivedValue(derived.featGrants).skills, ...derivedValue(derived.itemGrants).skills]
     : [];
   const proficient = new Set(
-    [
-      ...proficiencies.skills.filter(
-        (skill) => skill.level === "proficient" || skill.level === "expertise",
-      ),
-      ...granted,
-    ].map(({ ref }) => ref.name),
+    [...proficiencies.skills.filter(isProficient), ...granted].map(({ ref }) => ref.name),
   );
   const named = (names: readonly string[]) =>
     names.map((name) => option({ field, name: name.toLowerCase() }, name));
@@ -85,6 +95,7 @@ function pool(
       return named(hits.languages.map((hit) => hit.name));
     case "savingThrows":
       return ABILITIES.map((ability) => option({ field, name: ability }, ABILITY_LABEL[ability]));
+    case "weapons":
     case "resist":
     case "enemy":
     case "terrain":
@@ -93,17 +104,32 @@ function pool(
   }
 }
 
-/** The options an offer's slot gives, its named ones first, each field's pool after. */
-function offerOptions(offer: FeatOffer, pools: (field: FeatPick["field"]) => Option[]): Option[] {
+/** The fields an offer's slot takes a name in: its own, then those open to any name. */
+const offerFields = (offer: FeatOffer) => [...new Set([...offer.fields, ...(offer.orAny ?? [])])];
+
+/**
+ * The options an offer's slot gives, its named ones first, each field's pool after.
+ * `tools` are those the character is proficient with, which a listed expertise may name.
+ */
+function offerOptions(
+  offer: FeatOffer,
+  pools: (field: FeatPick["field"]) => Option[],
+  tools: ReadonlySet<string>,
+): Option[] {
   const listed = offer.fields.flatMap((field) => {
-    // Expertise needs the proficiency, so a listed skill the character lacks is not offered.
+    // Expertise needs the proficiency, so a listed skill or tool the character lacks is not offered.
     const proficient =
       field === "expertise" ? new Set(pools(field).map(({ value }) => value)) : undefined;
     return (offer.from ?? [])
-      .filter((name) => !proficient || proficient.has(pickValue({ field, name })))
+      .filter(
+        (name) => !proficient || proficient.has(pickValue({ field, name })) || tools.has(name),
+      )
       .map((name) => option({ field, name }, listedLabel({ field, name })));
   });
-  const any = offer.from === null || offer.types ? offer.fields.flatMap(pools) : [];
+  const any =
+    offer.from === null || offer.types
+      ? offerFields(offer).flatMap(pools)
+      : (offer.orAny ?? []).flatMap(pools);
   const seen = new Set<string>();
   return [...listed, ...any].filter(({ value }) => !seen.has(value) && seen.add(value));
 }
@@ -137,7 +163,11 @@ export function OfferFields({
 }: OfferFieldsProps) {
   const offers = offersFor(offered, proficiencies.savingThrows);
   const wants = (field: FeatPick["field"]) =>
-    offers.some((offer) => offer.fields.includes(field) && (offer.from === null || offer.types));
+    offers.some(
+      (offer) =>
+        offer.orAny?.includes(field) ||
+        (offer.fields.includes(field) && (offer.from === null || offer.types)),
+    );
   const search = { edition, query: "", limit: 200 };
   const tools = useCatalogSearch({
     ...search,
@@ -153,12 +183,17 @@ export function OfferFields({
   const raceOptions = [...new Set([...(humanoids.data?.items ?? []), ...races])]
     .sort()
     .map((race) => ({ value: race, label: titleCase(race) }));
+  const tooled = proficientTools(derived, proficiencies);
   return offers.map((offer, at) => {
-    const options = offerOptions(offer, (field) =>
-      pool(field, offer, derived, proficiencies, hits),
+    const options = offerOptions(
+      offer,
+      (field) => pool(field, offer, derived, proficiencies, hits),
+      tooled,
     );
     return slots[at]?.map((held, slot) => {
-      const field = offer.fields.map((each) => FIELD_LABEL[each]).join(" or ");
+      const field = offerFields(offer)
+        .map((each) => FIELD_LABEL[each])
+        .join(" or ");
       const value = held ? pickValue(held) : `Choose ${field}`;
       const elsewhere = new Set(
         slots
