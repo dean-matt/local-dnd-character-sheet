@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { beastFormEntries, catalogRowEntries } from "./index.ts";
+import { beastFormEntries, catalogRowEntries, monsterTraits } from "./index.ts";
 
 const FIXTURES = join(import.meta.dirname, "../../../tests/fixtures/5etools/data/bestiary");
 
@@ -457,5 +457,24 @@ describe("a Wild Shape form", () => {
     expect(wolf).toContain("{@b Saving Throws} Dex +4");
     expect(wolf).toContain("{@b Skills} Perception +3, Stealth +4");
     expect(named(wolf)).toEqual(["Traits", "Actions", "Reactions"]);
+  });
+});
+
+describe("a monster's traits", () => {
+  it("lists each named trait, then spellcasting displayed as one", () => {
+    const traits = monsterTraits({
+      trait: [{ name: "Pack Tactics", entries: ["Packs."] }],
+      action: [{ name: "Bite", entries: ["Bites."] }],
+      spellcasting: [
+        { name: "Innate Spellcasting", will: ["{@spell light}"] },
+        { name: "Spellcasting", displayAs: "action", will: ["{@spell mage hand}"] },
+      ],
+    });
+    expect(traits[0]).toEqual({ name: "Pack Tactics", entries: ["Packs."] });
+    expect(traits.map(({ name }) => name)).toEqual(["Pack Tactics", "Innate Spellcasting"]);
+  });
+
+  it("lists none for a monster with no traits", () => {
+    expect(monsterTraits({ action: [{ name: "Bite", entries: ["Bites."] }] })).toEqual([]);
   });
 });

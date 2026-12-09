@@ -1,10 +1,10 @@
-import { monsterStatistics } from "@dnd/catalog";
+import { monsterStatistics, monsterTraits } from "@dnd/catalog";
 import { useCharacterState } from "./useCharacterState.ts";
 import { useMonsterRow } from "./useMonsterRow.ts";
 
 /**
  * The form whose numbers stand in for the character's: a Polymorph, or else a Wild Shape, with
- * its stat block's statistics beside the play state they were read with. Null in the
+ * its stat block's statistics and traits beside the play state they were read with. Null in the
  * character's own form, until the monster row loads, and where the row prints a score, armor
  * class, challenge rating, initiative or speed that is not plain.
  */
@@ -16,7 +16,13 @@ export function useHeldForm(characterId: string) {
       ? { kind: "wildShape" as const, ref: state.wildShape }
       : null;
   const monster = useMonsterRow(held?.ref ?? null);
-  const statistics = monster.data ? monsterStatistics(monster.data.json) : null;
-  if (!state || !held || !statistics) return null;
-  return { kind: held.kind, form: { name: held.ref.name, ...statistics }, state };
+  const json = monster.data?.json;
+  const statistics = json ? monsterStatistics(json) : null;
+  if (!state || !held || !json || !statistics) return null;
+  return {
+    kind: held.kind,
+    form: { name: held.ref.name, ...statistics },
+    traits: monsterTraits(json),
+    state,
+  };
 }

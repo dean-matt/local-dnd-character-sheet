@@ -171,7 +171,7 @@ export {
   ofWantedKind,
 } from "./item-kind.ts";
 export { itemSkillGrantsSchema } from "./item-skill.ts";
-export { alignmentWords, beastFormEntries, monsterEntries } from "./monster.ts";
+export { alignmentWords, beastFormEntries, monsterEntries, monsterTraits } from "./monster.ts";
 export { type MonsterStatistics, monsterStatistics } from "./monster-statistics.ts";
 export type { ScoreMinimums } from "./multiclass.ts";
 export { multiclassEntrySchema, multiclassPrerequisiteSchema } from "./multiclass.ts";
