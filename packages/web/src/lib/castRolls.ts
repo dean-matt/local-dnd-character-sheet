@@ -54,3 +54,9 @@ export function landedOnSelf(
 /** `label` naming each bonus `taken` beside it, as a roll's record carries it. */
 export const spellRollLabel = (label: string, taken: readonly SpellBonus[]) =>
   taken.length === 0 ? label : `${label} (${taken.map(({ source }) => source).join(", ")})`;
+
+/** A damage roll's label, numbering its beam where the cast makes several. */
+export const spellDamageLabel = (
+  name: string,
+  { beam, taken }: { beam?: number; taken: readonly SpellBonus[] },
+) => spellRollLabel(`${name} damage${beam === undefined ? "" : `, beam ${beam}`}`, taken);

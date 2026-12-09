@@ -406,6 +406,8 @@ export function spellBonuses(
     }));
 }
 
+type SpellRollTerm = { source: string; value: number };
+
 /**
  * `base` with the bonuses taken added, and the flat amount each adds as a term naming its
  * source, the notation a roll takes and the terms its record carries for its modifier.
@@ -413,8 +415,8 @@ export function spellBonuses(
 export function spellRoll(
   base: string,
   taken: readonly SpellBonus[],
-  extra: readonly { source: string; value: number }[] = [],
-): { notation: string; terms: { source: string; value: number }[] } {
+  extra: readonly SpellRollTerm[] = [],
+): { notation: string; terms: SpellRollTerm[] } {
   const terms = [...extra, ...taken.map(({ source, bonus }) => ({ source, value: bonus }))].filter(
     ({ value }) => value !== 0,
   );
@@ -435,4 +437,26 @@ export function spellBeams(
 ): number | undefined {
   if (spell.level !== 0) return undefined;
   return spell.beamTiers?.findLast((each) => each.level <= characterLevel)?.count;
+}
+
+const ONCE = /\bto one\b[^,]*\bdamage roll\b/;
+
+/**
+ * The damage rolls a cast of `spell` makes from `base` with the bonuses `taken`: one for each
+ * beam at `characterLevel`, numbered from 1, each taking every bonus but one offered "to one
+ * damage roll", which the first beam alone takes. A spell that makes one beam rolls once, unnumbered.
+ */
+export function spellDamageRolls(
+  spell: Parameters<typeof spellBeams>[0],
+  base: string,
+  taken: readonly SpellBonus[],
+  characterLevel: number,
+): { beam?: number; taken: readonly SpellBonus[]; notation: string; terms: SpellRollTerm[] }[] {
+  const beams = spellBeams(spell, characterLevel);
+  if (beams === undefined) return [{ taken, ...spellRoll(base, taken) }];
+  const each = taken.filter(({ offer }) => offer === null || !ONCE.test(offer));
+  return Array.from({ length: beams }, (_, index) => {
+    const beamTaken = index === 0 ? taken : each;
+    return { beam: index + 1, taken: beamTaken, ...spellRoll(base, beamTaken) };
+  });
 }

@@ -14,6 +14,7 @@ import {
   spellCast,
   spellCastOptions,
   spellDamageDice,
+  spellDamageRolls,
   spellHealingDice,
   spellOngoingEffects,
   spellRoll,
@@ -36,6 +37,7 @@ import {
   rollsLabel,
   rollsTempHp,
   selfEffectOf,
+  spellDamageLabel,
   spellRollLabel,
 } from "../../../lib/castRolls.ts";
 import { TOGGLE_PILL } from "../../../lib/chipStyles.ts";
@@ -160,8 +162,9 @@ function itemIdentity(
  * quantity 1 is removed, since a quantity is at least 1. The outcome is announced once it
  * lands. A cast that changes nothing writes nothing and is announced alone.
  * The dialog can add the spell's attack and damage rolls, made at the level it is cast at, or
- * at the character's level for a cantrip, and logged once the cast lands; a natural 20 on the
- * attack is announced as a critical hit and doubles the damage dice.
+ * at the character's level for a cantrip, one damage roll for each beam it makes, and logged
+ * once the cast lands; a natural 20 on the attack is announced as a critical hit and doubles the
+ * damage dice of every beam.
  * A cast of a spell that summons a creature then opens the summon dialog on that spell at the
  * level cast; the summon is a write of its own, so cancelling leaves the cast spent.
  * A recorded healing or temporary hit point spell can land on the character: its roll is made
@@ -330,9 +333,30 @@ export function CastSpell({
     );
   }
 
+  const words = (name: string, roll: Rolled | undefined) =>
+    roll && `${name} ${roll.total}${roll.logged === false ? ", not logged" : ""}`;
+
+  /** The damage rolled one beam at a time, each beam's total as the announcement says it. */
+  async function rollDamage(level: number, hurt: SpellBonus[], critical?: boolean) {
+    const base = spellDamageDice(spell, level, characterLevel);
+    if (!base || !rolling) return [];
+    const said = [];
+    for (const each of spellDamageRolls(spell, base, hurt, characterLevel)) {
+      const made = await rolled(
+        damageRoll,
+        each.notation,
+        spellDamageLabel(spell.name, each),
+        "spell-damage",
+        critical,
+        each.terms,
+      );
+      said.push(words(each.beam === undefined ? "damage" : `beam ${each.beam} damage`, made));
+    }
+    return said;
+  }
+
   async function rollParts(choice: Choice) {
     const level = choice.option.level;
-    const base = spellDamageDice(spell, level, characterLevel);
     const applied = (on: "damage" | "healing") =>
       spellBonuses(derived.spellModifiers, withCastingOrigin(derived, spell), on, level).filter(
         (each) => each.offer === null || choice.taken.includes(offerKey(on, each)),
@@ -341,30 +365,16 @@ export function CastSpell({
       bonus === undefined || !rolling
         ? undefined
         : await rolled(attackRoll, `1d20${signed(bonus)}`, `${spell.name} attack`, "spell-attack");
-    const hurt = applied("damage");
-    const damageRolled = base && spellRoll(base, hurt);
-    const damage =
-      damageRolled && rolling
-        ? await rolled(
-            damageRoll,
-            damageRolled.notation,
-            spellRollLabel(`${spell.name} damage`, hurt),
-            "spell-damage",
-            hit?.natural20,
-            damageRolled.terms,
-          )
-        : undefined;
+    const damageSaid = await rollDamage(level, applied("damage"), hit?.natural20);
     const healing = await rollHealing(level, applied("healing"), choice.typed);
     const temporary = await rollTempHp(level, choice.typed);
-    const words = (name: string, roll: Rolled | undefined) =>
-      roll && `${name} ${roll.total}${roll.logged === false ? ", not logged" : ""}`;
     const amount = healing ?? temporary;
     const landing = selfEffect && amount ? { kind: selfEffect, total: amount.total } : undefined;
     return {
       said: [
         words("attack", hit),
         hit?.natural20 ? "critical hit" : undefined,
-        words("damage", damage),
+        ...damageSaid,
         words("healing", healing),
         words("temporary hit points", temporary),
       ].filter((part) => part !== undefined),

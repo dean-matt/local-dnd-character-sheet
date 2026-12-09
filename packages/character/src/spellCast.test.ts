@@ -9,6 +9,7 @@ import {
   spellCast,
   spellCastOptions,
   spellDamageDice,
+  spellDamageRolls,
   spellEffect,
   spellTempHpDice,
   spellUses,
@@ -487,5 +488,57 @@ describe("spellEffect", () => {
     expect(spellEffect({ name: "Heroism", source: "PHB" })).toBe("narrative");
     expect(spellEffect({ name: "Fireball", source: "PHB" })).toBeUndefined();
     expect(spellEffect({ name: "Cure Wounds" })).toBeUndefined();
+  });
+});
+
+describe("spellDamageRolls", () => {
+  const blast = {
+    level: 0,
+    beamTiers: [
+      { level: 5, count: 2 },
+      { level: 11, count: 3 },
+      { level: 17, count: 4 },
+    ],
+  };
+  const agonizing = { source: "Agonizing Blast", bonus: 3, dice: null, offer: null };
+  const once = {
+    source: "Empowered Evocation",
+    bonus: 4,
+    dice: null,
+    offer: "to one damage roll of the spell",
+  };
+
+  it("rolls each beam with the bonus that always applies", () => {
+    expect(spellDamageRolls(blast, "1d10", [agonizing], 5)).toEqual([
+      {
+        beam: 1,
+        taken: [agonizing],
+        notation: "1d10+3",
+        terms: [{ source: "Agonizing Blast", value: 3 }],
+      },
+      {
+        beam: 2,
+        taken: [agonizing],
+        notation: "1d10+3",
+        terms: [{ source: "Agonizing Blast", value: 3 }],
+      },
+    ]);
+  });
+
+  it("rolls 1, 2, 3 and 4 beams at character levels 1, 5, 11 and 17", () => {
+    const counts = [1, 5, 11, 17].map((level) => spellDamageRolls(blast, "1d10", [], level).length);
+    expect(counts).toEqual([1, 2, 3, 4]);
+  });
+
+  it("adds a bonus taken to one damage roll to the first beam alone", () => {
+    const rolls = spellDamageRolls(blast, "1d10", [agonizing, once], 11);
+    expect(rolls.map(({ notation }) => notation)).toEqual(["1d10+7", "1d10+3", "1d10+3"]);
+  });
+
+  it("rolls once, unnumbered, for a spell with no beam tiers", () => {
+    const fireball = { level: 3 };
+    expect(spellDamageRolls(fireball, "8d6", [once], 5)).toEqual([
+      { taken: [once], notation: "8d6+4", terms: [{ source: "Empowered Evocation", value: 4 }] },
+    ]);
   });
 });

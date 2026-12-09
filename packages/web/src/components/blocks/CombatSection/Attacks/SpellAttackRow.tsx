@@ -6,15 +6,14 @@ import {
   type RollEffectEntry,
   spellBonuses,
   spellDamageDice,
-  spellRoll,
+  spellDamageRolls,
 } from "@dnd/character";
 import { useState } from "react";
-import { spellRollLabel } from "../../../../lib/castRolls.ts";
+import { spellDamageLabel, spellRollLabel } from "../../../../lib/castRolls.ts";
 import { rollTerms } from "../../../../lib/rollTerms.ts";
 import { castingClass, spellCaster, withCastingOrigin } from "../../../../lib/spellCaster.ts";
 import { spellDamageParts } from "../../../../lib/spellDamageParts.ts";
 import { DetailTrigger } from "../../../DetailTrigger.tsx";
-import { RollBonusButton } from "../../../RollBonusButton.tsx";
 import { RulesEntries } from "../../../RulesEntries/RulesEntries.tsx";
 import { RollingSpell } from "../../../rollerContext.ts";
 import { AbsentValue } from "../../AbsentValue.tsx";
@@ -23,10 +22,11 @@ import { LockedCast } from "../../LockedCast.tsx";
 import { signed } from "../../signed.ts";
 import { AttackRoll } from "./AttackRoll.tsx";
 import { AttackRow } from "./AttackRow.tsx";
+import { SpellDamageRoll } from "./SpellDamageRoll.tsx";
 
 type Spell = Extract<SheetSpell, { resolved: true }>;
 
-/** The damage roll at the spell's own level, or a cantrip's at `characterLevel`, with the bonuses that always apply. */
+/** The damage rolls at the spell's own level, or a cantrip's at `characterLevel` with one for each beam, with the bonuses that always apply. */
 function damageRoll(derived: CharacterDerived, spell: Spell, characterLevel: number) {
   const base = spellDamageDice(spell, spell.level, characterLevel);
   if (!base) return undefined;
@@ -36,13 +36,18 @@ function damageRoll(derived: CharacterDerived, spell: Spell, characterLevel: num
     "damage",
     spell.level,
   ).filter(({ offer }) => offer === null);
-  return { ...spellRoll(base, always), label: spellRollLabel(`${spell.name} damage`, always) };
+  const rolls = spellDamageRolls(spell, base, always, characterLevel).map((each) => ({
+    ...each,
+    label: spellDamageLabel(spell.name, each),
+  }));
+  const beams = rolls.length > 1 ? `, ${rolls.length} beams` : "";
+  return { rolls, label: spellRollLabel(`${spell.name} damage${beams}`, always) };
 }
 
 /**
  * One spell the character has ready, on the Attacks & Spellcasting card: its attack bonus or its
  * save DC and ability, its damage with roll buttons, and the Cast control the Spells page offers.
- * The name opens the rules text. A natural 20 on the attack doubles the damage dice.
+ * The name opens the rules text. A natural 20 on the attack doubles the damage dice of every beam.
  */
 export function SpellAttackRow({
   spell,
@@ -91,7 +96,7 @@ export function SpellAttackRow({
       bonus={numbers.length > 0 ? numbers.join(", ") : <AbsentValue />}
       damage={
         damage ? (
-          spellDamageParts(spell, damage.notation, characterLevel).join(" · ")
+          spellDamageParts(spell, damage.rolls[0]?.notation, characterLevel).join(" · ")
         ) : (
           <AbsentValue />
         )
@@ -112,13 +117,10 @@ export function SpellAttackRow({
       }
       rollDamage={
         damage && (
-          <RollBonusButton
+          <SpellDamageRoll
             label={damage.label}
-            type="spell-damage"
             origin={spell.name}
-            dice={damage.notation}
-            bonus={0}
-            terms={damage.terms.length > 0 ? damage.terms : undefined}
+            rolls={damage.rolls}
             critical={critical}
             onRolled={() => setCritical(false)}
           />

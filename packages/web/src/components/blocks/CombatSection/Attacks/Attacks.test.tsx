@@ -1991,6 +1991,33 @@ describe("Attacks", () => {
       expect(screen.queryByRole("button", { name: "Roll Burning Hands attack" })).toBeNull();
     });
 
+    it("rolls each beam's damage on its own, doubling every beam's dice after a natural 20", async () => {
+      vi.spyOn(Math, "random").mockReturnValue(0.99);
+      const { posts } = renderSpells(preparing(derivedRecord()), [
+        spell({ ...spells[0], beamTiers: [{ level: 1, count: 2 }] }),
+      ]);
+      fireEvent.click(await screen.findByRole("button", { name: "Roll Eldritch Blast attack" }));
+      await waitFor(() => expect(posts).toHaveLength(1));
+      fireEvent.click(
+        screen.getByRole("button", {
+          name: "Roll Eldritch Blast damage, 2 beams (Agonizing Blast)",
+        }),
+      );
+
+      await waitFor(() => expect(posts).toHaveLength(3));
+      expect(posts.slice(1).map((post) => [post.label, post.notation, post.critical])).toEqual([
+        ["Eldritch Blast damage, beam 1 (Agonizing Blast)", "1d10+3", true],
+        ["Eldritch Blast damage, beam 2 (Agonizing Blast)", "1d10+3", true],
+      ]);
+      await waitFor(() =>
+        expect(
+          screen.getByText(
+            /^Eldritch Blast damage, 2 beams \(Agonizing Blast\) as a critical hit:/,
+          ),
+        ).toHaveTextContent("beam 1 23, not logged, beam 2 23, not logged"),
+      );
+    });
+
     it("casts a spell from its row, offering the higher slot levels it allows", async () => {
       renderSpells({
         ...preparing(derivedRecord()),
