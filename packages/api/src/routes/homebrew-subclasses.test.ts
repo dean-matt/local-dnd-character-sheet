@@ -350,6 +350,83 @@ describe("homebrewSubclassesRoutes", () => {
       expect(await read(created.id)).toEqual([later]);
     });
 
+    it("refuses to rename the subclass or a feature a held spell pick names", async () => {
+      const created = await create();
+      await putFeatures(created.id, [feature]);
+      const character = insertCharacter(opened.charactersDb, {
+        id: "1",
+        definition: baseDefinition({
+          edition: "classic",
+          levels: [
+            { class: { name: "Cleric", source: "PHB" }, subclass: { homebrewId: created.id } },
+          ],
+          spells: [
+            {
+              ref: { name: "Thunderwave", source: "PHB" },
+              prepared: false,
+              pickedFor: {
+                kind: "classFeature",
+                ref: { name: "Thunder Strike", source: "HB" },
+                class: { name: "Cleric", source: "PHB" },
+                level: 3,
+                subclass: { shortName: "Storm Domain", source: "HB" },
+              },
+            },
+          ],
+        }),
+      });
+      const held = [{ id: character.id, name: character.name }];
+
+      const renamed = await putFeatures(created.id, [{ ...feature, name: "Thunder Blow" }]);
+      expect(renamed.status).toBe(409);
+      expect((await renamed.json()).characters).toEqual(held);
+      const renamedSubclass = await subclasses.request(
+        `/homebrew/subclasses/${created.id}`,
+        put(storm({ name: "Tempest Domain" })),
+      );
+      expect(renamedSubclass.status).toBe(409);
+      expect((await renamedSubclass.json()).characters).toEqual(held);
+
+      expect((await putFeatures(created.id, [feature, later])).status).toBe(200);
+    });
+
+    it("refuses to rename a homebrew class whose subclass's feature a held spell pick names", async () => {
+      const cls = await createClass();
+      const created = await (
+        await subclasses.request(
+          "/homebrew/subclasses",
+          json(storm({ parent: { classId: cls.id } })),
+        )
+      ).json();
+      await putFeatures(created.id, [feature]);
+      const character = insertCharacter(opened.charactersDb, {
+        id: "1",
+        definition: baseDefinition({
+          levels: [{ class: { homebrewId: cls.id }, subclass: { homebrewId: created.id } }],
+          spells: [
+            {
+              ref: { name: "Thunderwave", source: "XPHB" },
+              prepared: false,
+              pickedFor: {
+                kind: "classFeature",
+                ref: { name: "Thunder Strike", source: "HB" },
+                class: { name: "Warden", source: "HB" },
+                level: 3,
+                subclass: { shortName: "Storm Domain", source: "HB" },
+              },
+            },
+          ],
+        }),
+      });
+
+      const res = await classes.request(
+        `/homebrew/classes/${cls.id}`,
+        put(warden({ name: "Keeper" })),
+      );
+      expect(res.status).toBe(409);
+      expect((await res.json()).characters).toEqual([{ id: character.id, name: character.name }]);
+    });
+
     it("keeps the mechanics a feature records, and refuses a list the sheet cannot read", async () => {
       const created = await create();
       const mechanics = [{ kind: "bonus", target: "walk", value: 10 }];

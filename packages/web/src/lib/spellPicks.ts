@@ -1,4 +1,4 @@
-import { classFeatureKeyOf, type EntryRef, featureKey, refKey } from "@dnd/character";
+import { type EntryRef, spellPickKey } from "@dnd/character";
 import type { SpellGrantorRef } from "../hooks/useGrantedSpells.ts";
 import type { CasterFacts } from "./casterFacts.ts";
 import { type PickGrantor, pickedForOf } from "./spellGrantors.ts";
@@ -52,14 +52,6 @@ export type Offer = {
   picks: Counts & { learned: number; alternatives: boolean };
 };
 
-const grantorKey = (kind: string, ref: { name: string; source: string }) =>
-  `${kind}|${refKey(ref)}`;
-
-export const pickKey = (pickedFor: PickGrantor) =>
-  pickedFor.kind === "classFeature"
-    ? grantorKey(pickedFor.kind, { name: featureKey(classFeatureKeyOf(pickedFor)), source: "" })
-    : grantorKey(pickedFor.kind, pickedFor.ref);
-
 /**
  * The picks a race, subrace, background, feat or optional feature offers, apart from the
  * class's: its own count of each kind, and the picks made for it. Alternative blocks, as
@@ -88,7 +80,7 @@ export function rowPicks(offers: readonly Offer[], picked: readonly PickedSpell[
   for (const { row, picks } of offers) {
     const pickedFor = pickedForOf(row);
     if (!pickedFor || picks.cantrips + picks.spells === 0) continue;
-    const key = pickKey(pickedFor);
+    const key = spellPickKey(pickedFor);
     const counts = { cantrips: picks.cantrips, spells: picks.spells };
     const owed = picks.alternatives ? { cantrips: 0, spells: 0 } : counts;
     const held = rows.get(key);
@@ -101,7 +93,9 @@ export function rowPicks(offers: readonly Offer[], picked: readonly PickedSpell[
             pickedFor,
             counts,
             owed,
-            picked: picked.filter((spell) => spell.pickedFor && pickKey(spell.pickedFor) === key),
+            picked: picked.filter(
+              (spell) => spell.pickedFor && spellPickKey(spell.pickedFor) === key,
+            ),
           },
     );
   }
@@ -110,7 +104,7 @@ export function rowPicks(offers: readonly Offer[], picked: readonly PickedSpell[
 
 /** The row `pickedFor` names among `rows`, `undefined` where none offers a pick now. */
 export const rowFor = (rows: readonly RowPicks[], pickedFor: PickGrantor) =>
-  rows.find((row) => pickKey(row.pickedFor) === pickKey(pickedFor));
+  rows.find((row) => spellPickKey(row.pickedFor) === spellPickKey(pickedFor));
 
 export const classPicksOf = (picked: readonly PickedSpell[]) =>
   picked.filter((spell) => !spell.pickedFor);
@@ -207,7 +201,7 @@ export function strayPicks(picked: readonly PickedSpell[], rows: readonly RowPic
   const byRow = new Map<string, { key: string; by: string; spells: PickedSpell[] }>();
   for (const spell of picked) {
     if (!spell.pickedFor || rowFor(rows, spell.pickedFor)) continue;
-    const key = pickKey(spell.pickedFor);
+    const key = spellPickKey(spell.pickedFor);
     const group = byRow.get(key) ?? { key, by: spell.pickedFor.ref.name, spells: [] };
     byRow.set(key, { ...group, spells: [...group.spells, spell] });
   }

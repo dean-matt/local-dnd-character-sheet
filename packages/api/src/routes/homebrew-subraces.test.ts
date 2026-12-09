@@ -236,6 +236,39 @@ describe("homebrewSubracesRoutes", () => {
     );
   });
 
+  it("refuses to rename or drop a trait a held spell pick names", async () => {
+    const trait = (name: string) => ({ type: "entries", name, entries: ["Magic."] });
+    const created = await (
+      await subraces.request("/homebrew/subraces", json(moon({ entries: [trait("Moon Gift")] })))
+    ).json();
+    const character = insertCharacter(opened.charactersDb, {
+      id: "1",
+      definition: baseDefinition({
+        edition: "classic",
+        race: { name: "Elf", source: "PHB" },
+        subrace: { homebrewId: created.id },
+        spells: [
+          {
+            ref: { name: "Druidcraft", source: "XPHB" },
+            prepared: false,
+            pickedFor: { kind: "race", ref: { name: "Moon Gift", source: "HB" } },
+          },
+        ],
+      }),
+    });
+    const path = `/homebrew/subraces/${created.id}`;
+
+    for (const entries of [[trait("Sun Gift")], []]) {
+      const res = await subraces.request(path, put(moon({ entries })));
+      expect(res.status).toBe(409);
+      expect((await res.json()).characters).toEqual([{ id: character.id, name: character.name }]);
+    }
+    expect(
+      (await subraces.request(path, put(moon({ name: "Sun", entries: [trait("Moon Gift")] }))))
+        .status,
+    ).toBe(200);
+  });
+
   it("refuses to delete a subrace a character holds, naming the character", async () => {
     const created = await (await subraces.request("/homebrew/subraces", json(moon()))).json();
     const character = insertCharacter(opened.charactersDb, {

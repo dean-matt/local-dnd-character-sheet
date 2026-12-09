@@ -7,6 +7,7 @@ import {
   sameSubclassParent,
   subclassParentLabel,
 } from "@dnd/catalog";
+import type { PickNamer } from "@dnd/character";
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 import { type CharactersDb, charactersReferencingHomebrew } from "../db/queries/characters.ts";
 import { getClass } from "../db/queries/classes.ts";
@@ -28,6 +29,8 @@ import {
   idParam,
   nameTaken,
   nameTakenError,
+  orphanedPicks,
+  picksHeld,
   referenced,
   referencedError,
   toSubclassRecord,
@@ -119,7 +122,7 @@ const updateSubclass = createRoute({
     },
     409: {
       description:
-        "Another subclass of the parent class has this name, or a character holds the subclass and its parent class would change",
+        "Another subclass of the parent class has this name, or a character holds the subclass and its parent class would change, or picked spells for a feature of it and its name would change",
       content: {
         "application/json": {
           schema: z.union([
@@ -175,6 +178,7 @@ const replaceFeatures = createRoute({
       content: { "application/json": { schema: homebrewClassFeaturesSchema } },
     },
     404: notFound("homebrew subclass"),
+    409: picksHeld("homebrew subclass"),
   },
 });
 
@@ -196,6 +200,21 @@ export function homebrewSubclassesRoutes(
 ) {
   const routes = new OpenAPIHono();
 
+  /** The stored subclass as a pick names it, renamed `name` or holding `features`. */
+  const pickNamer = (
+    subclass: NonNullable<ReturnType<typeof getHomebrewSubclass>>,
+    name = subclass.name,
+    features: readonly { name: string; level: number }[] = listHomebrewSubclassFeatures(
+      db,
+      subclass.id,
+    ),
+  ): PickNamer => ({
+    kind: "subclass",
+    name,
+    class: { name: subclass.className, source: subclass.classSource },
+    features,
+  });
+
   routes.openapi(listSubclasses, (c) => c.json(listHomebrewSubclasses(db).map(toSubclassRecord)));
 
   routes.openapi(readSubclass, (c) => {
@@ -212,8 +231,17 @@ export function homebrewSubclassesRoutes(
 
   routes.openapi(replaceFeatures, (c) => {
     const { id } = c.req.valid("param");
-    if (!getHomebrewSubclass(db, id)) return c.json({ error: SUBCLASS_NOT_FOUND }, 404);
-    replaceHomebrewSubclassFeatures(db, id, c.req.valid("json"));
+    const current = getHomebrewSubclass(db, id);
+    if (!current) return c.json({ error: SUBCLASS_NOT_FOUND }, 404);
+    const features = c.req.valid("json");
+    const orphaned = orphanedPicks(
+      charactersDb,
+      id,
+      [pickNamer(current)],
+      [pickNamer(current, current.name, features)],
+    );
+    if (orphaned) return c.json(orphaned, 409);
+    replaceHomebrewSubclassFeatures(db, id, features);
     return c.json(listHomebrewSubclassFeatures(db, id), 200);
   });
 
@@ -243,6 +271,13 @@ export function homebrewSubclassesRoutes(
       const characters = charactersReferencingHomebrew(charactersDb, id);
       if (characters.length > 0) return c.json(parentHeld(current, characters), 409);
     }
+    const orphaned = orphanedPicks(
+      charactersDb,
+      id,
+      [pickNamer(current)],
+      [pickNamer(current, input.name)],
+    );
+    if (orphaned) return c.json(orphaned, 409);
     const result = claimName(
       () => updateHomebrewSubclass(db, id, { ...input, edition }),
       () => findHomebrewSubclass(db, input.parent, input.name),

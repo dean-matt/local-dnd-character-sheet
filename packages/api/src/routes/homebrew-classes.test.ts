@@ -292,6 +292,48 @@ describe("homebrewClassesRoutes", () => {
       ).toEqual([{ ...feature, mechanics }, later]);
     });
 
+    it("refuses to rename, move or drop a feature or the class a held spell pick names", async () => {
+      const created = await (await routes.request("/homebrew/classes", json(warden()))).json();
+      await put(created.id, [feature, later]);
+      const character = insertCharacter(opened.charactersDb, {
+        id: "1",
+        definition: baseDefinition({
+          levels: [{ class: { homebrewId: created.id } }],
+          spells: [
+            {
+              ref: { name: "Shield", source: "XPHB" },
+              prepared: false,
+              pickedFor: {
+                kind: "classFeature",
+                ref: { name: "Second Wind", source: "HB" },
+                class: { name: "Warden", source: "HB" },
+                level: 1,
+              },
+            },
+          ],
+        }),
+      });
+      const held = [{ id: character.id, name: character.name }];
+
+      for (const features of [
+        [later],
+        [{ ...feature, name: "Third Wind" }, later],
+        [{ ...feature, level: 2 }, later],
+      ]) {
+        const res = await put(created.id, features);
+        expect(res.status).toBe(409);
+        expect((await res.json()).characters).toEqual(held);
+      }
+      const renamed = await routes.request(`/homebrew/classes/${created.id}`, {
+        ...json(warden({ name: "Keeper" })),
+        method: "PUT",
+      });
+      expect(renamed.status).toBe(409);
+      expect((await renamed.json()).characters).toEqual(held);
+
+      expect((await put(created.id, [feature])).status).toBe(200);
+    });
+
     it("rejects a level outside 1 to 20 and a repeated name at a level", async () => {
       const created = await (await routes.request("/homebrew/classes", json(warden()))).json();
       expect((await put(created.id, [{ ...feature, level: 21 }])).status).toBe(400);

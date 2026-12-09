@@ -1,6 +1,6 @@
 import { HOMEBREW_SOURCE } from "@dnd/catalog";
 import type { CharacterDerived, CharacterRecord, EntryRef } from "@dnd/character";
-import { catalogRef, classLevels, entryKey } from "@dnd/character";
+import { catalogRef, classLevels, entryKey, spellPickKey } from "@dnd/character";
 import { characterSpellsKey } from "../../../hooks/characterKeys.ts";
 import { useCharacterSpells } from "../../../hooks/useCharacterSpells.ts";
 import { type SpellGrantorRef, useGrantedSpells } from "../../../hooks/useGrantedSpells.ts";
@@ -20,13 +20,12 @@ import {
   cantripsOf,
   type Offer,
   type PickedSpell,
-  pickKey,
   rowPicks,
   spellsOf,
 } from "../../../lib/spellPicks.ts";
 
 const sameGrantor = (a: PickGrantor | undefined, b: PickGrantor) =>
-  !!a && pickKey(a) === pickKey(b);
+  !!a && spellPickKey(a) === spellPickKey(b);
 
 /** The class a pick made for a catalog class feature was learned through; none for a homebrew class's or any other row's. */
 const originOf = (pickedFor: PickGrantor) =>
@@ -110,7 +109,7 @@ export function useOwedSpellPicks(
   const strays = allFeatureRows
     .filter((row) => !pickOffered(row, known) && row.picked.length > 0)
     .map(({ feature, pickedFor, pick, picked: spells }) => ({
-      key: `${pickKey(pickedFor)}|${pick.level}`,
+      key: `${spellPickKey(pickedFor)}|${pick.level}`,
       by: feature.name,
       pickedFor,
       spells,

@@ -176,6 +176,11 @@ export {
   featureSpellPicks,
   type HomebrewSpellPicks,
   homebrewPickGrantor,
+  orphanedPickGrantors,
+  type PickNamer,
+  pickGrantorsOf,
+  picksFor,
+  spellPickKey,
 } from "./featureSpellPicks.ts";
 export {
   featurePickOffers,

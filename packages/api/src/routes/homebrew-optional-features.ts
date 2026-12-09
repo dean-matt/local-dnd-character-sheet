@@ -22,6 +22,8 @@ import {
   idParam,
   nameTaken,
   nameTakenError,
+  nameTakenOrPicksHeld,
+  orphanedPicks,
   referenced,
   referencedError,
   toOptionalFeatureRecord,
@@ -94,7 +96,7 @@ const updateOptionalFeature = createRoute({
       content: { "application/json": { schema: homebrewOptionalFeatureRecordSchema } },
     },
     404: notFound("homebrew optional feature"),
-    409: nameTaken("homebrew optional feature"),
+    409: nameTakenOrPicksHeld("homebrew optional feature"),
   },
 });
 
@@ -138,6 +140,16 @@ export function homebrewOptionalFeaturesRoutes(db: HomebrewDb, charactersDb: Cha
   routes.openapi(updateOptionalFeature, (c) => {
     const { id } = c.req.valid("param");
     const input = c.req.valid("json");
+    const current = getHomebrewOptionalFeature(db, id);
+    const orphaned =
+      current &&
+      orphanedPicks(
+        charactersDb,
+        id,
+        [{ kind: "optionalFeature", name: current.name }],
+        [{ kind: "optionalFeature", name: input.name }],
+      );
+    if (orphaned) return c.json(orphaned, 409);
     const result = claimName(
       () => updateHomebrewOptionalFeature(db, id, input),
       () => findHomebrewOptionalFeature(db, input, id),

@@ -6,9 +6,10 @@ import {
   type HomebrewSpellPicks,
   homebrewPickGrantor,
   type SpellPick,
+  spellPickKey,
 } from "@dnd/character";
 import type { PickGrantor } from "./spellGrantors.ts";
-import { type PickedSpell, pickKey } from "./spellPicks.ts";
+import type { PickedSpell } from "./spellPicks.ts";
 
 /**
  * One pick a held feature leaves to the player, and the spells made for it. A catalog class
@@ -46,7 +47,7 @@ export function featurePickRows(
   ];
   return offered.flatMap(({ feature, pickedFor, picks }) => {
     const made = picked.filter(
-      (spell) => spell.pickedFor && pickKey(spell.pickedFor) === pickKey(pickedFor),
+      (spell) => spell.pickedFor && spellPickKey(spell.pickedFor) === spellPickKey(pickedFor),
     );
     return picks.map((pick) => ({
       feature,
@@ -78,9 +79,9 @@ export function grantedByFeature(
   homebrew: readonly HomebrewSpellPicks[] = [],
 ): boolean {
   if (pickedFor?.kind !== "classFeature") return false;
-  const key = pickKey(pickedFor);
+  const key = spellPickKey(pickedFor);
   const sameFeature = ({ feature, picks }: { feature: FeatureKey; picks: SpellPick[] }) =>
-    pickKey(classFeatureGrantor(feature)) === key && picks.some(({ from }) => from !== "book");
+    spellPickKey(classFeatureGrantor(feature)) === key && picks.some(({ from }) => from !== "book");
   return (
     featureSpellPicks(definition).some(sameFeature) ||
     homebrew.some(({ feature, picks }) => "className" in feature && sameFeature({ feature, picks }))
