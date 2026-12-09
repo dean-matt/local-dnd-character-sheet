@@ -149,15 +149,21 @@ const blocksOf = (json: unknown): unknown[] =>
   isRecord(json) && Array.isArray(json.additionalSpells) ? json.additionalSpells : [];
 
 /**
- * The labels of the alternative blocks a row offers: each block's name, or its position
- * where upstream leaves it unnamed. A row offering one block offers no alternatives.
+ * The labels of the alternative blocks a row offers: each block's name, else the spells
+ * `named` says it gives outright, else its position. A row offering one block offers no
+ * alternatives.
  */
-export function blockLabels(json: unknown): string[] {
+export function blockLabels(
+  json: unknown,
+  named: ReadonlyMap<number, readonly string[]>,
+): string[] {
   const blocks = blocksOf(json);
   if (blocks.length < 2) return [];
-  return blocks.map((block, index) =>
-    isRecord(block) && typeof block.name === "string" ? block.name : `Option ${index + 1}`,
-  );
+  return blocks.map((block, index) => {
+    if (isRecord(block) && typeof block.name === "string") return block.name;
+    const spells = named.get(index) ?? [];
+    return spells.length > 0 ? spells.join(", ") : `Option ${index + 1}`;
+  });
 }
 
 /** `block` where the row has that alternative block, else undefined: a stored index past the last block is no choice. */

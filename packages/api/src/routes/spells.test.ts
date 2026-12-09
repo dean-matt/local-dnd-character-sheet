@@ -167,6 +167,16 @@ const MAGIC_INITIATE = {
   })),
 };
 
+const COLD_CASTER = {
+  name: "Cold Caster",
+  source: "FRHoF",
+  additionalSpells: [
+    { known: { _: ["light#c"] } },
+    { known: { _: ["bless", "shield"] } },
+    { known: { _: [{ choose: "level=0|class=Wizard" }] } },
+  ],
+};
+
 describe("spellsRoutes, choosing spells", () => {
   let dataDir: string;
   let opened: ReturnType<typeof openTestDatabases>;
@@ -199,6 +209,8 @@ describe("spellsRoutes, choosing spells", () => {
     parent_source: "",
   };
 
+  const coldCaster = { ...initiate, name: "Cold Caster", source: "FRHoF" };
+
   beforeAll(() => {
     dataDir = mkdtempSync(join(tmpdir(), "spells-choosing-"));
     publishSpellLists(dataDir, {
@@ -209,6 +221,7 @@ describe("spellsRoutes, choosing spells", () => {
           edition: "one",
           json: JSON.stringify(MAGIC_INITIATE),
         },
+        { name: "Cold Caster", source: "FRHoF", edition: "one", json: JSON.stringify(COLD_CASTER) },
       ],
       spells: [
         spell("Fireball", 3),
@@ -227,6 +240,10 @@ describe("spellsRoutes, choosing spells", () => {
         { ...grant("Light", 0, 0, 0), ...initiate },
         { ...grant("Shield", 0, 0, 1), ...initiate },
         { ...grant("Guidance", 0, 1, 0), ...initiate },
+        { ...grant("Light", 0, 0, 0), ...coldCaster },
+        { ...grant("Shield", 0, 0, 1), ...coldCaster },
+        { ...grant("Bless", 0, 0, 1), ...coldCaster },
+        { ...grant("Guidance", 0, 1, 2), ...coldCaster },
       ],
     });
   });
@@ -277,6 +294,20 @@ describe("spellsRoutes, choosing spells", () => {
       spells: [],
       blocks: ["Cleric Spells", "Wizard Spells"],
       picks: { cantrips: 2, spells: 1, learned: 0, alternatives: true },
+    });
+  });
+
+  it("labels an unnamed block by every spell it gives outright, or its position where it gives none", async () => {
+    const cold = "grantor=feat&name=Cold%20Caster&source=FRHoF&level=1";
+    const res = await routes.request(`/spells/granted?${cold}`);
+    expect((await res.json()).blocks).toEqual(["Light", "Bless, Shield", "Option 3"]);
+    const chosen = await routes.request(`/spells/granted?${cold}&block=1`);
+    expect(await chosen.json()).toMatchObject({
+      spells: [
+        { name: "Bless", source: "PHB" },
+        { name: "Shield", source: "PHB" },
+      ],
+      blocks: ["Light", "Bless, Shield", "Option 3"],
     });
   });
 

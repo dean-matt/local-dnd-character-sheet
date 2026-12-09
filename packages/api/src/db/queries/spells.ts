@@ -205,7 +205,8 @@ export function getGrantorJson(dataDir: string, grantor: Grantor): unknown {
 
 /**
  * The spells `grantor` gives outright by `level`, by name, the alternative blocks its row
- * offers, and the picks it offers by then. A row offering alternatives gives and offers
+ * offers, each labelled by the spells it gives outright at any level where upstream leaves
+ * it unnamed, and the picks it offers by then. A row offering alternatives gives and offers
  * those of its chosen block alone. A grantor no row answers gives nothing and offers nothing.
  */
 export function getGrantedSpells(
@@ -235,9 +236,22 @@ export function getGrantedSpells(
       name: string;
       source: string;
     }[];
+    const named = db
+      .prepare(
+        `SELECT DISTINCT block, spell_name AS name FROM spell_grants
+         WHERE granted_by = ? AND name = ? AND source = ? AND parent_name = ? AND parent_source = ?
+         AND chosen = 0 AND block >= 0 ORDER BY block, spell_name`,
+      )
+      .all(GRANTOR_TABLES[grantor.kind], grantor.name, grantor.source, ...parent) as {
+      block: number;
+      name: string;
+    }[];
+    const byBlock = new Map<number, string[]>();
+    for (const each of named)
+      byBlock.set(each.block, [...(byBlock.get(each.block) ?? []), each.name]);
     return {
       spells,
-      blocks: blockLabels(row),
+      blocks: blockLabels(row, byBlock),
       picks: offeredPicks(row, level, block),
     };
   } finally {
