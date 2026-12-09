@@ -41,7 +41,9 @@ type Grantor = { kind: string; ref: EntryRef };
 /**
  * What the homebrew rows a definition holds read as: the mechanics a homebrew effect rules for
  * each catalog feature, by `refKey`; each row's name, by `homebrewId`; and the spell picks each
- * held homebrew feature offers.
+ * held homebrew feature offers. Absent `spellPicks`, as while the derived block loads or after
+ * it fails, a spell picked for a homebrew class feature stays known, since only those picks say
+ * whether it came from the spellbook.
  */
 export type HeldHomebrew = {
   effects?: ReadonlyMap<string, readonly Mechanic[]>;
@@ -52,7 +54,8 @@ export type HeldHomebrew = {
 /**
  * The `(name, source)` a pick made for `ref` stores: a homebrew row's name under the homebrew
  * source, or `undefined` where `names` lacks it. A pick names its homebrew row by name alone,
- * so two homebrew rows of one name and kind share their picks.
+ * so while one homebrew row of a name and kind stays, a pick made for another of that name
+ * stays too.
  */
 const pickedRef = (ref: EntryRef, names: HomebrewNames | undefined): ContentRef | undefined => {
   if (!("homebrewId" in ref)) return ref;
@@ -75,7 +78,7 @@ const grantorKeys = (each: Grantor, names?: HomebrewNames) => {
 export function withoutLevelChoices(
   definition: CharacterDefinition,
   level: number,
-  { effects, names, spellPicks = [] }: HeldHomebrew = {},
+  { effects, names, spellPicks }: HeldHomebrew = {},
 ): CharacterDefinition {
   const { levels } = definition;
   const taken = levels[level - 1];
@@ -107,7 +110,8 @@ export function withoutLevelChoices(
       if (!broughtBy(feature)) return [spell];
       // A pick from the spellbook marked a spell the class already knew, which stays.
       const { pickedFor: _marked, ...known } = spell;
-      const homebrew = spellPicks.flatMap((held) =>
+      if (spellPicks === undefined && feature.classSource === HOMEBREW_SOURCE) return [known];
+      const homebrew = (spellPicks ?? []).flatMap((held) =>
         "className" in held.feature && featureKey(held.feature) === featureKey(feature)
           ? held.picks
           : [],
@@ -187,9 +191,10 @@ const startingClassBuiltOn: Refusal = (before, after, level, names) => {
 };
 
 /** What the level at `index` holds that rests on its class level, which the class change shifts. */
-function restingOnClassLevel(definition: CharacterDefinition, index: number) {
+function restingOnClassLevel(definition: CharacterDefinition, index: number, names: HomebrewNames) {
   const { class: cls, subclass } = definition.levels[index] ?? {};
   if (!cls) return [];
+  const owner = pickedRef(cls, names);
   const level = index + 1;
   const classLevel = definition.levels
     .slice(0, level)
@@ -199,11 +204,11 @@ function restingOnClassLevel(definition: CharacterDefinition, index: number) {
     (definition.feats.some((feat) => feat.level === level) ||
       definition.abilityIncreases.some((increase) => increase.level === level)) &&
       "an improvement",
-    "name" in cls &&
+    owner !== undefined &&
       definition.featureChoices.some(
         ({ feature }) =>
-          feature.className === cls.name &&
-          feature.classSource === cls.source &&
+          feature.className === owner.name &&
+          feature.classSource === owner.source &&
           feature.level === classLevel,
       ) &&
       "a feature choice",
@@ -224,7 +229,9 @@ const classLevelBuiltOn: Refusal = (before, after, level, names) => {
   const shared = new Set([entryKey(was), entryKey(now)]);
   return before.levels.flatMap((each, index) => {
     const rests =
-      index >= level && shared.has(entryKey(each.class)) ? restingOnClassLevel(before, index) : [];
+      index >= level && shared.has(entryKey(each.class))
+        ? restingOnClassLevel(before, index, names)
+        : [];
     return rests.length === 0
       ? []
       : [

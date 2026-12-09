@@ -1,5 +1,6 @@
 import { HOMEBREW_SOURCE } from "@dnd/catalog";
 import { type CharacterRecord, displayName, entryKey, type HomebrewNames } from "@dnd/character";
+import { useIsFetching } from "@tanstack/react-query";
 import { useCharacterDerived } from "../../../hooks/useCharacterDerived.ts";
 import { useHomebrewEffects } from "../../../hooks/useHomebrewEffects.ts";
 import { useHomebrewNames } from "../../../hooks/useHomebrewNames.ts";
@@ -20,9 +21,11 @@ const named = (row: LevelHistoryRow, names: HomebrewNames) =>
  * naming the levels that go, then removes them as one write and one undo entry. `rows` are the
  * levels that go, oldest first; Cancel, Escape and Close go back to the Edit dialog. The write
  * is refused, and says so, where the levels no longer match `rows` or the server holds an edit
- * since the record was read, as after a level-up from another tab. Remove waits on the derived
- * block where a spell was picked for a homebrew class feature, whose picks alone say whether
- * the spell stays known.
+ * since the record was read, as after a level-up from another tab. Remove waits while a homebrew
+ * row the character holds is unnamed and the homebrew lists load, since a spell pick names its
+ * homebrew grantor by name; and while the derived block loads where a spell was picked for a
+ * homebrew class feature, whose picks alone say whether the spell stays known. A derived block
+ * that fails leaves that spell known.
  */
 export function LevelRemoval({
   character,
@@ -38,13 +41,22 @@ export function LevelRemoval({
   const update = useUpdateCharacterDefinition(character.id);
   const homebrewNames = useHomebrewNames();
   const effects = useHomebrewEffects();
-  const spellPicks = useCharacterDerived(character.id).data?.homebrewSpellPicks;
+  const derived = useCharacterDerived(character.id);
+  const spellPicks = derived.data?.homebrewSpellPicks;
+  const naming = useIsFetching({ queryKey: ["homebrew"] }) > 0;
+  const { definition } = character;
   const waiting =
-    spellPicks === undefined &&
-    character.definition.spells.some(
-      ({ pickedFor }) =>
-        pickedFor?.kind === "classFeature" && pickedFor.class.source === HOMEBREW_SOURCE,
-    );
+    (naming &&
+      [
+        ...definition.levels.map((each) => each.class),
+        ...definition.feats.map((each) => each.ref),
+        ...definition.optionalFeatures.map((each) => each.ref),
+      ].some((ref) => "homebrewId" in ref && !homebrewNames.has(ref.homebrewId))) ||
+    (derived.isPending &&
+      definition.spells.some(
+        ({ pickedFor }) =>
+          pickedFor?.kind === "classFeature" && pickedFor.class.source === HOMEBREW_SOURCE,
+      ));
   const busy = update.isPending || waiting;
   const first = rows[0];
   const from = first.level;

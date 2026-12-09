@@ -10,6 +10,7 @@ import {
 } from "./levelChoices.ts";
 
 const PHB = (name: string) => ({ name, source: "PHB" });
+const HB = (name: string) => ({ name, source: "HB" });
 const NO_ROWS: PrerequisiteRows = { options: new Map(), feats: [] };
 const FIGHTER = PHB("Fighter");
 const CHAMPION = PHB("Champion");
@@ -46,6 +47,33 @@ describe("withoutLevelChoices", () => {
     expect(after.levels).toEqual(fighter(1));
     expect(after.featureChoices).toEqual([choice("Fighting Style", 1), choice("Late", 3)]);
     expect(after.spells.map((each) => displayName(each.ref))).toEqual(["Shield", "Fireball"]);
+  });
+
+  it("takes a homebrew class level's feature choices, and keeps its feature's spell known until its picks load", () => {
+    const runeblade = { homebrewId: "class-1" };
+    const lore = { ...HB("Rune Lore"), className: "Runeblade", classSource: "HB", level: 2 };
+    const before = definition({
+      levels: [{ class: runeblade }, { class: runeblade }],
+      featureChoices: [{ feature: lore, options: [PHB("Fire")] }],
+      spells: [
+        {
+          ref: PHB("Shield"),
+          prepared: false,
+          pickedFor: {
+            kind: "classFeature",
+            ref: HB("Rune Lore"),
+            class: HB("Runeblade"),
+            level: 2,
+          },
+        },
+      ],
+    });
+    const names = new Map([["class-1", "Runeblade"]]);
+
+    const after = withoutLevelChoices(before, 2, { names });
+
+    expect(after.featureChoices).toEqual([]);
+    expect(after.spells).toEqual([{ ref: PHB("Shield"), prepared: false }]);
   });
 });
 
@@ -140,6 +168,40 @@ describe("levelChoiceRefusals", () => {
 
     expect(levelChoiceRefusals(before, after, 2, NO_ROWS, new Map())).toEqual([
       "Fire Bolt was picked for Magic Initiate; remove it to drop Magic Initiate.",
+    ]);
+  });
+
+  it("names a pick made for a homebrew feat the level no longer takes, by its homebrew name", () => {
+    const dabbler = { homebrewId: "feat-1" };
+    const before = definition({
+      levels: fighter(2),
+      feats: [{ ref: dabbler, grantedBy: { kind: "class", ref: FIGHTER }, level: 2 }],
+      spells: [
+        { ref: PHB("Light"), prepared: false, pickedFor: { kind: "feat", ref: HB("Dabbler") } },
+      ],
+    });
+    const names = new Map([["feat-1", "Dabbler"]]);
+
+    expect(levelChoiceRefusals(before, { ...before, feats: [] }, 2, NO_ROWS, names)).toEqual([
+      "Light was picked for Dabbler; remove it to drop Dabbler.",
+    ]);
+  });
+
+  it("names a later homebrew class level holding a feature choice", () => {
+    const runeblade = { homebrewId: "class-1" };
+    const lore = { ...HB("Rune Lore"), className: "Runeblade", classSource: "HB", level: 2 };
+    const before = definition({
+      levels: [{ class: FIGHTER }, { class: runeblade }, { class: runeblade }],
+      featureChoices: [{ feature: lore, options: [PHB("Fire")] }],
+    });
+    const after = {
+      ...before,
+      levels: [{ class: FIGHTER }, { class: FIGHTER }, { class: runeblade }],
+    };
+    const names = new Map([["class-1", "Runeblade"]]);
+
+    expect(levelChoiceRefusals(before, after, 2, NO_ROWS, names)).toEqual([
+      "Level 3 takes Runeblade and holds a feature choice; remove it to change level 2's class.",
     ]);
   });
 
