@@ -130,6 +130,21 @@ describe("featureRolls", () => {
     expect(rollBonusTerms(bonuses, { roll: "save", ability: "cha" })).toEqual([]);
   });
 
+  it("adds a check bonus that names no ability to every check, skill and initiative, never to a save", () => {
+    const bonuses = [
+      {
+        roll: "check" as const,
+        term: { label: "Guidance", value: 2, reference: { name: "Guidance", source: "PHB" } },
+      },
+    ];
+    expect(rollBonusTerms(bonuses, { roll: "check", ability: "int" })).toHaveLength(1);
+    expect(
+      rollBonusTerms(bonuses, { roll: "skill", skill: "Stealth", ability: null }),
+    ).toHaveLength(1);
+    expect(rollBonusTerms(bonuses, { roll: "initiative" })).toHaveLength(1);
+    expect(rollBonusTerms(bonuses, { roll: "save", ability: "int" })).toEqual([]);
+  });
+
   it("gives Steel Will's frightened advantage only where Defensive Tactics took it", () => {
     const tactics = {
       name: "Defensive Tactics",

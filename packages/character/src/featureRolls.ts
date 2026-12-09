@@ -15,7 +15,7 @@ import { totalLevel } from "./summaries.ts";
 
 type RollMechanic = Extract<Mechanic, { kind: "roll" }>;
 
-/** A bonus that always holds: on the saves of `target` or every save, on the checks of the ability `target`, or on the skill `target` names. */
+/** A bonus that always holds: on the saves of `target` or every save, on the checks of the ability `target` or every check, or on the skill `target` names. */
 export type FeatureRollBonus = {
   roll: "save" | "check" | "skill";
   target?: string;
