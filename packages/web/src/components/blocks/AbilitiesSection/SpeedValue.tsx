@@ -5,6 +5,7 @@ import {
   type Derived,
   derivedValue,
   encumberedSpeed,
+  proneMovement,
 } from "@dnd/character";
 import { useContext } from "react";
 import { useCharacterState } from "../../../hooks/useCharacterState.ts";
@@ -49,7 +50,8 @@ function modeOf(speed: Derived<Speed>, mode: Mode): Derived<number | undefined> 
  * as burrowing, takes an override too.
  *
  * Each speed shown has the encumbrance reduction and classic exhaustion applied on top of any
- * override, and the breakdown names the rule. An override is marked against the computed speed under the same
+ * override, and the breakdown names the rule. While Prone, it names what standing up and
+ * crawling cost at the walking speed shown. An override is marked against the computed speed under the same
  * load. Each override field edits the speed before the load, the value the definition stores.
  * A speed `from` a form names the character's own beneath its terms and offers no override.
  */
@@ -68,7 +70,8 @@ export function SpeedValue({
   // A form's speed is none of the character's, so no override of it saves.
   const save = from ? null : context;
   const speed = derived.speed;
-  const exhaustion = useCharacterState(characterId).data?.state.exhaustion ?? 0;
+  const state = useCharacterState(characterId).data?.state;
+  const exhaustion = state?.exhaustion ?? 0;
   const loaded = encumberedSpeed(definition, derived, derived.carriedWeight, exhaustion);
   const loadedComputed = encumberedSpeed(
     definition,
@@ -81,6 +84,7 @@ export function SpeedValue({
     manual: modeOf(speed, mode).manual === null ? null : loaded.speed[mode],
   });
   const walk = shown("walk");
+  const prone = proneMovement(derivedValue(walk) ?? 0, state?.conditions);
   const trigger = (
     <Field mode="read" label="" labelHidden value={walk} format={(value) => String(value)} />
   );
@@ -89,7 +93,7 @@ export function SpeedValue({
     label,
     value: -value,
   }));
-  const terms = overridden ? reduction : [...(speed.terms ?? []), ...reduction];
+  const terms = [...(overridden ? reduction : [...(speed.terms ?? []), ...reduction]), ...prone];
   const extraModes = MODES.filter(
     (mode) => mode !== "walk" && derivedValue(modeOf(speed, mode)) !== undefined,
   );

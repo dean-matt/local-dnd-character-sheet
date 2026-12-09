@@ -2,7 +2,7 @@ import type { CharacterDerived, CharacterRecord } from "@dnd/character";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { characterRecord, derivedRecord } from "../../../test/records.ts";
+import { characterRecord, derivedRecord, stateRecord } from "../../../test/records.ts";
 import { RollingFor } from "../../rollerContext.ts";
 import { ToolChecks } from "./ToolChecks.tsx";
 
@@ -45,12 +45,20 @@ function renderChecks(
   record: CharacterRecord,
   itemReply: ItemReply = () => Response.json(thievesTools),
   adjust: (derived: CharacterDerived) => CharacterDerived = (derived) => derived,
+  conditions: string[] = [],
 ) {
   const posts: Record<string, unknown>[] = [];
   const itemReads: string[] = [];
   vi.stubGlobal("fetch", async (url: RequestInfo | URL, init?: RequestInit) => {
     const path = String(url);
     if (path.endsWith("/derived")) return Response.json(adjust(derivedRecord(record.definition)));
+    if (path.endsWith("/state")) {
+      const play = stateRecord();
+      return Response.json({
+        ...play,
+        state: { ...play.state, conditions: conditions.map((name) => ({ name, source: "XPHB" })) },
+      });
+    }
     if (path.startsWith("/api/items/")) {
       itemReads.push(path);
       return itemReply(path);
@@ -143,6 +151,22 @@ describe("ToolChecks", () => {
         { source: "Exhaustion 1: -2", value: -2 },
         { source: "Proficiency", value: 2 },
       ],
+    });
+  });
+
+  it("marks a Blinded character's tool check FAIL*, logging it as that failure", async () => {
+    const { posts } = renderChecks(holding("proficient"), undefined, undefined, ["Blinded"]);
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: "Thieves' Tools check: fails if the check requires sight (Blinded)",
+      }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Log failure" }));
+    await waitFor(() => expect(posts).toHaveLength(1));
+    expect(posts[0]).toMatchObject({
+      label: "Thieves' Tools check (automatic failure, Blinded)",
+      origin: "Thieves' Tools",
+      dice: [],
     });
   });
 

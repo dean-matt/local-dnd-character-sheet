@@ -131,7 +131,7 @@ export function ProficiencyRow({
         </span>
       )}
       <span className="ms-auto flex items-center gap-2">
-        <RollEffectChip roll={roll} effects={effects} />
+        <RollEffectChip roll={roll} effects={effects} check={ability ? name : undefined} />
         {from?.own && <FormMark form={from.form} silent />}
         <span className="flex w-7 justify-end font-semibold">
           <DerivedValue named name={roll} value={modifier} overrideKey={overrideKey} from={from} />

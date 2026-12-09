@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { RollEffectEntry } from "./characterDerived.ts";
 import {
+  conditionFailures,
   conditionRollEffects,
   effectsOnRoll,
   exhaustionRollEffects,
@@ -173,5 +174,22 @@ describe("exhaustionRollEffects", () => {
 
   it("leaves a 2024 character alone", () => {
     expect(exhaustionRollEffects(5, "one", "check")).toEqual([]);
+  });
+});
+
+describe("conditionFailures", () => {
+  it("offers Blinded's automatic failure on a check that needs sight, naming the condition", () => {
+    expect(conditionFailures("check", [{ name: "Poisoned" }, { name: "Blinded" }])).toEqual([
+      { source: "Blinded", condition: "if the check requires sight" },
+    ]);
+  });
+
+  it("offers none on a save or an attack", () => {
+    expect(conditionFailures("save", [{ name: "Blinded" }])).toEqual([]);
+    expect(conditionFailures("attack", [{ name: "Blinded" }])).toEqual([]);
+  });
+
+  it("offers none once Blinded is removed", () => {
+    expect(conditionFailures("check", [{ name: "Poisoned" }])).toEqual([]);
   });
 });

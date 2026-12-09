@@ -3,6 +3,7 @@ import type { RollEffectEntry } from "./characterDerived.ts";
 import type { CharacterDefinition } from "./definition.ts";
 import type { Ability } from "./refs.ts";
 import { exhaustionRuleset } from "./resolve.ts";
+import type { RollType } from "./rollLog.ts";
 
 /**
  * The roll a sheet row stands for: a saving throw, an ability check, a skill (checked with its
@@ -93,6 +94,22 @@ const CONDITION_RULES: readonly ConditionRule[] = [
   { name: "Frightened", mode: "disadvantage", roll: "attack", condition: FEAR_IN_SIGHT },
   { name: "Frightened", mode: "disadvantage", roll: "check", condition: FEAR_IN_SIGHT },
 ];
+
+/** An automatic failure a condition offers on a roll, for the player to take where `condition` holds. */
+type RollFailure = { source: string; condition: string };
+
+/**
+ * The automatic failures the sheet's own conditions offer on a roll of `roll`: Blinded fails an
+ * ability check that needs sight, in both editions. Only the table knows which checks need sight.
+ */
+export function conditionFailures(
+  roll: RollType,
+  conditions: readonly { name: string }[] = [],
+): RollFailure[] {
+  return roll === "check" && conditions.some(({ name }) => name === "Blinded")
+    ? [{ source: "Blinded", condition: "if the check requires sight" }]
+    : [];
+}
 
 /**
  * Classic exhaustion's disadvantage on one kind of roll, named with its level: ability checks

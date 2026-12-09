@@ -1,5 +1,9 @@
 /** The terms behind a derived value, one per line — the content of a formula popover. */
-export function TermList({ terms }: { terms: readonly { label: string; value: number }[] }) {
+export function TermList({
+  terms,
+}: {
+  terms: readonly { label: string; value: number | string }[];
+}) {
   return (
     <ul className="flex flex-col gap-1">
       {terms.map((term, index) => (

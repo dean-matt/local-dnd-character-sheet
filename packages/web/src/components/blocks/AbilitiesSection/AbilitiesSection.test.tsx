@@ -985,6 +985,7 @@ describe("AbilitiesSection", () => {
       derived = derivedFor(record),
       bardicInspiration: 6 | 8 | 10 | 12 | null = null,
       aside: ReactNode = null,
+      conditions: string[] = [],
     ) {
       const onRolled = vi.fn();
       stubRules([]);
@@ -992,7 +993,14 @@ describe("AbilitiesSection", () => {
       const posts: Record<string, unknown>[] = [];
       const stateWrites: Record<string, unknown>[] = [];
       let play = stateRecord();
-      play = { ...play, state: { ...play.state, bardicInspiration } };
+      play = {
+        ...play,
+        state: {
+          ...play.state,
+          bardicInspiration,
+          conditions: conditions.map((name) => ({ name, source: "XPHB" })),
+        },
+      };
       const answerState = (init?: RequestInit) => {
         if (init?.method === "PUT") {
           const sent = JSON.parse(String(init.body));
@@ -1041,6 +1049,47 @@ describe("AbilitiesSection", () => {
       expect(posts.map((post) => post.origin)).toEqual(["Charisma", "Wisdom", "Stealth"]);
       expect(posts.map((post) => post.modifier)).toEqual([3, 3, 7]);
       expect(posts.map((post) => post.notation)).toEqual(["1d20+3", "1d20+3", "1d20+7"]);
+    });
+
+    it("marks a Blinded character's checks FAIL*, and logs one as that failure without rolling", async () => {
+      const { posts } = renderRolling(201, warlock(), undefined, null, null, ["Blinded"]);
+      fireEvent.click(
+        await screen.findByRole("button", {
+          name: "Stealth check: fails if the check requires sight (Blinded)",
+        }),
+      );
+      const popover = screen.getByRole("group", { name: "Stealth check automatic failure" });
+      expect(popover).toHaveTextContent("Fails if the check requires sight (Blinded)");
+      fireEvent.click(within(popover).getByRole("button", { name: "Log failure" }));
+
+      await waitFor(() => expect(posts).toHaveLength(1));
+      expect(posts[0]).toMatchObject({
+        label: "Stealth check (automatic failure, Blinded)",
+        type: "check",
+        origin: "Stealth",
+        dice: [],
+      });
+      expect(await screen.findByText("Stealth check: automatic failure, Blinded")).toHaveAttribute(
+        "role",
+        "status",
+      );
+      expect(
+        screen.getByRole("button", {
+          name: "Charisma check: fails if the check requires sight (Blinded)",
+        }),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /saving throw: fails/ })).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole("checkbox", { name: /Fail if the check requires sight/ }),
+      ).not.toBeInTheDocument();
+    });
+
+    it("marks no check FAIL* once Blinded is removed", async () => {
+      renderRolling(201, warlock(), undefined, null, null, ["Poisoned"]);
+      expect(
+        await screen.findByRole("button", { name: "Stealth check: Disadvantage" }),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /: fails / })).not.toBeInTheDocument();
     });
 
     it("offers a check, save or skill normal, advantage or disadvantage, and rolls the choice", async () => {

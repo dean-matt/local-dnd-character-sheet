@@ -35,10 +35,18 @@ function onPage(
   speed: Speed,
   load?: { encumbrance?: boolean; carried?: number; edition?: "classic" | "one" },
   exhaustion = 0,
+  conditions: string[] = [],
 ) {
   const record = stateRecord();
   stubFetchByUrl({
-    "/api/characters/1/state": { ...record, state: { ...record.state, exhaustion } },
+    "/api/characters/1/state": {
+      ...record,
+      state: {
+        ...record.state,
+        exhaustion,
+        conditions: conditions.map((name) => ({ name, source: "XPHB" })),
+      },
+    },
   });
   const save = vi.fn().mockResolvedValue(undefined);
   renderWithClient(<SaveOverride.Provider value={save}>{tile(speed, load)}</SaveOverride.Provider>);
@@ -178,5 +186,21 @@ describe("SpeedValue", () => {
   it("leaves a 2024 character's speed alone at level 0", () => {
     onPage(computed, { edition: "one" }, 0);
     expect(screen.getByText(/swim 30 ft\./)).toBeInTheDocument();
+  });
+
+  it("names what standing up and crawling cost a Prone character at the speed shown", async () => {
+    onPage(computed, { edition: "one" }, 1, ["Prone"]);
+    expect(await screen.findByText(/swim 25 ft\./)).toBeInTheDocument();
+    open("Speed 25");
+    const breakdown = screen.getByRole("group", { name: "Speed breakdown" });
+    expect(breakdown).toHaveTextContent("Stand up12 ft.");
+    expect(breakdown).toHaveTextContent("Crawl2 ft. per ft. (3 in difficult terrain)");
+  });
+
+  it("names no Prone cost while the character is not Prone", async () => {
+    onPage(computed, { edition: "classic" }, 2, ["Poisoned"]);
+    expect(await screen.findByText(/swim 15 ft\./)).toBeInTheDocument();
+    open("Speed 15");
+    expect(screen.queryByText("Crawl")).not.toBeInTheDocument();
   });
 });

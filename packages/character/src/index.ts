@@ -95,6 +95,7 @@ export {
   concentrationRounds,
   concentrationStarted,
 } from "./concentration.ts";
+export { proneMovement } from "./conditionSpeed.ts";
 export { consumableEffect, maximumRoll } from "./consumableEffects.ts";
 export {
   carriesCustomSkills,
@@ -310,6 +311,7 @@ export { initiativeRegained, regainedState } from "./regain.ts";
 export { derivedValue, houseRule } from "./resolve.ts";
 export { longRestHitDicePick, type RestLength, restedState, sheetState } from "./rest.ts";
 export {
+  conditionFailures,
   conditionRollEffects,
   effectsOnRoll,
   netRollEffect,

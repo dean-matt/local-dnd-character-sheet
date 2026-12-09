@@ -25,6 +25,7 @@ import { Popover } from "../../Popover.tsx";
 import { DerivedBreakdown } from "../DerivedBreakdown.tsx";
 import { DerivedValue } from "../DerivedValue.tsx";
 import { FormMark } from "../FormMark.tsx";
+import { RollEffectChip } from "../RollEffectChip.tsx";
 import { signed } from "../signed.ts";
 import { ABILITY_RULES, editionRules } from "./abilityRules.ts";
 import { StatTile } from "./StatTile.tsx";
@@ -237,6 +238,11 @@ export function AbilityScores({
                   />
                 </span>
                 {from && <FormMark form={from.form} />}
+                <RollEffectChip
+                  roll={`${ABILITY_LABEL[ability]} check`}
+                  effects={[]}
+                  check={ABILITY_LABEL[ability]}
+                />
               </span>
               <span className="mt-1 font-normal">
                 <ModeRoll
