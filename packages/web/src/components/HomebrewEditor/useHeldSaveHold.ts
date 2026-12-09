@@ -88,7 +88,7 @@ function pickChange(
 
 const FEATURE_PICK_WORDS = {
   consequence:
-    "who picked spells for its features, so it keeps its name and each of those features its name and level.",
+    "who picked spells for its features, so it keeps its name and each of those features its name and level. Keep them, or add new features beside them.",
   kept: "its name and each feature a spell was picked for",
 };
 
@@ -110,7 +110,7 @@ function namePickRow(
         { kind, name: record.name },
         next === undefined ? undefined : { kind, name: next },
         {
-          consequence: `who picked spells for it, so it keeps its name. Keep ${record.name}, or add a ${noun} with the new name.`,
+          consequence: `who picked spells for it, so it keeps its name. Keep ${record.name}, or add ${/^[aeiou]/.test(noun) ? "an" : "a"} ${noun} with the new name.`,
           kept: "the name a spell was picked for",
         },
       );

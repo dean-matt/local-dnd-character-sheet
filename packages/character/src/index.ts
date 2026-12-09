@@ -180,6 +180,7 @@ export {
   type PickNamer,
   pickGrantorsOf,
   picksFor,
+  spellPickKey,
 } from "./featureSpellPicks.ts";
 export {
   featurePickOffers,

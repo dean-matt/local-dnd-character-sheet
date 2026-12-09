@@ -126,7 +126,7 @@ export function pickGrantorsOf(row: PickNamer, source: string): SpellPickedFor[]
 }
 
 /** A pick's grantor flattened, so a Set can hold it: a class feature by its whole key. */
-const spellPickKey = (by: SpellPickedFor): string =>
+export const spellPickKey = (by: SpellPickedFor): string =>
   by.kind === "classFeature"
     ? `classFeature|${featureKey(classFeatureKeyOf(by))}`
     : spellBlockKey(by);

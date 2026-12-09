@@ -5951,3 +5951,216 @@ describe("Homebrew monsters", () => {
     );
   });
 });
+
+describe("a held row's feature a spell was picked for", () => {
+  const trait = (name: string) => ({ type: "entries", name, entries: ["Magic."] });
+  const stored = (id: string, json: Record<string, unknown>, extra = {}) => ({
+    id,
+    name: json.name,
+    edition: "one",
+    json: { ...json, source: "HB" },
+    createdAt: CREATED_AT,
+    ...extra,
+  });
+  const owned = { kind: "classFeature" as const, level: 1 };
+  type Draft = {
+    name: string;
+    entries: unknown[];
+    features: [{ name: string; entries: string[] }];
+  };
+  const cases = [
+    {
+      kind: "classes",
+      region: "Classes",
+      name: "Warden",
+      label: "Class JSON",
+      lists: {
+        classes: [stored("c1", CLASS_STARTERS[0].entry, { hitDie: 10 })],
+        "/api/homebrew/classes/c1/features": [
+          { name: "Second Wind", level: 1, entries: ["Rally."] },
+        ],
+      },
+      holds: { levels: [{ class: { homebrewId: "c1" } }] },
+      pickedFor: {
+        ...owned,
+        ref: { name: "Second Wind", source: "HB" },
+        class: { name: "Warden", source: "HB" },
+      },
+      orphan: (draft: Draft) => {
+        draft.features[0].name = "Third Wind";
+      },
+      keep: (draft: Draft) => {
+        draft.features[0].entries = ["Changed."];
+      },
+      consequence:
+        "who picked spells for its features, so it keeps its name and each of those features its name and level. Keep them, or add new features beside them.",
+    },
+    {
+      kind: "subclasses",
+      region: "Subclasses",
+      name: "Hearthkeeper",
+      label: "Subclass JSON",
+      lists: {
+        "catalog one": [
+          {
+            name: "Fighter",
+            source: "XPHB",
+            edition: "one",
+            hitDie: 10,
+            json: { name: "Fighter" },
+          },
+        ],
+        subclasses: [
+          stored(
+            "s1",
+            { name: "Hearthkeeper", shortName: "Hearthkeeper", entries: ["Guards the fire."] },
+            { className: "Fighter", classSource: "XPHB" },
+          ),
+        ],
+        "/api/homebrew/subclasses/s1/features": [
+          { name: "Hearth Ward", level: 3, entries: ["Ward."] },
+        ],
+      },
+      holds: {
+        levels: [{ class: { name: "Fighter", source: "XPHB" }, subclass: { homebrewId: "s1" } }],
+      },
+      pickedFor: {
+        ...owned,
+        ref: { name: "Hearth Ward", source: "HB" },
+        class: { name: "Fighter", source: "XPHB" },
+        level: 3,
+        subclass: { shortName: "Hearthkeeper", source: "HB" },
+      },
+      orphan: (draft: Draft) => {
+        draft.features[0].name = "Hearth Guard";
+      },
+      keep: (draft: Draft) => {
+        draft.features[0].entries = ["Changed."];
+      },
+      consequence:
+        "who picked spells for its features, so it keeps its name and each of those features its name and level. Keep them, or add new features beside them.",
+    },
+    {
+      kind: "races",
+      region: "Races",
+      name: "Duskling",
+      label: "Race JSON",
+      lists: {
+        races: [stored("r1", { ...RACE_STARTERS[0].entry, entries: [trait("Fey Gift")] })],
+      },
+      holds: { race: { homebrewId: "r1" } },
+      pickedFor: { kind: "race", ref: { name: "Fey Gift", source: "HB" } },
+      orphan: (draft: Draft) => {
+        draft.entries = [trait("Fae Gift")];
+      },
+      keep: (draft: Draft) => {
+        draft.entries = [{ ...trait("Fey Gift"), entries: ["Changed."] }];
+      },
+      consequence:
+        "who picked spells for its traits, so each of those traits keeps its name. Keep them, or add a new trait beside them.",
+    },
+    {
+      kind: "subraces",
+      region: "Subraces",
+      name: "Moonlit",
+      label: "Subrace JSON",
+      lists: {
+        "races one": [{ name: "Elf", source: "XPHB", edition: "one", json: { name: "Elf" } }],
+        subraces: [
+          stored(
+            "u1",
+            { name: "Moonlit", entries: [trait("Moon Gift")] },
+            { raceName: "Elf", raceSource: "XPHB" },
+          ),
+        ],
+      },
+      holds: { race: { name: "Elf", source: "XPHB" }, subrace: { homebrewId: "u1" } },
+      pickedFor: { kind: "race", ref: { name: "Moon Gift", source: "HB" } },
+      orphan: (draft: Draft) => {
+        draft.entries = [];
+      },
+      keep: (draft: Draft) => {
+        draft.entries = [{ ...trait("Moon Gift"), entries: ["Changed."] }];
+      },
+      consequence:
+        "who picked spells for its traits, so each of those traits keeps its name. Keep them, or add a new trait beside them.",
+    },
+    {
+      kind: "optional-features",
+      region: "Optional features",
+      name: "Ember Sight",
+      label: "Optional feature JSON",
+      lists: {
+        "optional-features": [
+          stored("o1", { name: "Ember Sight", featureType: ["EI"], entries: ["Smoke."] }),
+        ],
+      },
+      holds: {
+        optionalFeatures: [
+          {
+            ref: { homebrewId: "o1" },
+            featureType: "EI",
+            grantedBy: { kind: "class", ref: { name: "Warlock", source: "XPHB" } },
+          },
+        ],
+      },
+      pickedFor: { kind: "optionalFeature", ref: { name: "Ember Sight", source: "HB" } },
+      orphan: (draft: Draft) => {
+        draft.name = "Ember Gaze";
+      },
+      keep: (draft: Draft) => {
+        draft.entries = ["Changed."];
+      },
+      consequence:
+        "who picked spells for it, so it keeps its name. Keep Ember Sight, or add an optional feature with the new name.",
+    },
+  ];
+  const save = () => within(editor()).getByRole("button", { name: "Save" });
+
+  describe.each(cases)("$kind", (each) => {
+    const holder = () => {
+      const record = characterRecord("x1", "Vex");
+      return {
+        ...record,
+        definition: {
+          ...record.definition,
+          ...each.holds,
+          spells: [
+            {
+              ref: { name: "Druidcraft", source: "XPHB" },
+              prepared: false,
+              pickedFor: each.pickedFor,
+            },
+          ],
+        },
+      };
+    };
+    const edit = async (change: (draft: Draft) => void) => {
+      stubApi({ ...each.lists, characters: [holder()] });
+      const client = renderPage(each.kind);
+      await editRow(screen.getByRole("region", { name: each.region }), each.name);
+      await settled();
+      mode("JSON");
+      const draft = JSON.parse(jsonText(each.label));
+      change(draft);
+      typeJson(each.label, JSON.stringify(draft));
+      await waitFor(() => expect(client.getQueryState(charactersKey)?.status).toBe("success"));
+    };
+
+    it("holds Save on a change that orphans the pick", async () => {
+      await edit(each.orphan);
+      await waitFor(() => expect(save()).toHaveAttribute("aria-disabled", "true"));
+      fireEvent.click(within(editor()).getByRole("button", { name: "Why Save is unavailable" }));
+
+      expect(
+        within(editor()).getByText(`${each.name} is held by this character, ${each.consequence}`),
+      ).toBeVisible();
+    });
+
+    it("leaves Save to a change that keeps the pick's feature", async () => {
+      await edit(each.keep);
+      await settled();
+      expect(save()).not.toHaveAttribute("aria-disabled", "true");
+    });
+  });
+});

@@ -174,9 +174,10 @@ export const picksHeld = (resource: string) => ({
 });
 
 /**
- * The refusal of a save turning homebrew row `id` and the rows it names from `before` to `after`, where a character
- * holding it picked spells for a feature the save renames, moves or drops: the pick names the
- * feature by `(name, source)`, so it would be left picked for nothing. `undefined` where none did.
+ * The refusal of a save to homebrew row `id`, where a character holding it picked spells for a
+ * feature the save renames, moves or drops: the pick names the feature by `(name, source)`, so
+ * it would be left picked for nothing. `before` and `after` are the row, and for a class its
+ * subclasses, as a pick names them before and after the save. `undefined` where none did.
  */
 export function orphanedPicks(
   charactersDb: CharactersDb,

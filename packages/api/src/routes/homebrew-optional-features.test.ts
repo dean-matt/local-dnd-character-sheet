@@ -153,6 +153,37 @@ describe("homebrewOptionalFeaturesRoutes", () => {
     expect((await routes.request(`/homebrew/optional-features/${created.id}`)).status).toBe(200);
   });
 
+  it("refuses to rename a held feature a spell was picked for, naming the character", async () => {
+    const created = await create();
+    const character = insertCharacter(opened.charactersDb, {
+      id: "1",
+      definition: baseDefinition({
+        optionalFeatures: [
+          {
+            ref: { homebrewId: created.id },
+            featureType: "EI",
+            grantedBy: { kind: "class", ref: { name: "Warlock", source: "XPHB" } },
+          },
+        ],
+        spells: [
+          {
+            ref: { name: "Druidcraft", source: "XPHB" },
+            prepared: false,
+            pickedFor: { kind: "optionalFeature", ref: { name: "Ember Lore", source: "HB" } },
+          },
+        ],
+      }),
+    });
+    const path = `/homebrew/optional-features/${created.id}`;
+
+    const res = await routes.request(path, put(ember({ name: "Cinder Lore" })));
+    expect(res.status).toBe(409);
+    expect((await res.json()).characters).toEqual([{ id: character.id, name: character.name }]);
+    expect((await (await routes.request(path)).json()).name).toBe("Ember Lore");
+
+    expect((await routes.request(path, put(ember({ entries: ["Changed."] })))).status).toBe(200);
+  });
+
   it("deletes an unheld feature along with its types", async () => {
     const created = await create();
     expect(
