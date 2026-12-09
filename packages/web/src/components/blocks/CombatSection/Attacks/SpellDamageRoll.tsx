@@ -1,5 +1,5 @@
 import { Dices } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRollAndRecord } from "../../../../hooks/useRollAndRecord.ts";
 import { useRollingFor } from "../../../../hooks/useRollingFor.ts";
 
@@ -15,6 +15,7 @@ type DamageRoll = {
  * under its own label; nothing where no character's sheet is open to record to or Display has
  * rolling off. `critical` doubles the dice of every roll. Its status region speaks each total,
  * and says so of a roll that could not be logged. `onRolled` hears once the last roll settles.
+ * The button is unavailable from the first roll until the last settles.
  */
 export function SpellDamageRoll({
   label,
@@ -32,13 +33,22 @@ export function SpellDamageRoll({
   const characterId = useRollingFor();
   const { roll } = useRollAndRecord(characterId ?? "");
   const [heard, setHeard] = useState("");
+  const [busy, setBusy] = useState(false);
+  // A second click can land before the first one's render marks the button busy.
+  const running = useRef(false);
   if (characterId === null) return null;
+
+  function settle() {
+    running.current = false;
+    setBusy(false);
+  }
 
   // Each roll starts once the last settles: a mutation calls back for its latest call alone.
   function rollFrom(index: number, said: readonly string[]) {
     const next = rolls[index];
     if (!next) {
       setHeard(`${label}${critical ? " as a critical hit" : ""}: ${said.join(", ")}`);
+      settle();
       onRolled();
       return;
     }
@@ -59,20 +69,27 @@ export function SpellDamageRoll({
         ]);
       },
     );
-    if (failed) setHeard(`${label}: ${failed.message}`);
+    if (failed) {
+      setHeard(`${label}: ${failed.message}`);
+      settle();
+    }
   }
 
   return (
     <>
       <button
         type="button"
+        aria-disabled={busy || undefined}
         onClick={() => {
+          if (running.current) return;
+          running.current = true;
+          setBusy(true);
           setHeard("");
           rollFrom(0, []);
         }}
         aria-label={`Roll ${label}`}
         title={`Roll ${label}`}
-        className="flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-control text-muted hover:bg-subtle hover:text-ink"
+        className="flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-control text-muted hover:bg-subtle hover:text-ink aria-disabled:cursor-wait aria-disabled:opacity-50"
       >
         <Dices size={14} aria-hidden="true" />
       </button>
