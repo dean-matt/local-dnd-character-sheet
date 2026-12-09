@@ -108,7 +108,7 @@ export function hitPointsWithin(
       breakdown([{ label: "Hit point maximum", value: base }]),
       modifierTerms(state, onKind("hitPointMaximum")),
     ),
-    reductionOn(derived, state.hitPointMaximumReduction),
+    reductionOn(derived.hitPointMaximumKeptBy, state.hitPointMaximumReduction),
   );
   return current > total ? { ...state, hitPoints: { ...state.hitPoints, current: total } } : state;
 }

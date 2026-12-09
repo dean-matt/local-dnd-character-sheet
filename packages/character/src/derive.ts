@@ -1439,7 +1439,7 @@ export function deriveCharacter(
       ]),
     );
   const keptBy = maximumKeeper(definition);
-  const reduction = reductionOn({ hitPointMaximumKeptBy: keptBy }, state.hitPointMaximumReduction);
+  const reduction = reductionOn(keptBy, state.hitPointMaximumReduction);
   const maximum = fromBreakdown(
     reducedMaximum(
       withModifiers(
@@ -1464,7 +1464,7 @@ export function deriveCharacter(
     hitPointMaximum: hitPointMaximumUnder(
       stored,
       { hitPointMaximum: maximum, hitPointMaximumKeptBy: keptBy },
-      reduction,
+      state.hitPointMaximumReduction,
     ),
   };
   const block: CharacterDerived = {

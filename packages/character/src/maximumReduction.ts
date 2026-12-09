@@ -21,11 +21,9 @@ export function maximumKeeper(definition: HoldsFeatures): string | null {
   return keeper?.ref.name ?? null;
 }
 
-/** `reduction`, or none where a held feature keeps the maximum from being reduced. */
-export const reductionOn = (
-  sheet: Pick<CharacterDerived, "hitPointMaximumKeptBy">,
-  reduction: HitPointMaximumReduction | null,
-) => (sheet.hitPointMaximumKeptBy === null ? reduction : null);
+/** `reduction`, or none where `keptBy`, a held feature, keeps the maximum from being reduced. */
+export const reductionOn = (keptBy: string | null, reduction: HitPointMaximumReduction | null) =>
+  keptBy === null ? reduction : null;
 
 /** What `reduction` takes from `unreduced`, leaving at least 1: a reduction to 0 kills, which the sheet leaves to the player. */
 const taken = (unreduced: number, reduction: HitPointMaximumReduction | null) =>
@@ -77,7 +75,7 @@ export function hitPointMaximumUnder(
   reduction: HitPointMaximumReduction | null,
 ): number {
   const unreduced = derivedValue(maximumBeforeReduction(definition, derived));
-  return unreduced - taken(unreduced, reductionOn(derived, reduction));
+  return unreduced - taken(unreduced, reductionOn(derived.hitPointMaximumKeptBy, reduction));
 }
 
 /**
