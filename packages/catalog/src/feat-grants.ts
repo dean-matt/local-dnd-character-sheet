@@ -13,6 +13,7 @@ type FeatPickField =
   | "expertise"
   | "tools"
   | "languages"
+  | "weapons"
   | "resist"
   | "enemy"
   | "terrain"
@@ -30,6 +31,8 @@ export type FeatOffer = {
   count: number;
   from: string[] | null;
   types?: ToolType[];
+  /** Fields the pick may instead take any name of its own pool in, past `from`. */
+  orAny?: FeatPickField[];
 };
 
 const countSchema = z.int().min(1);

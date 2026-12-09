@@ -1,7 +1,7 @@
 import type { SheetFeature } from "@dnd/catalog";
 import type { CharacterDefinition, CharacterRecord } from "@dnd/character";
 import { QueryClient, QueryClientProvider, skipToken, useQuery } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { characterKey } from "../../../hooks/characterKeys.ts";
 import { characterRecord, derivedRecord } from "../../../test/records.ts";
@@ -16,6 +16,7 @@ const EXPERTISE = {
   classSource: "PHB",
   level: 1,
 };
+const ELVISH = { type: "language", name: "Elvish", source: "PHB", edition: "classic" };
 const PICKS: NonNullable<SheetFeature["picks"]> = {
   feature: EXPERTISE,
   offers: [{ fields: ["expertise"], count: 2, from: null }],
@@ -59,7 +60,11 @@ function stubApi(record: CharacterRecord) {
       writes.push(definition);
       return json({ ...record, definition });
     }
-    if (url.startsWith("/api/search?")) return json({ items: [], total: 0, limit: 200, offset: 0 });
+    if (url.startsWith("/api/search?")) {
+      const items =
+        new URL(url, "http://sheet").searchParams.get("type") === "language" ? [ELVISH] : [];
+      return json({ items, total: items.length, limit: 200, offset: 0 });
+    }
     if (url === "/api/humanoid-races") return json({ items: ["gnoll", "kuo-toa", "orc"] });
     return new Response(JSON.stringify({ error: `nothing at ${url}` }), { status: 404 });
   });
@@ -198,6 +203,72 @@ describe("FeaturePicks", () => {
     await waitFor(() =>
       expect(writes.at(-1)?.featureChoices).toEqual([
         { feature: cannon, options: [], picks: { option: ["protector"] } },
+      ]),
+    );
+  });
+
+  it("offers a rogue's thieves' tools beside its skills, where the rogue holds them", async () => {
+    const record = base();
+    const options = async () => {
+      fireEvent.click(await screen.findByRole("combobox", { name: "Expertise expertise, 1 of 2" }));
+      return within(screen.getByRole("listbox"))
+        .getAllByRole("option")
+        .map((option) => option.textContent);
+    };
+    const offers = [
+      { fields: ["expertise"], count: 2, from: ["thieves' tools"], orAny: ["expertise"] },
+    ] satisfies (typeof PICKS)["offers"];
+    stubApi(record);
+    renderSeeded(record, "Expertise", { feature: EXPERTISE, offers });
+    expect(await options()).toEqual(["Arcana", "History"]);
+    cleanup();
+
+    record.definition.proficiencies.tools = [{ name: "Thieves' Tools", level: "proficient" }];
+    const writes = stubApi(record);
+    renderSeeded(record, "Expertise", { feature: EXPERTISE, offers });
+    expect(await options()).toEqual(["Thieves' Tools", "Arcana", "History"]);
+    fireEvent.click(
+      within(screen.getByRole("listbox")).getByRole("option", { name: "Thieves' Tools" }),
+    );
+    await waitFor(() =>
+      expect(writes.at(-1)?.featureChoices).toEqual([
+        { feature: EXPERTISE, options: [], picks: { expertise: ["thieves' tools"] } },
+      ]),
+    );
+  });
+
+  it("offers a Cavalier any language in place of a listed skill", async () => {
+    const record = base();
+    const writes = stubApi(record);
+    const bonus = {
+      ...EXPERTISE,
+      name: "Bonus Proficiency",
+      source: "XGE",
+      className: "Fighter",
+      subclass: { shortName: "Cavalier", source: "XGE" },
+      level: 3,
+    };
+    renderSeeded(record, "Bonus Proficiency", {
+      feature: bonus,
+      offers: [
+        { fields: ["skills"], count: 1, from: ["history", "insight"], orAny: ["languages"] },
+      ],
+    });
+
+    fireEvent.click(
+      await screen.findByRole("combobox", { name: "Bonus Proficiency skill or language" }),
+    );
+    await waitFor(() =>
+      expect(
+        within(screen.getByRole("listbox"))
+          .getAllByRole("option")
+          .map((option) => option.textContent),
+      ).toEqual(["History", "Insight", "Elvish"]),
+    );
+    fireEvent.click(within(screen.getByRole("listbox")).getByRole("option", { name: "Elvish" }));
+    await waitFor(() =>
+      expect(writes.at(-1)?.featureChoices).toEqual([
+        { feature: bonus, options: [], picks: { languages: ["elvish"] } },
       ]),
     );
   });

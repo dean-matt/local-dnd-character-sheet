@@ -57,7 +57,7 @@ const skillGrantSchema = z.strictObject({
  * What feats grant beyond what the definition stores, each with the feats behind it: a
  * saving throw by ability, a skill at the level the feats raise it to, and the rest by the
  * name upstream writes, lowercased. The sheet reads skills, saves, armor and weapons with
- * these added.
+ * these added. `toolExpertise` names the tools whose proficiency an expertise pick doubles.
  */
 const featGrantsSchema = z.strictObject({
   savingThrows: z.array(z.strictObject({ name: abilitySchema, from: grantorsSchema })),
@@ -66,6 +66,7 @@ const featGrantsSchema = z.strictObject({
   languages: z.array(grantSchema),
   armor: z.array(grantSchema),
   weapons: z.array(grantSchema),
+  toolExpertise: z.array(grantSchema),
 });
 
 /** One sense at the longest range any source grants, with every race, feat or item that grants it. */

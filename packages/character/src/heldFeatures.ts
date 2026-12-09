@@ -19,6 +19,7 @@ import {
   offersFor,
   type SpellPick,
 } from "./featureMechanics.ts";
+import type { HouseRules } from "./houseRules.ts";
 import { classFeatureUsesKey, entryKey, featureKey, featureUsesKey, refKey } from "./keys.ts";
 import { type Ability, type ContentRef, catalogRef, type FeatureKey } from "./refs.ts";
 import { houseRule as houseRuleOf } from "./resolve.ts";
@@ -263,14 +264,22 @@ const pickedEntry = (ref: ContentRef, effects?: HomebrewEffects): FeatureMechani
 export const spellPicks = (entry: FeatureMechanics): SpellPick[] =>
   mechanicsOfKind(entry, "spells").flatMap((mechanic) => mechanic.picks ?? []);
 
-/** The picks a class or subclass feature asks the player for, none where it records none. */
+/**
+ * The picks a class or subclass feature asks the player for at class level `level`, the
+ * feature's own where left out; none where it records none, or where it is an optional class
+ * feature `houseRules` leave out.
+ */
 export const featurePickOffers = (
   feature: FeatureKey,
   effects?: HomebrewEffects,
   savingThrows?: readonly Ability[],
+  { level, houseRules = {} }: { level?: number; houseRules?: HouseRules } = {},
 ) => {
   const entry = BY_KEY.get(featureKey(feature));
-  const offers = entry ? featureOffers(ruled(entry, feature, effects)) : [];
+  const offers =
+    entry && (!entry.houseRule || houseRuleOf({ houseRules }, entry.houseRule))
+      ? featureOffers(ruled(entry, feature, effects), level)
+      : [];
   return savingThrows ? offersFor(offers, savingThrows) : offers;
 };
 

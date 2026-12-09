@@ -4,6 +4,7 @@ import {
   type ContentRef,
   type EntryRef,
   HIT_DICE,
+  type HouseRules,
   type Improvement,
   improvementAt,
   refKey,
@@ -23,7 +24,7 @@ import {
   type FeatureOffering,
   type FeaturePicking,
   featureOfferings,
-  featurePickings,
+  levelUpPickings,
 } from "../../../lib/featureOfferings.ts";
 import { isMade } from "../../../lib/improvementChoice.ts";
 import { candidateAt } from "../../../lib/improvementFeats.ts";
@@ -108,7 +109,7 @@ export function useLevelUpPlan(
   const improvement = grant && improvementAt(draft, grant.level);
   const featRows = featList.rows;
   const offerings = offeringsAt(target);
-  const pickings = pickingsAt(target, effects, proficiencies.savingThrows);
+  const pickings = pickingsAt(target, definition.houseRules, effects, proficiencies.savingThrows);
   const chosen = (offering: FeatureOffering) =>
     takenOption(featureChoices, offering.feature, offering.options);
 
@@ -247,26 +248,38 @@ export function useLevelUpPlan(
   };
 }
 
-/** The features at the level being taken, class and subclass as `offeringsAt` reads them, that ask for picks. */
+/**
+ * The features at the level being taken, class and subclass as `offeringsAt` reads them, that
+ * ask for picks, and each earlier one whose picks grow at that level.
+ */
 function pickingsAt(
   target: ReturnType<typeof useLevelUpClass>,
+  houseRules: HouseRules | undefined,
   effects: ReturnType<typeof useHomebrewEffects>,
   savingThrows: readonly Ability[],
 ) {
   const cls = target.catalog;
   if (!cls) return [];
   const owner = { className: cls.name, classSource: cls.source };
-  const row = target.subclassRow;
-  const own = featurePickings(target.after?.features ?? [], owner, effects, savingThrows).filter(
-    ({ feature }) => feature.level === target.next,
-  );
-  if (!row) return own;
-  const subclass = featurePickings(
-    target.subclassAfter?.features ?? [],
-    { ...owner, subclass: { shortName: row.shortName, source: row.source } },
+  const at = { level: target.next, houseRules };
+  const own = levelUpPickings(
+    target.after?.features ?? [],
+    owner,
+    target.next,
+    at,
     effects,
     savingThrows,
-  ).filter(({ feature }) => feature.level >= target.subclassFrom && feature.level <= target.next);
+  );
+  const row = target.subclassRow;
+  if (!row) return own;
+  const subclass = levelUpPickings(
+    target.subclassAfter?.features ?? [],
+    { ...owner, subclass: { shortName: row.shortName, source: row.source } },
+    target.subclassFrom,
+    at,
+    effects,
+    savingThrows,
+  );
   return [...own, ...subclass];
 }
 

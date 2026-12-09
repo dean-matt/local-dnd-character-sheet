@@ -125,27 +125,36 @@ export const HUMANOID_ENEMY = "humanoids";
  * offers that no catalog row stands for, such as an Eldritch Cannon, which a restore's `option`
  * reads. A pick of saving throws names its abilities in
  * `from`, and `ifProficientIn` offers it only to a character already proficient in that saving
- * throw. The picks live on the character's `featureChoices`.
+ * throw. `orAny` names fields the pick may instead take any name of its own pool in, as a
+ * Cavalier takes a language in place of a listed skill. `moreAt` names the class levels at
+ * which the pick takes one more name, so a pick of `count` 0 waits for the first of them. A
+ * `weapons` pick names the weapons in `from`; `monkWeapon` makes each picked a monk weapon. The
+ * picks live on the character's `featureChoices`.
  */
+const pickFieldSchema = z.enum([
+  "savingThrows",
+  "skills",
+  "expertise",
+  "tools",
+  "languages",
+  "weapons",
+  "enemy",
+  "terrain",
+  "option",
+]);
+
 const pickMechanicSchema = z
   .strictObject({
     kind: z.literal("pick"),
-    fields: z
-      .array(
-        z.enum([
-          "savingThrows",
-          "skills",
-          "expertise",
-          "tools",
-          "languages",
-          "enemy",
-          "terrain",
-          "option",
-        ]),
-      )
-      .min(1),
-    count: z.int().min(1),
+    fields: z.array(pickFieldSchema).min(1),
+    count: z.int().min(0),
+    moreAt: z.array(z.int().min(2).max(20)).min(1).optional(),
     from: names,
+    orAny: z
+      .array(z.enum(["skills", "expertise", "tools", "languages"]))
+      .min(1)
+      .optional(),
+    monkWeapon: z.literal(true).optional(),
     ifProficientIn: abilitySchema.optional(),
     types: z
       .array(z.enum(["artisan", "instrument", "gaming", "other"]))
@@ -160,9 +169,24 @@ const pickMechanicSchema = z
   .refine(
     (pick) =>
       pick.from ||
-      !pick.fields.some((field) => field === "enemy" || field === "terrain" || field === "option"),
+      !pick.fields.some(
+        (field) =>
+          field === "enemy" || field === "terrain" || field === "option" || field === "weapons",
+      ),
     {
-      error: "a pick of an enemy, a terrain or an option names what it picks from",
+      error: "a pick of an enemy, a terrain, an option or a weapon names what it picks from",
+    },
+  )
+  .refine((pick) => pick.count > 0 || pick.moreAt, {
+    error: "a pick of no names takes more at a later level",
+  })
+  .refine((pick) => !pick.orAny || pick.from, {
+    error: "a pick open to a field's whole pool also names what else it takes",
+  })
+  .refine(
+    (pick) => !pick.monkWeapon || (pick.fields.length === 1 && pick.fields[0] === "weapons"),
+    {
+      error: "only a pick of weapons makes a monk weapon",
     },
   )
   .refine((pick) => !pick.types || pick.fields.includes("tools"), {
@@ -1067,20 +1091,37 @@ export const mechanicsOfKind = <K extends Mechanic["kind"]>(
 ): Extract<Mechanic, { kind: K }>[] =>
   (entry.mechanics ?? []).filter((m): m is Extract<Mechanic, { kind: K }> => m.kind === kind);
 
-/** The picks a feature's mechanics ask the player for, in the shape `allocatePicks` reads. */
+type PickMechanic = Extract<Mechanic, { kind: "pick" }>;
+
+/** How many names `pick` takes at class level `level`. */
+const pickCount = ({ count, moreAt = [] }: PickMechanic, level: number) =>
+  count + moreAt.filter((at) => level >= at).length;
+
+/**
+ * The picks a feature's mechanics ask the player for at class level `level`, the feature's own
+ * where left out, in the shape `allocatePicks` reads. A pick that takes no name yet is left out.
+ */
 export const featureOffers = (
   entry: FeatureMechanics,
-): (Omit<Extract<Mechanic, { kind: "pick" }>, "kind" | "from"> & { from: string[] | null })[] =>
-  mechanicsOfKind(entry, "pick").map(
-    ({ fields, count, from, types, expertise, ifProficientIn }) => ({
-      fields,
-      count,
-      from: from ?? null,
-      ...(ifProficientIn && { ifProficientIn }),
-      ...(types && { types }),
-      ...(expertise && { expertise }),
-    }),
-  );
+  level = "level" in entry.ref ? entry.ref.level : 1,
+): (Omit<PickMechanic, "kind" | "from" | "moreAt" | "monkWeapon"> & { from: string[] | null })[] =>
+  mechanicsOfKind(entry, "pick").flatMap((pick) => {
+    const { fields, from, types, expertise, ifProficientIn, orAny } = pick;
+    const count = pickCount(pick, level);
+    return count === 0
+      ? []
+      : [
+          {
+            fields,
+            count,
+            from: from ?? null,
+            ...(orAny && { orAny }),
+            ...(ifProficientIn && { ifProficientIn }),
+            ...(types && { types }),
+            ...(expertise && { expertise }),
+          },
+        ];
+  });
 
 /** The offers of `offers` open to a character proficient in the saving throws `held`. */
 export const offersFor = <T extends { ifProficientIn?: Ability }>(

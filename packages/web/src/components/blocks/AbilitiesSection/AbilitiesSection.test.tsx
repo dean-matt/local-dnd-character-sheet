@@ -522,6 +522,7 @@ describe("AbilitiesSection", () => {
           languages: [{ name: "sylvan", from: ["Fey Teleportation"] }],
           armor: [{ name: "medium", from: ["Moderately Armored"] }],
           weapons: [],
+          toolExpertise: [{ name: "thieves' tools", from: ["Expertise"] }],
         },
         manual: null,
         terms: [],
@@ -533,6 +534,7 @@ describe("AbilitiesSection", () => {
     expect(granted.getByText("Perception (Observant)")).toBeInTheDocument();
     expect(granted.getByText("Deception (Skill Expert)")).toBeInTheDocument();
     expect(granted.getByText("Cook's Utensils (Chef)")).toBeInTheDocument();
+    expect(granted.getByText("Thieves' Tools (Expertise)")).toBeInTheDocument();
     expect(granted.getByText("Sylvan (Fey Teleportation)")).toBeInTheDocument();
     expect(granted.getByText("Medium (Moderately Armored)")).toBeInTheDocument();
     expect(granted.queryByText("Weapon")).not.toBeInTheDocument();

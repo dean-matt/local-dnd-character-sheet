@@ -1348,23 +1348,27 @@ describe("LevelUp", () => {
       });
       await open();
       choose("Fighter subclass", "Cavalier");
-      await within(dialog()).findByRole("combobox", { name: "Bonus Proficiency skill" });
-      choose("Bonus Proficiency skill", "Insight");
+      await within(dialog()).findByRole("combobox", {
+        name: "Bonus Proficiency skill or language",
+      });
+      choose("Bonus Proficiency skill or language", "Insight");
       expect(
-        within(dialog()).getByRole("combobox", { name: "Bonus Proficiency skill" }),
+        within(dialog()).getByRole("combobox", { name: "Bonus Proficiency skill or language" }),
       ).toHaveTextContent("Insight");
 
       choose("Fighter subclass", "Champion");
       await waitFor(() =>
         expect(
-          within(dialog()).queryByRole("combobox", { name: "Bonus Proficiency skill" }),
+          within(dialog()).queryByRole("combobox", { name: "Bonus Proficiency skill or language" }),
         ).toBeNull(),
       );
       choose("Fighter subclass", "Cavalier");
       expect(
-        await within(dialog()).findByRole("combobox", { name: "Bonus Proficiency skill" }),
-      ).toHaveTextContent("Choose skill");
-      choose("Bonus Proficiency skill", "Insight");
+        await within(dialog()).findByRole("combobox", {
+          name: "Bonus Proficiency skill or language",
+        }),
+      ).toHaveTextContent("Choose skill or language");
+      choose("Bonus Proficiency skill or language", "Insight");
       fireEvent.click(within(dialog()).getByRole("button", { name: "Average (6)" }));
       fireEvent.click(applyButton());
       await waitFor(() => expect(writes).toHaveBeenCalledTimes(1));

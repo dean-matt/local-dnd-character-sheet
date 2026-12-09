@@ -10,7 +10,7 @@ const cited = ({ name, from }: { name: string; from: readonly string[] }) =>
  * The saves and skills above already count them; this says where they came from.
  */
 export function FeatGrants({ derived }: { derived: CharacterDerived }) {
-  const { savingThrows, skills, tools, languages, armor, weapons } = derivedValue(
+  const { savingThrows, skills, tools, languages, armor, weapons, toolExpertise } = derivedValue(
     derived.featGrants,
   );
   const named = (list: readonly { name: string; from: readonly string[] }[]) =>
@@ -27,6 +27,7 @@ export function FeatGrants({ derived }: { derived: CharacterDerived }) {
     ["Skill", skilled("proficient")],
     ["Expertise", skilled("expertise")],
     ["Tool", named(tools)],
+    ["Tool expertise", named(toolExpertise)],
     ["Language", named(languages)],
     ["Armor", named(armor)],
     ["Weapon", named(weapons)],

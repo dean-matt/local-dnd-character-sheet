@@ -37,6 +37,7 @@ const FIELDS: readonly FeatPickField[] = [
   "expertise",
   "tools",
   "languages",
+  "weapons",
   "resist",
   "enemy",
   "terrain",
@@ -53,18 +54,20 @@ export type FeatPick = { field: FeatPickField; name: string };
  * kinds on the offer and the tool rows on the catalog is the way out. Two offers sharing a
  * field read its names in offer order, so a name stored for the later one fills the earlier
  * first; no feat at the pinned tag offers two such picks, and keying a pick by its offer is
- * the way out.
+ * the way out. A field the offer names in `orAny` takes any name, past `from`.
  */
 export function allocatePicks(offers: readonly FeatOffer[], picks: Picks): FeatPick[][] {
   const left = new Map(FIELDS.map((field) => [field, [...(picks?.[field] ?? [])]]));
   return offers.map((offer) => {
     const taken: FeatPick[] = [];
-    for (const field of offer.fields) {
+    const open = offer.orAny ?? [];
+    for (const field of new Set([...offer.fields, ...open])) {
       left.set(
         field,
         (left.get(field) ?? []).filter((name) => {
           if (taken.length === offer.count) return true;
-          if (offer.from !== null && !offer.from.includes(name)) return true;
+          if (!open.includes(field) && offer.from !== null && !offer.from.includes(name))
+            return true;
           taken.push({ field, name });
           return false;
         }),
@@ -75,19 +78,21 @@ export function allocatePicks(offers: readonly FeatOffer[], picks: Picks): FeatP
 }
 
 /**
- * The names the picks stored for the held feature `entry` take into `field`, an enemy pick of
- * `HUMANOID_ENEMY` replaced by the races it names; none for a feature with no class key.
+ * The names the picks stored for the held feature `entry` take into `field` at class level
+ * `level`, the feature's own where left out, an enemy pick of `HUMANOID_ENEMY` replaced by the
+ * races it names; none for a feature with no class key.
  */
 export function pickedNamesOf(
   definition: Partial<Pick<CharacterDefinition, "featureChoices">>,
   entry: FeatureMechanics,
   field: FeatPickField,
+  level?: number,
 ): string[] {
   if (!("className" in entry.ref)) return [];
   const key = featureKey(entry.ref);
   const stored = definition.featureChoices?.find((choice) => featureKey(choice.feature) === key);
   const races = stored?.picks?.humanoids ?? [];
-  return allocatePicks(featureOffers(entry), stored?.picks)
+  return allocatePicks(featureOffers(entry, level), stored?.picks)
     .flat()
     .filter((pick) => pick.field === field)
     .flatMap(({ field, name }) =>
@@ -167,10 +172,10 @@ const grantTrait = (name: string, grant: Partial<FeatGrantTrait> = {}): FeatGran
  */
 function pickedBy(
   definition: CharacterDefinition,
-  entry: FeatureMechanics,
+  { entry, levels }: { entry: FeatureMechanics; levels: number },
   savingThrows: readonly Ability[],
 ): Held[] {
-  const offers = offersFor(featureOffers(entry), savingThrows);
+  const offers = offersFor(featureOffers(entry, levels), savingThrows);
   if (offers.length === 0 || !("className" in entry.ref)) return [];
   const key = featureKey(entry.ref);
   const stored = definition.featureChoices.find(({ feature }) => featureKey(feature) === key);
@@ -215,7 +220,7 @@ function featureTraits(definition: CharacterDefinition, feats: readonly Held[]):
   ];
   return [
     ...fixed,
-    ...features.flatMap(({ ref, entry }) => pickedBy(definition, entry, heldWithout(ref.name))),
+    ...features.flatMap((held) => pickedBy(definition, held, heldWithout(held.ref.name))),
   ];
 }
 
@@ -310,6 +315,29 @@ function grantedSkills(
   }));
 }
 
+/**
+ * The tools whose proficiency an expertise pick doubles, as a rogue's Expertise does for
+ * thieves' tools: a picked name no skill answers, which lands only on a tool the character
+ * stores proficiency in or something grants.
+ */
+function toolExpertise(
+  definition: CharacterDefinition,
+  catalog: CharacterCatalog,
+  held: readonly Held[],
+  tools: readonly { name: string }[],
+): FeatGrants["toolExpertise"] {
+  const skills = new Set(catalog.skills.map(({ ref }) => ref.name.toLowerCase()));
+  const proficient = new Set([
+    ...definition.proficiencies.tools
+      .filter(({ level }) => rank(level) >= rank("proficient"))
+      .map(({ name }) => name.toLowerCase()),
+    ...tools.map(({ name }) => name),
+  ]);
+  return gathered(held, ({ picked }) =>
+    picked.expertise.filter((name) => !skills.has(name) && proficient.has(name)),
+  );
+}
+
 const featSource = ({ trait, picked }: Held): SkillSource => ({
   name: trait.name,
   skills: trait.skills,
@@ -368,7 +396,8 @@ export function featGrants(
       tools: named("tools"),
       languages: named("languages"),
       armor: gathered(held, ({ trait }) => trait.armor),
-      weapons: gathered(held, ({ trait }) => trait.weapons),
+      weapons: gathered(held, ({ trait, picked }) => [...trait.weapons, ...picked.weapons]),
+      toolExpertise: toolExpertise(definition, catalog, held, named("tools")),
     },
     defenses: [
       ...held.map(({ trait, picked }) => ({

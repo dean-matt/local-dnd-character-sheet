@@ -56,12 +56,65 @@ const DAMAGE_TYPES_BUT_PSYCHIC = [
   "thunder",
 ];
 const expertiseIn = (count: number): Mechanic[] => [{ kind: "pick", fields: ["expertise"], count }];
-const skillsOf = (count: number, from?: string[], expertise?: true): Mechanic => ({
+type PickMechanic = Extract<Mechanic, { kind: "pick" }>;
+const skillsOf = (count: number, from?: string[], expertise?: true): PickMechanic => ({
   kind: "pick",
   fields: ["skills"],
   count,
   ...(from && { from }),
   ...(expertise && { expertise }),
+});
+const orALanguage = (pick: PickMechanic): PickMechanic => ({ ...pick, orAny: ["languages"] });
+const THIEVES_TOOLS_OR_SKILLS: Mechanic[] = [
+  { kind: "pick", fields: ["expertise"], count: 2, from: ["thieves' tools"], orAny: ["expertise"] },
+];
+const BARBARIAN_SKILLS = [
+  "animal handling",
+  "athletics",
+  "intimidation",
+  "nature",
+  "perception",
+  "survival",
+];
+/** The kensei weapons: any simple or martial weapon lacking the heavy and special properties, and the longbow. */
+const KENSEI_MELEE = [
+  "battleaxe",
+  "club",
+  "dagger",
+  "flail",
+  "greatclub",
+  "handaxe",
+  "javelin",
+  "light hammer",
+  "longsword",
+  "mace",
+  "morningstar",
+  "quarterstaff",
+  "rapier",
+  "scimitar",
+  "shortsword",
+  "sickle",
+  "spear",
+  "trident",
+  "war pick",
+  "warhammer",
+  "whip",
+];
+const KENSEI_RANGED = [
+  "blowgun",
+  "dart",
+  "hand crossbow",
+  "light crossbow",
+  "longbow",
+  "shortbow",
+  "sling",
+];
+const kenseiWeapons = (count: number, from: string[]): PickMechanic => ({
+  kind: "pick",
+  fields: ["weapons"],
+  count,
+  from,
+  monkWeapon: true,
 });
 const grants = (grant: Omit<Extract<Mechanic, { kind: "proficiency" }>, "kind">): Mechanic[] => [
   { kind: "proficiency", ...grant },
@@ -3906,7 +3959,6 @@ const XANATHARS_GUIDE: FeatureMechanics[] = [
     { kind: "active", rounds: 1 },
     { kind: "armorClass", value: 2, while: "active" },
   ]),
-  // The kensei weapons are chosen by type, which no pick holds.
   xgeFeature(monk, ["Kensei", "XGE"], "Path of the Kensei", 3, [
     {
       kind: "pick",
@@ -3914,6 +3966,9 @@ const XANATHARS_GUIDE: FeatureMechanics[] = [
       count: 1,
       from: ["calligrapher's supplies", "painter's supplies"],
     },
+    kenseiWeapons(1, KENSEI_MELEE),
+    kenseiWeapons(1, KENSEI_RANGED),
+    { ...kenseiWeapons(0, [...KENSEI_MELEE, ...KENSEI_RANGED]), moreAt: [6, 11, 17] },
   ]),
   xgeFeature(monk, ["Kensei", "XGE"], "Unerring Accuracy", 17),
   xgeFeature(monk, ["Sun Soul", "XGE"], "Radiant Sun Bolt", 3),
@@ -4094,7 +4149,12 @@ const TASHAS_CAULDRON: FeatureMechanics[] = [
   tceClassFeature(artificer, "Magic Item Savant", 14),
   tceClassFeature(artificer, "Magic Item Master", 18),
   // Optional class features
-  tceClassFeature(barbarian, "Primal Knowledge", 3),
+  {
+    ...tceClassFeature(barbarian, "Primal Knowledge", 3, [
+      { ...skillsOf(1, BARBARIAN_SKILLS), moreAt: [10] },
+    ]),
+    houseRule: "optionalClassFeatures",
+  },
   tceClassFeature(barbarian, "Instinctive Pounce", 7),
   tceClassFeature(bard, "Bardic Versatility", 4),
   tceClassFeature(cleric, "Cantrip Versatility", 4),
@@ -4104,10 +4164,13 @@ const TASHAS_CAULDRON: FeatureMechanics[] = [
   tceClassFeature(monk, "Dedicated Weapon", 2),
   tceClassFeature(monk, "Ki-Fueled Attack", 3),
   tceClassFeature(paladin, "Martial Versatility", 4),
-  tceClassFeature(ranger, "Deft Explorer", 1, [
-    ...expertiseIn(1),
-    { kind: "pick", fields: ["languages"], count: 2 },
-  ]),
+  {
+    ...tceClassFeature(ranger, "Deft Explorer", 1, [
+      ...expertiseIn(1),
+      { kind: "pick", fields: ["languages"], count: 2 },
+    ]),
+    houseRule: "optionalClassFeatures",
+  },
   tceClassFeature(ranger, "Spellcasting Focus", 2),
   tceClassFeature(ranger, "Martial Versatility", 4),
   tceClassFeature(sorcerer, "Metamagic Options", 3),
@@ -5483,16 +5546,7 @@ const PLAYERS_HANDBOOK_2024_PROFICIENCIES: FeatureMechanics[] = [
   classFeature(rogue24, ["Thieves' Cant", "XPHB"], 1, [
     { kind: "pick", fields: ["languages"], count: 1 },
   ]),
-  classFeature(barbarian24, ["Primal Knowledge", "XPHB"], 3, [
-    skillsOf(1, [
-      "animal handling",
-      "athletics",
-      "intimidation",
-      "nature",
-      "perception",
-      "survival",
-    ]),
-  ]),
+  classFeature(barbarian24, ["Primal Knowledge", "XPHB"], 3, [skillsOf(1, BARBARIAN_SKILLS)]),
   classFeature(
     cleric24,
     ["Protector", "XPHB"],
@@ -7914,18 +7968,20 @@ const RECORDS: FeatureMechanics[] = [
   ),
   classFeature(bard, ["Expertise", "PHB"], 3, expertiseIn(2)),
   classFeature(bard, ["Expertise", "PHB"], 10, expertiseIn(2)),
-  classFeature(rogue, ["Expertise", "PHB"], 1, expertiseIn(2)),
-  classFeature(rogue, ["Expertise", "PHB"], 6, expertiseIn(2)),
+  classFeature(rogue, ["Expertise", "PHB"], 1, THIEVES_TOOLS_OR_SKILLS),
+  classFeature(rogue, ["Expertise", "PHB"], 6, THIEVES_TOOLS_OR_SKILLS),
   subclassFeature(bard, ["Lore", "PHB"], ["Bonus Proficiencies", "PHB"], 3, [skillsOf(3)]),
   subclassFeature(cleric, ["Knowledge", "PHB"], ["Blessings of Knowledge", "PHB"], 1, [
     { kind: "pick", fields: ["languages"], count: 2 },
     skillsOf(2, ["arcana", "history", "nature", "religion"], true),
   ]),
   subclassFeature(fighter, ["Cavalier", "XGE"], ["Bonus Proficiency", "XGE"], 3, [
-    skillsOf(1, ["animal handling", "history", "insight", "performance", "persuasion"]),
+    orALanguage(
+      skillsOf(1, ["animal handling", "history", "insight", "performance", "persuasion"]),
+    ),
   ]),
   subclassFeature(fighter, ["Samurai", "XGE"], ["Bonus Proficiency", "XGE"], 3, [
-    skillsOf(1, ["history", "insight", "performance", "persuasion"]),
+    orALanguage(skillsOf(1, ["history", "insight", "performance", "persuasion"])),
   ]),
   subclassFeature(fighter, ["Arcane Archer", "XGE"], ["Arcane Archer Lore", "XGE"], 3, [
     skillsOf(1, ["arcana", "nature"]),

@@ -150,13 +150,15 @@ const sameRef = (a: ContentRef) => (b: ContentRef) => a.name === b.name && a.sou
  * its feature rather than dropped. An option taken lists the features it offers after it, as
  * Infiltrator (TCE) lists Powered Steps. A feature that follows another's choice, such as
  * Storm Soul (XGE), carries no choice of its own and lists the option whose name
- * matches the one taken there.
+ * matches the one taken there. `level` is the character's level in the class, which sizes a
+ * pick that grows with it.
  */
 function withChoices(
   rows: ClassFeatureRow[],
   owner: FeatureOwner,
   definition: CharacterDefinition,
   effects: ReadonlyMap<string, readonly Mechanic[]>,
+  level: number,
 ): SheetFeature[] {
   const offerOf = (row: ClassFeatureRow): FeatureKey => ({
     ...owner,
@@ -184,7 +186,10 @@ function withChoices(
       { level: row.level },
       usesOf(row, classFeatureUsesKey(key)),
     );
-    const offers = featurePickOffers(key, effects);
+    const offers = featurePickOffers(key, effects, undefined, {
+      level,
+      houseRules: definition.houseRules,
+    });
     return offers.length > 0 && feature.resolved
       ? { ...feature, picks: { feature: key, offers } }
       : feature;
@@ -245,6 +250,7 @@ function classGroups(
       { className: cited.name, classSource: cited.source },
       definition,
       effects,
+      level,
     );
     const groups: FeatureGroup[] = [{ origin: "class", name, class: ref, features }];
     const catalogSubclass = catalogRef(subclass);
@@ -283,6 +289,7 @@ function subclassGroup(
         },
         definition,
         effects,
+        level,
       )
     : [unresolved(subclass)];
   return { origin: "subclass", name: subclass.name, class: classRef, features };

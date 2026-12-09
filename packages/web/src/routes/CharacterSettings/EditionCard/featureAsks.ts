@@ -1,4 +1,10 @@
-import { type Ability, type CharacterDefinition, featureKey, type Mechanic } from "@dnd/character";
+import {
+  type Ability,
+  type CharacterDefinition,
+  featureKey,
+  type HouseRules,
+  type Mechanic,
+} from "@dnd/character";
 import { pickSlots } from "../../../lib/featPicks.ts";
 import { takenOption } from "../../../lib/featureChoices.ts";
 import {
@@ -16,12 +22,19 @@ export type FeatureAsks = { offerings: FeatureOffering[]; pickings: FeaturePicki
 
 export const featureAsks = (
   owned: readonly OwnedFeatures[],
+  houseRules: HouseRules | undefined,
   effects?: ReadonlyMap<string, readonly Mechanic[]>,
   savingThrows?: readonly Ability[],
 ): FeatureAsks => ({
   offerings: owned.flatMap(({ owner, grants }) => featureOfferings(grants.features, owner)),
   pickings: owned.flatMap(({ owner, grants }) =>
-    featurePickings(grants.features, owner, effects, savingThrows),
+    featurePickings(
+      grants.features,
+      owner,
+      { level: grants.level, houseRules },
+      effects,
+      savingThrows,
+    ),
   ),
 });
 
