@@ -171,6 +171,9 @@ function itemIdentity(
  * first, and the amount lands with the cast in the one write, so one undo reverses both. A spell
  * with a recorded ongoing effect can be cast on the character too: the effect starts in that one
  * write, ending with the concentration it holds.
+ * Neither the Cast button nor the dialog's Cast starts another cast until the last cast's rolls
+ * settle. Dismissing the dialog while a cast on the character rolls cancels it: the rolls stay
+ * logged, and nothing is spent or lands.
  */
 export function CastSpell({
   characterId,
@@ -189,6 +192,11 @@ export function CastSpell({
   const [open, setOpen] = useState(false);
   const [refused, setRefused] = useState<string>();
   const [summonAt, setSummonAt] = useState<number>();
+  const [casting, setCasting] = useState(false);
+  // A second press can land before the first one's render marks the cast busy.
+  const castRunning = useRef(false);
+  // A dialog dismissed while the cast on the character rolls cancels it before anything lands.
+  const dismissed = useRef(false);
   const character = useCharacter(characterId).data;
   const summons = summonSpells([spell])[0];
   const button = useRef<HTMLButtonElement>(null);
@@ -228,6 +236,11 @@ export function CastSpell({
   function close() {
     setOpen(false);
     button.current?.focus();
+  }
+
+  function dismiss() {
+    dismissed.current = true;
+    close();
   }
 
   function rolled(
@@ -429,6 +442,19 @@ export function CastSpell({
   }
 
   async function cast(choice: Choice) {
+    if (castRunning.current) return;
+    castRunning.current = true;
+    dismissed.current = false;
+    setCasting(true);
+    try {
+      await castOnce(choice);
+    } finally {
+      castRunning.current = false;
+      setCasting(false);
+    }
+  }
+
+  async function castOnce(choice: Choice) {
     if (!stored || !ref) return;
     both.reset();
     setRefused(undefined);
@@ -458,6 +484,7 @@ export function CastSpell({
     edits: readonly Edit[],
   ) {
     const { said: rolls, landing } = await rollParts(choice);
+    if (dismissed.current) return;
     if (!landing) return setRefused("the amount could not be rolled, so nothing was cast");
     const result = landedOnSelf(derived, after, landing.kind, landing.total);
     const text = [said, result.said, ...rolls].filter((part) => part !== undefined).join("; ");
@@ -477,9 +504,9 @@ export function CastSpell({
         ref={button}
         type="button"
         aria-label={`Cast ${spell.name}`}
-        aria-disabled={!stored || undefined}
-        onClick={() => stored && setOpen(true)}
-        className={`${TOGGLE_PILL} border-border bg-surface text-ink`}
+        aria-disabled={!stored || casting || undefined}
+        onClick={() => stored && !casting && setOpen(true)}
+        className={`${TOGGLE_PILL} border-border bg-surface text-ink aria-disabled:cursor-wait aria-disabled:opacity-50`}
       >
         Cast
       </button>
@@ -499,9 +526,10 @@ export function CastSpell({
           consumed={consumed}
           inventory={entries}
           busy={replace.writing}
+          casting={casting}
           error={refused ?? (both.error ?? replace.error)?.message}
           onCast={cast}
-          onClose={close}
+          onClose={dismiss}
         />
       )}
       <Announcer announced={replace.announced} />

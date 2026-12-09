@@ -37,12 +37,15 @@ const spell = (name: string, level: number, more: Partial<Resolved> = {}): Resol
 
 let posted: RollRecord[] = [];
 let refuseRolls = false;
+/** Where set, each roll's log answers only once it settles. */
+let holdRolls: Promise<void> | undefined;
 let cache: QueryClient;
 let bothWrites: { definition: { inventory: { quantity: number }[] }; state: CharacterState }[] = [];
 
 const HEX = { name: "Hex", source: "XPHB" };
 
-function answerRoll(init: RequestInit) {
+async function answerRoll(init: RequestInit) {
+  await holdRolls;
   if (refuseRolls) return new Response("{}", { status: 500 });
   const roll = JSON.parse(String(init.body)) as RollRecord;
   posted.push(roll);
@@ -175,8 +178,18 @@ afterEach(() => {
   vi.restoreAllMocks();
   posted = [];
   refuseRolls = false;
+  holdRolls = undefined;
   bothWrites = [];
 });
+
+/** Holds each roll's log until the returned function lets them through. */
+function holdRollLogs() {
+  let release = () => {};
+  holdRolls = new Promise((resolve) => {
+    release = resolve;
+  });
+  return release;
+}
 
 describe("CastSpell", () => {
   it("names a consumed, costly component and its cost before the cast", async () => {
@@ -959,6 +972,44 @@ describe("CastSpell", () => {
       expect(posted).toMatchObject([{ type: "healing", notation: "2d8" }]);
     });
 
+    it("ignores a second press of Cast while the healing rolls, landing the one roll it logs", async () => {
+      vi.spyOn(Math, "random").mockReturnValue(0.5);
+      const release = holdRollLogs();
+      const cure = spell("Cure Wounds", 1, { healingDice: "1d8" });
+      const writes = renderCast(cure, { hitPoints: { current: 1, temporary: 0 } });
+      const dialog = await openDialog("Cure Wounds");
+      fireEvent.click(dialog.getByRole("checkbox", { name: "Heal me" }));
+      fireEvent.click(castButton(dialog));
+      fireEvent.click(castButton(dialog));
+      expect(castButton(dialog)).toHaveAttribute("aria-disabled", "true");
+      release();
+
+      await waitFor(() =>
+        expect(screen.getByRole("status")).toHaveTextContent(/regained 5 hit points/),
+      );
+      expect(posted).toMatchObject([{ type: "healing", total: 5 }]);
+      expect(writes).toHaveLength(1);
+      expect(writes[0]?.hitPoints.current).toBe(6);
+    });
+
+    it("cancels a cast on the character dismissed while it rolls, spending and landing nothing", async () => {
+      const release = holdRollLogs();
+      const cure = spell("Cure Wounds", 1, { healingDice: "1d8" });
+      const writes = renderCast(cure, { hitPoints: { current: 1, temporary: 0 } });
+      const dialog = await openDialog("Cure Wounds");
+      fireEvent.click(dialog.getByRole("checkbox", { name: "Heal me" }));
+      fireEvent.click(castButton(dialog));
+      fireEvent.click(dialog.getByRole("button", { name: "Cancel" }));
+      expect(screen.queryByRole("dialog")).toBeNull();
+      release();
+
+      const cast = screen.getByRole("button", { name: "Cast Cure Wounds" });
+      await waitFor(() => expect(cast).not.toHaveAttribute("aria-disabled"));
+      expect(posted).toMatchObject([{ type: "healing" }]);
+      expect(writes).toHaveLength(0);
+      expect((await openDialog("Cure Wounds")).queryByRole("alert")).toBeNull();
+    });
+
     it("heals by the dice typed with rolling off, at the level cast, and logs nothing", async () => {
       setRolling(false);
       const cure = spell("Cure Wounds", 1, { healingDice: "1d8", healingUpcast: "1d8" });
@@ -1313,6 +1364,33 @@ describe("CastSpell", () => {
 
         await waitFor(() => expect(posted).toHaveLength(3));
         expect(posted.slice(1).map((post) => post.notation)).toEqual(["1d10+4", "1d10"]);
+      });
+
+      it("starts no second cast until every roll of the first is logged and announced", async () => {
+        vi.spyOn(Math, "random").mockReturnValue(0);
+        const release = holdRollLogs();
+        renderCast(blast, {}, withCaster);
+        fireEvent.click(castButton(await openDialog("Eldritch Blast")));
+
+        const cast = screen.getByRole("button", { name: "Cast Eldritch Blast" });
+        await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+        expect(cast).toHaveAttribute("aria-disabled", "true");
+        fireEvent.click(cast);
+        expect(screen.queryByRole("dialog")).toBeNull();
+        release();
+
+        await waitFor(() =>
+          expect(screen.getByRole("status")).toHaveTextContent(
+            "Cast Eldritch Blast; attack 7, beam 1 damage 1, beam 2 damage 1",
+          ),
+        );
+        expect(posted.map((post) => post.label)).toEqual([
+          "Eldritch Blast attack",
+          "Eldritch Blast damage, beam 1",
+          "Eldritch Blast damage, beam 2",
+        ]);
+        fireEvent.click(castButton(await openDialog("Eldritch Blast")));
+        await waitFor(() => expect(posted).toHaveLength(6));
       });
 
       it("doubles the dice of every beam on a natural 20", async () => {
