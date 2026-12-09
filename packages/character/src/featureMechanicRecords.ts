@@ -7697,6 +7697,7 @@ const RECORDS: FeatureMechanics[] = [
         against: "to find a secret door",
       },
       saveAdvantage("against a trap"),
+      { kind: "defense", resist: ["trap"] },
     ],
   },
   subclassFeature(["Sorcerer", "PHB"], ["Storm", "XGE"], ["Heart of the Storm", "XGE"], 6, [

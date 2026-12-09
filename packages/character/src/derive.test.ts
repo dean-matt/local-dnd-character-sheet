@@ -4337,6 +4337,13 @@ describe("deriveCharacter", () => {
       expect(wizard(9, reduced).hitPointMaximumKeptBy).toBeNull();
     });
 
+    it("resists the damage traps deal with Dungeon Delver, naming it", () => {
+      const delver = { feats: [{ ref: { name: "Dungeon Delver", source: "PHB" } }] };
+      expect(levelled("Fighter", undefined, 1, delver).resistances).toEqual([
+        { name: "trap", from: ["Dungeon Delver"] },
+      ]);
+    });
+
     it("resists all but psychic damage for the Bear totem, and Dashes as a bonus action for the Eagle, only while raging", () => {
       const totem = { name: "Path of the Totem Warrior", source: "PHB" };
       const spirit = {
