@@ -34,6 +34,33 @@ const names = (group: HTMLElement) =>
     .getAllByRole("button")
     .map((b) => b.textContent);
 
+const WOLF = {
+  type: "monster",
+  name: "Wolf",
+  source: "MM",
+  edition: "classic",
+  json: {
+    name: "Wolf",
+    source: "MM",
+    size: ["M"],
+    type: "beast",
+    ac: [{ ac: 13, from: ["natural armor"] }],
+    hp: { average: 11, formula: "2d8 + 2" },
+    speed: { walk: 40 },
+    str: 12,
+    dex: 15,
+    con: 12,
+    int: 3,
+    wis: 12,
+    cha: 6,
+    cr: "1/4",
+    trait: [
+      { name: "Keen Hearing and Smell", entries: ["Hears and smells keenly."] },
+      { name: "Pack Tactics", entries: ["Hunts in a {@b pack}."] },
+    ],
+  },
+};
+
 afterEach(() => vi.unstubAllGlobals());
 
 describe("Actions", () => {
@@ -259,28 +286,6 @@ describe("Actions", () => {
   });
 
   describe("while a form holds the character", () => {
-    const WOLF = {
-      type: "monster",
-      name: "Wolf",
-      source: "MM",
-      edition: "classic",
-      json: {
-        name: "Wolf",
-        source: "MM",
-        size: ["M"],
-        type: "beast",
-        ac: [{ ac: 13, from: ["natural armor"] }],
-        hp: { average: 11, formula: "2d8 + 2" },
-        speed: { walk: 40 },
-        str: 12,
-        dex: 15,
-        con: 12,
-        int: 3,
-        wis: 12,
-        cha: 6,
-        cr: "1/4",
-      },
-    };
     const FEATURES = {
       groups: [
         {
@@ -297,13 +302,14 @@ describe("Actions", () => {
       edition: "classic" | "one",
       held: Partial<CharacterState>,
       beastSpells: CharacterDerived["beastSpells"] = null,
+      monster: typeof WOLF = WOLF,
     ) {
       stubFetchByUrl({
         "/api/characters/1/state": {
           ...stateRecord(),
           state: { ...stateRecord().state, ...held },
         },
-        "/api/catalog/monster/Wolf/MM": WOLF,
+        "/api/catalog/monster/Wolf/MM": monster,
         "/api/characters/1/features": FEATURES,
       });
       return renderActions(edition, {
@@ -371,6 +377,31 @@ describe("Actions", () => {
       ).toBeNull();
     });
 
+    it("ends with the form's traits, each named, marked as the form's and beside its text", async () => {
+      const card = renderHeld("one", { polymorph: { name: "Wolf", source: "MM" } });
+
+      const heading = await within(card).findByRole("heading", { name: "Traits" });
+      const list = heading.nextElementSibling as HTMLElement;
+      expect(heading.parentElement).toBe(heading.parentElement?.parentElement?.lastElementChild);
+      const terms = within(list).getAllByRole("term");
+      expect(terms.map((term) => term.textContent)).toEqual([
+        "Keen Hearing and Smell, from Wolf",
+        "Pack Tactics, from Wolf",
+      ]);
+      expect(within(terms[1] as HTMLElement).getByTitle("From Wolf")).toBeInTheDocument();
+      expect(within(list).getAllByRole("definition")[1]).toHaveTextContent("Hunts in a pack.");
+    });
+
+    it("shows no Traits heading for a form with no traits", async () => {
+      const card = renderHeld("one", { polymorph: { name: "Wolf", source: "MM" } }, null, {
+        ...WOLF,
+        json: { ...WOLF.json, trait: [] },
+      });
+
+      expect(await reason(card, "Magic")).toBe("Can't cast spells while polymorphed");
+      expect(within(card).queryByRole("heading", { name: "Traits" })).toBeNull();
+    });
+
     it("locks nothing in the character's own form", async () => {
       const card = renderHeld("one", {});
 
@@ -434,6 +465,7 @@ describe("Actions", () => {
       const rolls: RollRecord[] = [];
       const read = (url: string) => {
         if (url.includes("/beasts?")) return { items: BEASTS };
+        if (url.endsWith("/catalog/monster/Wolf/MM")) return WOLF;
         if (!url.endsWith("/features")) return stored;
         return {
           groups: [{ origin: "class", name: "Fighter", class: FIGHTER, features: [feature] }],
@@ -572,11 +604,12 @@ describe("Actions", () => {
       expect(writes[0]?.hitPoints.temporary).toBe(9);
     });
 
-    it("reverts to the character's own form in one write", async () => {
+    it("reverts to the character's own form in one write, and drops the form's traits", async () => {
       const { card, writes } = renderUse(WILD_SHAPE, {
         wildShape: LIMITS,
         form: { name: "Wolf", source: "MM" },
       });
+      expect(await within(card).findByRole("heading", { name: "Traits" })).toBeInTheDocument();
       fireEvent.click(await within(card).findByRole("button", { name: "Revert from Wolf" }));
 
       await waitFor(() => expect(writes).toHaveLength(1));
@@ -585,6 +618,8 @@ describe("Actions", () => {
       await waitFor(() =>
         expect(within(card).queryByRole("button", { name: "Revert from Wolf" })).toBeNull(),
       );
+      expect(within(card).queryByRole("heading", { name: "Traits" })).toBeNull();
+      expect(within(card).queryByText("Pack Tactics")).toBeNull();
     });
 
     it("shows a failed Transform once, in the dialog", async () => {

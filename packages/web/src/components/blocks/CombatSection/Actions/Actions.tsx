@@ -6,6 +6,7 @@ import {
   type CharacterRecord,
   featureActionType,
 } from "@dnd/character";
+import { parseTags, renderText } from "@dnd/tags";
 import { useCharacterFeatures } from "../../../../hooks/useCharacterFeatures.ts";
 import { useHeldForm } from "../../../../hooks/useHeldForm.ts";
 import { usesOfFeature } from "../../../../lib/featureResource.ts";
@@ -15,6 +16,7 @@ import { DetailTrigger } from "../../../DetailTrigger.tsx";
 import { RulesEntries } from "../../../RulesEntries/RulesEntries.tsx";
 import { FeatureDc } from "../../FeatureDc.tsx";
 import { FeatureUse } from "../../FeatureUse/FeatureUse.tsx";
+import { FormMark } from "../../FormMark.tsx";
 import { ActionRules } from "./ActionRules.tsx";
 import { LockedAction } from "./LockedAction.tsx";
 import { STANDARD_ACTIONS } from "./standardActions.ts";
@@ -77,7 +79,8 @@ function attackCount({
  * holds that take an action, grouped by the kind of action each takes. A name is a button that
  * opens the catalog's rules text for it, beside the resource it spends and a Use control. The
  * Attack action says how many attacks it allows where a feature raises it. While a form holds
- * the character, each action the form cannot take is dimmed and locked with the reason.
+ * the character, each action the form cannot take is dimmed and locked with the reason, and the
+ * card ends with the form's traits.
  */
 export function Actions({
   character,
@@ -179,6 +182,25 @@ export function Actions({
             </div>
           );
         })}
+        {form && form.traits.length > 0 && (
+          <div>
+            <h4 className="font-semibold text-label text-muted">Traits</h4>
+            <dl className="flex flex-col gap-1 text-body">
+              {form.traits.map(({ name, entries }, index) => (
+                // biome-ignore lint/suspicious/noArrayIndexKey: a stat block may print two traits of one name.
+                <div key={index} className="flex gap-1.5">
+                  <dt className="flex shrink-0 items-center gap-1 self-start font-semibold">
+                    {renderText(parseTags(name))}
+                    <FormMark form={form.form.name} />
+                  </dt>
+                  <dd>
+                    <RulesEntries entries={entries} />
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        )}
       </div>
     </Card>
   );

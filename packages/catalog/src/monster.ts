@@ -372,16 +372,21 @@ const SECTIONS = [
   { name: "Mythic Actions", key: "mythic", header: "mythicHeader" },
 ];
 
+/** A group's items: each named entry upstream lists under `key`, then each spellcasting block displayed `as` it. */
+function sectionItems(json: Json, { key, as }: { key: string; as?: string }): Entries {
+  const own = list(json[key]).flatMap((one) => (isRecord(one) ? { type: "entries", ...one } : []));
+  return [
+    ...(entriesSchema.safeParse(own).data ?? []),
+    ...list(json.spellcasting)
+      .filter(isRecord)
+      .filter((block) => (text(block.displayAs) ?? "trait") === as)
+      .map(spellcasting),
+  ];
+}
+
 function sections(json: Json, groups = SECTIONS): Entries {
-  const casting = list(json.spellcasting).filter(isRecord);
   return groups.flatMap(({ name, key, as, header }) => {
-    const own = list(json[key]).flatMap((one) =>
-      isRecord(one) ? { type: "entries", ...one } : [],
-    );
-    const items: Entries = [
-      ...(entriesSchema.safeParse(own).data ?? []),
-      ...casting.filter((block) => (text(block.displayAs) ?? "trait") === as).map(spellcasting),
-    ];
+    const items = sectionItems(json, { key, as });
     if (items.length === 0) return [];
     const intro = header && entriesSchema.safeParse(json[header]).data;
     const lead = intro || (key === "legendary" ? [legendaryUses(json)] : []);
@@ -444,6 +449,15 @@ export function beastFormEntries(
       SECTIONS.filter(({ key }) => key !== "legendary" && key !== "mythic"),
     ),
   ];
+}
+
+/** A monster's traits by name, spellcasting displayed as a trait included. */
+export function monsterTraits(json: Json): { name: string; entries: Entries }[] {
+  return sectionItems(json, { key: "trait", as: "trait" }).flatMap((trait) =>
+    typeof trait === "object" && typeof trait.name === "string"
+      ? [{ name: trait.name, entries: trait.entries ?? [] }]
+      : [],
+  );
 }
 
 const LAIR_SECTIONS = [
