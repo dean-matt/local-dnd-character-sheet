@@ -2,7 +2,9 @@ import { type CharacterRecord, entryKey, type HitDie } from "@dnd/character";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { characterQuery } from "../../../hooks/useCharacter.ts";
+import { useCharacterDerived } from "../../../hooks/useCharacterDerived.ts";
 import { useHomebrewEffects } from "../../../hooks/useHomebrewEffects.ts";
+import { useHomebrewNames } from "../../../hooks/useHomebrewNames.ts";
 import { useLevelDice } from "../../../hooks/useLevelDice.ts";
 import { useUpdateCharacterDefinition } from "../../../hooks/useUpdateCharacterDefinition.ts";
 import { ApiError } from "../../../lib/api.ts";
@@ -52,6 +54,8 @@ export function LevelEditDialog({
   const queryClient = useQueryClient();
   const update = useUpdateCharacterDefinition(character.id);
   const effects = useHomebrewEffects();
+  const names = useHomebrewNames();
+  const spellPicks = useCharacterDerived(character.id).data?.homebrewSpellPicks;
   const dice = useLevelDice(character.definition.levels, character.definition.edition);
   const { definition } = opened;
   const stale = update.error instanceof ApiError && update.error.status === 412;
@@ -101,7 +105,7 @@ export function LevelEditDialog({
         ) : (
           <LevelEditForm
             characterId={character.id}
-            before={withoutLevelChoices(definition, level, effects)}
+            before={withoutLevelChoices(definition, level, { effects, names, spellPicks })}
             definition={definition}
             level={level}
             saving={update.isPending}

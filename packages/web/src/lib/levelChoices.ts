@@ -5,17 +5,25 @@
  * its class at the class level it reached, and on its subclass's earlier levels too where the
  * level chose the subclass.
  */
-import { type FeatRecord, featTermsSchema, type OptionalFeaturePrerequisite } from "@dnd/catalog";
+import {
+  type FeatRecord,
+  featTermsSchema,
+  HOMEBREW_SOURCE,
+  type OptionalFeaturePrerequisite,
+} from "@dnd/catalog";
 import {
   abilityScore,
   type CharacterDefinition,
+  type ContentRef,
   classFeatureKeyOf,
   displayName,
   type EntryRef,
   entryKey,
   type FeatureKey,
+  featureKey,
   featureSpellPickOffers,
   type HomebrewNames,
+  type HomebrewSpellPicks,
   type Mechanic,
 } from "@dnd/character";
 import { candidateAt } from "./improvementFeats.ts";
@@ -30,7 +38,35 @@ import { prerequisiteFacts, prerequisiteNotes } from "./optionalFeaturePrerequis
 
 type Grantor = { kind: string; ref: EntryRef };
 
-const grantor = (each: Grantor) => `${each.kind}|${entryKey(each.ref)}`;
+/**
+ * What the homebrew rows a definition holds read as: the mechanics a homebrew effect rules for
+ * each catalog feature, by `refKey`; each row's name, by `homebrewId`; and the spell picks each
+ * held homebrew feature offers.
+ */
+export type HeldHomebrew = {
+  effects?: ReadonlyMap<string, readonly Mechanic[]>;
+  names?: HomebrewNames;
+  spellPicks?: readonly HomebrewSpellPicks[];
+};
+
+/**
+ * The `(name, source)` a pick made for `ref` stores: a homebrew row's name under the homebrew
+ * source, or `undefined` where `names` lacks it. A pick names its homebrew row by name alone,
+ * so two homebrew rows of one name and kind share their picks.
+ */
+const pickedRef = (ref: EntryRef, names: HomebrewNames | undefined): ContentRef | undefined => {
+  if (!("homebrewId" in ref)) return ref;
+  const name = names?.get(ref.homebrewId);
+  return name === undefined ? undefined : { name, source: HOMEBREW_SOURCE };
+};
+
+/** Each key a pick or option made for `each` is stored under: by its ref, and by the name a spell pick stores. */
+const grantorKeys = (each: Grantor, names?: HomebrewNames) => {
+  const named = pickedRef(each.ref, names);
+  return [each.ref, ...(named && named !== each.ref ? [named] : [])].map(
+    (ref) => `${each.kind}|${entryKey(ref)}`,
+  );
+};
 
 /**
  * `definition` as it stood before `level`'s level-up chose anything: the levels before it,
@@ -39,19 +75,20 @@ const grantor = (each: Grantor) => `${each.kind}|${entryKey(each.ref)}`;
 export function withoutLevelChoices(
   definition: CharacterDefinition,
   level: number,
-  effects?: ReadonlyMap<string, readonly Mechanic[]>,
+  { effects, names, spellPicks = [] }: HeldHomebrew = {},
 ): CharacterDefinition {
   const { levels } = definition;
   const taken = levels[level - 1];
   if (!taken) return definition;
   const cls = taken.class;
+  const owner = pickedRef(cls, names);
   const classLevel = levels
     .slice(0, level)
     .filter((each) => entryKey(each.class) === entryKey(cls)).length;
   const broughtBy = (feature: FeatureKey) =>
-    "name" in cls &&
-    feature.className === cls.name &&
-    feature.classSource === cls.source &&
+    owner !== undefined &&
+    feature.className === owner.name &&
+    feature.classSource === owner.source &&
     (feature.level === classLevel ||
       (feature.subclass !== undefined &&
         taken.subclass !== undefined &&
@@ -70,7 +107,14 @@ export function withoutLevelChoices(
       if (!broughtBy(feature)) return [spell];
       // A pick from the spellbook marked a spell the class already knew, which stays.
       const { pickedFor: _marked, ...known } = spell;
-      return featureSpellPickOffers(feature, effects).some((pick) => pick.from === "book")
+      const homebrew = spellPicks.flatMap((held) =>
+        "className" in held.feature && featureKey(held.feature) === featureKey(feature)
+          ? held.picks
+          : [],
+      );
+      return [...featureSpellPickOffers(feature, effects), ...homebrew].some(
+        (pick) => pick.from === "book",
+      )
         ? [known]
         : [];
     }),
@@ -78,19 +122,27 @@ export function withoutLevelChoices(
   };
 }
 
-/** The feats and optional features `before` held and `after` does not, each keyed by kind. */
-export function lostGrantors(before: CharacterDefinition, after: CharacterDefinition) {
-  const gone = (kind: string, from: { ref: EntryRef }[], to: { ref: EntryRef }[]) => {
-    const held = new Set(to.map((each) => entryKey(each.ref)));
-    return from
-      .filter((each) => !held.has(entryKey(each.ref)))
-      .map((each) => grantor({ kind, ref: each.ref }));
-  };
-  const lost = new Set([
-    ...gone("feat", before.feats, after.feats),
-    ...gone("optionalFeature", before.optionalFeatures, after.optionalFeatures),
-  ]);
-  return (by: Grantor | undefined) => by !== undefined && lost.has(grantor(by));
+/**
+ * Whether a pick names a feat or optional feature `before` held and `after` does not: a
+ * homebrew one by its `homebrewId`, as an option's grantor stores it, or by the name `names`
+ * gives it, as a spell pick's does.
+ */
+export function lostGrantors(
+  before: CharacterDefinition,
+  after: CharacterDefinition,
+  names?: HomebrewNames,
+) {
+  const keys = (definition: CharacterDefinition) =>
+    new Set([
+      ...definition.feats.flatMap(({ ref }) => grantorKeys({ kind: "feat", ref }, names)),
+      ...definition.optionalFeatures.flatMap(({ ref }) =>
+        grantorKeys({ kind: "optionalFeature", ref }, names),
+      ),
+    ]);
+  const held = keys(after);
+  const lost = new Set([...keys(before)].filter((key) => !held.has(key)));
+  return (by: Grantor | undefined) =>
+    by !== undefined && grantorKeys(by).some((key) => lost.has(key));
 }
 
 type Refusal = (
@@ -189,7 +241,7 @@ const preparedDropped: Refusal = (before, after, _level, names) => {
 };
 
 const grantorDropped: Refusal = (before, after, _level, names) => {
-  const orphaned = lostGrantors(before, after);
+  const orphaned = lostGrantors(before, after, names);
   const line = (ref: EntryRef, by: Grantor) =>
     `${displayName(ref, names)} was picked for ${displayName(by.ref, names)}; remove it to drop ${displayName(by.ref, names)}.`;
   return [
