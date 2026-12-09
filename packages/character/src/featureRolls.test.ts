@@ -64,7 +64,9 @@ describe("featureRolls", () => {
 
   it("offers Hide in Plain Sight's +10 on Stealth as an option, never a term", () => {
     const { bonuses, options } = rolls(levelsOf("Ranger", "PHB", 10));
-    expect(rollBonusTerms(bonuses, { roll: "skill", skill: "Stealth" })).toEqual([]);
+    expect(rollBonusTerms(bonuses, { roll: "skill", skill: "Stealth", ability: "dex" })).toEqual(
+      [],
+    );
     expect(effectsOnRoll(options, { roll: "skill", skill: "Stealth", ability: "dex" })).toEqual([
       {
         source: "Hide in Plain Sight",
@@ -100,11 +102,47 @@ describe("featureRolls", () => {
       featureChoices: [{ feature: order, options: [{ name, source: "XPHB" }] }],
     });
     const { bonuses } = rolls(levelsOf("Cleric", "XPHB", 1, took("Thaumaturge")));
-    expect(rollBonusTerms(bonuses, { roll: "skill", skill: "Religion" })).toMatchObject([
-      { label: "Thaumaturge", value: 3 },
-    ]);
-    expect(rollBonusTerms(bonuses, { roll: "skill", skill: "History" })).toEqual([]);
+    expect(
+      rollBonusTerms(bonuses, { roll: "skill", skill: "Religion", ability: "int" }),
+    ).toMatchObject([{ label: "Thaumaturge", value: 3 }]);
+    expect(rollBonusTerms(bonuses, { roll: "skill", skill: "History", ability: "int" })).toEqual(
+      [],
+    );
     expect(rolls(levelsOf("Cleric", "XPHB", 1, took("Protector"))).bonuses).toEqual([]);
+  });
+
+  it("adds an ability's check bonus to its raw check and every skill of it, never to a save", () => {
+    const bonuses = [
+      {
+        roll: "check" as const,
+        target: "cha",
+        term: { label: "Glamour", value: 3, reference: { name: "Glamour", source: "TCE" } },
+      },
+    ];
+    expect(rollBonusTerms(bonuses, { roll: "check", ability: "cha" })).toHaveLength(1);
+    expect(
+      rollBonusTerms(bonuses, { roll: "skill", skill: "Intimidation", ability: "cha" }),
+    ).toHaveLength(1);
+    expect(rollBonusTerms(bonuses, { roll: "check", ability: "wis" })).toEqual([]);
+    expect(rollBonusTerms(bonuses, { roll: "skill", skill: "Insight", ability: "wis" })).toEqual(
+      [],
+    );
+    expect(rollBonusTerms(bonuses, { roll: "save", ability: "cha" })).toEqual([]);
+  });
+
+  it("adds a check bonus that names no ability to every check, skill and initiative, never to a save", () => {
+    const bonuses = [
+      {
+        roll: "check" as const,
+        term: { label: "Guidance", value: 2, reference: { name: "Guidance", source: "PHB" } },
+      },
+    ];
+    expect(rollBonusTerms(bonuses, { roll: "check", ability: "int" })).toHaveLength(1);
+    expect(
+      rollBonusTerms(bonuses, { roll: "skill", skill: "Stealth", ability: null }),
+    ).toHaveLength(1);
+    expect(rollBonusTerms(bonuses, { roll: "initiative" })).toHaveLength(1);
+    expect(rollBonusTerms(bonuses, { roll: "save", ability: "int" })).toEqual([]);
   });
 
   it("gives Steel Will's frightened advantage only where Defensive Tactics took it", () => {

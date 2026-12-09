@@ -328,6 +328,25 @@ describe("deriveCharacter", () => {
       expect(field.initiative.terms).toContainEqual({ label: "Actor", value: 2, reference: actor });
       expect(field.homebrewEffects).toEqual([actor]);
     });
+
+    it("adds a Dexterity check bonus to initiative, a Dexterity check", () => {
+      const actor = { name: "Actor", source: "PHB" };
+      const check = (abilities: ("dex" | "cha")[]) =>
+        deriveCharacter(
+          { ...equipped, feats: [...equipped.feats, { ref: actor }] },
+          {
+            ...catalog,
+            homebrewEffects: new Map([
+              [
+                refKey(actor),
+                [{ kind: "roll" as const, roll: "check" as const, abilities, bonus: 2 }],
+              ],
+            ]),
+          },
+        ).initiative.terms;
+      expect(check(["dex"])).toContainEqual({ label: "Actor", value: 2, reference: actor });
+      expect(check(["cha"])).not.toContainEqual(expect.objectContaining({ label: "Actor" }));
+    });
   });
 
   it("raises the maximum by a Draconic Sorcerer's level count when the subclass sits on a later level row", () => {
@@ -1280,6 +1299,25 @@ describe("deriveCharacter", () => {
         expect(Object.keys(skills(deriveCharacter(without, cleric)))).toEqual([]);
         expect(without.featureChoices[0]?.picks).toEqual({ skills: ["persuasion", "athletics"] });
       });
+    });
+
+    it("adds Otherworldly Glamour's Wisdom to every Charisma check, and to no other roll", () => {
+      const ranger = featureCatalog("Ranger");
+      const glamour = deriveCharacter(as("Ranger", 3, "Fey Wanderer", {}, "TCE"), ranger);
+      const plain = deriveCharacter(as("Ranger", 3), ranger);
+      const term = expect.objectContaining({ label: "Otherworldly Glamour" });
+      const wisdom = Math.max(1, glamour.abilityModifiers.wis.computed);
+      expect(glamour.abilityChecks.cha.computed).toBe(plain.abilityChecks.cha.computed + wisdom);
+      expect(skill(glamour, "Performance")?.modifier.computed).toBe(
+        (skill(plain, "Performance")?.modifier.computed ?? 0) + wisdom,
+      );
+      expect(skill(glamour, "Performance")?.passive.computed).toBe(
+        (skill(plain, "Performance")?.passive.computed ?? 0) + wisdom,
+      );
+      expect(glamour.abilityChecks.wis.terms).not.toContainEqual(term);
+      expect(skill(glamour, "Athletics")?.modifier.terms).not.toContainEqual(term);
+      expect(glamour.savingThrows.cha.terms).not.toContainEqual(term);
+      expect(glamour.initiative.terms).not.toContainEqual(term);
     });
 
     it("adds half the proficiency bonus, rounded down, to a check the bard lacks proficiency in", () => {

@@ -4447,13 +4447,7 @@ const TASHAS_CAULDRON: FeatureMechanics[] = [
       count: 1,
       from: ["deception", "performance", "persuasion"],
     },
-    // A bonus falls on named skills only, so a Charisma check outside these four goes without.
-    {
-      kind: "roll",
-      roll: "check",
-      skills: ["deception", "intimidation", "performance", "persuasion"],
-      bonus: "wis",
-    },
+    { kind: "roll", roll: "check", abilities: ["cha"], bonus: "wis" },
   ]),
   tceFeature(rogue, ["Soulknife", "TCE"], "Psychic Veil", 13, [
     LONG_REST_USE,
@@ -5289,9 +5283,9 @@ const CHARMED_OR_FRIGHTENED_END = "to avoid or end the Charmed or Frightened con
  * narrative mark: an effect laid on another creature (Blessing of the Trickster, Rage of the
  * Wilds' wolf, Zealous Presence's advantage), a bonus the player rolls (Tandem Footwork,
  * Psi-Bolstered Knack, Tactical Assessment, Ambush), a reroll (Fanatical Focus), an extra turn
- * (Thief's Reflexes) and a table roll (Wild Magic Surge). A bonus falls on saves or named
- * skills, so Otherworldly Glamour's lists the four Charisma skills, and Dread Ambusher's
- * Wisdom bonus to initiative and Improved Circle Forms' Radiant damage are not held.
+ * (Thief's Reflexes) and a table roll (Wild Magic Surge). A bonus falls on saves, ability
+ * checks or named skills, so Dread Ambusher's Wisdom bonus to initiative and Improved Circle
+ * Forms' Radiant damage are not held.
  */
 const PLAYERS_HANDBOOK_2024_ROLLS: FeatureMechanics[] = [
   classFeature(barbarian24, ["Feral Instinct", "XPHB"], 7, [
@@ -5393,12 +5387,7 @@ const PLAYERS_HANDBOOK_2024_ROLLS: FeatureMechanics[] = [
       count: 1,
       from: ["deception", "performance", "persuasion"],
     },
-    {
-      kind: "roll",
-      roll: "check",
-      skills: ["deception", "intimidation", "performance", "persuasion"],
-      bonus: "wis",
-    },
+    { kind: "roll", roll: "check", abilities: ["cha"], bonus: "wis" },
   ]),
   subclassFeature(ranger24, ["Fey Wanderer", "XPHB"], ["Beguiling Twist", "XPHB"], 7, [
     saveAdvantage(CHARMED_OR_FRIGHTENED_END),

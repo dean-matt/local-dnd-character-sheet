@@ -10,13 +10,14 @@ import { pickedNamesOf } from "./featGrants.ts";
 import { type Mechanic, mechanicsOfKind } from "./featureMechanics.ts";
 import { type Held, type HoldsFeatures, heldFeatures } from "./heldFeatures.ts";
 import type { Ability } from "./refs.ts";
+import { effectsOnRoll, type RollTarget } from "./rollEffects.ts";
 import { totalLevel } from "./summaries.ts";
 
 type RollMechanic = Extract<Mechanic, { kind: "roll" }>;
 
-/** A bonus that always holds, on the saves of `target` or every save, or on the skill `target` names. */
+/** A bonus that always holds: on the saves of `target` or every save, on the checks of the ability `target` or every check, or on the skill `target` names. */
 export type FeatureRollBonus = {
-  roll: "save" | "skill";
+  roll: "save" | "check" | "skill";
   target?: string;
   term: Term<TermReference>;
 };
@@ -79,7 +80,7 @@ function addMechanic(
     const on = { roll, ...(target && { target }) };
     if (bonus === undefined) {
       into.effects.push({ source: ref.name, mode: "advantage", ...on, ...condition });
-    } else if (roll === "save" || roll === "skill") {
+    } else if (roll === "save" || roll === "check" || roll === "skill") {
       const value = bonusValue(bonus, levels, proficiency, modifier);
       const at = { roll, ...(target && { target }) };
       if (condition) into.options.push({ source: ref.name, value, ...at, ...condition });
@@ -110,16 +111,10 @@ export function featureRolls(
   return rolls;
 }
 
-/** The terms of the bonuses that always hold on one save or one skill. */
+/** The terms of the bonuses that always hold on one roll, matched as `effectsOnRoll` matches effects. */
 export function rollBonusTerms(
   bonuses: readonly FeatureRollBonus[],
-  on: { roll: "save"; ability: Ability } | { roll: "skill"; skill: string },
+  on: RollTarget,
 ): Term<TermReference>[] {
-  return bonuses
-    .filter(({ roll, target }) =>
-      on.roll === "save"
-        ? roll === "save" && (target === undefined || target === on.ability)
-        : roll === "skill" && target?.toLowerCase() === on.skill.toLowerCase(),
-    )
-    .map(({ term }) => term);
+  return effectsOnRoll(bonuses, on).map(({ term }) => term);
 }
