@@ -242,6 +242,33 @@ describe("the hit point maximum's breakdown", () => {
     expect(writes).toHaveLength(0);
   });
 
+  it("names the feature that keeps the maximum whole in place of the reduction", async () => {
+    renderWithClient(
+      <HitPointMaximum
+        character={vex()}
+        derived={{
+          ...derivedRecord(),
+          hitPointMaximum: { computed: 20, manual: null, terms: [] },
+          hitPointMaximumKeptBy: "Inured to Undeath",
+        }}
+        state={{
+          ...stateRecord().state,
+          hitPointMaximumReduction: { amount: 5, clearsOnLongRest: true },
+        }}
+      />,
+    );
+    await open();
+
+    expect(
+      within(breakdown()).getByText("Inured to Undeath keeps the maximum from being reduced."),
+    ).toBeInTheDocument();
+    expect(
+      within(breakdown()).queryByRole("textbox", { name: "Hit point maximum reduction" }),
+    ).toBeNull();
+    expect(lasts()).toBeNull();
+    expect(within(breakdown()).getByText("Maximum").nextSibling).toHaveTextContent("20");
+  });
+
   it("outlines a field whose write failed and keeps its text", async () => {
     renderVitals({}, { fail: true });
     await open();

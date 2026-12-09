@@ -42,6 +42,7 @@ export const derivedInput = (traits: object = {}) => ({
   abilityModifiers: noSavingThrows,
   abilityChecks: noSavingThrows,
   hitPointMaximum: { computed: 37 },
+  hitPointMaximumKeptBy: null,
   hitDice: [],
   proficiencyBonus: { computed: 2 },
   savingThrows: noSavingThrows,

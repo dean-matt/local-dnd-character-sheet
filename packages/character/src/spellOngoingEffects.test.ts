@@ -186,6 +186,7 @@ describe("what Haste leaves when it ends", () => {
     const derived = {
       ...sheet,
       hitPointMaximum: { computed: 30, manual: null, terms: [] },
+      hitPointMaximumKeptBy: null,
       startableFeatures: [
         { name: "Haste", source: "XPHB", endsOn: [], rounds: 10, blockedBy: null },
       ],
@@ -206,6 +207,7 @@ describe("an effect and a rest", () => {
   const derived = {
     ...sheet,
     hitPointMaximum: { computed: 30, manual: null, terms: [] },
+    hitPointMaximumKeptBy: null,
     startableFeatures: [
       { name: "Shield", source: "XPHB", endsOn: [], rounds: 1, blockedBy: null },
       { name: "Mage Armor", source: "XPHB", endsOn: [], lasts: "long" as const, blockedBy: null },

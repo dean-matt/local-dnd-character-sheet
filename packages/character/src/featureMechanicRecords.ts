@@ -7703,7 +7703,7 @@ const RECORDS: FeatureMechanics[] = [
     { kind: "defense", resist: ["lightning", "thunder"] },
   ]),
   subclassFeature(["Wizard", "PHB"], ["Necromancy", "PHB"], ["Inured to Undeath", "PHB"], 10, [
-    { kind: "defense", resist: ["necrotic"] },
+    { kind: "defense", resist: ["necrotic"], keepsMaximum: true },
   ]),
   {
     ref: { name: "Dwarven Toughness", source: "PHB" },

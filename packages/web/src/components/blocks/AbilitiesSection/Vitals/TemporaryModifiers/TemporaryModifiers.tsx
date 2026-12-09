@@ -29,7 +29,7 @@ export function TemporaryModifiers({
   state,
 }: {
   character: CharacterRecord;
-  derived: Pick<CharacterDerived, "skills" | "hitPointMaximum">;
+  derived: Pick<CharacterDerived, "skills" | "hitPointMaximum" | "hitPointMaximumKeptBy">;
   state: CharacterState;
 }) {
   const replace = useAnnouncedStateWrite(character.id);

@@ -429,6 +429,8 @@ export const characterDerivedSchema = z.strictObject({
    */
   abilityChecks: z.record(abilitySchema, derivedSchema(z.int())),
   hitPointMaximum: derivedSchema(z.int().min(1)),
+  /** The held feature that keeps the hit point maximum from being reduced, null where none does. */
+  hitPointMaximumKeptBy: z.string().min(1).nullable(),
   /**
    * Grouped by die size the way `hitDicePoolSchema` groups the pool a rest spends, in the
    * order each die was first taken. `total` is the pool's size; what remains is state.

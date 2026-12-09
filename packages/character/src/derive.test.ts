@@ -4310,6 +4310,33 @@ describe("deriveCharacter", () => {
       expect(levelled("Wizard", necromancy, 9).resistances).toEqual([]);
     });
 
+    it("keeps Inured to Undeath's hit point maximum whole under a held reduction, naming it", () => {
+      const necromancy = { name: "School of Necromancy", source: "PHB" };
+      const reduced = {
+        activeEffects: [],
+        hitPointMaximumReduction: { amount: 5, clearsOnLongRest: true },
+        temporaryModifiers: [],
+      };
+      const wizard = (count: number, state: Parameters<typeof deriveCharacter>[2]) =>
+        deriveCharacter(
+          {
+            ...equipped,
+            levels: Array.from({ length: count }, () => ({
+              class: { name: "Wizard", source: "PHB" },
+              subclass: necromancy,
+            })),
+          },
+          { ...catalog, hitDice: new Map([...catalog.hitDice, ["catalog|Wizard|PHB", 6]]) },
+          state,
+        );
+      const whole = (count: number) =>
+        wizard(count, { ...reduced, hitPointMaximumReduction: null }).hitPointMaximum;
+      expect(wizard(10, reduced).hitPointMaximum).toEqual(whole(10));
+      expect(wizard(10, reduced).hitPointMaximumKeptBy).toBe("Inured to Undeath");
+      expect(wizard(9, reduced).hitPointMaximum.computed).toBe(whole(9).computed - 5);
+      expect(wizard(9, reduced).hitPointMaximumKeptBy).toBeNull();
+    });
+
     it("resists all but psychic damage for the Bear totem, and Dashes as a bonus action for the Eagle, only while raging", () => {
       const totem = { name: "Path of the Totem Warrior", source: "PHB" };
       const spirit = {

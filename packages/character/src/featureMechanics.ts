@@ -207,7 +207,8 @@ const senseMechanicSchema = z.strictObject({
  * `option` keeps it to a character whose `option` pick names it: the pick on the feature, or on
  * the held feature `pickedOn` names where the choice belongs to an earlier level. `spellBlock`
  * keeps it to a character who chose the block at that position among its subclass's
- * alternative spell blocks, as the Circle of the Land's land type is chosen.
+ * alternative spell blocks, as the Circle of the Land's land type is chosen. `keepsMaximum`
+ * keeps the hit point maximum from being reduced.
  */
 const defenseMechanicSchema = z
   .strictObject({
@@ -216,6 +217,7 @@ const defenseMechanicSchema = z
     immune: names,
     conditionImmune: names,
     raceResistance: z.literal(true).optional(),
+    keepsMaximum: z.literal(true).optional(),
     option: z.string().min(1).optional(),
     pickedOn: contentRefSchema.optional(),
     spellBlock: z.int().min(0).optional(),
@@ -224,7 +226,13 @@ const defenseMechanicSchema = z
   })
   .refine(
     (grant) =>
-      [grant.resist, grant.immune, grant.conditionImmune, grant.raceResistance].some(Boolean),
+      [
+        grant.resist,
+        grant.immune,
+        grant.conditionImmune,
+        grant.raceResistance,
+        grant.keepsMaximum,
+      ].some(Boolean),
     {
       error: "a defense mechanic grants something",
     },
@@ -234,7 +242,15 @@ const defenseMechanicSchema = z
   })
   .refine((grant) => grant.option === undefined || grant.spellBlock === undefined, {
     error: "a defense waits on an option or a spell block, not both",
-  });
+  })
+  .refine(
+    (grant) =>
+      !grant.keepsMaximum ||
+      [grant.option, grant.spellBlock, grant.while, grant.races].every(
+        (each) => each === undefined,
+      ),
+    { error: "a defense that keeps the hit point maximum holds outright" },
+  );
 
 const SPEED_MODES = z
   .array(z.enum(["climb", "swim", "fly"]))

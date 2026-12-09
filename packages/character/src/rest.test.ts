@@ -19,6 +19,7 @@ const sheet = {
       { label: "Aid", value: 5, reference: { derivedField: "temporaryModifier" } },
     ],
   },
+  hitPointMaximumKeptBy: null,
   startableFeatures: [
     { name: "Bladesong", source: "TCE", endsOn: ["incapacitated" as const], blockedBy: null },
   ],

@@ -116,7 +116,8 @@ function longRestEnded(state: CharacterState): CharacterState {
  */
 export function restedState(
   definition: Resting,
-  derived: Sheet & Pick<CharacterDerived, "hitPointMaximum" | "startableFeatures">,
+  derived: Sheet &
+    Pick<CharacterDerived, "hitPointMaximum" | "hitPointMaximumKeptBy" | "startableFeatures">,
   state: CharacterState,
   length: RestLength,
   picked?: readonly HitDie[],
