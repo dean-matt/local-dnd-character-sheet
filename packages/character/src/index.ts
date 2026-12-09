@@ -172,6 +172,7 @@ export {
   USES_RESTORED_BY,
 } from "./featureMechanics.ts";
 export { poolDiceLeft, poolDiceSpent, restoredState, restoreFor } from "./featureRestores.ts";
+export { optionSpellChoice } from "./featureSpellModifiers.ts";
 export {
   classFeatureGrantor,
   featureSpellPicks,
@@ -239,6 +240,7 @@ export {
   featureKey,
   featureUsesKey,
   itemKey,
+  optionalFeaturePickKey,
   refKey,
   spellBlockKey,
 } from "./keys.ts";
@@ -339,6 +341,7 @@ export {
   spellDamageDice,
   spellDamageRolls,
   spellHealingDice,
+  spellReaches,
   spellRoll,
   spellTempHpDice,
   spellUses,

@@ -10,6 +10,7 @@ import {
   type FeatureKey,
   IMPROVEMENT_FEAT,
 } from "./index.ts";
+import * as vex from "./test/vex.ts";
 
 const phb = (name: string) => ({ name, source: "PHB" });
 const xphb = (name: string) => ({ name, source: "XPHB" });
@@ -309,6 +310,24 @@ describe("changeEdition", () => {
       },
     ]);
     expect(back.definition.feats.map((feat) => feat.ref)).not.toContainEqual(phb("Archery"));
+  });
+
+  it("moves the takings of an option taken once per spell as one, without their spells", () => {
+    const takings = ["Eldritch Blast", "Toll the Dead"].map((spell) => ({
+      ref: xphb("Agonizing Blast"),
+      featureType: "EI",
+      grantedBy: { kind: "class" as const, ref: vex.WARLOCK },
+      spell: xphb(spell),
+    }));
+    const warlock = { ...vex.definition, optionalFeatures: takings };
+    const counterparts = found(editionPicks(warlock).map((pick) => [pick, phb(pick.ref.name)]));
+    expect(changeEdition(warlock, "classic", counterparts).definition.optionalFeatures).toEqual([
+      {
+        ref: phb("Agonizing Blast"),
+        featureType: "EI",
+        grantedBy: { kind: "class", ref: phb("Warlock") },
+      },
+    ]);
   });
 
   it("names the class a replaced class's subclass must now sit under", () => {

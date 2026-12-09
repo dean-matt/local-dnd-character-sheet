@@ -1,7 +1,14 @@
 import { ABILITIES, GRIPS, PROFICIENCY_LEVELS, SIZES } from "@dnd/rules";
 import { z } from "zod";
 import { houseRulesSchema } from "./houseRules.ts";
-import { entryKey, featureKey, isUnique, refKey, spellBlockKey } from "./keys.ts";
+import {
+  entryKey,
+  featureKey,
+  isUnique,
+  optionalFeaturePickKey,
+  refKey,
+  spellBlockKey,
+} from "./keys.ts";
 import {
   abilitySchema,
   contentRefSchema,
@@ -412,6 +419,11 @@ const optionalFeatureEntrySchema = z.strictObject({
    * level takes it back. A pick made anywhere else states none.
    */
   level: z.int().min(1).max(MAX_LEVEL).optional(),
+  /**
+   * The spell this taking improves, where the option has the player choose one each time it is
+   * taken, as `Agonizing Blast` (XPHB) does a cantrip. Absent until the player chooses.
+   */
+  spell: contentRefSchema.optional(),
 });
 
 /**
@@ -619,8 +631,8 @@ export const characterDefinitionSchema = z.strictObject({
   feats: z.array(featEntrySchema).default([]),
   optionalFeatures: z
     .array(optionalFeatureEntrySchema)
-    .refine((picks) => isUnique(picks, (pick) => `${pick.featureType}|${entryKey(pick.ref)}`), {
-      error: "the same option is picked twice under one feature type",
+    .refine((picks) => isUnique(picks, optionalFeaturePickKey), {
+      error: "the same option is picked twice under one feature type, or for the same spell",
     })
     .default([]),
   featureChoices: z

@@ -61,6 +61,16 @@ export const isUnique = <T>(items: T[], key: (item: T) => string): boolean =>
 export const entryKey = (ref: EntryRef): string =>
   "homebrewId" in ref ? `homebrew|${ref.homebrewId}` : `catalog|${refKey(ref)}`;
 
+/**
+ * One taking of an option: its type, its row, and the spell it improves where it takes one,
+ * so an option taken once per spell holds one taking per spell and at most one unchosen.
+ */
+export const optionalFeaturePickKey = (pick: {
+  featureType: string;
+  ref: EntryRef;
+  spell?: ContentRef;
+}): string => `${pick.featureType}|${entryKey(pick.ref)}|${pick.spell ? refKey(pick.spell) : ""}`;
+
 /** A class resource pool: its class, then the table's `resource_key`, which holds no `|`. */
 export const classResourceKey = (pool: { class: EntryRef; key: string }): string =>
   `${entryKey(pool.class)}|${pool.key}`;

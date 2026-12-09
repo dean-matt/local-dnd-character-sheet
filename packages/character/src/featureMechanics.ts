@@ -529,6 +529,9 @@ export const spellFilterSchema = z.strictObject({
  * restores hit points where `on` is `healing`: an ability's modifier (at least 1 where
  * `atLeastOne` says so), a flat amount, the level the spell is cast at where `plusSlotLevel`
  * is set, or `dice`. `option` says when it holds, and the cast offers it rather than adding it.
+ *
+ * `chosenSpell` marks an option the player takes once per spell, choosing among those `spells`
+ * names: it adds to each chosen spell alone, and to none until one is chosen.
  */
 const spellDamageMechanicSchema = z
   .strictObject({
@@ -540,6 +543,7 @@ const spellDamageMechanicSchema = z
     dice: diceSchema.optional(),
     spells: spellFilterSchema.optional(),
     option: z.string().min(1).optional(),
+    chosenSpell: z.literal(true).optional(),
   })
   .refine(
     ({ bonus, plusSlotLevel, dice }) =>
