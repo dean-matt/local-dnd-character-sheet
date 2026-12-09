@@ -1055,6 +1055,47 @@ describe("derivedRoutes", () => {
       });
     });
 
+    it("holds a homebrew race's trait and its subrace's trait of the same name", async () => {
+      const keen = (mechanics: object[]) => ({
+        type: "entries",
+        name: "Keen Senses",
+        entries: ["Trait."],
+        mechanics,
+      });
+      insertHomebrewRace(opened.homebrewDb, "r", {
+        name: "Harrier",
+        edition: "classic",
+        size: ["M"],
+        speed: 30,
+        entries: [keen([...walk(10), { kind: "uses", count: 1, reset: "long" }])],
+      });
+      insertHomebrewSubrace(opened.homebrewDb, "sr", {
+        name: "Alert",
+        edition: "classic",
+        parent: { raceId: "r" },
+        entries: [keen([...initiative(1), { kind: "uses", count: 2, reset: "short" }])],
+      });
+      store(definitionWith({ race: { homebrewId: "r" }, subrace: undefined }));
+      const bare = await derived();
+      updateCharacterDefinition(
+        opened.charactersDb,
+        "1",
+        definitionWith({ race: { homebrewId: "r" }, subrace: { homebrewId: "sr" } }),
+      );
+
+      const both = await derived();
+      expect(both.speed.computed.walk).toBe(bare.speed.computed.walk);
+      expect(both.initiative.computed).toBe(bare.initiative.computed + 1);
+      expect(
+        both.limitedUses
+          .filter(({ origin }) => origin === "race")
+          .map(({ key, count, reset }) => ({ key, count, reset })),
+      ).toEqual([
+        { key: "trait|homebrew|r|Keen Senses", count: 1, reset: "long" },
+        { key: "trait|homebrew|r|1|Keen Senses", count: 2, reset: "short" },
+      ]);
+    });
+
     it("applies nothing from a list the sheet cannot read, and still derives", async () => {
       replaceHomebrewClassFeatures(opened.homebrewDb, "c", [
         {

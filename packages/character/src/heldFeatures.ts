@@ -523,7 +523,11 @@ function asStarted(held: Held, started: ReadonlySet<string>): Held {
     : { ...held, entry: { ...held.entry, mechanics: now } };
 }
 
-/** Each feature once, the later source of a repeat winning. */
+/**
+ * Each feature once, the later source of a repeat winning. A homebrew row's own feature is
+ * told apart by its uses key, since every homebrew feature shares one source: a race's trait
+ * and its subrace's trait of the same name are two features.
+ */
 export function heldFeatures(definition: HoldsFeatures): Held[] {
   const levels = totalLevel(definition);
   const held = new Map<string, Held>();
@@ -534,7 +538,7 @@ export function heldFeatures(definition: HoldsFeatures): Held[] {
     ...homebrewGranted(definition),
   ])
     held.set(
-      featureMechanicsKey(feature.entry),
+      feature.own ? feature.usesKey : featureMechanicsKey(feature.entry),
       withHomebrewEffect(feature, definition.homebrewEffects),
     );
   const started = definition.started ?? new Set();

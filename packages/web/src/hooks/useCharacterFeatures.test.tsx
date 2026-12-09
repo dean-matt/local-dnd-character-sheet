@@ -76,6 +76,30 @@ describe("useCharacterFeatures", () => {
     ]);
   });
 
+  it("folds each of a race's and subrace's same-named traits' uses into its own row", async () => {
+    const keen = { resolved: true, name: "Keen Senses", entries: [] };
+    const body = { groups: [{ origin: "race", name: "Harrier (Alert)", features: [keen, keen] }] };
+    stubFetch(new Response(JSON.stringify(body), { status: 200 }));
+    const race = { key: "trait|homebrew|r|Keen Senses", count: 1, reset: "long" };
+    const subrace = { key: "trait|homebrew|r|1|Keen Senses", count: 2, reset: "short" };
+    const derived = {
+      limitedUses: [race, subrace].map((uses) => ({
+        feature: { name: "Keen Senses", source: "HB" },
+        origin: "race",
+        level: null,
+        ...uses,
+      })),
+    } as unknown as CharacterDerived;
+
+    const { result } = renderHook(() => useCharacterFeatures("1", derived), { wrapper });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(result.current.data?.groups[0]?.features).toEqual([
+      { ...keen, uses: race },
+      { ...keen, uses: subrace },
+    ]);
+  });
+
   it("reports a 404 without retrying it", async () => {
     const fetchMock = stubFetch(
       new Response(JSON.stringify({ error: "No character with that id" }), { status: 404 }),

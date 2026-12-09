@@ -619,23 +619,31 @@ function grantedByLevels(homebrewDb: HomebrewDb, definition: CharacterDefinition
   });
 }
 
-/** The traits of a homebrew race or subrace that record mechanics, read from the merged row `race`. */
+/**
+ * The traits of a homebrew race or subrace that record mechanics, read from the merged row
+ * `race`. A trait whose name an earlier one in the row already took, such as a subrace's trait
+ * named for one of its race's, counts its uses under a key of its own.
+ */
 function grantedTraits(definition: CharacterDefinition, race: unknown): HomebrewGranted[] {
   const homebrew =
     "homebrewId" in definition.race || (definition.subrace && "homebrewId" in definition.subrace);
   const row = homebrew
     ? parseJson(z.looseObject({ entries: z.array(z.unknown()).optional() }), race)
     : undefined;
+  const seen = new Map<string, number>();
   return (row?.entries ?? []).flatMap((node) => {
     const trait = traitSchema.safeParse(node).data;
     if (!trait) return [];
+    const earlier = seen.get(trait.name) ?? 0;
+    seen.set(trait.name, earlier + 1);
+    const grantor = ["trait", entryKey(definition.race), ...(earlier ? [String(earlier)] : [])];
     return [
       {
         origin: "race" as const,
         ref: { name: trait.name, source: HOMEBREW_SOURCE },
         levels: totalLevel(definition),
         mechanics: trait.mechanics,
-        usesKey: featureUsesKey(["trait", entryKey(definition.race)], trait.name),
+        usesKey: featureUsesKey(grantor, trait.name),
       },
     ];
   });
