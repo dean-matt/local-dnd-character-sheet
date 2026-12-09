@@ -10,6 +10,7 @@ type SourceRow = { checked: boolean; locked?: boolean; note?: string };
 const LAYOUT = {
   page: {
     gap: "gap-4",
+    filter: "flex flex-wrap items-center gap-3",
     heading: "h2",
     shelves: "flex flex-col gap-4",
     list: "grid gap-2 sm:grid-cols-2 xl:grid-cols-3",
@@ -17,6 +18,7 @@ const LAYOUT = {
   },
   card: {
     gap: "gap-3",
+    filter: "flex flex-col gap-2",
     heading: "h4",
     shelves: "flex max-h-96 flex-col gap-3 overflow-y-auto",
     list: "flex flex-col gap-1.5",
@@ -39,7 +41,7 @@ export function SourceBrowser({
 }: {
   sources: readonly string[];
   catalog: ReadonlyMap<string, CatalogSource> | undefined;
-  /** `page` lays sources out in a grid under `h2` shelves; `card` in one scrolling column under `h4`. */
+  /** `page` lays sources out in a grid under `h2` shelves; `card` in one scrolling column under `h4`, with the match count and its bulk switches below the filter rather than beside it. */
   layout: keyof typeof LAYOUT;
   row: (source: string) => SourceRow;
   onToggle: (source: string) => void;
@@ -67,7 +69,7 @@ export function SourceBrowser({
 
   return (
     <div className={`flex flex-col ${look.gap}`}>
-      <div className="flex flex-wrap items-center gap-3">
+      <div className={look.filter}>
         <label htmlFor={`${id}-filter`} className="sr-only">
           Filter sources
         </label>
