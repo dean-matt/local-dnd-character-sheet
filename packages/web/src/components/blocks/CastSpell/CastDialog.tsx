@@ -113,6 +113,7 @@ export function CastDialog({
   consumed,
   inventory,
   busy,
+  casting,
   error,
   onCast,
   onClose,
@@ -149,6 +150,8 @@ export function CastDialog({
   /** The entries a consumed component can be spent from, by their index in the inventory. */
   inventory: readonly { index: number; label: string }[];
   busy: boolean;
+  /** A cast is still rolling: Cast waits, but the dialog can still be dismissed. */
+  casting: boolean;
   error: string | undefined;
   onCast: (choice: CastChoice) => void;
   onClose: () => void;
@@ -177,7 +180,7 @@ export function CastDialog({
   const cantrip = level === 0;
 
   function cast() {
-    if (busy || !option || !ready) return;
+    if (busy || casting || !option || !ready) return;
     onCast({
       option,
       spend: spend && spendsResource(option),
@@ -206,7 +209,12 @@ export function CastDialog({
             >
               Cancel
             </button>
-            <button type="button" aria-disabled={busy || !ready} onClick={cast} className={PRIMARY}>
+            <button
+              type="button"
+              aria-disabled={busy || casting || !ready}
+              onClick={cast}
+              className={PRIMARY}
+            >
               Cast
             </button>
           </div>

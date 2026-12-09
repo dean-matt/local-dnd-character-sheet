@@ -982,6 +982,10 @@ describe("CastSpell", () => {
       fireEvent.click(castButton(dialog));
       fireEvent.click(castButton(dialog));
       expect(castButton(dialog)).toHaveAttribute("aria-disabled", "true");
+      expect(dialog.getByRole("button", { name: "Cancel" })).not.toHaveAttribute(
+        "aria-disabled",
+        "true",
+      );
       release();
 
       await waitFor(() =>

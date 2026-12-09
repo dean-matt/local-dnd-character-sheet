@@ -171,7 +171,8 @@ function itemIdentity(
  * first, and the amount lands with the cast in the one write, so one undo reverses both. A spell
  * with a recorded ongoing effect can be cast on the character too: the effect starts in that one
  * write, ending with the concentration it holds.
- * Neither the Cast button nor the dialog's starts another cast until the last one's rolls settle.
+ * Neither the Cast button nor the dialog's Cast starts another cast until the last cast's rolls
+ * settle; the dialog can still be dismissed while they roll.
  */
 export function CastSpell({
   characterId,
@@ -514,7 +515,8 @@ export function CastSpell({
           held={held}
           consumed={consumed}
           inventory={entries}
-          busy={replace.writing || casting}
+          busy={replace.writing}
+          casting={casting}
           error={refused ?? (both.error ?? replace.error)?.message}
           onCast={cast}
           onClose={close}

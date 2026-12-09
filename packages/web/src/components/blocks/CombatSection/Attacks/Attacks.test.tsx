@@ -2052,6 +2052,20 @@ describe("Attacks", () => {
       await waitFor(() => expect(posts).toHaveLength(4));
     });
 
+    it("makes the damage dice available again when a beam's notation does not parse", async () => {
+      const { posts } = renderSpells(preparing(derivedRecord()), [
+        spell({ ...spells[0], damageDice: "1dx", beamTiers: [{ level: 1, count: 2 }] }),
+      ]);
+      const dice = await screen.findByRole("button", {
+        name: "Roll Eldritch Blast damage, 2 beams (Agonizing Blast)",
+      });
+      fireEvent.click(dice);
+
+      await screen.findByText(/^Eldritch Blast damage, 2 beams \(Agonizing Blast\): /);
+      expect(dice).not.toHaveAttribute("aria-disabled");
+      expect(posts).toHaveLength(0);
+    });
+
     it("casts a spell from its row, offering the higher slot levels it allows", async () => {
       renderSpells({
         ...preparing(derivedRecord()),
