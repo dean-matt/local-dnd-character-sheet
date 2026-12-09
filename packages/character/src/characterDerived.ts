@@ -324,10 +324,12 @@ const slotRecoverySchema = z.strictObject({
  * What a use of a held feature regains: the class pool `pool` (`class`'s, or for a feature with
  * no class, the first class's with that key), the pact slots, or the main uses of itself or of the
  * feature `of` names, `count` of them or, absent, all. `on` regains them without a use, as rolling
- * initiative finds none left.
+ * initiative finds none left. `usesKey` is the feature's own uses' entry in the state's
+ * `featureUses`, which tells apart two features of one name and source.
  */
 const regainSchema = z.strictObject({
   feature: contentRefSchema,
+  usesKey: z.string().min(1),
   class: contentRefSchema.optional(),
   target: z.enum(["pool", "pactSlots", "uses"]),
   pool: z.string().min(1).optional(),
@@ -338,10 +340,13 @@ const regainSchema = z.strictObject({
 
 /**
  * What restoring a spent use of a held feature spends beside it: `spends` from the pool of
- * `class`, or for a feature with no class, the first class's with that key.
+ * `class`, or for a feature with no class, the first class's with that key. `usesKey` is the
+ * restored uses' entry in the state's `featureUses`, which tells apart two features of one name
+ * and source.
  */
 const refreshSchema = z.strictObject({
   feature: contentRefSchema,
+  usesKey: z.string().min(1),
   class: contentRefSchema.optional(),
   spends: usesRefreshSchema,
 });

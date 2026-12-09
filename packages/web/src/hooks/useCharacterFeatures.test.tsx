@@ -76,28 +76,52 @@ describe("useCharacterFeatures", () => {
     ]);
   });
 
-  it("folds each of a race's and subrace's same-named traits' uses into its own row", async () => {
-    const keen = { resolved: true, name: "Keen Senses", entries: [] };
-    const body = { groups: [{ origin: "race", name: "Harrier (Alert)", features: [keen, keen] }] };
-    stubFetch(new Response(JSON.stringify(body), { status: 200 }));
-    const race = { key: "trait|homebrew|r|Keen Senses", count: 1, reset: "long" };
-    const subrace = { key: "trait|homebrew|r|1|Keen Senses", count: 2, reset: "short" };
-    const derived = {
-      limitedUses: [race, subrace].map((uses) => ({
-        feature: { name: "Keen Senses", source: "HB" },
-        origin: "race",
-        level: null,
-        ...uses,
-      })),
-    } as unknown as CharacterDerived;
+  describe("a race's and its subrace's traits of one name", () => {
+    const raceKey = "trait|homebrew|r|Keen Senses";
+    const subraceKey = "trait|homebrew|r|1|Keen Senses";
+    const keen = (usesKey: string) => ({
+      resolved: true,
+      name: "Keen Senses",
+      entries: [],
+      usesKey,
+    });
+    const race = { key: raceKey, count: 1, reset: "long" };
+    const subrace = { key: subraceKey, count: 2, reset: "short" };
+    const countedFor = (...counted: { key: string; count: number; reset: string }[]) =>
+      ({
+        limitedUses: counted.map((uses) => ({
+          feature: { name: "Keen Senses", source: "HB" },
+          origin: "race",
+          level: null,
+          ...uses,
+        })),
+      }) as unknown as CharacterDerived;
 
-    const { result } = renderHook(() => useCharacterFeatures("1", derived), { wrapper });
+    async function rows(derived: CharacterDerived) {
+      const body = {
+        groups: [
+          { origin: "race", name: "Harrier (Alert)", features: [keen(raceKey), keen(subraceKey)] },
+        ],
+      };
+      stubFetch(new Response(JSON.stringify(body), { status: 200 }));
+      const { result } = renderHook(() => useCharacterFeatures("1", derived), { wrapper });
+      await waitFor(() => expect(result.current.isSuccess).toBe(true));
+      return result.current.data?.groups[0]?.features;
+    }
 
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(result.current.data?.groups[0]?.features).toEqual([
-      { ...keen, uses: race },
-      { ...keen, uses: subrace },
-    ]);
+    it("fold each trait's uses into its own row", async () => {
+      expect(await rows(countedFor(race, subrace))).toEqual([
+        { ...keen(raceKey), uses: race },
+        { ...keen(subraceKey), uses: subrace },
+      ]);
+    });
+
+    it("leave the row of the trait that holds no uses without any", async () => {
+      expect(await rows(countedFor(race))).toEqual([
+        { ...keen(raceKey), uses: race },
+        keen(subraceKey),
+      ]);
+    });
   });
 
   it("reports a 404 without retrying it", async () => {

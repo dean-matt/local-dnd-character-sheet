@@ -596,6 +596,7 @@ describe("FeatureUses", () => {
         regains: [
           {
             feature: { name: "Eldritch Master", source: "PHB" },
+            usesKey: "feature|Warlock|PHB|||20|PHB|Eldritch Master",
             class: { name: "Warlock", source: "PHB" },
             target: "pactSlots",
           },
@@ -621,6 +622,7 @@ describe("FeatureUses", () => {
         regains: [
           {
             feature: { name: "Eldritch Master", source: "PHB" },
+            usesKey: "feature|Warlock|PHB|||20|PHB|Eldritch Master",
             class: { name: "Warlock", source: "PHB" },
             target: "pactSlots",
           },
@@ -654,6 +656,7 @@ describe("FeatureUses", () => {
         regains: [
           {
             feature: { name: "Psionic Power", source: "TCE" },
+            usesKey: "feature|Fighter|TCE|Psi Warrior|TCE|3|TCE|Psionic Power",
             class: { name: "Fighter", source: "PHB" },
             target: "uses",
             count: 1,
@@ -723,6 +726,7 @@ describe("FeatureUses", () => {
       refreshes: [
         {
           feature: { name: "Warping Implosion", source: "XPHB" },
+          usesKey: "feature|Sorcerer|XPHB|Aberrant|XPHB|18|XPHB|Warping Implosion",
           class: OWNER,
           spends: { pool: "sorcery_points", count: 5 },
         },
@@ -808,7 +812,13 @@ describe("FeatureUses", () => {
           reset: "long",
         },
       ],
-      regains: [{ feature: { name: "Patron's Bargain", source: "HB" }, target: "pactSlots" }],
+      regains: [
+        {
+          feature: { name: "Patron's Bargain", source: "HB" },
+          usesKey: "optionalFeature|HB|Patron's Bargain",
+          target: "pactSlots",
+        },
+      ],
     };
 
     it("shows the uses its recorded mechanic counts, and spends one", async () => {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { CharacterDerived } from "./characterDerived.ts";
 import type { CharacterDefinition } from "./definition.ts";
+import type { Mechanic } from "./featureMechanics.ts";
 import { initiativeRegained, regainedState, regains } from "./regain.ts";
 import { type CharacterState, defaultCharacterState } from "./state.ts";
 import { definition } from "./test/vex.ts";
@@ -75,6 +76,7 @@ describe("regains", () => {
     expect(regains(levelsOf(SORCERER, 19))).toEqual([]);
     expect(restoration).toEqual({
       feature: { name: "Sorcerous Restoration", source: "PHB" },
+      usesKey: "feature|Sorcerer|PHB|||20|PHB|Sorcerous Restoration",
       class: SORCERER,
       target: "pool",
       pool: "sorcery_points",
@@ -112,8 +114,14 @@ describe("a homebrew feat or optional feature's regain", () => {
 
   it("restores the class pool or pact slots it names, as a catalog feature's does", () => {
     expect(held).toEqual([
-      { feature: FONT, target: "pool", pool: "sorcery_points", count: 2 },
-      { feature: BARGAIN, target: "pactSlots" },
+      {
+        feature: FONT,
+        usesKey: "feat|HB|Wellspring",
+        target: "pool",
+        pool: "sorcery_points",
+        count: 2,
+      },
+      { feature: BARGAIN, usesKey: "optionalFeature|HB|Patron's Bargain", target: "pactSlots" },
     ]);
     const spent = state({
       classResources: [{ class: SORCERER, key: "sorcery_points", maximum: 20, expended: 5 }],
@@ -201,6 +209,44 @@ describe("a homebrew feat or optional feature's regain", () => {
     expect(regained.state.classResources[0]?.expended).toBe(1);
   });
 
+  it("restores its own trait's uses, not those of a trait of the same name", () => {
+    const twin = (usesKey: string, mechanics: Mechanic[]) => ({
+      origin: "race" as const,
+      ref: { name: "Keen Senses", source: "HB" },
+      levels: 1,
+      mechanics,
+      usesKey,
+    });
+    const [subrace] = regains({
+      ...levelsOf(FIGHTER, 1),
+      homebrewGranted: [
+        twin("race", []),
+        twin("subrace", [{ kind: "regain", target: "uses", count: 1 }]),
+      ],
+    }) as [Regain];
+    const usesOf = (key: string) => ({
+      feature: { name: "Keen Senses", source: "HB" },
+      origin: "race" as const,
+      level: null,
+      key,
+      count: 2,
+      reset: "long" as const,
+    });
+    const spent = state({
+      featureUses: [
+        { key: "race", expended: 2 },
+        { key: "subrace", expended: 2 },
+      ],
+    });
+    expect(
+      regainedState({ ...sheet, limitedUses: [usesOf("race"), usesOf("subrace")] }, spent, subrace)
+        ?.featureUses,
+    ).toEqual([
+      { key: "race", expended: 2 },
+      { key: "subrace", expended: 1 },
+    ]);
+  });
+
   it("reports a homebrew race trait's regain as a feat's", () => {
     expect(
       regains({
@@ -215,7 +261,14 @@ describe("a homebrew feat or optional feature's regain", () => {
           },
         ],
       }),
-    ).toEqual([{ feature: { name: "Second Wind", source: "HB" }, target: "uses", count: 1 }]);
+    ).toEqual([
+      {
+        feature: { name: "Second Wind", source: "HB" },
+        usesKey: "trait|HB|Second Wind",
+        target: "uses",
+        count: 1,
+      },
+    ]);
   });
 });
 
@@ -280,6 +333,7 @@ describe("initiativeRegained", () => {
     expect(perfect).toEqual([
       {
         feature: { name: "Perfect Self", source: "PHB" },
+        usesKey: "feature|Monk|PHB|||20|PHB|Perfect Self",
         class: MONK,
         target: "pool",
         pool: "ki_points",
@@ -331,6 +385,7 @@ describe("initiativeRegained", () => {
     expect(tireless).toEqual([
       {
         feature: { name: "Tireless Spirit", source: "XGE" },
+        usesKey: "feature|Fighter|PHB|Samurai|XGE|10|XGE|Tireless Spirit",
         class: FIGHTER,
         target: "uses",
         of: "Fighting Spirit",

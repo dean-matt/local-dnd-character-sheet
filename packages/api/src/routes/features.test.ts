@@ -823,7 +823,12 @@ describe("featuresRoutes", () => {
     const { groups } = await features();
 
     expect(groups.find(({ origin }) => origin === "race")?.features).toEqual([
-      { resolved: true, name: "Dusksight", entries: ["You see in dusk."] },
+      {
+        resolved: true,
+        name: "Dusksight",
+        entries: ["You see in dusk."],
+        usesKey: "trait|homebrew|hr|Dusksight",
+      },
     ]);
   });
 
@@ -847,10 +852,44 @@ describe("featuresRoutes", () => {
       origin: "race",
       name: "Duskling (Moon)",
       features: [
-        { resolved: true, name: "Dusksight", entries: ["You see in dusk."] },
-        { resolved: true, name: "Moonlit", entries: ["You glow."] },
+        {
+          resolved: true,
+          name: "Dusksight",
+          entries: ["You see in dusk."],
+          usesKey: "trait|homebrew|hr|Dusksight",
+        },
+        {
+          resolved: true,
+          name: "Moonlit",
+          entries: ["You glow."],
+          usesKey: "trait|homebrew|hr|Moonlit",
+        },
       ],
     });
+  });
+
+  it("keys a homebrew subrace's trait apart from its race's trait of the same name", async () => {
+    const keen = { type: "entries", name: "Keen Senses", entries: ["You notice."] };
+    insertHomebrewRace(opened.homebrewDb, "hr", {
+      name: "Harrier",
+      edition: "classic",
+      size: ["M"],
+      speed: 30,
+      entries: [keen],
+    });
+    insertHomebrewSubrace(opened.homebrewDb, "hs", {
+      name: "Alert",
+      edition: "classic",
+      parent: { raceId: "hr" },
+      entries: [{ ...keen, mechanics: [{ kind: "uses", count: 2, reset: "short" }] }],
+    });
+    store(definitionWith({ race: { homebrewId: "hr" }, subrace: { homebrewId: "hs" } }));
+
+    const traits = (await features()).groups.find(({ origin }) => origin === "race")?.features;
+    expect(traits?.map((trait) => trait.resolved && trait.usesKey)).toEqual([
+      "trait|homebrew|hr|Keen Senses",
+      "trait|homebrew|hr|1|Keen Senses",
+    ]);
   });
 
   it("puts a homebrew subrace's trait in place of the race trait it stands in for", async () => {

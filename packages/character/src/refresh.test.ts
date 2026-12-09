@@ -95,6 +95,7 @@ describe("refreshes", () => {
 describe("refreshedState", () => {
   const veil: Refresh = {
     feature: { name: "Psychic Veil", source: "XPHB" },
+    usesKey: "veil",
     class: { name: "Rogue", source: "XPHB" },
     spends: { pool: "energy_die_number", count: 1 },
   };
@@ -147,6 +148,7 @@ describe("refreshedState", () => {
   it("spends the lowest slot of the level a restore needs", () => {
     const champion: Refresh = {
       feature: { name: "Elder Champion", source: "XPHB" },
+      usesKey: "champion",
       spends: { slot: 3 },
     };
     const derived = sheet({
@@ -172,6 +174,7 @@ describe("refreshedState", () => {
   it("spends a use of another feature, or the pact slot", () => {
     const magic: Refresh = {
       feature: { name: "Beguiling Magic", source: "XPHB" },
+      usesKey: "magic",
       spends: { feature: "Bardic Inspiration" },
     };
     const derived = sheet({
@@ -189,6 +192,7 @@ describe("refreshedState", () => {
     });
     const defenses: Refresh = {
       feature: { name: "Beguiling Magic", source: "XPHB" },
+      usesKey: "magic",
       spends: { pact: true },
     };
     const after = refreshedState(derived, held, defenses);
@@ -196,6 +200,28 @@ describe("refreshedState", () => {
     expect(refreshedState(sheet({ ...derived, pactSlots: null }), held, defenses)).toEqual({
       refused: "No pact slot left",
     });
+  });
+  it("restores the uses of its own feature, not of another of the same name", () => {
+    const twin = (usesKey: string): Refresh => ({
+      feature: { name: "Keen Senses", source: "XPHB" },
+      usesKey,
+      spends: { pact: true },
+    });
+    const derived = sheet({
+      limitedUses: [use("Keen Senses", "race"), use("Keen Senses", "subrace")],
+      pactSlots: { level: 5, total: total(2) },
+    });
+    const held = state({
+      featureUses: [
+        { key: "race", expended: 1 },
+        { key: "subrace", expended: 1 },
+      ],
+    });
+    const after = refreshedState(derived, held, twin("subrace"));
+    expect("state" in after && after.state.featureUses).toEqual([
+      { key: "race", expended: 1 },
+      { key: "subrace", expended: 0 },
+    ]);
   });
 });
 

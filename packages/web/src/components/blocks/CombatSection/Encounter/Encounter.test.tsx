@@ -124,6 +124,7 @@ describe("Encounter", () => {
         regains: [
           {
             feature: { name: "Perfect Self", source: "PHB" },
+            usesKey: "feature|Monk|PHB|||20|PHB|Perfect Self",
             class: monk,
             target: "pool",
             pool: "ki_points",
@@ -163,6 +164,7 @@ describe("Encounter", () => {
         regains: [
           {
             feature: { name: "Tireless Spirit", source: "XGE" },
+            usesKey: "feature|Artificer|TCE|||11|XGE|Tireless Spirit",
             class: { name: "Fighter", source: "PHB" },
             target: "uses",
             of: "Fighting Spirit",
@@ -190,6 +192,7 @@ describe("Encounter", () => {
       regains: [
         {
           feature: { name: "Perfect Self", source: "PHB" },
+          usesKey: "feature|Monk|PHB|||20|PHB|Perfect Self",
           class: monk,
           target: "pool",
           pool: "ki_points",
