@@ -31,6 +31,18 @@ const written = (fetchMock: ReturnType<typeof stubFetch>) => {
 
 const sources = { "/api/search/sources": { sources: ["PHB", "XPHB", "SCAG"] } };
 
+const shelved = {
+  "/api/search/sources": { sources: ["CoS", "PHB", "SCAG", "XPHB"] },
+  "/api/catalog/sources": {
+    sources: [
+      { source: "CoS", name: "Curse of Strahd", group: "adventure" },
+      { source: "PHB", name: "Player's Handbook", group: "core" },
+      { source: "SCAG", name: "Sword Coast Adventurer's Guide", group: "setting" },
+      { source: "XPHB", name: "Player's Handbook (2024)", group: "core" },
+    ],
+  },
+};
+
 afterEach(() => {
   vi.unstubAllGlobals();
   setDisabledSources([]);
@@ -87,5 +99,72 @@ describe("SourcesCard", () => {
 
     await waitFor(() => expect(written(fetchMock)).toBeDefined());
     expect(written(fetchMock)).not.toHaveProperty("excludedSources");
+  });
+
+  it("narrows the card to the sources the filter matches, under their shelves", async () => {
+    stubFetchByUrl(shelved);
+    const card = renderCard(withExcluded());
+    await card.findByRole("switch", { name: /^PHB/ });
+
+    fireEvent.change(card.getByRole("searchbox", { name: "Filter sources" }), {
+      target: { value: "player" },
+    });
+
+    expect(card.getAllByRole("switch")).toHaveLength(2);
+    expect(card.getAllByRole("heading", { level: 4 }).map((h) => h.textContent)).toEqual([
+      "Core rulebooks",
+    ]);
+    expect(card.getByRole("status")).toHaveTextContent("2 sources match");
+
+    fireEvent.change(card.getByRole("searchbox", { name: "Filter sources" }), {
+      target: { value: "zzz" },
+    });
+    expect(card.queryAllByRole("switch")).toHaveLength(0);
+    expect(card.getByRole("status")).toHaveTextContent("No source matches “zzz”.");
+  });
+
+  it("narrows the card to the chosen groups, together with the filter", async () => {
+    stubFetchByUrl(shelved);
+    const card = renderCard(withExcluded());
+    await card.findByRole("switch", { name: /^PHB/ });
+
+    fireEvent.click(card.getByRole("button", { name: "Adventures" }));
+    fireEvent.click(card.getByRole("button", { name: "Settings" }));
+    expect(card.getAllByRole("switch")).toHaveLength(2);
+
+    fireEvent.change(card.getByRole("searchbox", { name: "Filter sources" }), {
+      target: { value: "curse" },
+    });
+    expect(card.getAllByRole("switch")).toHaveLength(1);
+    expect(card.getByRole("switch", { name: /^CoS/ })).toBeVisible();
+  });
+
+  it("turns a whole group off for the character, skipping a source Settings turned off", async () => {
+    setDisabledSources(["PHB"]);
+    const fetchMock = stubFetchByUrl(shelved);
+    const card = renderCard(withExcluded(["CoS"]));
+    await card.findByRole("switch", { name: /^PHB/ });
+
+    const core = card.getByRole("region", { name: "Core rulebooks" });
+    fireEvent.click(within(core).getByRole("button", { name: "Turn all off" }));
+
+    await waitFor(() => expect(written(fetchMock)?.excludedSources).toEqual(["CoS", "XPHB"]));
+  });
+
+  it("turns everything the filter shows back on, leaving a source Settings turned off off", async () => {
+    setDisabledSources(["PHB"]);
+    const fetchMock = stubFetchByUrl(shelved);
+    const card = renderCard(withExcluded(["CoS", "XPHB"]));
+    await card.findByRole("switch", { name: /^PHB/ });
+
+    fireEvent.change(card.getByRole("searchbox", { name: "Filter sources" }), {
+      target: { value: "player" },
+    });
+    const matched = card.getByText("2 sources match", { selector: "p[id]" })
+      .parentElement as HTMLElement;
+    fireEvent.click(within(matched).getByRole("button", { name: "Turn all on" }));
+
+    await waitFor(() => expect(written(fetchMock)?.excludedSources).toEqual(["CoS"]));
+    expect(card.getByRole("switch", { name: /^PHB/ })).not.toBeChecked();
   });
 });
