@@ -100,7 +100,13 @@ import { entryKey, itemKey, refKey } from "./keys.ts";
 import { carriedWeight, containerOverflows } from "./load.ts";
 import { martialArts } from "./martialArts.ts";
 import { isMastery } from "./mastery.ts";
-import { hitPointMaximumUnder, reducedMaximum, reducedOverride } from "./maximumReduction.ts";
+import {
+  hitPointMaximumUnder,
+  maximumKeeper,
+  reducedMaximum,
+  reducedOverride,
+  reductionOn,
+} from "./maximumReduction.ts";
 import { withGearMerged } from "./mergedGear.ts";
 import { effectBlockedBy } from "./ongoingEffects.ts";
 import { applyOverrides } from "./overrides.ts";
@@ -1432,6 +1438,8 @@ export function deriveCharacter(
         ...exhaustion,
       ]),
     );
+  const keptBy = maximumKeeper(definition);
+  const reduction = reductionOn(keptBy, state.hitPointMaximumReduction);
   const maximum = fromBreakdown(
     reducedMaximum(
       withModifiers(
@@ -1445,7 +1453,7 @@ export function deriveCharacter(
           reference: MODIFIER_REFERENCE,
         })),
       ),
-      state.hitPointMaximumReduction,
+      reduction,
     ),
   );
   const restoreSheet: RestoreSheet = {
@@ -1455,7 +1463,7 @@ export function deriveCharacter(
     proficiency: proficiencyBonus.total,
     hitPointMaximum: hitPointMaximumUnder(
       stored,
-      { hitPointMaximum: maximum },
+      { hitPointMaximum: maximum, hitPointMaximumKeptBy: keptBy },
       state.hitPointMaximumReduction,
     ),
   };
@@ -1468,6 +1476,7 @@ export function deriveCharacter(
       abilityCheck(ability, abilityModifier(scores[ability].total)),
     ),
     hitPointMaximum: maximum,
+    hitPointMaximumKeptBy: keptBy,
     hitDice: hitDicePools(definition, catalog.hitDice),
     size: { computed: sized.size, manual: null, terms: sized.terms },
     speed: { computed: speed.speed, manual: null, terms: speed.terms },
@@ -1574,7 +1583,7 @@ export function deriveCharacter(
   );
   return {
     ...folded,
-    hitPointMaximum: reducedOverride(folded.hitPointMaximum, state.hitPointMaximumReduction),
+    hitPointMaximum: reducedOverride(folded.hitPointMaximum, reduction),
   };
 }
 

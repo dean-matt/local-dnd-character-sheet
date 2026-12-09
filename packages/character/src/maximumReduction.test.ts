@@ -22,6 +22,7 @@ const sheet = (held?: number, manual: number | null = null) => ({
       ...(held ? [{ label: "Maximum reduction", value: -held }] : []),
     ],
   },
+  hitPointMaximumKeptBy: null,
 });
 
 const at = (current: number | null, held?: number) => ({
@@ -35,6 +36,12 @@ describe("hitPointMaximumUnder", () => {
     expect(hitPointMaximumUnder(plain, sheet(5), null)).toBe(30);
     expect(hitPointMaximumUnder(plain, sheet(5), reduction(8))).toBe(22);
     expect(hitPointMaximumUnder(plain, sheet(), reduction(40))).toBe(1);
+  });
+
+  it("takes nothing where a held feature keeps the maximum whole", () => {
+    const kept = { ...sheet(), hitPointMaximumKeptBy: "Inured to Undeath" };
+    expect(hitPointMaximumUnder(plain, kept, reduction(8))).toBe(30);
+    expect(maximumReducedState(plain, kept, at(30), reduction(8)).hitPoints.current).toBe(30);
   });
 
   it("takes the reduction from an override as typed, leaving at least 1", () => {

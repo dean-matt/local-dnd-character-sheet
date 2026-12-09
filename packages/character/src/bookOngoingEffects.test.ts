@@ -275,6 +275,7 @@ describe("a rest ends a started feature that lasts until one", () => {
     pactSlots: null,
     classResources: [],
     hitPointMaximum: { computed: 30, manual: null, terms: [] },
+    hitPointMaximumKeptBy: null,
   };
 
   it.each([

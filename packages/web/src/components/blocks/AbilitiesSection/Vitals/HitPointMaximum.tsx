@@ -39,7 +39,8 @@ const lasting = ({ clearsOnLongRest }: HitPointMaximumReduction) =>
 /**
  * The hit point maximum, behind a breakdown. The breakdown sets temporary hit points, the
  * reduction to the maximum, whether the reduction lasts past a long rest and, on the character
- * page, the override; a click holds it open, with Close. The terms and "Overridden from" both
+ * page, the override; a click holds it open, with Close. A held feature that keeps the maximum
+ * from being reduced is named in place of the reduction. The terms and "Overridden from" both
  * read the maximum before the reduction, which the override replaces. Each change is one state
  * write, made against the state every earlier write left, and announced; a field outlines a
  * write that failed and keeps its text. The fields read the state and the definition, which
@@ -61,6 +62,7 @@ export function HitPointMaximum({
   const before = maximumBeforeReduction(definition, derived);
   const unreduced = derivedValue(before);
   const held = state.hitPointMaximumReduction;
+  const keptBy = derived.hitPointMaximumKeptBy;
   const { temporary } = state.hitPoints;
   const value = derived.hitPointMaximum;
   // The override replaces the maximum before the reduction, so that is what it is marked over.
@@ -163,52 +165,60 @@ export function HitPointMaximum({
               schema={shape.hitPointMaximum.shape.computed}
               termList={(terms) => <HitPointTermList terms={terms} />}
             >
-              <SwatchRow label="Reduction" swatch={HATCH}>
-                <Field
-                  mode="edit"
-                  label="Hit point maximum reduction"
-                  labelHidden
-                  current={held?.amount ?? 0}
-                  format={count}
-                  parse={parseCount}
-                  schema={z.int(WHOLE).max(unreduced - 1, {
-                    error: `The reduction is less than the maximum, ${unreduced}.`,
-                  })}
-                  inputMode="numeric"
-                  placeholder="0"
-                  inputClassName="w-16 py-0.5 text-right"
-                  onSave={(amount: number) =>
-                    reduce((latest) =>
-                      amount === 0
-                        ? null
-                        : { amount, clearsOnLongRest: latest?.clearsOnLongRest ?? true },
-                    )
-                  }
-                />
-              </SwatchRow>
-              {held && (
-                <label className="flex items-center gap-1.5 pl-4 text-muted">
-                  <input
-                    type="checkbox"
-                    checked={!held.clearsOnLongRest}
-                    onChange={() => {
-                      setLastingError(undefined);
-                      reduce((latest) =>
-                        latest
-                          ? { ...latest, clearsOnLongRest: !latest.clearsOnLongRest }
-                          : undefined,
-                      ).catch((error) =>
-                        setLastingError(error instanceof Error ? error.message : "Save failed."),
-                      );
-                    }}
-                  />
-                  Lasts past a long rest
-                </label>
-              )}
-              {lastingError && (
-                <p role="alert" className="text-error">
-                  The reduction was not changed: {lastingError}
-                </p>
+              {keptBy ? (
+                <p className="text-muted">{keptBy} keeps the maximum from being reduced.</p>
+              ) : (
+                <>
+                  <SwatchRow label="Reduction" swatch={HATCH}>
+                    <Field
+                      mode="edit"
+                      label="Hit point maximum reduction"
+                      labelHidden
+                      current={held?.amount ?? 0}
+                      format={count}
+                      parse={parseCount}
+                      schema={z.int(WHOLE).max(unreduced - 1, {
+                        error: `The reduction is less than the maximum, ${unreduced}.`,
+                      })}
+                      inputMode="numeric"
+                      placeholder="0"
+                      inputClassName="w-16 py-0.5 text-right"
+                      onSave={(amount: number) =>
+                        reduce((latest) =>
+                          amount === 0
+                            ? null
+                            : { amount, clearsOnLongRest: latest?.clearsOnLongRest ?? true },
+                        )
+                      }
+                    />
+                  </SwatchRow>
+                  {held && (
+                    <label className="flex items-center gap-1.5 pl-4 text-muted">
+                      <input
+                        type="checkbox"
+                        checked={!held.clearsOnLongRest}
+                        onChange={() => {
+                          setLastingError(undefined);
+                          reduce((latest) =>
+                            latest
+                              ? { ...latest, clearsOnLongRest: !latest.clearsOnLongRest }
+                              : undefined,
+                          ).catch((error) =>
+                            setLastingError(
+                              error instanceof Error ? error.message : "Save failed.",
+                            ),
+                          );
+                        }}
+                      />
+                      Lasts past a long rest
+                    </label>
+                  )}
+                  {lastingError && (
+                    <p role="alert" className="text-error">
+                      The reduction was not changed: {lastingError}
+                    </p>
+                  )}
+                </>
               )}
             </DerivedBreakdown>
             <hr className="border-border" />

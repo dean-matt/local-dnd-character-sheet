@@ -19,6 +19,7 @@ const sheet = {
       { label: "Aid", value: 5, reference: { derivedField: "temporaryModifier" } },
     ],
   },
+  hitPointMaximumKeptBy: null,
   startableFeatures: [
     { name: "Bladesong", source: "TCE", endsOn: ["incapacitated" as const], blockedBy: null },
   ],
@@ -355,6 +356,15 @@ describe("a rest and a reduction to the hit point maximum", () => {
 
   it("holds through a long rest where marked to", () => {
     expect(after(false, "long")).toEqual({ amount: 5, clearsOnLongRest: false });
+  });
+
+  it("leaves current hit points at the whole maximum while a feature keeps it", () => {
+    const whole = { ...reduced(false), hitPoints: { current: 25, temporary: 0 } };
+    const current = (keptBy: string | null) =>
+      restedState(definition, { ...sheet, hitPointMaximumKeptBy: keptBy }, whole, "short").hitPoints
+        .current;
+    expect(current("Inured to Undeath")).toBe(25);
+    expect(current(null)).toBe(20);
   });
 });
 

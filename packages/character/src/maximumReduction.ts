@@ -2,13 +2,28 @@ import { type Breakdown, breakdown } from "@dnd/rules";
 import { type CharacterDerived, characterDerivedSchema } from "./characterDerived.ts";
 import type { CharacterDefinition } from "./definition.ts";
 import type { Derived, TermReference } from "./derivedField.ts";
+import { mechanicsOfKind } from "./featureMechanics.ts";
+import { type HoldsFeatures, heldFeatures } from "./heldFeatures.ts";
 import { derivedValue } from "./resolve.ts";
 import { type CharacterState, type HitPointMaximumReduction, REDUCTION_LABEL } from "./state.ts";
 
 const overrideSchema = characterDerivedSchema.shape.hitPointMaximum.shape.computed;
 
-type Sheet = Pick<CharacterDerived, "hitPointMaximum">;
+type Maximum = Pick<CharacterDerived, "hitPointMaximum">;
+type Sheet = Pick<CharacterDerived, "hitPointMaximum" | "hitPointMaximumKeptBy">;
 type Overrides = Pick<CharacterDefinition, "overrides">;
+
+/** The held feature that keeps the hit point maximum from being reduced, or null where none does. */
+export function maximumKeeper(definition: HoldsFeatures): string | null {
+  const keeper = heldFeatures(definition).find(({ entry }) =>
+    mechanicsOfKind(entry, "defense").some(({ keepsMaximum }) => keepsMaximum),
+  );
+  return keeper?.ref.name ?? null;
+}
+
+/** `reduction`, or none where `keptBy`, a held feature, keeps the maximum from being reduced. */
+export const reductionOn = (keptBy: string | null, reduction: HitPointMaximumReduction | null) =>
+  keptBy === null ? reduction : null;
 
 /** What `reduction` takes from `unreduced`, leaving at least 1: a reduction to 0 kills, which the sheet leaves to the player. */
 const taken = (unreduced: number, reduction: HitPointMaximumReduction | null) =>
@@ -40,7 +55,7 @@ export function reducedOverride(
  * block so it stays current while the derived block reloads after an edit. An override the
  * derived schema refuses, which the derived block drops, reads as none.
  */
-export function maximumBeforeReduction(definition: Overrides, derived: Sheet): Derived<number> {
+export function maximumBeforeReduction(definition: Overrides, derived: Maximum): Derived<number> {
   const { computed, terms = [] } = derived.hitPointMaximum;
   const typed = overrideSchema.safeParse(definition.overrides.hitPointMaximum);
   return {
@@ -50,14 +65,17 @@ export function maximumBeforeReduction(definition: Overrides, derived: Sheet): D
   };
 }
 
-/** The hit point maximum the sheet would show with `reduction` held in place of the derived block's. */
+/**
+ * The hit point maximum the sheet would show with `reduction` held in place of the derived
+ * block's: the maximum before any reduction where a held feature keeps it from being reduced.
+ */
 export function hitPointMaximumUnder(
   definition: Overrides,
   derived: Sheet,
   reduction: HitPointMaximumReduction | null,
 ): number {
   const unreduced = derivedValue(maximumBeforeReduction(definition, derived));
-  return unreduced - taken(unreduced, reduction);
+  return unreduced - taken(unreduced, reductionOn(derived.hitPointMaximumKeptBy, reduction));
 }
 
 /**

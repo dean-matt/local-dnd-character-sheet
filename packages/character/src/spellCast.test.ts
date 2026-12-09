@@ -309,6 +309,7 @@ describe("a spell picked for a 2024 Mystic Arcanum", () => {
   const derived = {
     ...sheet,
     hitPointMaximum: total(80),
+    hitPointMaximumKeptBy: null,
     startableFeatures: [],
   };
   const [option] = spellCastOptions({ level: 7, ritual: false, uses }, derived, state);

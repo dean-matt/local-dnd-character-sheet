@@ -7697,13 +7697,14 @@ const RECORDS: FeatureMechanics[] = [
         against: "to find a secret door",
       },
       saveAdvantage("against a trap"),
+      { kind: "defense", resist: ["trap"] },
     ],
   },
   subclassFeature(["Sorcerer", "PHB"], ["Storm", "XGE"], ["Heart of the Storm", "XGE"], 6, [
     { kind: "defense", resist: ["lightning", "thunder"] },
   ]),
   subclassFeature(["Wizard", "PHB"], ["Necromancy", "PHB"], ["Inured to Undeath", "PHB"], 10, [
-    { kind: "defense", resist: ["necrotic"] },
+    { kind: "defense", resist: ["necrotic"], keepsMaximum: true },
   ]),
   {
     ref: { name: "Dwarven Toughness", source: "PHB" },

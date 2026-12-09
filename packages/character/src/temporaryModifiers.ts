@@ -3,7 +3,7 @@ import type { CharacterDerived, Speed } from "./characterDerived.ts";
 import type { CharacterDefinition } from "./definition.ts";
 import type { TermReference } from "./derivedField.ts";
 import { refKey } from "./keys.ts";
-import { maximumBeforeReduction, reducedMaximum } from "./maximumReduction.ts";
+import { maximumBeforeReduction, reducedMaximum, reductionOn } from "./maximumReduction.ts";
 import type { CharacterState, TemporaryModifier } from "./state.ts";
 
 type Target = TemporaryModifier["target"];
@@ -95,7 +95,7 @@ const isModifierTerm = ({ reference }: Term<TermReference>) =>
  */
 export function hitPointsWithin(
   definition: Pick<CharacterDefinition, "overrides">,
-  derived: Pick<CharacterDerived, "hitPointMaximum">,
+  derived: Pick<CharacterDerived, "hitPointMaximum" | "hitPointMaximumKeptBy">,
   state: CharacterState,
 ): CharacterState {
   const { current } = state.hitPoints;
@@ -108,7 +108,7 @@ export function hitPointsWithin(
       breakdown([{ label: "Hit point maximum", value: base }]),
       modifierTerms(state, onKind("hitPointMaximum")),
     ),
-    state.hitPointMaximumReduction,
+    reductionOn(derived.hitPointMaximumKeptBy, state.hitPointMaximumReduction),
   );
   return current > total ? { ...state, hitPoints: { ...state.hitPoints, current: total } } : state;
 }
