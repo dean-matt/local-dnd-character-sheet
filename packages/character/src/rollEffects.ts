@@ -10,7 +10,7 @@ import type { RollType } from "./rollLog.ts";
  * ability, or with none where a flat value stands in for it), an attack with the ability it
  * uses, initiative, or a death save.
  */
-type RollTarget =
+export type RollTarget =
   | { roll: "save"; ability: Ability }
   | { roll: "check"; ability: Ability }
   | { roll: "skill"; skill: string; ability: Ability | null }

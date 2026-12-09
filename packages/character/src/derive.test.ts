@@ -328,6 +328,25 @@ describe("deriveCharacter", () => {
       expect(field.initiative.terms).toContainEqual({ label: "Actor", value: 2, reference: actor });
       expect(field.homebrewEffects).toEqual([actor]);
     });
+
+    it("adds a Dexterity check bonus to initiative, a Dexterity check", () => {
+      const actor = { name: "Actor", source: "PHB" };
+      const check = (abilities: ("dex" | "cha")[]) =>
+        deriveCharacter(
+          { ...equipped, feats: [...equipped.feats, { ref: actor }] },
+          {
+            ...catalog,
+            homebrewEffects: new Map([
+              [
+                refKey(actor),
+                [{ kind: "roll" as const, roll: "check" as const, abilities, bonus: 2 }],
+              ],
+            ]),
+          },
+        ).initiative.terms;
+      expect(check(["dex"])).toContainEqual({ label: "Actor", value: 2, reference: actor });
+      expect(check(["cha"])).not.toContainEqual(expect.objectContaining({ label: "Actor" }));
+    });
   });
 
   it("raises the maximum by a Draconic Sorcerer's level count when the subclass sits on a later level row", () => {

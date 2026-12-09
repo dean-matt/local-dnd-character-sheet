@@ -5283,9 +5283,9 @@ const CHARMED_OR_FRIGHTENED_END = "to avoid or end the Charmed or Frightened con
  * narrative mark: an effect laid on another creature (Blessing of the Trickster, Rage of the
  * Wilds' wolf, Zealous Presence's advantage), a bonus the player rolls (Tandem Footwork,
  * Psi-Bolstered Knack, Tactical Assessment, Ambush), a reroll (Fanatical Focus), an extra turn
- * (Thief's Reflexes) and a table roll (Wild Magic Surge). A bonus falls on saves or named
- * skills, so Otherworldly Glamour's lists the four Charisma skills, and Dread Ambusher's
- * Wisdom bonus to initiative and Improved Circle Forms' Radiant damage are not held.
+ * (Thief's Reflexes) and a table roll (Wild Magic Surge). A bonus falls on saves, ability
+ * checks or named skills, so Dread Ambusher's Wisdom bonus to initiative and Improved Circle
+ * Forms' Radiant damage are not held.
  */
 const PLAYERS_HANDBOOK_2024_ROLLS: FeatureMechanics[] = [
   classFeature(barbarian24, ["Feral Instinct", "XPHB"], 7, [

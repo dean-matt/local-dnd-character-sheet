@@ -1494,7 +1494,7 @@ export function deriveCharacter(
       breakdown([
         ...abilityModifierBreakdown<TermReference>(scores.dex.total).terms,
         ...checkBonus,
-        ...rollBonusTerms(rolls.bonuses, { roll: "check", ability: "dex" }),
+        ...rollBonusTerms(rolls.bonuses, { roll: "initiative" }),
         ...exhaustion,
         ...featInitiativeTerms(definition, proficiencyBonus.total),
         ...(initiativeUsesProficiency(definition) ? [] : halfProficient("dex")),

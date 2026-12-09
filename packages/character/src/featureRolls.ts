@@ -10,6 +10,7 @@ import { pickedNamesOf } from "./featGrants.ts";
 import { type Mechanic, mechanicsOfKind } from "./featureMechanics.ts";
 import { type Held, type HoldsFeatures, heldFeatures } from "./heldFeatures.ts";
 import type { Ability } from "./refs.ts";
+import { effectsOnRoll, type RollTarget } from "./rollEffects.ts";
 import { totalLevel } from "./summaries.ts";
 
 type RollMechanic = Extract<Mechanic, { kind: "roll" }>;
@@ -110,20 +111,10 @@ export function featureRolls(
   return rolls;
 }
 
-/** The terms of the bonuses that always hold on one save, one ability check or one skill, a skill taking its ability's check bonuses. */
+/** The terms of the bonuses that always hold on one roll, matched as `effectsOnRoll` matches effects. */
 export function rollBonusTerms(
   bonuses: readonly FeatureRollBonus[],
-  on:
-    | { roll: "save" | "check"; ability: Ability }
-    | { roll: "skill"; skill: string; ability: Ability | null },
+  on: RollTarget,
 ): Term<TermReference>[] {
-  const holds = ({ roll, target }: FeatureRollBonus) => {
-    if (on.roll === "save")
-      return roll === "save" && (target === undefined || target === on.ability);
-    if (roll === "check") return target === on.ability;
-    return (
-      on.roll === "skill" && roll === "skill" && target?.toLowerCase() === on.skill.toLowerCase()
-    );
-  };
-  return bonuses.filter(holds).map(({ term }) => term);
+  return effectsOnRoll(bonuses, on).map(({ term }) => term);
 }
