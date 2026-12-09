@@ -22,13 +22,15 @@ type Sheet = Pick<
 
 /** Each held feature's refresh, in the order the features are held. */
 export function refreshes(definition: HoldsFeatures): Refresh[] {
-  return heldFeatures(definition).flatMap(({ entry, ref }) => {
+  return heldFeatures(definition).flatMap(({ entry, ref, usesKey }) => {
     const owner =
       "className" in entry.ref
         ? { name: entry.ref.className, source: entry.ref.classSource }
         : undefined;
     return mechanicsOfKind(entry, "uses").flatMap(({ refresh, part }) =>
-      refresh && !part ? [{ feature: ref, ...(owner && { class: owner }), spends: refresh }] : [],
+      refresh && !part
+        ? [{ feature: ref, usesKey, ...(owner && { class: owner }), spends: refresh }]
+        : [],
     );
   });
 }
@@ -38,6 +40,11 @@ const mainUses = (derived: Pick<CharacterDerived, "limitedUses">, name: string, 
     (uses) =>
       uses.part === undefined && uses.feature.name === name && uses.feature.source === source,
   );
+
+/** The uses `refresh` restores: its own feature's by key, else the first of its name's. */
+const restoredUses = (derived: Pick<CharacterDerived, "limitedUses">, refresh: Refresh) =>
+  derived.limitedUses.find((uses) => uses.key === refresh.usesKey) ??
+  mainUses(derived, refresh.feature.name, refresh.feature.source);
 
 const POOL_PHRASES: Record<string, (count: number) => string> = {
   energy_die_number: (count) =>
@@ -109,7 +116,7 @@ export function refreshedState(
   state: CharacterState,
   refresh: Refresh,
 ): { state: CharacterState } | { refused: string } {
-  const main = mainUses(derived, refresh.feature.name, refresh.feature.source);
+  const main = restoredUses(derived, refresh);
   const spent = main ? featureUsesSpent(state, main.key, main.count) : 0;
   if (!main || spent === 0) return { refused: "Nothing is expended" };
   const restored = withFeatureUse(sheetState(derived, state), main.key, spent - 1);

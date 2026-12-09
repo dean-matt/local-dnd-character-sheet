@@ -877,11 +877,16 @@ describe("derivedRoutes", () => {
     expect((await derived()).regains).toEqual([
       {
         feature: { name: "Wellspring", source: "HB" },
+        usesKey: "feat|HB|Wellspring",
         target: "pool",
         pool: "sorcery_points",
         count: 2,
       },
-      { feature: { name: "Patron's Bargain", source: "HB" }, target: "pactSlots" },
+      {
+        feature: { name: "Patron's Bargain", source: "HB" },
+        usesKey: "optionalFeature|HB|Patron's Bargain",
+        target: "pactSlots",
+      },
     ]);
   });
 
@@ -1053,6 +1058,71 @@ describe("derivedRoutes", () => {
         label: expect.stringContaining("Watchful"),
         value: 1,
       });
+    });
+
+    it("holds a homebrew race's trait and its subrace's trait of the same name", async () => {
+      const keen = (mechanics: object[]) => ({
+        type: "entries",
+        name: "Keen Senses",
+        entries: ["Trait."],
+        mechanics,
+      });
+      insertHomebrewRace(opened.homebrewDb, "r", {
+        name: "Harrier",
+        edition: "classic",
+        size: ["M"],
+        speed: 30,
+        entries: [keen([...walk(10), { kind: "uses", count: 1, reset: "long" }])],
+      });
+      insertHomebrewSubrace(opened.homebrewDb, "sr", {
+        name: "Alert",
+        edition: "classic",
+        parent: { raceId: "r" },
+        entries: [keen([...initiative(1), { kind: "uses", count: 2, reset: "short" }])],
+      });
+      store(definitionWith({ race: { homebrewId: "r" }, subrace: undefined }));
+      const bare = await derived();
+      updateCharacterDefinition(
+        opened.charactersDb,
+        "1",
+        definitionWith({ race: { homebrewId: "r" }, subrace: { homebrewId: "sr" } }),
+      );
+
+      const both = await derived();
+      expect(both.speed.computed.walk).toBe(bare.speed.computed.walk);
+      expect(both.initiative.computed).toBe(bare.initiative.computed + 1);
+      expect(
+        both.limitedUses
+          .filter(({ origin }) => origin === "race")
+          .map(({ key, count, reset }) => ({ key, count, reset })),
+      ).toEqual([
+        { key: "trait|homebrew|r|Keen Senses", count: 1, reset: "long" },
+        { key: "trait|homebrew|r|1|Keen Senses", count: 2, reset: "short" },
+      ]);
+    });
+
+    it("keys a subrace's trait apart from its race's same-named trait that records nothing", async () => {
+      const keen = { type: "entries", name: "Keen Senses", entries: ["Trait."] };
+      insertHomebrewRace(opened.homebrewDb, "r", {
+        name: "Harrier",
+        edition: "classic",
+        size: ["M"],
+        speed: 30,
+        entries: [keen],
+      });
+      insertHomebrewSubrace(opened.homebrewDb, "sr", {
+        name: "Alert",
+        edition: "classic",
+        parent: { raceId: "r" },
+        entries: [{ ...keen, mechanics: [{ kind: "uses", count: 2, reset: "short" }] }],
+      });
+      store(definitionWith({ race: { homebrewId: "r" }, subrace: { homebrewId: "sr" } }));
+
+      expect(
+        (await derived()).limitedUses
+          .filter(({ origin }) => origin === "race")
+          .map(({ key }) => key),
+      ).toEqual(["trait|homebrew|r|1|Keen Senses"]);
     });
 
     it("applies nothing from a list the sheet cannot read, and still derives", async () => {

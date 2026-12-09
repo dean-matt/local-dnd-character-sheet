@@ -76,6 +76,54 @@ describe("useCharacterFeatures", () => {
     ]);
   });
 
+  describe("a race's and its subrace's traits of one name", () => {
+    const raceKey = "trait|homebrew|r|Keen Senses";
+    const subraceKey = "trait|homebrew|r|1|Keen Senses";
+    const keen = (usesKey: string) => ({
+      resolved: true,
+      name: "Keen Senses",
+      entries: [],
+      usesKey,
+    });
+    const race = { key: raceKey, count: 1, reset: "long" };
+    const subrace = { key: subraceKey, count: 2, reset: "short" };
+    const countedFor = (...counted: { key: string; count: number; reset: string }[]) =>
+      ({
+        limitedUses: counted.map((uses) => ({
+          feature: { name: "Keen Senses", source: "HB" },
+          origin: "race",
+          level: null,
+          ...uses,
+        })),
+      }) as unknown as CharacterDerived;
+
+    async function rows(derived: CharacterDerived) {
+      const body = {
+        groups: [
+          { origin: "race", name: "Harrier (Alert)", features: [keen(raceKey), keen(subraceKey)] },
+        ],
+      };
+      stubFetch(new Response(JSON.stringify(body), { status: 200 }));
+      const { result } = renderHook(() => useCharacterFeatures("1", derived), { wrapper });
+      await waitFor(() => expect(result.current.isSuccess).toBe(true));
+      return result.current.data?.groups[0]?.features;
+    }
+
+    it("fold each trait's uses into its own row", async () => {
+      expect(await rows(countedFor(race, subrace))).toEqual([
+        { ...keen(raceKey), uses: race },
+        { ...keen(subraceKey), uses: subrace },
+      ]);
+    });
+
+    it("leave the row of the trait that holds no uses without any", async () => {
+      expect(await rows(countedFor(race))).toEqual([
+        { ...keen(raceKey), uses: race },
+        keen(subraceKey),
+      ]);
+    });
+  });
+
   it("reports a 404 without retrying it", async () => {
     const fetchMock = stubFetch(
       new Response(JSON.stringify({ error: "No character with that id" }), { status: 404 }),

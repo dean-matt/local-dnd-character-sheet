@@ -19,13 +19,14 @@ type Sheet = Pick<
 
 /** Each held feature's regains, in the order the features are held. */
 export function regains(definition: HoldsFeatures): Regain[] {
-  return heldFeatures(definition).flatMap(({ entry, ref }) => {
+  return heldFeatures(definition).flatMap(({ entry, ref, usesKey }) => {
     const owner =
       "className" in entry.ref
         ? { name: entry.ref.className, source: entry.ref.classSource }
         : undefined;
     return mechanicsOfKind(entry, "regain").map(({ target, pool, count, of, on }) => ({
       feature: ref,
+      usesKey,
       ...(owner && { class: owner }),
       target,
       ...(pool && { pool }),
@@ -48,8 +49,14 @@ const poolIndex = (derived: Pick<CharacterDerived, "classResources">, regain: Re
       (!regain.class || entryKey(pool.class) === entryKey(regain.class)),
   );
 
-/** The main uses of the feature a regain of uses names: its own, or the one of its source `of` names. */
+/**
+ * The main uses of the feature a regain of uses names: its own, found by key first, or the one of
+ * its source `of` names.
+ */
 const mainUses = (derived: Pick<CharacterDerived, "limitedUses">, regain: Regain) =>
+  (regain.of === undefined
+    ? derived.limitedUses.find((uses) => uses.key === regain.usesKey)
+    : undefined) ??
   derived.limitedUses.find(
     (uses) =>
       uses.part === undefined &&

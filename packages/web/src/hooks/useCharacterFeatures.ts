@@ -6,6 +6,10 @@ import { heldSource } from "../lib/heldSource.ts";
 import { retryUnlessClientError } from "../lib/retryUnlessClientError.ts";
 import { characterKey } from "./characterKeys.ts";
 
+/** The key of the feature that counts `uses`, without the part it names. */
+const holderOf = ({ key, part }: CharacterDerived["limitedUses"][number]) =>
+  part ? key.slice(0, -(part.length + 1)) : key;
+
 /**
  * Each feature's limited uses as `derived` counts them from the character, where it counts
  * any: a feature matches only in its own group, so a feat never lends its uses to a racial
@@ -24,9 +28,11 @@ function withLimitedUses(
         const counted = derived.limitedUses.filter(
           (uses) =>
             uses.origin === group.origin &&
-            uses.feature.name === feature.name &&
-            uses.feature.source === heldSource(feature) &&
-            (uses.level === null || uses.level === feature.level),
+            (feature.usesKey === undefined
+              ? uses.feature.name === feature.name &&
+                uses.feature.source === heldSource(feature) &&
+                (uses.level === null || uses.level === feature.level)
+              : holderOf(uses) === feature.usesKey),
         );
         const [main, ...others] = counted.map(({ key, count, reset, restoredBy, part }) => ({
           key,

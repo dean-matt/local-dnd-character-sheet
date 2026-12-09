@@ -619,23 +619,45 @@ function grantedByLevels(homebrewDb: HomebrewDb, definition: CharacterDefinition
   });
 }
 
+const namedSchema = z.looseObject({ name: z.string() });
+
+/**
+ * The uses key of each named node in `entries`, the merged row of a homebrew race or subrace,
+ * aligned with `entries`; none where neither is homebrew. A name an earlier node already took,
+ * as a subrace's trait named for one of its race's, takes a key of its own.
+ */
+export function homebrewTraitUsesKeys(
+  definition: CharacterDefinition,
+  entries: readonly unknown[],
+): (string | undefined)[] | undefined {
+  const { race, subrace } = definition;
+  if (!("homebrewId" in race) && !(subrace && "homebrewId" in subrace)) return undefined;
+  const seen = new Map<string, number>();
+  return entries.map((node) => {
+    const name = namedSchema.safeParse(node).data?.name;
+    if (name === undefined) return undefined;
+    const earlier = seen.get(name) ?? 0;
+    seen.set(name, earlier + 1);
+    return featureUsesKey(["trait", entryKey(race), ...(earlier ? [String(earlier)] : [])], name);
+  });
+}
+
 /** The traits of a homebrew race or subrace that record mechanics, read from the merged row `race`. */
 function grantedTraits(definition: CharacterDefinition, race: unknown): HomebrewGranted[] {
-  const homebrew =
-    "homebrewId" in definition.race || (definition.subrace && "homebrewId" in definition.subrace);
-  const row = homebrew
-    ? parseJson(z.looseObject({ entries: z.array(z.unknown()).optional() }), race)
-    : undefined;
-  return (row?.entries ?? []).flatMap((node) => {
+  const entries =
+    parseJson(z.looseObject({ entries: z.array(z.unknown()).optional() }), race)?.entries ?? [];
+  const keys = homebrewTraitUsesKeys(definition, entries);
+  return entries.flatMap((node, at) => {
     const trait = traitSchema.safeParse(node).data;
-    if (!trait) return [];
+    const usesKey = keys?.[at];
+    if (!trait || !usesKey) return [];
     return [
       {
         origin: "race" as const,
         ref: { name: trait.name, source: HOMEBREW_SOURCE },
         levels: totalLevel(definition),
         mechanics: trait.mechanics,
-        usesKey: featureUsesKey(["trait", entryKey(definition.race)], trait.name),
+        usesKey,
       },
     ];
   });

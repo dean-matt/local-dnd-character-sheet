@@ -42,7 +42,7 @@ import {
   getSubclass,
   getSubclassFeatures,
 } from "./classes.ts";
-import { homebrewEffects, parseJson, raceJson } from "./derived.ts";
+import { homebrewEffects, homebrewTraitUsesKeys, parseJson, raceJson } from "./derived.ts";
 import { getFeat, getOptionalFeature, getUses, type UsesColumns } from "./feats.ts";
 import {
   asHomebrewIdRef,
@@ -336,15 +336,20 @@ function raceGroup(
     "homebrewId" in race
       ? undefined
       : parseJson(traitUsesSchema, getTraitUses(dataDir, race, catalogRef(subrace)) ?? "null");
-  const features = (entry.entries ?? []).filter(isNode).flatMap((node) => {
-    if (typeof node.name !== "string") return [];
+  const entries = entry.entries ?? [];
+  const usesKeys = homebrewTraitUsesKeys(definition, entries);
+  const features = entries.flatMap((node, at) => {
+    if (!isNode(node) || typeof node.name !== "string") return [];
     const uses = traitUses?.[node.name];
     const limited = uses && {
       key: featureUsesKey(["trait", entryKey(race)], node.name),
       count: uses.uses,
       reset: uses.reset,
     };
-    return [nodeFeature(node, node.name, race, entry.source, limited)];
+    const usesKey = usesKeys?.[at];
+    return [
+      { ...nodeFeature(node, node.name, race, entry.source, limited), ...(usesKey && { usesKey }) },
+    ];
   });
   return { origin: "race", name, features };
 }

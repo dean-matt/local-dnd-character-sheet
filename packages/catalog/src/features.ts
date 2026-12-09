@@ -109,6 +109,13 @@ const sheetFeatureSchema = z.discriminatedUnion("resolved", [
     entries: entriesSchema,
     uses: limitedUsesSchema.optional(),
     otherUses: z.array(limitedUsesSchema).optional(),
+    usesKey: z
+      .string()
+      .min(1)
+      .optional()
+      .describe(
+        "A homebrew trait's entry in the state's featureUses: a race's and its subrace's traits of one name share a name and source, so this tells whose uses are whose",
+      ),
   }),
   z.strictObject({ resolved: z.literal(false), ...featureFields }),
 ]);
