@@ -28,10 +28,6 @@ function offered(effects: readonly RollEffectEntry[]): Mode {
   return net && net.mode !== "cancel" ? net.mode : "normal";
 }
 
-/** The automatic failures held `conditions` offer on a roll of `type`: an ability check's alone. */
-const failuresOn = (type: string, conditions: readonly { name: string }[] = []) =>
-  type === "check" ? conditionFailures(conditions) : [];
-
 /**
  * A roll button with the mode it rolls in: the net of the advantage and disadvantage on it to
  * start, changed by the player, and a die the player names to add or subtract, such as +1d4 for
@@ -40,7 +36,8 @@ const failuresOn = (type: string, conditions: readonly { name: string }[] = []) 
  * adds its bonus as a term, or its dice as a rider die. A logged roll unticks them, since a
  * condition holds roll by roll.
  * An ability check offers the automatic failure a held condition gives it, such as Blinded's on a
- * check that needs sight, as a checkbox too: ticked, the roll is logged as that failure.
+ * check that needs sight, as a checkbox too: ticked, the roll is logged as that failure, and a
+ * ticked Bardic Inspiration die is kept for a roll it can change.
  * A held Bardic Inspiration die is offered as a checkbox, unticked again when the held die
  * changes. A logged roll that adds it clears it in one state write.
  * The sources of every effect, a conditional one included, are spoken with the control.
@@ -64,7 +61,7 @@ export function ModeRoll({
   const extraError = useId();
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
   const state = useCharacterState(characterId ?? "").data?.state;
-  const failures = failuresOn(roll.type, state?.conditions);
+  const failures = conditionFailures(roll.type, state?.conditions);
   const conditional: Offered[] = [
     ...effects.filter(({ condition }) => condition !== undefined),
     ...options,
@@ -88,7 +85,7 @@ export function ModeRoll({
     setSeen(held);
     setInspired(false);
   }
-  const inspiration = inspired && held !== null ? held : undefined;
+  const inspiration = inspired && held !== null && failed.length === 0 ? held : undefined;
   const [chosen, setChosen] = useState<{ start: Mode; mode: Mode }>({ start, mode: start });
   const mode = chosen.start === start ? chosen.mode : start;
   if (characterId === null) return null;

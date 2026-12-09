@@ -1168,6 +1168,22 @@ describe("AbilitiesSection", () => {
       expect(posts[1]?.notation).not.toContain("1d12");
     });
 
+    it("keeps the held die on a roll the player takes as an automatic failure", async () => {
+      const { posts, stateWrites } = renderRolling(201, warlock(), undefined, 8, null, ["Blinded"]);
+      for (const offer of await screen.findAllByRole("checkbox", { name: "Bardic Inspiration d8" }))
+        fireEvent.click(offer);
+      fireEvent.click(screen.getByRole("button", { name: "Stealth check options" }));
+      fireEvent.click(
+        screen.getByRole("checkbox", { name: "Blinded: Fail if the check requires sight" }),
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Roll Stealth check" }));
+      await waitFor(() => expect(posts).toHaveLength(1));
+      expect(posts[0]?.label).toBe("Stealth check (automatic failure, Blinded)");
+      expect(posts[0]?.notation).not.toContain("1d8");
+      await screen.findAllByText(/automatic failure/);
+      expect(stateWrites).toHaveLength(0);
+    });
+
     it("keeps the held die when the roll could not be logged", async () => {
       const { posts, stateWrites } = renderRolling(500, warlock(), undefined, 8);
       const [offer] = await screen.findAllByRole("checkbox", { name: "Bardic Inspiration d8" });

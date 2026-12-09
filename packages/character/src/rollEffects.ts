@@ -3,6 +3,7 @@ import type { RollEffectEntry } from "./characterDerived.ts";
 import type { CharacterDefinition } from "./definition.ts";
 import type { Ability } from "./refs.ts";
 import { exhaustionRuleset } from "./resolve.ts";
+import type { RollType } from "./rollLog.ts";
 
 /**
  * The roll a sheet row stands for: a saving throw, an ability check, a skill (checked with its
@@ -101,11 +102,14 @@ const CONDITION_RULES: readonly ConditionRule[] = [
 export type RollFailure = { source: string; condition: string; fails: true };
 
 /**
- * The automatic failures the sheet's own conditions offer on an ability check: Blinded fails
- * one that needs sight, in both editions. Only the table knows which checks need sight.
+ * The automatic failures the sheet's own conditions offer on a roll of `roll`: Blinded fails an
+ * ability check that needs sight, in both editions. Only the table knows which checks need sight.
  */
-export function conditionFailures(conditions: readonly { name: string }[]): RollFailure[] {
-  return conditions.some(({ name }) => name === "Blinded")
+export function conditionFailures(
+  roll: RollType,
+  conditions: readonly { name: string }[] = [],
+): RollFailure[] {
+  return roll === "check" && conditions.some(({ name }) => name === "Blinded")
     ? [{ source: "Blinded", condition: "if the check requires sight", fails: true }]
     : [];
 }

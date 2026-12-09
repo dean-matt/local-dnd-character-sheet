@@ -179,12 +179,17 @@ describe("exhaustionRollEffects", () => {
 
 describe("conditionFailures", () => {
   it("offers Blinded's automatic failure on a check that needs sight, naming the condition", () => {
-    expect(conditionFailures([{ name: "Poisoned" }, { name: "Blinded" }])).toEqual([
+    expect(conditionFailures("check", [{ name: "Poisoned" }, { name: "Blinded" }])).toEqual([
       { source: "Blinded", condition: "if the check requires sight", fails: true },
     ]);
   });
 
+  it("offers none on a save or an attack", () => {
+    expect(conditionFailures("save", [{ name: "Blinded" }])).toEqual([]);
+    expect(conditionFailures("attack", [{ name: "Blinded" }])).toEqual([]);
+  });
+
   it("offers none once Blinded is removed", () => {
-    expect(conditionFailures([{ name: "Poisoned" }])).toEqual([]);
+    expect(conditionFailures("check", [{ name: "Poisoned" }])).toEqual([]);
   });
 });
