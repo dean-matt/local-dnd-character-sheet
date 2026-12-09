@@ -1,34 +1,31 @@
 import type { CharacterRecord } from "@dnd/character";
-import { useId } from "react";
 import { Card } from "../../components/Card.tsx";
-import { SourceSwitch } from "../../components/SourceSwitch.tsx";
+import { SourceBrowser } from "../../components/SourceBrowser/SourceBrowser.tsx";
 import { useCatalogSources } from "../../hooks/useCatalogSources.ts";
 import { useGlobalDisabledSources } from "../../hooks/useGlobalDisabledSources.ts";
 import { useHeldSave } from "../../hooks/useHeldSave.ts";
 import { useSearchSources } from "../../hooks/useSearchSources.ts";
-import { shelveSources } from "../../lib/sourceShelves.ts";
 
 /**
- * Which sources this character's pickers and searches offer, under the same shelves as
- * Settings. A switch narrows what Settings leaves on; a source Settings turned off reads
- * off and stays locked, since a character never widens it. Each switch saves on change, and
- * the last one back on clears the list, so the character follows Settings again.
+ * Which sources this character's pickers and searches offer, browsed as Settings browses
+ * them. A switch narrows what Settings leaves on; a source Settings turned off reads off and
+ * stays locked, and a bulk switch skips it, since a character never widens it. Each switch
+ * saves on change, and the last one back on clears the list, so the character follows
+ * Settings again.
  */
 export function SourcesCard({ character }: { character: CharacterRecord }) {
   const write = useHeldSave(character.id, "Sources");
   const sources = useSearchSources();
   const titles = useCatalogSources();
   const global = useGlobalDisabledSources();
-  const id = useId();
   const excluded = character.definition.excludedSources ?? [];
 
   const clear = () => write("sources", ({ excludedSources: _, ...latest }) => latest);
-  const toggle = (source: string) =>
+  const save = (change: (excluded: Set<string>) => void) =>
     write("sources", ({ excludedSources: current = [], ...latest }) => {
-      const next = current.includes(source)
-        ? current.filter((each) => each !== source)
-        : [...current, source].sort();
-      return { ...latest, ...(next.length > 0 && { excludedSources: next }) };
+      const next = new Set(current);
+      change(next);
+      return { ...latest, ...(next.size > 0 && { excludedSources: [...next].sort() }) };
     });
 
   return (
@@ -58,38 +55,33 @@ export function SourcesCard({ character }: { character: CharacterRecord }) {
         </p>
       )}
       {sources.data && (
-        <div className="flex max-h-96 flex-col gap-3 overflow-y-auto">
-          {shelveSources(sources.data, titles.data, "").map((shelf, index) => (
-            <section key={shelf.label} aria-labelledby={`${id}-shelf-${index}`}>
-              <h4 id={`${id}-shelf-${index}`} className="mb-1 font-semibold text-row">
-                {shelf.label}
-              </h4>
-              <ul className="flex flex-col gap-1.5">
-                {shelf.sources.map(({ source, title }) => {
-                  const off = global.includes(source);
-                  return (
-                    <li
-                      key={source}
-                      className="flex items-center justify-between gap-3 rounded-control bg-subtle px-3 py-2"
-                    >
-                      <div id={`${id}-${source}`} className="min-w-0">
-                        <p className="font-semibold text-row">{source}</p>
-                        {title && <p className="truncate text-label text-muted">{title}</p>}
-                        {off && <p className="text-label text-muted">Off in Settings</p>}
-                      </div>
-                      <SourceSwitch
-                        labelledBy={`${id}-${source}`}
-                        checked={!off && !excluded.includes(source)}
-                        locked={off}
-                        onToggle={() => toggle(source)}
-                      />
-                    </li>
-                  );
-                })}
-              </ul>
-            </section>
-          ))}
-        </div>
+        <SourceBrowser
+          sources={sources.data}
+          catalog={titles.data}
+          layout="card"
+          row={(source) => {
+            const off = global.includes(source);
+            return {
+              checked: !off && !excluded.includes(source),
+              locked: off,
+              ...(off && { note: "Off in Settings" }),
+            };
+          }}
+          onToggle={(source) =>
+            save((next) => {
+              if (!next.delete(source)) next.add(source);
+            })
+          }
+          onTurn={(list, on) =>
+            save((next) => {
+              for (const source of list) {
+                if (global.includes(source)) continue;
+                if (on) next.delete(source);
+                else next.add(source);
+              }
+            })
+          }
+        />
       )}
     </Card>
   );
