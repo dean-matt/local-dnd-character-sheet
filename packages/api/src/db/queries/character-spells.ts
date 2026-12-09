@@ -212,7 +212,7 @@ function sheetSpell(entry: SpellEntry, row: SpellRow | undefined, grant: Grant =
     ...(pickedFor && {
       pickedFor:
         pickedFor.kind === "classFeature"
-          ? { kind: pickedFor.kind, ref: pickedFor.ref }
+          ? { kind: pickedFor.kind, ref: pickedFor.ref, level: pickedFor.level }
           : pickedFor,
     }),
   };
