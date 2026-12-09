@@ -57,6 +57,11 @@ export function OptionSpellChoice({
       spellReaches(filter, withCastingOrigin(derived, spell), spell.level) &&
       !elsewhere.has(refKey({ name: spell.name, source: spell.source })),
   );
+  const takings = optionalFeatures.filter(sameOption);
+  const label =
+    takings.length > 1
+      ? `${name} ${noun} ${takings.indexOf(entry) + 1} of ${takings.length}`
+      : `${name} ${noun}`;
   const options = offered.map(({ name, source }) => ({
     value: refKey({ name, source }),
     label: name,
@@ -83,7 +88,7 @@ export function OptionSpellChoice({
   };
 
   return (
-    <FormField label={`${name} ${noun}`} labelHidden>
+    <FormField label={label} labelHidden>
       {(control) => (
         <Select
           {...control}

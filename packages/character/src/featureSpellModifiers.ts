@@ -48,6 +48,8 @@ export function featureSpellModifiers(
         spells: filter,
         offer: mechanic.option ?? null,
       });
+      // A spell filter matches by name, so a character knowing the chosen cantrip in both
+      // editions gets the bonus on both; a source term on the filter would tell them apart.
       return mechanic.chosenSpell
         ? chosenSpells(definition, held.ref).map((spell) =>
             modifierOn({ ...spells, spell: spell.name }),

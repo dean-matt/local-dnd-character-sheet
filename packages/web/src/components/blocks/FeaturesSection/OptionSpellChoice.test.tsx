@@ -86,7 +86,7 @@ describe("OptionSpellChoice", () => {
     const writes = stubApi(record);
     renderSeeded(record, 1);
 
-    const control = screen.getByRole("combobox", { name: "Agonizing Blast cantrip" });
+    const control = screen.getByRole("combobox", { name: "Agonizing Blast cantrip 2 of 2" });
     expect(control).toHaveTextContent("Choose a cantrip");
     fireEvent.click(control);
     const listed = within(screen.getByRole("listbox")).getAllByRole("option");

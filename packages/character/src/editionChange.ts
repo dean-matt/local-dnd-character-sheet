@@ -442,7 +442,8 @@ export function changeEdition(
     const kept = spell && entryKey(ref) === entryKey(option.ref) && { spell };
     return [{ ...rest, ref, grantedBy: by, ...kept }];
   });
-  // Takings of an option once per spell drop their spells when it moves, so they collapse to one.
+  // Takings of an option taken once per spell drop their spells when it moves, so they collapse
+  // to one: the first, whose grantor the others lose.
   optionalFeatures = optionalFeatures.filter(
     (option, at) =>
       optionalFeatures.findIndex(

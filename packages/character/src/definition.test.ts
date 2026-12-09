@@ -639,6 +639,14 @@ describe("optional features", () => {
     ])("rejects two takings that choose %s", (_name, twice) => {
       expect(characterDefinitionSchema.safeParse(holding(twice, twice)).success).toBe(false);
     });
+
+    it("rejects a spell on an option that takes none", () => {
+      const classic = {
+        ...taking("Eldritch Blast"),
+        ref: { name: "Agonizing Blast", source: "PHB" },
+      };
+      expect(characterDefinitionSchema.safeParse(holding(classic)).success).toBe(false);
+    });
   });
 
   it("accepts a homebrew option, and tells its id from a catalog pair", () => {
