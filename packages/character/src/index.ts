@@ -315,7 +315,6 @@ export {
   conditionRollEffects,
   effectsOnRoll,
   netRollEffect,
-  type RollFailure,
 } from "./rollEffects.ts";
 export {
   type RollRecord,

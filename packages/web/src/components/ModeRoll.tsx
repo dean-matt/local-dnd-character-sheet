@@ -1,15 +1,10 @@
-import {
-  conditionFailures,
-  netRollEffect,
-  type RollEffectEntry,
-  type RollOption,
-} from "@dnd/character";
+import { netRollEffect, type RollEffectEntry, type RollOption } from "@dnd/character";
 import { type ComponentProps, type ReactNode, useId, useState } from "react";
 import { useCharacterState } from "../hooks/useCharacterState.ts";
 import { useReplaceCharacterState } from "../hooks/useReplaceCharacterState.ts";
 import { useRollingFor } from "../hooks/useRollingFor.ts";
 import { parseExtraDie } from "../lib/extraDie.ts";
-import { type Offered, optionKey, withTerms } from "../lib/rollOption.ts";
+import { optionKey, withTerms } from "../lib/rollOption.ts";
 import { DiceOptions } from "./DiceOptions.tsx";
 import { ExtraDieInput } from "./ExtraDieInput.tsx";
 import { RollBonusButton } from "./RollBonusButton.tsx";
@@ -35,9 +30,6 @@ function offered(effects: readonly RollEffectEntry[]): Mode {
  * player ticks where the condition holds: a ticked effect joins the net, and a ticked option
  * adds its bonus as a term, or its dice as a rider die. A logged roll unticks them, since a
  * condition holds roll by roll.
- * An ability check offers the automatic failure a held condition gives it, such as Blinded's on a
- * check that needs sight, as a checkbox too: ticked, the roll is logged as that failure, and a
- * ticked Bardic Inspiration die is kept for a roll it can change.
  * A held Bardic Inspiration die is offered as a checkbox, unticked again when the held die
  * changes. A logged roll that adds it clears it in one state write.
  * The sources of every effect, a conditional one included, are spoken with the control.
@@ -60,16 +52,9 @@ export function ModeRoll({
   const sources = useId();
   const extraError = useId();
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
-  const state = useCharacterState(characterId ?? "").data?.state;
-  const failures = conditionFailures(roll.type, state?.conditions);
-  const conditional: Offered[] = [
-    ...effects.filter(({ condition }) => condition !== undefined),
-    ...options,
-    ...failures,
-  ];
+  const conditional = [...effects.filter(({ condition }) => condition !== undefined), ...options];
   const holds = (entry: RollEffectEntry | RollOption) =>
     entry.condition === undefined || ticked.has(optionKey(entry));
-  const failed = failures.filter((failure) => ticked.has(optionKey(failure)));
   const start = offered(effects.filter(holds));
   const added = options.filter(holds);
   const flat = added.flatMap(({ source, value }) =>
@@ -77,7 +62,7 @@ export function ModeRoll({
   );
   const dice = added.filter((option) => option.dice !== undefined);
   const [extra, setExtra] = useState("");
-  const held = state?.bardicInspiration ?? null;
+  const held = useCharacterState(characterId ?? "").data?.state.bardicInspiration ?? null;
   const replace = useReplaceCharacterState(characterId ?? "");
   const [inspired, setInspired] = useState(false);
   const [seen, setSeen] = useState(held);
@@ -85,7 +70,7 @@ export function ModeRoll({
     setSeen(held);
     setInspired(false);
   }
-  const inspiration = inspired && held !== null && failed.length === 0 ? held : undefined;
+  const inspiration = inspired && held !== null ? held : undefined;
   const [chosen, setChosen] = useState<{ start: Mode; mode: Mode }>({ start, mode: start });
   const mode = chosen.start === start ? chosen.mode : start;
   if (characterId === null) return null;
@@ -93,7 +78,8 @@ export function ModeRoll({
     ({ source, mode: effect, condition }) =>
       `${source}: ${effect}${condition ? ` ${condition}` : ""}`,
   );
-  const isDie = (entry: Offered) => "dice" in entry && entry.dice !== undefined;
+  const isDie = (entry: RollEffectEntry | RollOption) =>
+    "dice" in entry && entry.dice !== undefined;
   const riders = conditional.filter(isDie);
   const toggle = (key: string, on: boolean) => {
     const next = new Set(ticked);
@@ -154,7 +140,6 @@ export function ModeRoll({
         mode={mode}
         extra={extra}
         inspiration={inspiration}
-        fails={failed.map(({ source }) => source).join(", ")}
         onRolled={(hit, logged, rolled) => {
           roll.onRolled?.(hit, logged, rolled);
           if (logged && ticked.size > 0) setTicked(new Set());

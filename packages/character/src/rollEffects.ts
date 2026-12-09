@@ -95,11 +95,8 @@ const CONDITION_RULES: readonly ConditionRule[] = [
   { name: "Frightened", mode: "disadvantage", roll: "check", condition: FEAR_IN_SIGHT },
 ];
 
-/**
- * An automatic failure a condition offers on a roll, for the player to take where `condition`
- * holds; `fails` tells it from an effect or an option.
- */
-export type RollFailure = { source: string; condition: string; fails: true };
+/** An automatic failure a condition offers on a roll, for the player to take where `condition` holds. */
+type RollFailure = { source: string; condition: string };
 
 /**
  * The automatic failures the sheet's own conditions offer on a roll of `roll`: Blinded fails an
@@ -110,7 +107,7 @@ export function conditionFailures(
   conditions: readonly { name: string }[] = [],
 ): RollFailure[] {
   return roll === "check" && conditions.some(({ name }) => name === "Blinded")
-    ? [{ source: "Blinded", condition: "if the check requires sight", fails: true }]
+    ? [{ source: "Blinded", condition: "if the check requires sight" }]
     : [];
 }
 

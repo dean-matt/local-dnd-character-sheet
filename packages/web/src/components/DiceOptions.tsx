@@ -1,16 +1,17 @@
+import type { RollEffectEntry, RollOption } from "@dnd/character";
 import { Dice4 } from "lucide-react";
-import { doing, type Offered, optionKey } from "../lib/rollOption.ts";
+import { doing, optionKey } from "../lib/rollOption.ts";
 import { OptionBox } from "./OptionBox.tsx";
 import { Popover } from "./Popover.tsx";
 
-/** A roll's conditional entries as checkboxes, behind a trigger so the row keeps its size. */
+/** The rider-die options, behind a trigger so the row keeps its size. */
 export function DiceOptions({
   riders,
   ticked,
   toggle,
   label,
 }: {
-  riders: readonly Offered[];
+  riders: readonly (RollEffectEntry | RollOption)[];
   ticked: ReadonlySet<string>;
   toggle: (key: string, on: boolean) => void;
   label: string;

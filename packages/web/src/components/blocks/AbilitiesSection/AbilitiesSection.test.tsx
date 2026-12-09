@@ -1051,23 +1051,45 @@ describe("AbilitiesSection", () => {
       expect(posts.map((post) => post.notation)).toEqual(["1d20+3", "1d20+3", "1d20+7"]);
     });
 
-    it("offers a Blinded character's checks as an automatic failure, logged naming the condition", async () => {
+    it("marks a Blinded character's checks FAIL*, and logs one as that failure without rolling", async () => {
       const { posts } = renderRolling(201, warlock(), undefined, null, null, ["Blinded"]);
-      fireEvent.click(await screen.findByRole("button", { name: "Stealth check options" }));
       fireEvent.click(
-        screen.getByRole("checkbox", { name: "Blinded: Fail if the check requires sight" }),
+        await screen.findByRole("button", {
+          name: "Stealth check: fails if the check requires sight (Blinded)",
+        }),
       );
-      fireEvent.click(screen.getByRole("button", { name: "Roll Stealth check" }));
-      fireEvent.click(screen.getByRole("button", { name: "Roll Charisma check" }));
+      const popover = screen.getByRole("group", { name: "Stealth check automatic failure" });
+      expect(popover).toHaveTextContent("Fails if the check requires sight (Blinded)");
+      fireEvent.click(within(popover).getByRole("button", { name: "Log failure" }));
 
-      await waitFor(() => expect(posts).toHaveLength(2));
-      expect(posts.map((post) => post.label)).toEqual([
-        "Stealth check (automatic failure, Blinded)",
-        "Charisma check",
-      ]);
+      await waitFor(() => expect(posts).toHaveLength(1));
+      expect(posts[0]).toMatchObject({
+        label: "Stealth check (automatic failure, Blinded)",
+        type: "check",
+        origin: "Stealth",
+        dice: [],
+      });
+      expect(await screen.findByText("Stealth check: automatic failure, Blinded")).toHaveAttribute(
+        "role",
+        "status",
+      );
       expect(
-        screen.queryByRole("button", { name: "Wisdom saving throw options" }),
+        screen.getByRole("button", {
+          name: "Charisma check: fails if the check requires sight (Blinded)",
+        }),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /saving throw: fails/ })).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole("checkbox", { name: /Fail if the check requires sight/ }),
       ).not.toBeInTheDocument();
+    });
+
+    it("marks no check FAIL* once Blinded is removed", async () => {
+      renderRolling(201, warlock(), undefined, null, null, ["Poisoned"]);
+      expect(
+        await screen.findByRole("button", { name: "Stealth check: Disadvantage" }),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /: fails / })).not.toBeInTheDocument();
     });
 
     it("offers a check, save or skill normal, advantage or disadvantage, and rolls the choice", async () => {
@@ -1166,22 +1188,6 @@ describe("AbilitiesSection", () => {
       fireEvent.click(screen.getAllByRole("button", { name: /^Roll .* check$/ })[0] as HTMLElement);
       await waitFor(() => expect(posts).toHaveLength(2));
       expect(posts[1]?.notation).not.toContain("1d12");
-    });
-
-    it("keeps the held die on a roll the player takes as an automatic failure", async () => {
-      const { posts, stateWrites } = renderRolling(201, warlock(), undefined, 8, null, ["Blinded"]);
-      for (const offer of await screen.findAllByRole("checkbox", { name: "Bardic Inspiration d8" }))
-        fireEvent.click(offer);
-      fireEvent.click(screen.getByRole("button", { name: "Stealth check options" }));
-      fireEvent.click(
-        screen.getByRole("checkbox", { name: "Blinded: Fail if the check requires sight" }),
-      );
-      fireEvent.click(screen.getByRole("button", { name: "Roll Stealth check" }));
-      await waitFor(() => expect(posts).toHaveLength(1));
-      expect(posts[0]?.label).toBe("Stealth check (automatic failure, Blinded)");
-      expect(posts[0]?.notation).not.toContain("1d8");
-      await screen.findAllByText(/automatic failure/);
-      expect(stateWrites).toHaveLength(0);
     });
 
     it("keeps the held die when the roll could not be logged", async () => {

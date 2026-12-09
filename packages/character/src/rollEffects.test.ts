@@ -180,7 +180,7 @@ describe("exhaustionRollEffects", () => {
 describe("conditionFailures", () => {
   it("offers Blinded's automatic failure on a check that needs sight, naming the condition", () => {
     expect(conditionFailures("check", [{ name: "Poisoned" }, { name: "Blinded" }])).toEqual([
-      { source: "Blinded", condition: "if the check requires sight", fails: true },
+      { source: "Blinded", condition: "if the check requires sight" },
     ]);
   });
 

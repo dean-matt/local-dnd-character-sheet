@@ -12,6 +12,7 @@ import { useConditionEffects } from "../../../hooks/useConditionEffects.ts";
 import { useToolPrintedAbility } from "../../../hooks/useToolPrintedAbility.ts";
 import { rollTerms } from "../../../lib/rollTerms.ts";
 import { ModeRoll } from "../../ModeRoll.tsx";
+import { RollEffectChip } from "../RollEffectChip.tsx";
 import { signed } from "../signed.ts";
 
 /** Where the edition prints no ability for a tool, a check starts on Intelligence. */
@@ -58,6 +59,7 @@ export function ToolCheck({
           </option>
         ))}
       </select>
+      <RollEffectChip roll={label} effects={[]} check={tool.name} />
       <span className="font-semibold">{signed(bonus)}</span>
       {!isLoading && (
         <ModeRoll
