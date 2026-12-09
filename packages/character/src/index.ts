@@ -337,6 +337,7 @@ export {
   spellCast,
   spellCastOptions,
   spellDamageDice,
+  spellDamageRolls,
   spellHealingDice,
   spellRoll,
   spellTempHpDice,

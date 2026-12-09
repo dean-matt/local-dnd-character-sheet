@@ -1259,6 +1259,76 @@ describe("CastSpell", () => {
       expect(posted[1]?.dice.map((die) => die.value)).toEqual([10, 10, 10, 10]);
     });
 
+    describe("a spell of several beams", () => {
+      const blast = spell("Eldritch Blast", 0, {
+        attack: true,
+        damageDice: "1d10",
+        beamTiers: [{ level: 5, count: 2 }],
+      });
+      const agonizing = modifier("Agonizing Blast", {
+        bonus: 3,
+        spells: { spell: "Eldritch Blast" },
+      });
+
+      it("rolls each beam's damage on its own, numbered, with the bonus on each", async () => {
+        vi.spyOn(Math, "random").mockReturnValue(0);
+        renderCast(blast, {}, { ...withCaster, spellModifiers: [agonizing] });
+        const dialog = await openDialog("Eldritch Blast");
+        fireEvent.click(castButton(dialog));
+
+        await waitFor(() => expect(posted).toHaveLength(3));
+        expect(posted.slice(1)).toMatchObject([
+          {
+            type: "spell-damage",
+            label: "Eldritch Blast damage, beam 1 (Agonizing Blast)",
+            notation: "1d10+3",
+            terms: [{ source: "Agonizing Blast", value: 3 }],
+          },
+          { label: "Eldritch Blast damage, beam 2 (Agonizing Blast)", notation: "1d10+3" },
+        ]);
+        await waitFor(() =>
+          expect(screen.getByRole("status")).toHaveTextContent(
+            "Cast Eldritch Blast; attack 7, beam 1 damage 4, beam 2 damage 4",
+          ),
+        );
+      });
+
+      it("adds a bonus taken to one damage roll to the first beam alone", async () => {
+        renderCast(
+          blast,
+          {},
+          {
+            ...withCaster,
+            spellModifiers: [
+              modifier("Empowered Evocation", {
+                bonus: 4,
+                offer: "to one damage roll of the spell",
+              }),
+            ],
+          },
+        );
+        const dialog = await openDialog("Eldritch Blast");
+        fireEvent.click(dialog.getByRole("checkbox", { name: /Empowered Evocation/ }));
+        fireEvent.click(castButton(dialog));
+
+        await waitFor(() => expect(posted).toHaveLength(3));
+        expect(posted.slice(1).map((post) => post.notation)).toEqual(["1d10+4", "1d10"]);
+      });
+
+      it("doubles the dice of every beam on a natural 20", async () => {
+        vi.spyOn(Math, "random").mockReturnValue(0.99);
+        renderCast(blast, {}, withCaster);
+        const dialog = await openDialog("Eldritch Blast");
+        fireEvent.click(castButton(dialog));
+
+        await waitFor(() => expect(posted).toHaveLength(3));
+        for (const beam of posted.slice(1)) {
+          expect(beam).toMatchObject({ type: "spell-damage", critical: true });
+          expect(beam.dice).toHaveLength(2);
+        }
+      });
+    });
+
     it("leaves the damage dice undoubled when the attack is not a natural 20", async () => {
       vi.spyOn(Math, "random").mockReturnValue(0.5);
       renderCast(fireBolt, {}, withCaster);
