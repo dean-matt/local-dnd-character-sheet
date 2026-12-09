@@ -118,7 +118,8 @@ const temporaryWords = (held: number, granted: number) =>
 
 /**
  * A held feature's resource and its Use control; a feature whose effect waits on an event, such
- * as reducing a creature to 0 hit points, offers Apply, which lands the effect without a spend.
+ * as reducing a creature to 0 hit points, offers Apply, which lands the effect without a spend,
+ * and takes the spell's level, and whether it is a Necromancy spell, where the amount reads them.
  * A Use spends the resource, if any, marks
  * the feature's action type spent on the Turn Economy, adds an action to the turn where the
  * feature does, as Action Surge does, and lands what the feature restores,
@@ -157,6 +158,7 @@ export function FeatureUse({
   const [dialogOpen, setDialogOpen] = useState(false);
   const [chosen, setChosen] = useState<number | null>(null);
   const [picked, setPicked] = useState<number | null>(null);
+  const [necromancy, setNecromancy] = useState(false);
   const opener = useRef<HTMLButtonElement>(null);
   const mark = ACTION_TURN_MARK[type];
   if (!play.isSuccess) return null;
@@ -216,7 +218,7 @@ export function FeatureUse({
     const temporary = shapes?.temporary;
     const restored =
       temporary === undefined
-        ? restore(derived, { name, source }, shapedAs(spent(), beast), count)
+        ? restore(derived, { name, source }, shapedAs(spent(), beast), count, necromancy)
         : {
             state: shapedAs(spent(), beast, temporary),
             text: [`${name}: ${temporaryWords(stored.hitPoints.temporary, temporary)}`],
@@ -281,7 +283,14 @@ export function FeatureUse({
         </span>
       )}
       <AmountInput name={name} resource={resource} amount={amount} onChange={setChosen} />
-      <RestoreChoiceSelect name={name} choice={choice} value={count} onChange={setPicked} />
+      <RestoreChoiceSelect
+        name={name}
+        choice={choice}
+        value={count}
+        onChange={setPicked}
+        necromancy={necromancy}
+        onNecromancy={setNecromancy}
+      />
       <RestoreResults name={name} entry={entering} />
       {conversion ? (
         <button

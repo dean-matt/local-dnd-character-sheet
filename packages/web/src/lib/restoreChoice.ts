@@ -6,14 +6,20 @@ import {
   spellCastOptions,
 } from "@dnd/character";
 
-/** What the player chooses for an amount per choice: the slot level, the creatures or the dice, among `values`. */
+/**
+ * What the player chooses for an amount per choice: the slot or spell level, the creatures or
+ * the dice, among `values`, and whether the spell is a Necromancy spell where `necromancy`.
+ */
 export type RestoreChoice = {
-  unit: "slotLevel" | "creature" | "die" | "targetHitDie";
+  unit: "slotLevel" | "spellLevel" | "creature" | "die" | "targetHitDie";
   values: number[];
+  necromancy?: true;
 };
 
 /** The most Hit Dice a target offered to a `targetHitDie` amount has: a creature of level 20. */
 const MOST_TARGET_HIT_DICE = 20;
+
+const SPELL_LEVELS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 
 /**
  * The choice a use of `feature` asks for, or null where none of its restores lands per choice. A
@@ -36,6 +42,9 @@ export function restoreChoice(
       .filter(({ via, left }) => via === "slot" && left !== null && left > 0)
       .map(({ level }) => level);
     return { unit: per.unit, values };
+  }
+  if (per.unit === "spellLevel") {
+    return { unit: per.unit, values: SPELL_LEVELS, ...(per.necromancy && { necromancy: true }) };
   }
   const most = Math.min(
     per.unit === "targetHitDie" ? MOST_TARGET_HIT_DICE : (per.most ?? 1),
