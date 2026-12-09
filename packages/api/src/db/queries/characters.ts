@@ -13,6 +13,7 @@ import {
   characterStateSchema,
   defaultCharacterState,
   PRESET_PAGES,
+  picksFor,
   type RollRecord,
   refKey,
   totalLevel,
@@ -313,6 +314,29 @@ export function charactersReferencingHomebrew(
     .orderBy(characters.createdAt, characters.id)
     .all()
     .filter((row) => referencesHomebrewId([row.definition, row.state], homebrewId))
+    .map((row) => ({ id: row.id, name: row.name }));
+}
+
+/**
+ * The characters holding homebrew row `homebrewId` with a spell picked for one of `grantors`,
+ * which name the pick by `(name, source)` and not by id, so a save renaming, moving or
+ * dropping the feature would leave the spell picked for nothing.
+ */
+export function charactersPickingFor(
+  db: CharactersDb,
+  homebrewId: string,
+  grantors: Parameters<typeof picksFor>[1],
+): { id: string; name: string }[] {
+  if (grantors.length === 0) return [];
+  return listCharacters(db)
+    .filter(({ definition }) => {
+      const held = characterDefinitionSchema.safeParse(definition).data;
+      return (
+        held !== undefined &&
+        referencesHomebrewId(held, homebrewId) &&
+        picksFor(held.spells, grantors)
+      );
+    })
     .map((row) => ({ id: row.id, name: row.name }));
 }
 

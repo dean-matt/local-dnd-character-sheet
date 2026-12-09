@@ -11,6 +11,7 @@
  * by it. A create or rename onto a name another row holds answers 409 with that row.
  */
 import {
+  HOMEBREW_SOURCE,
   type HomebrewBackgroundRecord,
   type HomebrewClassRecord,
   type HomebrewDeityRecord,
@@ -36,9 +37,11 @@ import {
   homebrewSubclassRecordSchema,
   homebrewSubraceRecordSchema,
 } from "@dnd/catalog";
+import { orphanedPickGrantors, type PickNamer, pickGrantorsOf } from "@dnd/character";
 import { EDITIONS, type Edition } from "@dnd/rules";
 import { z } from "@hono/zod-openapi";
 import { SqliteError } from "better-sqlite3";
+import { type CharactersDb, charactersPickingFor } from "../db/queries/characters.ts";
 import {
   type getHomebrewBackground,
   type getHomebrewClass,
@@ -164,6 +167,34 @@ export const referencedError = (resource: string, characters: { id: string; name
   characters,
 });
 
+/** A save refused because it renames, moves or drops a feature characters picked spells for. */
+export const picksHeld = (resource: string) => ({
+  ...referenced(resource),
+  description: `A character picked spells for a feature of this ${resource} that the save renames, moves or drops`,
+});
+
+/**
+ * The refusal of a save turning homebrew row `id` and the rows it names from `before` to `after`, where a character
+ * holding it picked spells for a feature the save renames, moves or drops: the pick names the
+ * feature by `(name, source)`, so it would be left picked for nothing. `undefined` where none did.
+ */
+export function orphanedPicks(
+  charactersDb: CharactersDb,
+  id: string,
+  before: readonly PickNamer[],
+  after: readonly PickNamer[],
+) {
+  const grantorsOf = (rows: readonly PickNamer[]) =>
+    rows.flatMap((row) => pickGrantorsOf(row, HOMEBREW_SOURCE));
+  const grantors = orphanedPickGrantors(grantorsOf(before), grantorsOf(after));
+  const characters = charactersPickingFor(charactersDb, id, grantors);
+  if (characters.length === 0) return undefined;
+  return {
+    error: `${characters.map(({ name }) => name).join(", ")} picked spells for a feature this save would rename, move or drop`,
+    characters,
+  };
+}
+
 const namedSchema = z.object({ id: z.string(), name: z.string() });
 
 /** A skill is cited by name, from a character's proficiencies and an item's advantage effect. */
@@ -198,6 +229,19 @@ export const nameTaken = (resource: string) => ({
   description: `Another ${resource} of that edition already has this name`,
   content: {
     "application/json": { schema: z.object({ error: z.string(), conflict: nameHolderSchema }) },
+  },
+});
+
+/** A rename's 409: the name is taken, or characters picked spells for what the save renames. */
+export const nameTakenOrPicksHeld = (resource: string) => ({
+  description: `Another ${resource} of that edition already has this name, or a character picked spells for a feature the save would rename, move or drop`,
+  content: {
+    "application/json": {
+      schema: z.union([
+        nameTaken(resource).content["application/json"].schema,
+        picksHeld(resource).content["application/json"].schema,
+      ]),
+    },
   },
 });
 

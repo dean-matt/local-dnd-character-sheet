@@ -1,11 +1,13 @@
 import { randomUUID } from "node:crypto";
 import {
+  HOMEBREW_SOURCE,
   homebrewClassDetailSchema,
   homebrewClassFeaturesSchema,
   homebrewClassInputSchema,
   homebrewClassRecordSchema,
   homebrewClassResourcesSchema,
 } from "@dnd/catalog";
+import type { PickNamer } from "@dnd/character";
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 import { homebrewClasses } from "../db/homebrew.ts";
 import { type CharactersDb, charactersReferencingHomebrew } from "../db/queries/characters.ts";
@@ -17,6 +19,7 @@ import {
   listHomebrewClasses,
   listHomebrewClassFeatures,
   listHomebrewClassResources,
+  listHomebrewSubclassFeatures,
   replaceHomebrewClassFeatures,
   replaceHomebrewClassResources,
   subclassesOfHomebrewClass,
@@ -29,6 +32,8 @@ import {
   idParam,
   nameTaken,
   nameTakenError,
+  orphanedPicks,
+  picksHeld,
   referenced,
   referencedError,
   toClassRecord,
@@ -117,7 +122,7 @@ const updateClass = createRoute({
     404: notFound("homebrew class"),
     409: {
       description:
-        "Another class of that edition has this name, or a character holds the class and the hit die would change",
+        "Another class of that edition has this name, or a character holds the class and the hit die would change, or picked spells for a feature of it or its subclasses and the name would change",
       content: {
         "application/json": {
           schema: z.union([
@@ -186,6 +191,7 @@ const replaceFeatures = createRoute({
       content: { "application/json": { schema: homebrewClassFeaturesSchema } },
     },
     404: notFound("homebrew class"),
+    409: picksHeld("homebrew class"),
   },
 });
 
@@ -225,6 +231,24 @@ const replaceResources = createRoute({
 export function homebrewClassesRoutes(db: HomebrewDb, charactersDb: CharactersDb) {
   const routes = new OpenAPIHono();
 
+  /**
+   * The class named `name` with `features`, and each of its subclasses, whose features a pick
+   * names by the class's name too.
+   */
+  const pickNamers = (
+    id: string,
+    name: string,
+    features: readonly { name: string; level: number }[] = listHomebrewClassFeatures(db, id),
+  ): PickNamer[] => [
+    { kind: "class", name, features },
+    ...subclassesOfHomebrewClass(db, id).map((subclass) => ({
+      kind: "subclass" as const,
+      name: subclass.name,
+      class: { name, source: HOMEBREW_SOURCE },
+      features: listHomebrewSubclassFeatures(db, subclass.id),
+    })),
+  ];
+
   routes.openapi(listClasses, (c) => c.json(listHomebrewClasses(db).map(toClassRecord)));
 
   routes.openapi(readClass, (c) => {
@@ -257,8 +281,17 @@ export function homebrewClassesRoutes(db: HomebrewDb, charactersDb: CharactersDb
 
   routes.openapi(replaceFeatures, (c) => {
     const { id } = c.req.valid("param");
-    if (!getHomebrewClass(db, id)) return c.json({ error: CLASS_NOT_FOUND }, 404);
-    replaceHomebrewClassFeatures(db, id, c.req.valid("json"));
+    const current = getHomebrewClass(db, id);
+    if (!current) return c.json({ error: CLASS_NOT_FOUND }, 404);
+    const features = c.req.valid("json");
+    const orphaned = orphanedPicks(
+      charactersDb,
+      id,
+      pickNamers(id, current.name),
+      pickNamers(id, current.name, features),
+    );
+    if (orphaned) return c.json(orphaned, 409);
+    replaceHomebrewClassFeatures(db, id, features);
     return c.json(listHomebrewClassFeatures(db, id), 200);
   });
 
@@ -283,6 +316,10 @@ export function homebrewClassesRoutes(db: HomebrewDb, charactersDb: CharactersDb
       const characters = charactersReferencingHomebrew(charactersDb, id);
       if (characters.length > 0) return c.json(dieHeld(current, characters), 409);
     }
+    const orphaned =
+      current &&
+      orphanedPicks(charactersDb, id, pickNamers(id, current.name), pickNamers(id, input.name));
+    if (orphaned) return c.json(orphaned, 409);
     const result = claimName(
       () => updateHomebrewClass(db, id, input),
       holder(db, homebrewClasses, input),

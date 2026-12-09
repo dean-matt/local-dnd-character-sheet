@@ -19,6 +19,8 @@ import {
   idParam,
   nameTaken,
   nameTakenError,
+  nameTakenOrPicksHeld,
+  orphanedPicks,
   referenced,
   referencedError,
   toSubraceRecord,
@@ -95,7 +97,7 @@ const updateSubrace = createRoute({
       description: "No homebrew subrace with that id, or the parent race does not exist",
       content: { "application/json": { schema: errorSchema } },
     },
-    409: nameTaken("homebrew subrace"),
+    409: nameTakenOrPicksHeld("homebrew subrace"),
   },
 });
 
@@ -153,9 +155,17 @@ export function homebrewSubracesRoutes(
   routes.openapi(updateSubrace, (c) => {
     const { id } = c.req.valid("param");
     const input = c.req.valid("json");
-    if (!getHomebrewSubrace(db, id)) return c.json({ error: SUBRACE_NOT_FOUND }, 404);
+    const current = getHomebrewSubrace(db, id);
+    if (!current) return c.json({ error: SUBRACE_NOT_FOUND }, 404);
     const edition = raceEdition(db, dataDir, input.parent);
     if (!edition) return c.json({ error: RACE_NOT_FOUND }, 404);
+    const orphaned = orphanedPicks(
+      charactersDb,
+      id,
+      [{ kind: "race", entries: current.json.entries }],
+      [{ kind: "race", entries: input.entries }],
+    );
+    if (orphaned) return c.json(orphaned, 409);
     const result = claimName(
       () => updateHomebrewSubrace(db, id, { ...input, edition }),
       () => findHomebrewSubrace(db, input.parent, input.name),

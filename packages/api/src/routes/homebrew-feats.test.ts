@@ -92,6 +92,41 @@ describe("homebrewFeatsRoutes", () => {
       expect(body).toMatchObject({ id: created.id, name: "Ironbound II" });
     });
 
+    it("refuses to rename a held feat a spell was picked for, naming the character", async () => {
+      const created = await (await routes.request("/homebrew/feats", json(ironbound()))).json();
+      const druidcraft = { name: "Druidcraft", source: "XPHB" };
+      const character = insertCharacter(opened.charactersDb, {
+        id: "1",
+        definition: baseDefinition({
+          feats: [{ ref: { homebrewId: created.id } }],
+          spells: [
+            {
+              ref: druidcraft,
+              prepared: false,
+              pickedFor: { kind: "feat", ref: { name: "Ironbound", source: "HB" } },
+            },
+          ],
+        }),
+      });
+      insertCharacter(opened.charactersDb, {
+        id: "2",
+        definition: baseDefinition({
+          name: "Holds it, picked nothing",
+          feats: [{ ref: { homebrewId: created.id } }],
+        }),
+      });
+      const put = (body: unknown) =>
+        routes.request(`/homebrew/feats/${created.id}`, { ...json(body), method: "PUT" });
+
+      const res = await put(ironbound({ name: "Ironbound II" }));
+      expect(res.status).toBe(409);
+      expect((await res.json()).characters).toEqual([{ id: character.id, name: character.name }]);
+      const stored = await (await routes.request(`/homebrew/feats/${created.id}`)).json();
+      expect(stored.name).toBe("Ironbound");
+
+      expect((await put(ironbound({ entries: ["Changed."] }))).status).toBe(200);
+    });
+
     it("deletes a feat, after which it 404s", async () => {
       const created = await (await routes.request("/homebrew/feats", json(ironbound()))).json();
 

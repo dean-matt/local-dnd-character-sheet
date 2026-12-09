@@ -19,6 +19,8 @@ import {
   idParam,
   nameTaken,
   nameTakenError,
+  nameTakenOrPicksHeld,
+  orphanedPicks,
   referenced,
   referencedError,
   toRaceRecord,
@@ -94,7 +96,7 @@ const updateRace = createRoute({
       content: { "application/json": { schema: homebrewRaceRecordSchema } },
     },
     404: notFound("homebrew race"),
-    409: nameTaken("homebrew race"),
+    409: nameTakenOrPicksHeld("homebrew race"),
   },
 });
 
@@ -148,6 +150,16 @@ export function homebrewRacesRoutes(db: HomebrewDb, charactersDb: CharactersDb) 
   routes.openapi(updateRace, (c) => {
     const { id } = c.req.valid("param");
     const input = c.req.valid("json");
+    const current = getHomebrewRace(db, id);
+    const orphaned =
+      current &&
+      orphanedPicks(
+        charactersDb,
+        id,
+        [{ kind: "race", entries: current.json.entries }],
+        [{ kind: "race", entries: input.entries }],
+      );
+    if (orphaned) return c.json(orphaned, 409);
     const result = claimName(
       () => updateHomebrewRace(db, id, input),
       holder(db, homebrewRaces, input),

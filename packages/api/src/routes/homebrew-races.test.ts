@@ -77,6 +77,37 @@ describe("homebrewRacesRoutes", () => {
       expect(read.json.entries[1].mechanics).toEqual(mechanics);
     });
 
+    it("refuses to rename or drop a trait a held spell pick names", async () => {
+      const trait = (name: string) => ({ type: "entries", name, entries: ["Magic."] });
+      const created = await (
+        await routes.request("/homebrew/races", json(duskling({ entries: [trait("Fey Gift")] })))
+      ).json();
+      const character = insertCharacter(opened.charactersDb, {
+        id: "1",
+        definition: baseDefinition({
+          race: { homebrewId: created.id },
+          spells: [
+            {
+              ref: { name: "Druidcraft", source: "XPHB" },
+              prepared: false,
+              pickedFor: { kind: "race", ref: { name: "Fey Gift", source: "HB" } },
+            },
+          ],
+        }),
+      });
+      const put = (body: unknown) =>
+        routes.request(`/homebrew/races/${created.id}`, { ...json(body), method: "PUT" });
+
+      for (const entries of [[trait("Fae Gift")], []]) {
+        const res = await put(duskling({ entries }));
+        expect(res.status).toBe(409);
+        expect((await res.json()).characters).toEqual([{ id: character.id, name: character.name }]);
+      }
+      expect((await put(duskling({ name: "Dusk", entries: [trait("Fey Gift")] }))).status).toBe(
+        200,
+      );
+    });
+
     it("reads a stored race whose trait holds an unreadable mechanics list, refuses its save, and takes it once the list is removed", async () => {
       const node = { type: "entries", name: "Fleet", entries: ["Run."] };
       insertHomebrewRace(

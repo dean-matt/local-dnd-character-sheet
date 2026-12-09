@@ -5,6 +5,7 @@
 import type { CharacterDefinition } from "./definition.ts";
 import type { SpellPick } from "./featureMechanics.ts";
 import { type HoldsFeatures, heldFeatures, spellPicks } from "./heldFeatures.ts";
+import { classFeatureKeyOf, featureKey, spellBlockKey } from "./keys.ts";
 import type { ContentRef, FeatureKey } from "./refs.ts";
 
 type SpellPickedFor = NonNullable<CharacterDefinition["spells"][number]["pickedFor"]>;
@@ -66,4 +67,90 @@ export function featureSpellPicks(
     const picks = spellPicks(entry);
     return picks.length > 0 ? [{ feature: ref, picks }] : [];
   });
+}
+
+/**
+ * A homebrew row as far as a spell pick made for one of its features names it: a feat or
+ * option by its name, a race or subrace by its named entries, a class or subclass by its own
+ * name and its features' names and levels.
+ */
+export type PickNamer =
+  | { kind: "feat" | "optionalFeature"; name: string }
+  | { kind: "race"; entries: unknown }
+  | { kind: "class"; name: string; features: readonly { name: string; level: number }[] }
+  | {
+      kind: "subclass";
+      name: string;
+      class: ContentRef;
+      features: readonly { name: string; level: number }[];
+    };
+
+/** The name of each named entry, a race trait. */
+const entryNames = (entries: unknown): string[] =>
+  Array.isArray(entries)
+    ? entries.flatMap((entry: unknown) =>
+        typeof entry === "object" &&
+        entry !== null &&
+        "name" in entry &&
+        typeof entry.name === "string" &&
+        entry.name !== ""
+          ? [entry.name]
+          : [],
+      )
+    : [];
+
+/** The grantor a pick made for each feature `row` holds would store, `source` its own. */
+export function pickGrantorsOf(row: PickNamer, source: string): SpellPickedFor[] {
+  const ref = (name: string) => ({ name, source });
+  const features = (owner: Omit<FeatureKey, "name" | "source" | "level">) =>
+    "features" in row
+      ? row.features.map(({ name, level }) =>
+          classFeatureGrantor({ ...ref(name), ...owner, level }),
+        )
+      : [];
+  switch (row.kind) {
+    case "feat":
+    case "optionalFeature":
+      return [{ kind: row.kind, ref: ref(row.name) }];
+    case "race":
+      return entryNames(row.entries).map((name) => ({ kind: "race" as const, ref: ref(name) }));
+    case "class":
+      return features({ className: row.name, classSource: source });
+    case "subclass":
+      return features({
+        className: row.class.name,
+        classSource: row.class.source,
+        subclass: { shortName: row.name, source },
+      });
+  }
+}
+
+/** A pick's grantor flattened, so a Set can hold it: a class feature by its whole key. */
+const spellPickKey = (by: SpellPickedFor): string =>
+  by.kind === "classFeature"
+    ? `classFeature|${featureKey(classFeatureKeyOf(by))}`
+    : spellBlockKey(by);
+
+/**
+ * The grantors among `before` that `after` no longer names: the features a save turning a
+ * homebrew row's features from `before` to `after` renames, moves or drops, whose picks a
+ * character would keep as spells picked for nothing.
+ */
+export function orphanedPickGrantors(
+  before: readonly SpellPickedFor[],
+  after: readonly SpellPickedFor[],
+): SpellPickedFor[] {
+  const kept = new Set(after.map(spellPickKey));
+  return before.filter((by) => !kept.has(spellPickKey(by)));
+}
+
+/** Whether any of `spells` was picked for one of `grantors`. */
+export function picksFor(
+  spells: CharacterDefinition["spells"],
+  grantors: readonly SpellPickedFor[],
+): boolean {
+  const keys = new Set(grantors.map(spellPickKey));
+  return spells.some(
+    ({ pickedFor }) => pickedFor !== undefined && keys.has(spellPickKey(pickedFor)),
+  );
 }
