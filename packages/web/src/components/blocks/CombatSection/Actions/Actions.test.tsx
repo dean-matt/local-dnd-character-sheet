@@ -765,6 +765,47 @@ describe("Actions", () => {
       );
     });
 
+    it("applies Grim Harvest at the spell's level and school, spending no slot, up to the maximum", async () => {
+      const harvest = { ...SECOND_WIND, name: "Grim Harvest", source: "PHB" };
+      const { card, writes, rolls } = renderUse(harvest, {
+        hitPoints: { current: 30, temporary: 0 },
+        restores: [
+          restore("Grim Harvest", "PHB", {
+            bonus: 2,
+            on: "spellKill",
+            per: { unit: "spellLevel", most: null, necromancy: 3 },
+          }),
+        ],
+      });
+      const level = await within(card).findByRole("combobox", {
+        name: "Level of the spell for Grim Harvest",
+      });
+      expect(
+        within(level)
+          .getAllByRole("option")
+          .map((option) => option.textContent),
+      ).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9].map((each) => `Level ${each}`));
+      fireEvent.change(level, { target: { value: "3" } });
+      fireEvent.click(within(card).getByRole("checkbox", { name: "Necromancy spell" }));
+      const apply = within(card).getByRole("button", { name: "Apply Grim Harvest" });
+      expect(apply).toHaveAttribute("aria-disabled", "false");
+      fireEvent.click(apply);
+
+      await waitFor(() => expect(rolls).toHaveLength(1));
+      expect(writes).toHaveLength(1);
+      expect(writes[0]?.hitPoints.current).toBe(39);
+      expect(writes[0]?.spellSlots).toEqual([]);
+      expect(rolls[0]).toMatchObject({ type: "healing", label: "Grim Harvest", total: 9 });
+      expect(within(apply.closest("li") as HTMLElement).getByRole("status")).toHaveTextContent(
+        "Grim Harvest: regained 9 hit points from a level 3 Necromancy spell.",
+      );
+
+      fireEvent.change(level, { target: { value: "9" } });
+      fireEvent.click(apply);
+      await waitFor(() => expect(writes).toHaveLength(2));
+      expect(writes[1]?.hitPoints.current, "at the maximum").toBeNull();
+    });
+
     it("shows a heal on another creature without healing the character", async () => {
       const spark = { ...SECOND_WIND, name: "Divine Spark" };
       const { card, writes, rolls } = renderUse(spark, {

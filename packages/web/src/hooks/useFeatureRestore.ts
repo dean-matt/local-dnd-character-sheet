@@ -103,19 +103,24 @@ const plural = (count: number, one: string, many: string) => (count === 1 ? one 
 
 const CHOSEN_WORDS = {
   slotLevel: (count: number) => ` from a level ${count} slot`,
+  spellLevel: (count: number) => ` from a level ${count} spell`,
   die: (count: number) => ` from ${count} ${plural(count, "die", "dice")}`,
   targetHitDie: (count: number) =>
     ` for a target with ${count} Hit ${plural(count, "Die", "Dice")}`,
   creature: (count: number) => ` for ${count} ${plural(count, "creature", "creatures")}`,
 };
 
-const chosenWords = ({ per }: Restore, count: number) => (per ? CHOSEN_WORDS[per.unit](count) : "");
+const chosenWords = ({ per }: Restore, count: number, necromancy: boolean) => {
+  if (!per) return "";
+  const words = CHOSEN_WORDS[per.unit](count);
+  return necromancy && per.necromancy ? words.replace(" spell", " Necromancy spell") : words;
+};
 
 /**
  * What one use of `feature` restores, rolled: each of its restores landed on `state` by
  * `restoredState`, what to announce, and the rolls under the feature's name. An amount per
- * choice is multiplied by `count`, the slot level or creatures the player chose, and a slot
- * level also spends a slot of that level.
+ * choice is multiplied by `count`, the slot or spell level or creatures the player chose, and a
+ * slot level also spends a slot of that level. `necromancy` says the spell is a Necromancy spell.
  */
 export function featureRestore(
   derived: CharacterDerived,
@@ -123,6 +128,7 @@ export function featureRestore(
   state: CharacterState,
   count = 1,
   roll: (restore: Restore) => Parts = rolled,
+  necromancy = false,
 ): { state: CharacterState; text: string[]; rolls: RollRecord[] } {
   const restores = derived.featureRestores.filter(
     (restore) => restore.feature.name === feature.name && restore.feature.source === feature.source,
@@ -140,13 +146,13 @@ export function featureRestore(
         into.text.push(`${feature.name}: all hit points to restore to another creature`);
         return into;
       }
-      const record = roll({ ...restore, ...restoreFor(restore, count) });
+      const record = roll({ ...restore, ...restoreFor(restore, count, necromancy) });
       const landed = restoredState(derived, into.state, restore, record.total);
       return {
         state: landed.state,
         text: [
           ...into.text,
-          `${feature.name}: ${said(restore, landed.amount, into.state)}${chosenWords(restore, count)}`,
+          `${feature.name}: ${said(restore, landed.amount, into.state)}${chosenWords(restore, count, necromancy)}`,
         ],
         rolls: [...into.rolls, { type: ROLL_TYPE[restore.kind], label: feature.name, ...record }],
       };
@@ -180,11 +186,19 @@ export function useFeatureRestore(characterId: string) {
     feature: ContentRef,
     state: CharacterState,
     count = 1,
+    necromancy = false,
   ) {
     const typed = rolling
       ? undefined
       : enteredTotals(restoreEntries(derived, feature, count), values);
-    const restored = featureRestore(derived, feature, state, count, typed && entered(typed));
+    const restored = featureRestore(
+      derived,
+      feature,
+      state,
+      count,
+      typed && entered(typed),
+      necromancy,
+    );
     return {
       ...restored,
       log: () => {

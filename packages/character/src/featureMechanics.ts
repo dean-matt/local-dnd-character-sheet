@@ -555,9 +555,12 @@ const restoreTermSchema = z.union([
  * modifier (or half the levels in the feature's class, where `most` is `halfLevel`) and at least one.
  * A `targetHitDie` amount adds one for each Hit Die the target has, which the player enters.
  * A per-die amount names the class pool `pool` whose dice the player spends, and offers no more
- * than it still holds.
- * `on` names the event a feature waits on instead of a use: `zeroHp`, a creature reduced to 0
- * hit points, which the player says happened by applying the effect from the feature's card.
+ * than it still holds. A `spellLevel` amount lands once for each level of the spell that fired
+ * the event, 1 to 9, which the player enters and which spends no slot; `necromancy` replaces the
+ * bonus where that spell is a Necromancy spell.
+ * `on` names the event a feature waits on instead of a use, which the player says happened by
+ * applying the effect from the feature's card: `zeroHp`, a creature reduced to 0 hit points, or
+ * `spellKill`, a creature killed by a spell.
  * `bonusAtLeast` raises the sum of `bonus` to at least that, as "minimum of +1" does. `option`
  * keeps the restore to a character whose `option` pick on the feature names it.
  */
@@ -583,10 +586,11 @@ const restoreFields = {
     .optional(),
   levelsIn: contentRefSchema.optional(),
   others: z.literal(true).optional(),
-  per: z.enum(["slotLevel", "creature", "die", "targetHitDie"]).optional(),
+  per: z.enum(["slotLevel", "spellLevel", "creature", "die", "targetHitDie"]).optional(),
+  necromancy: z.int().min(1).optional(),
   most: z.union([abilitySchema, z.literal("halfLevel")]).optional(),
   pool: poolKeySchema.optional(),
-  on: z.literal("zeroHp").optional(),
+  on: z.enum(["zeroHp", "spellKill"]).optional(),
   bonusAtLeast: z.int().min(1).optional(),
   option: z.string().min(1).optional(),
 };
@@ -628,7 +632,15 @@ const restoreRefinements = <T extends z.ZodType<RestoreFields>>(schema: T) =>
     })
     .refine(({ pool, per }) => pool === undefined || per === "die", {
       error: "only an amount per die draws from a pool",
-    });
+    })
+    .refine(({ per, on }) => (per === "spellLevel") === (on === "spellKill"), {
+      error: "an amount per spell level is the amount of a spell's kill, and only it",
+    })
+    .refine(
+      ({ necromancy, per, dice }) =>
+        necromancy === undefined || (per === "spellLevel" && dice === undefined),
+      { error: "only a bonus per spell level replaces itself for a Necromancy spell" },
+    );
 
 /** Hit points a use of the feature restores; `all` restores every one of another creature's. */
 const healMechanicSchema = restoreRefinements(

@@ -76,7 +76,7 @@ function restoreOf(
   mechanic: RestoreMechanic,
   sheet: RestoreSheet,
 ): Restore[] {
-  const { levelsIn, per, most, pool, option } = mechanic;
+  const { levelsIn, per, most, pool, necromancy, option } = mechanic;
   if (option && !pickedNamesOf(definition, held.entry, "option").includes(option)) return [];
   const levels = levelsIn
     ? (classLevels(definition).find(
@@ -95,7 +95,12 @@ function restoreOf(
       on: mechanic.on,
       ...(mechanic.kind === "tempHp" && mechanic.replaces === true && { replaces: true as const }),
       ...(per && {
-        per: { unit: per, most: mostChoices(most, levels, sheet), ...(pool && { pool }) },
+        per: {
+          unit: per,
+          most: mostChoices(most, levels, sheet),
+          ...(pool && { pool }),
+          ...(necromancy && { necromancy }),
+        },
       }),
     },
   ];
@@ -156,17 +161,20 @@ export function featureHitDieConditions(
 const NOTATION = /^(\d+)d(\d+)$/;
 
 /**
- * The dice and bonus of `restore` for `count` slot levels, creatures or dice, or a target of
- * `count` Hit Dice, which adds one each; unchanged without a `per`.
+ * The dice and bonus of `restore` for `count` slot or spell levels, creatures or dice, or a
+ * target of `count` Hit Dice, which adds one each; unchanged without a `per`. A `necromancy`
+ * spell's level counts its own bonus where the restore has one.
  */
 export function restoreFor(
   { dice, bonus, per }: Pick<Restore, "dice" | "bonus" | "per">,
   count: number,
+  necromancy = false,
 ): Pick<Restore, "dice" | "bonus"> {
   if (!per) return { dice, bonus };
   if (per.unit === "targetHitDie") return { dice, bonus: bonus + count };
+  const each = necromancy ? (per.necromancy ?? bonus) : bonus;
   const parts = dice === null ? null : NOTATION.exec(dice);
-  return { dice: parts ? `${Number(parts[1]) * count}d${parts[2]}` : null, bonus: bonus * count };
+  return { dice: parts ? `${Number(parts[1]) * count}d${parts[2]}` : null, bonus: each * count };
 }
 
 /**

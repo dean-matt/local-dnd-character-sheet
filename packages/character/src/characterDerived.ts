@@ -214,8 +214,9 @@ const spellModifierSchema = z.strictObject({
  * that creature, with no dice or bonus. Under `per`, the dice and
  * bonus land once for each level of the spell slot the player expends, each creature that
  * accepts, each die the player spends from the class pool keyed `pool` (`die` only), or each
- * Hit Die the target has, at most `most` where it is not null. `on` is the event it waits on
- * in place of a use. `replaces` sets temporary hit points over any the character has.
+ * Hit Die the target has, at most `most` where it is not null, or each level of the spell
+ * that fired the event, whose bonus is `necromancy` in place of `bonus` for a Necromancy spell.
+ * `on` is the event it waits on in place of a use. `replaces` sets temporary hit points over any the character has.
  */
 const featureRestoreSchema = z.strictObject({
   feature: contentRefSchema,
@@ -226,12 +227,13 @@ const featureRestoreSchema = z.strictObject({
   all: z.literal(true).optional(),
   per: z
     .strictObject({
-      unit: z.enum(["slotLevel", "creature", "die", "targetHitDie"]),
+      unit: z.enum(["slotLevel", "spellLevel", "creature", "die", "targetHitDie"]),
       most: z.int().min(1).nullable(),
       pool: z.string().min(1).optional(),
+      necromancy: z.int().min(1).optional(),
     })
     .optional(),
-  on: z.literal("zeroHp").optional(),
+  on: z.enum(["zeroHp", "spellKill"]).optional(),
   replaces: z.literal(true).optional(),
 });
 
