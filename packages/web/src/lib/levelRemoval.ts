@@ -1,12 +1,14 @@
-import { type CharacterDefinition, entryKey, type Mechanic } from "@dnd/character";
-import { lostGrantors, withoutLevelChoices } from "./levelChoices.ts";
+import { type CharacterDefinition, entryKey } from "@dnd/character";
+import { type HeldHomebrew, lostGrantors, withoutLevelChoices } from "./levelChoices.ts";
 import { isPrerequisiteField } from "./multiclassPrerequisites.ts";
 
 /**
  * `definition` without its newest level and what that level brought: the choices
- * `withoutLevelChoices` reads as its own, the optional features and spells picked for a feat
- * or an option the level took where no other copy of it stays, the departures noted on that
- * level's own fields, and every multiclass prerequisite note once one class is left.
+ * `withoutLevelChoices` reads as its own; the optional features picked for a feat or an option
+ * the level took where no other copy of it stays; the spells picked for any of those; the
+ * departures noted on that level's own fields; and every multiclass prerequisite note once one
+ * class is left. A spell pick names a homebrew row by name, so one `homebrew.names` lacks,
+ * still loading or deleted, keeps its picks.
  *
  * Any other pick made outside a level-up states no level and stays, as do the proficiencies
  * a class's multiclass entry granted, which record no grantor, and the experience total.
@@ -18,19 +20,21 @@ import { isPrerequisiteField } from "./multiclassPrerequisites.ts";
  */
 export function withoutNewestLevel(
   definition: CharacterDefinition,
-  effects?: ReadonlyMap<string, readonly Mechanic[]>,
+  homebrew: HeldHomebrew = {},
 ): CharacterDefinition {
   const level = definition.levels.length;
   if (level < 2) return definition;
-  const without = withoutLevelChoices(definition, level, effects);
-  const orphaned = lostGrantors(definition, without);
+  const without = withoutLevelChoices(definition, level, homebrew);
+  const lostOption = lostGrantors(definition, without, homebrew.names);
+  const optionalFeatures = without.optionalFeatures.filter((pick) => !lostOption(pick.grantedBy));
+  const orphaned = lostGrantors(definition, { ...without, optionalFeatures }, homebrew.names);
   const own = `levels.${level - 1}.`;
   const departures = definition.departures.filter(({ field }) => !field.startsWith(own));
   const classes = new Set(without.levels.map((each) => entryKey(each.class))).size;
   return {
     ...without,
     spells: without.spells.filter((spell) => !orphaned(spell.pickedFor)),
-    optionalFeatures: without.optionalFeatures.filter((pick) => !orphaned(pick.grantedBy)),
+    optionalFeatures,
     departures:
       classes < 2 ? departures.filter(({ field }) => !isPrerequisiteField(field)) : departures,
   };
@@ -44,9 +48,9 @@ export function withoutNewestLevel(
 export function withoutLevelsFrom(
   definition: CharacterDefinition,
   level: number,
-  effects?: ReadonlyMap<string, readonly Mechanic[]>,
+  homebrew: HeldHomebrew = {},
 ): CharacterDefinition {
   let left = definition;
-  while (left.levels.length >= Math.max(level, 2)) left = withoutNewestLevel(left, effects);
+  while (left.levels.length >= Math.max(level, 2)) left = withoutNewestLevel(left, homebrew);
   return left;
 }

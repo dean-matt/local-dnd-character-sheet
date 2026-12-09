@@ -65,7 +65,93 @@ describe("withoutNewestLevel, a spell picked for a class feature", () => {
       ["Spell Mastery|PHB", [{ kind: "spells" as const, picks: [{ count: 2, from: "Wizard" }] }]],
     ]);
 
-    expect(withoutNewestLevel(before, effects).spells).toEqual([]);
+    expect(withoutNewestLevel(before, { effects }).spells).toEqual([]);
+  });
+});
+
+describe("withoutNewestLevel, a spell picked for a homebrew feature", () => {
+  const HB = (name: string) => ({ name, source: "HB" });
+  const RUNEBLADE = { homebrewId: "class-1" };
+  const DABBLER = { homebrewId: "feat-1" };
+  const WARD = { homebrewId: "option-1" };
+  const names = new Map([
+    ["class-1", "Runeblade"],
+    ["feat-1", "Dabbler"],
+    ["option-1", "Ward Rune"],
+  ]);
+  const feature = (name: string, level: number) => ({
+    ...HB(name),
+    className: "Runeblade",
+    classSource: "HB",
+    level,
+  });
+  const byFeature = (name: string, level: number) => ({
+    kind: "classFeature" as const,
+    ref: HB(name),
+    class: HB("Runeblade"),
+    level,
+  });
+  const runeblade = (count: number) => Array.from({ length: count }, () => ({ class: RUNEBLADE }));
+
+  it("goes with the level that brought the homebrew class's feature", () => {
+    const kept = { ref: PHB("Shield"), prepared: true, pickedFor: byFeature("Rune Lore", 2) };
+    const before = definition({
+      levels: runeblade(3),
+      spells: [kept, { ref: PHB("Fireball"), prepared: true, pickedFor: byFeature("Secret", 3) }],
+    });
+    const spellPicks = [feature("Rune Lore", 2), feature("Secret", 3)].map((held) => ({
+      origin: "class" as const,
+      feature: held,
+      picks: [{ count: 1, from: "Wizard" }],
+    }));
+
+    expect(withoutNewestLevel(before, { names, spellPicks }).spells).toEqual([kept]);
+  });
+
+  it("stays a known spell, unmarked, where the homebrew feature picked from the spellbook", () => {
+    const before = definition({
+      levels: runeblade(3),
+      spells: [{ ref: PHB("Shield"), prepared: true, pickedFor: byFeature("Mastery", 3) }],
+    });
+    const spellPicks = [
+      {
+        origin: "class" as const,
+        feature: feature("Mastery", 3),
+        picks: [{ count: 1, from: "book" }],
+      },
+    ];
+
+    expect(withoutNewestLevel(before, { names, spellPicks }).spells).toEqual([
+      { ref: PHB("Shield"), prepared: true },
+    ]);
+  });
+
+  it("goes with the level that took the homebrew feat or option, or the feat that took the option", () => {
+    const fighter = { kind: "class", ref: FIGHTER } as const;
+    const picked = (
+      name: string,
+      pickedFor: { kind: "feat" | "optionalFeature"; ref: { name: string; source: string } },
+    ) => ({
+      ref: PHB(name),
+      prepared: true,
+      pickedFor,
+    });
+    const before = definition({
+      levels: [{ class: FIGHTER }, { class: FIGHTER }],
+      feats: [{ ref: DABBLER, grantedBy: fighter, level: 2 }],
+      optionalFeatures: [
+        { ref: WARD, featureType: "RN", grantedBy: { kind: "feat", ref: DABBLER } },
+      ],
+      spells: [
+        picked("Light", { kind: "feat", ref: HB("Dabbler") }),
+        picked("Shield", { kind: "optionalFeature", ref: HB("Ward Rune") }),
+      ],
+    });
+
+    const after = withoutNewestLevel(before, { names });
+
+    expect(after.optionalFeatures).toEqual([]);
+    expect(after.spells).toEqual([]);
   });
 });
 
