@@ -311,9 +311,11 @@ export { initiativeRegained, regainedState } from "./regain.ts";
 export { derivedValue, houseRule } from "./resolve.ts";
 export { longRestHitDicePick, type RestLength, restedState, sheetState } from "./rest.ts";
 export {
+  conditionFailures,
   conditionRollEffects,
   effectsOnRoll,
   netRollEffect,
+  type RollFailure,
 } from "./rollEffects.ts";
 export {
   type RollRecord,

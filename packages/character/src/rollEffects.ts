@@ -95,6 +95,22 @@ const CONDITION_RULES: readonly ConditionRule[] = [
 ];
 
 /**
+ * An automatic failure a condition offers on a roll, for the player to take where `condition`
+ * holds; `fails` tells it from an effect or an option.
+ */
+export type RollFailure = { source: string; condition: string; fails: true };
+
+/**
+ * The automatic failures the sheet's own conditions offer on an ability check: Blinded fails
+ * one that needs sight, in both editions. Only the table knows which checks need sight.
+ */
+export function conditionFailures(conditions: readonly { name: string }[]): RollFailure[] {
+  return conditions.some(({ name }) => name === "Blinded")
+    ? [{ source: "Blinded", condition: "if the check requires sight", fails: true }]
+    : [];
+}
+
+/**
  * Classic exhaustion's disadvantage on one kind of roll, named with its level: ability checks
  * from level 1, attack rolls and saving throws from level 3. The one ruleset's penalty is a
  * flat number, so it has none.

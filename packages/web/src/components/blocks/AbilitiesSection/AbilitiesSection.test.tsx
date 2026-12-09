@@ -985,6 +985,7 @@ describe("AbilitiesSection", () => {
       derived = derivedFor(record),
       bardicInspiration: 6 | 8 | 10 | 12 | null = null,
       aside: ReactNode = null,
+      conditions: string[] = [],
     ) {
       const onRolled = vi.fn();
       stubRules([]);
@@ -992,7 +993,14 @@ describe("AbilitiesSection", () => {
       const posts: Record<string, unknown>[] = [];
       const stateWrites: Record<string, unknown>[] = [];
       let play = stateRecord();
-      play = { ...play, state: { ...play.state, bardicInspiration } };
+      play = {
+        ...play,
+        state: {
+          ...play.state,
+          bardicInspiration,
+          conditions: conditions.map((name) => ({ name, source: "XPHB" })),
+        },
+      };
       const answerState = (init?: RequestInit) => {
         if (init?.method === "PUT") {
           const sent = JSON.parse(String(init.body));
@@ -1041,6 +1049,25 @@ describe("AbilitiesSection", () => {
       expect(posts.map((post) => post.origin)).toEqual(["Charisma", "Wisdom", "Stealth"]);
       expect(posts.map((post) => post.modifier)).toEqual([3, 3, 7]);
       expect(posts.map((post) => post.notation)).toEqual(["1d20+3", "1d20+3", "1d20+7"]);
+    });
+
+    it("offers a Blinded character's checks as an automatic failure, logged naming the condition", async () => {
+      const { posts } = renderRolling(201, warlock(), undefined, null, null, ["Blinded"]);
+      fireEvent.click(await screen.findByRole("button", { name: "Stealth check options" }));
+      fireEvent.click(
+        screen.getByRole("checkbox", { name: "Blinded: Fail if the check requires sight" }),
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Roll Stealth check" }));
+      fireEvent.click(screen.getByRole("button", { name: "Roll Charisma check" }));
+
+      await waitFor(() => expect(posts).toHaveLength(2));
+      expect(posts.map((post) => post.label)).toEqual([
+        "Stealth check (automatic failure, Blinded)",
+        "Charisma check",
+      ]);
+      expect(
+        screen.queryByRole("button", { name: "Wisdom saving throw options" }),
+      ).not.toBeInTheDocument();
     });
 
     it("offers a check, save or skill normal, advantage or disadvantage, and rolls the choice", async () => {

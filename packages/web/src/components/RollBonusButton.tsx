@@ -23,6 +23,8 @@ function included(
  * typed, such as `+1d4`, rolls with the d20 as its own term, and a result that is not a die is
  * spoken and rolls nothing.
  * A `rider` die, such as `+1d3`, rolls with the d20 as another term.
+ * A non-empty `fails` names what makes the roll an automatic failure, such as Blinded, which the
+ * log and the status region say.
  * `critAt` makes it an attack that scores a critical hit on a kept die of that number or more,
  * and says so; `critical` rolls the damage of one, doubling the dice. `onRolled` hears whether
  * the roll was a critical hit, whether it was logged, and what was rolled.
@@ -38,6 +40,7 @@ export function RollBonusButton({
   extra = "",
   rider = "",
   inspiration,
+  fails,
   beforeRoll,
   critAt,
   critical,
@@ -51,6 +54,7 @@ export function RollBonusButton({
   rider?: string;
   /** The size of a held Bardic Inspiration die this roll adds. */
   inspiration?: number;
+  fails?: string;
   critAt?: number;
   critical?: boolean;
   /** Rerolls each die showing `atMost` or less once, or counts it as `as`. */
@@ -82,7 +86,7 @@ export function RollBonusButton({
           if (beforeRoll && !(await beforeRoll())) return;
           roll(
             notation,
-            { label, type, origin, mode, terms, critical, lowDice, criticalDice },
+            { label, type, origin, mode, terms, critical, lowDice, criticalDice, fails },
             (rolled, logged, outcome) => {
               const kept = rolled.dice.find((die) => die.kept)?.value ?? 0;
               const hit = critAt !== undefined && kept >= critAt;

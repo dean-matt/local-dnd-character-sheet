@@ -1,5 +1,4 @@
-import type { RollEffectEntry, RollOption } from "@dnd/character";
-import { doing, optionKey } from "../lib/rollOption.ts";
+import { doing, type Offered, optionKey } from "../lib/rollOption.ts";
 
 /** A checkbox the player ticks where the entry's condition holds. */
 export function OptionBox({
@@ -7,7 +6,7 @@ export function OptionBox({
   ticked,
   toggle,
 }: {
-  entry: RollEffectEntry | RollOption;
+  entry: Offered;
   ticked: ReadonlySet<string>;
   toggle: (key: string, on: boolean) => void;
 }) {

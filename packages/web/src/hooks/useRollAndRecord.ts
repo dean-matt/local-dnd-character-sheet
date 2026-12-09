@@ -17,7 +17,7 @@ function naturalOutcome(rolled: Roll, type: RollRecord["type"], on: boolean) {
 
 /**
  * Rolls `notation`, records it under `named` in the character's roll log and hands the
- * recorded entry to the layout. A `mode` in `named` rolls in it and is recorded with the dice, the discarded one included. A `lowDice` one rerolls or raises its low dice, as Great Weapon Fighting does. A `critical` one doubles the dice and not the modifier, as a critical hit does, or counts one set at its maximum where the character's house rule says so. `settled` hears the roll, whether it was recorded and the automatic outcome a natural 20 or 1 gave a check or save under the house rule, which the log's label names too; a
+ * recorded entry to the layout. A `mode` in `named` rolls in it and is recorded with the dice, the discarded one included. A `lowDice` one rerolls or raises its low dice, as Great Weapon Fighting does. A `critical` one doubles the dice and not the modifier, as a critical hit does, or counts one set at its maximum where the character's house rule says so. A non-empty `fails` names what makes the roll an automatic failure, such as Blinded. `settled` hears the roll, whether it was recorded and the automatic outcome, a `fails` failure or what a natural 20 or 1 gave a check or save under the house rule, which the log's label names too; a
  * notation that does not parse rolls nothing and returns the parser's error. A flat amount with
  * no die, such as the "70+8" of Heal and a bonus, rolls nothing and is recorded at its total.
  */
@@ -31,11 +31,13 @@ export function useRollAndRecord(characterId: string) {
     {
       lowDice,
       criticalDice,
+      fails,
       ...named
     }: Pick<RollRecord, "label" | "type" | "origin" | "mode" | "terms"> & {
       critical?: boolean;
       lowDice?: { atMost: number; as?: number };
       criticalDice?: number;
+      fails?: string;
     },
     settled?: (rolled: Roll, logged: boolean, outcome?: string) => void,
   ): Error | undefined {
@@ -55,11 +57,13 @@ export function useRollAndRecord(characterId: string) {
                 definition !== undefined && houseRule(definition, "criticalHit") === "maximum",
             })
           : { total: flat, dice: [], modifier: flat, notation, critical: false, mode: "normal" };
-      outcome = naturalOutcome(
-        rolled,
-        named.type,
-        definition !== undefined && houseRule(definition, "naturalExtremes"),
-      );
+      outcome = fails
+        ? `automatic failure, ${fails}`
+        : naturalOutcome(
+            rolled,
+            named.type,
+            definition !== undefined && houseRule(definition, "naturalExtremes"),
+          );
     } catch (error) {
       return error as Error;
     }
