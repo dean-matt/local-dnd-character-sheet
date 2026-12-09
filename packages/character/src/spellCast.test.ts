@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { featureLimitedUses } from "./featureLimitedUses.ts";
 import {
+  classFeatureGrantor,
   defaultCharacterState,
   flatAmount,
+  restedState,
   spellBeams,
   spellCast,
   spellCastOptions,
@@ -10,6 +13,7 @@ import {
   spellTempHpDice,
   spellUses,
 } from "./index.ts";
+import { definition } from "./test/vex.ts";
 
 const total = (computed: number, manual: number | null = null) => ({ computed, manual, terms: [] });
 
@@ -281,6 +285,55 @@ describe("spellUses", () => {
       spellUses({ pickedFor: { kind: "classFeature", ref: magical } }, limited),
     ).toBeUndefined();
     expect(spellUses({ pickedFor: { kind: "race", ref: arcanum } }, limited)).toBeUndefined();
+  });
+});
+
+describe("a spell picked for a 2024 Mystic Arcanum", () => {
+  const warlock = {
+    ...definition,
+    feats: [],
+    optionalFeatures: [],
+    levels: Array.from({ length: 13 }, () => ({ class: { name: "Warlock", source: "XPHB" } })),
+  };
+  const limitedUses = featureLimitedUses(warlock, () => 0);
+  const pickedFor = classFeatureGrantor({
+    name: "Mystic Arcanum",
+    source: "XPHB",
+    className: "Warlock",
+    classSource: "XPHB",
+    level: 13,
+  });
+  const uses = spellUses({ pickedFor }, { limitedUses });
+  const derived = {
+    ...sheet,
+    hitPointMaximum: total(80),
+    startableFeatures: [],
+  };
+  const [option] = spellCastOptions({ level: 7, ritual: false, uses }, derived, state);
+  const cast = spellCast(derived, state, {
+    spell: { name: "Forcecage", source: "XPHB" },
+    option: option as NonNullable<typeof option>,
+    spend: true,
+    concentrate: false,
+  }).state;
+
+  it("spends one of the feature's uses, shared by every arcanum level, instead of a slot", () => {
+    expect(option).toEqual({
+      via: "use",
+      level: 7,
+      left: 2,
+      use: { key: uses?.key, count: 2, left: 2 },
+    });
+    expect(cast.featureUses).toEqual([{ key: uses?.key, expended: 1 }]);
+    expect(cast.spellSlots).toEqual(state.spellSlots);
+    expect(cast.pactSlots).toEqual(state.pactSlots);
+  });
+
+  it("has its spent use restored by a long rest", () => {
+    const resting = { edition: "one" as const, houseRules: {}, inventory: [], overrides: {} };
+    expect(restedState(resting, derived, cast, "long", undefined, limitedUses).featureUses).toEqual(
+      [],
+    );
   });
 });
 

@@ -29,6 +29,18 @@ describe("featureSpellPicks", () => {
     expect(names(13)).toEqual(["Mystic Arcanum (6th level)", "Mystic Arcanum (7th level)"]);
   });
 
+  it("offers a 2024 Warlock's Mystic Arcanum a spell of each level it has reached", () => {
+    const offered = featureSpellPicks(
+      holding({ levels: levels({ name: "Warlock", source: "XPHB" }, 15) }),
+    ).filter(({ feature }) => feature.name === "Mystic Arcanum");
+
+    expect(offered.map(({ feature, picks }) => [feature.level, picks])).toEqual([
+      [11, [{ count: 1, level: 6, from: "Warlock" }]],
+      [13, [{ count: 1, level: 7, from: "Warlock" }]],
+      [15, [{ count: 1, level: 8, from: "Warlock" }]],
+    ]);
+  });
+
   it("offers each Magical Secrets of a Bard as its own row", () => {
     const rows = featureSpellPicks(holding({ levels: levels(BARD, 14) })).filter(
       ({ feature }) => feature.name === "Magical Secrets",
