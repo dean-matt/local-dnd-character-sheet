@@ -516,6 +516,40 @@ describe("SpellsSection", () => {
     expect(screen.queryByRole("heading", { level: 3 })).toBeNull();
   });
 
+  it("asks a non-casting Arcane Archer which cantrip its subclass grants", async () => {
+    const fighter = { name: "Fighter", source: "PHB" };
+    const archer = { name: "Arcane Archer", source: "XGE" };
+    const base = characterRecord("1", "Vex");
+    const record = {
+      ...base,
+      definition: {
+        ...base.definition,
+        levels: [{ class: fighter, subclass: archer }, { class: fighter }, { class: fighter }],
+      },
+    };
+    const grants =
+      "/api/spells/granted?grantor=subclass&name=Arcane+Archer&source=XGE&level=3&parentName=Fighter&parentSource=PHB";
+    const blocks = ["Prestidigitation", "Druidcraft"];
+    stubFetchByUrl({
+      "/api/characters/1/spells": { spells: [] },
+      "/api/characters/1/state": stateRecord(),
+      [grants]: {
+        spells: [],
+        blocks,
+        picks: { cantrips: 0, spells: 0, learned: 0, alternatives: true },
+      },
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <SpellsSection character={record} derived={NON_CASTER} />
+      </QueryClientProvider>,
+    );
+
+    expect(await screen.findByRole("button", { name: "Druidcraft" })).toBeInTheDocument();
+    expect(screen.getByText("Vex doesn't cast spells.")).toBeInTheDocument();
+  });
+
   it("lists what a non-caster's equipped items and subclass grant", async () => {
     const [hex] = SPELLS.spells;
     renderSection(NON_CASTER, {

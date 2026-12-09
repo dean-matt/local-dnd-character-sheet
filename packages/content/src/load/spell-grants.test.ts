@@ -21,6 +21,8 @@ const SPELLS = [
   spell("Fire Bolt", 0, { spellAttack: ["R"] }),
   spell("Light", 0, { school: "V" }),
   spell("Guidance", 0, { school: "D" }),
+  spell("Prestidigitation", 0, { school: "T" }),
+  spell("Druidcraft", 0, { school: "T" }),
   spell("Detect Magic", 1, { school: "D", meta: { ritual: true } }),
   spell("Shield", 1, { school: "A" }),
   spell("Misty Step", 2, { source: "XPHB", school: "C" }),
@@ -192,6 +194,33 @@ describe("the spell grants loader", () => {
       ["Light", 0, 0],
       ["Light", 1, 0],
       ["Shield", 1, 0],
+    ]);
+  });
+
+  it("gives an Arcane Archer's two cantrips as alternative blocks, one for the player to choose", () => {
+    const rows = grants({
+      subclass: [
+        {
+          name: "Arcane Archer",
+          shortName: "Arcane Archer",
+          source: "XGE",
+          className: "Fighter",
+          classSource: "PHB",
+          additionalSpells: [
+            { known: { "3": ["prestidigitation#c"] } },
+            { known: { "3": ["druidcraft#c"] } },
+          ],
+        },
+      ],
+    });
+    expect(
+      rows.map((row) => {
+        const { spell_name, block, chosen, level } = row as Record<string, unknown>;
+        return [spell_name, block, chosen, level];
+      }),
+    ).toEqual([
+      ["Druidcraft", 1, 0, 3],
+      ["Prestidigitation", 0, 0, 3],
     ]);
   });
 
