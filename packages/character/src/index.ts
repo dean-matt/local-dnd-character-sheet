@@ -95,6 +95,7 @@ export {
   concentrationRounds,
   concentrationStarted,
 } from "./concentration.ts";
+export { proneMovement } from "./conditionSpeed.ts";
 export { consumableEffect, maximumRoll } from "./consumableEffects.ts";
 export {
   carriesCustomSkills,

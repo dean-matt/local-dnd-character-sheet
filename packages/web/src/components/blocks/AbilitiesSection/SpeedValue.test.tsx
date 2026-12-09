@@ -35,10 +35,18 @@ function onPage(
   speed: Speed,
   load?: { encumbrance?: boolean; carried?: number; edition?: "classic" | "one" },
   exhaustion = 0,
+  conditions: string[] = [],
 ) {
   const record = stateRecord();
   stubFetchByUrl({
-    "/api/characters/1/state": { ...record, state: { ...record.state, exhaustion } },
+    "/api/characters/1/state": {
+      ...record,
+      state: {
+        ...record.state,
+        exhaustion,
+        conditions: conditions.map((name) => ({ name, source: "XPHB" })),
+      },
+    },
   });
   const save = vi.fn().mockResolvedValue(undefined);
   renderWithClient(<SaveOverride.Provider value={save}>{tile(speed, load)}</SaveOverride.Provider>);
@@ -178,5 +186,29 @@ describe("SpeedValue", () => {
   it("leaves a 2024 character's speed alone at level 0", () => {
     onPage(computed, { edition: "one" }, 0);
     expect(screen.getByText(/swim 30 ft\./)).toBeInTheDocument();
+  });
+
+  it("names a Prone 2024 character's crawling and righting at the speed shown", async () => {
+    onPage(computed, { edition: "one" }, 1, ["Prone"]);
+    expect(await screen.findByText(/swim 25 ft\./)).toBeInTheDocument();
+    open("Speed 25");
+    expect(screen.getByRole("group", { name: "Speed breakdown" })).toHaveTextContent(
+      "Prone: crawling costs 1 extra foot per foot, 2 in difficult terrain. Righting yourself costs 12 ft., half your Speed rounded down, and ends Prone.",
+    );
+  });
+
+  it("names a Prone classic character's standing up in classic words", async () => {
+    onPage(computed, { edition: "classic" }, 0, ["Prone"]);
+    open("Speed 30");
+    expect(
+      await screen.findByText(/Standing up costs 15 ft\., half your speed, and ends Prone\./),
+    ).toBeInTheDocument();
+  });
+
+  it("says nothing of crawling while the character is not Prone", async () => {
+    onPage(computed, { edition: "classic" }, 0, ["Poisoned"]);
+    open("Speed 30");
+    await screen.findByRole("group", { name: "Speed breakdown" });
+    expect(screen.queryByText(/crawling/)).not.toBeInTheDocument();
   });
 });
