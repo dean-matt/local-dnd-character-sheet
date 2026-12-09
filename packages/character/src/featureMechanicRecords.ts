@@ -8968,16 +8968,9 @@ const RECORDS: FeatureMechanics[] = [
   subclassFeature(["Warlock", "XPHB"], ["Fiend", "XPHB"], ["Dark One's Blessing", "XPHB"], 3, [
     { kind: "tempHp", bonus: ["cha", "level"] },
   ]),
-  // Heals twice the level of the killing spell, three times for a necromancy spell. The sheet
-  // records neither the spell nor its school.
-  narrative({
-    name: "Grim Harvest",
-    source: "PHB",
-    className: "Wizard",
-    classSource: "PHB",
-    subclass: { shortName: "Necromancy", source: "PHB" },
-    level: 2,
-  }),
+  subclassFeature(wizard, ["Necromancy", "PHB"], ["Grim Harvest", "PHB"], 2, [
+    { kind: "heal", bonus: [2], per: "spellLevel", necromancy: 3, on: "spellKill" },
+  ]),
   // Each regains on rolling initiative where none is left, as printed. Tireless Spirit regains a
   // use of Fighting Spirit, whose count is the catalog's, which a roll of initiative does not read.
   classFeature(monk, ["Perfect Self", "PHB"], 20, [

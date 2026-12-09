@@ -254,6 +254,17 @@ describe("featureMechanicsSchema", () => {
     expect(parse({ kind: "heal", bonus: [1], bonusAtLeast: 1 })).toBe(true);
     expect(parse({ kind: "heal", dice: "1d4", bonusAtLeast: 1 })).toBe(false);
   });
+
+  it("takes an amount per spell level only on a spell's kill, and a Necromancy bonus only beside it", () => {
+    const ref = { name: "X", source: "PHB" };
+    const parse = (mechanic: object) =>
+      featureMechanicsSchema.safeParse({ ref, mechanics: [{ kind: "heal", ...mechanic }] }).success;
+    expect(parse({ bonus: [2], per: "spellLevel", necromancy: 3, on: "spellKill" })).toBe(true);
+    expect(parse({ bonus: [2], per: "spellLevel" })).toBe(false);
+    expect(parse({ bonus: [2], on: "spellKill" })).toBe(false);
+    expect(parse({ bonus: [2], per: "slotLevel", necromancy: 3 })).toBe(false);
+    expect(parse({ dice: "1d4", per: "spellLevel", necromancy: 3, on: "spellKill" })).toBe(false);
+  });
 });
 
 describe("the mechanics a spell's ongoing effect records", () => {

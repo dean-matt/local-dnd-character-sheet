@@ -301,6 +301,23 @@ describe("restores the player scales", () => {
     expect(restoreFor(restore as Restore, 3)).toEqual({ dice: "3d8", bonus: 0 });
   });
 
+  it("heals Grim Harvest twice the killing spell's level, three times for a Necromancy spell", () => {
+    const necromancer = levelsOf("Wizard", "PHB", 2, {
+      name: "School of Necromancy",
+      source: "PHB",
+    });
+    const [restore] = restoresOf(necromancer, "Grim Harvest");
+    expect(restore).toMatchObject({
+      kind: "heal",
+      dice: null,
+      bonus: 2,
+      on: "spellKill",
+      per: { unit: "spellLevel", necromancy: 3 },
+    });
+    expect(restoreFor(restore as Restore, 3)).toEqual({ dice: null, bonus: 6 });
+    expect(restoreFor(restore as Restore, 3, true)).toEqual({ dice: null, bonus: 9 });
+  });
+
   it("gives Call the Hunt five temporary hit points for each creature, up to the Constitution modifier", () => {
     const beast = levelsOf("Barbarian", "PHB", 14, { name: "Path of the Beast", source: "TCE" });
     const [restore] = restoresOf(beast, "Call the Hunt");
