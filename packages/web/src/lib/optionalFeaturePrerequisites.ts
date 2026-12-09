@@ -1,5 +1,12 @@
 import type { OptionalFeaturePrerequisite, SearchHit } from "@dnd/catalog";
-import { type CharacterDefinition, classLevels, displayName, totalLevel } from "@dnd/character";
+import {
+  type CharacterDefinition,
+  classLevels,
+  displayName,
+  entryKey,
+  optionSpellChoice,
+  totalLevel,
+} from "@dnd/character";
 import { searchHitKey } from "./searchHitKey.ts";
 
 /** What an option's prerequisites are read against: the character as the picker sees it. */
@@ -91,6 +98,22 @@ export function prerequisiteNotes(
     unmet: needs && `Needs ${needs}`,
     unchecked: unchecked.length > 0 ? `Not checked: ${unchecked.join(", ")}` : undefined,
   };
+}
+
+/**
+ * The options held that a picker offers no more, keyed as `entryKey` keys a reference: each,
+ * but one taken once per spell while every taking of it has chosen its spell.
+ */
+export function heldOptions(
+  picks: readonly CharacterDefinition["optionalFeatures"][number][],
+): Set<string> {
+  const unchosen = (key: string) =>
+    picks.some((pick) => entryKey(pick.ref) === key && pick.spell === undefined);
+  return new Set(
+    picks
+      .filter((pick) => !optionSpellChoice(pick.ref) || unchosen(entryKey(pick.ref)))
+      .map((pick) => entryKey(pick.ref)),
+  );
 }
 
 /**

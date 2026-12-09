@@ -5,7 +5,8 @@ import { PICK_HEADING } from "../lib/chipStyles.ts";
 import { CatalogPicker } from "./CatalogPicker/CatalogPicker.tsx";
 import { PickChips } from "./PickChips.tsx";
 
-type Picked = { ref: EntryRef; name: string };
+/** `key` tells apart two picks of one row, where a pick can be taken more than once. */
+type Picked = { ref: EntryRef; name: string; key?: string };
 
 export interface PickFieldProps {
   /** The section's name, such as `Cantrips` or `Spells Known`. */
@@ -27,9 +28,9 @@ export interface PickFieldProps {
   unavailableReason: (hit: SearchHit) => string | undefined;
   describe?: (hit: SearchHit) => string | undefined;
   onPick: (ref: EntryRef) => void;
-  onRemove: (ref: EntryRef) => void;
+  onRemove: (ref: EntryRef, key?: string) => void;
   /** Offers to swap each pick for another through the same picker, where given. */
-  onReplace?: (old: EntryRef, ref: EntryRef) => void;
+  onReplace?: (old: EntryRef, ref: EntryRef, key?: string) => void;
   /** The edition a swap searches for `ref`, where it differs from `edition`. */
   replaceEdition?: (ref: EntryRef) => CharacterRecord["edition"] | undefined;
 }
@@ -65,8 +66,8 @@ export function PickField({
     setReplacing(undefined);
     setSwappedOnce(true);
   };
-  const swapped =
-    replacing && picked.find((each) => entryKey(each.ref) === entryKey(replacing.ref));
+  const keyOf = (pick: Picked) => pick.key ?? entryKey(pick.ref);
+  const swapped = replacing && picked.find((each) => keyOf(each) === keyOf(replacing));
   return (
     <section aria-labelledby={id} className="flex flex-col gap-1.5">
       <Heading id={id} className={PICK_HEADING}>
@@ -90,7 +91,7 @@ export function PickField({
         <div className="flex items-end gap-2">
           <div className="grow">
             <CatalogPicker
-              key={entryKey(swapped.ref)}
+              key={keyOf(swapped)}
               label={`Replace ${swapped.name}`}
               edition={replaceEdition?.(swapped.ref) ?? edition}
               type={type}
@@ -98,7 +99,7 @@ export function PickField({
               unavailableReason={unavailableReason}
               describe={describe}
               onPick={(ref) => {
-                onReplace(swapped.ref, ref);
+                onReplace(swapped.ref, ref, swapped.key);
                 endSwap();
               }}
               placeholder={`Search ${noun}s…`}
