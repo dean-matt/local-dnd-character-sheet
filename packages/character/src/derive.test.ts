@@ -1282,6 +1282,25 @@ describe("deriveCharacter", () => {
       });
     });
 
+    it("adds Otherworldly Glamour's Wisdom to every Charisma check, and to no other roll", () => {
+      const ranger = featureCatalog("Ranger");
+      const glamour = deriveCharacter(as("Ranger", 3, "Fey Wanderer", {}, "TCE"), ranger);
+      const plain = deriveCharacter(as("Ranger", 3), ranger);
+      const term = expect.objectContaining({ label: "Otherworldly Glamour" });
+      const wisdom = Math.max(1, glamour.abilityModifiers.wis.computed);
+      expect(glamour.abilityChecks.cha.computed).toBe(plain.abilityChecks.cha.computed + wisdom);
+      expect(skill(glamour, "Performance")?.modifier.computed).toBe(
+        (skill(plain, "Performance")?.modifier.computed ?? 0) + wisdom,
+      );
+      expect(skill(glamour, "Performance")?.passive.computed).toBe(
+        (skill(plain, "Performance")?.passive.computed ?? 0) + wisdom,
+      );
+      expect(glamour.abilityChecks.wis.terms).not.toContainEqual(term);
+      expect(skill(glamour, "Athletics")?.modifier.terms).not.toContainEqual(term);
+      expect(glamour.savingThrows.cha.terms).not.toContainEqual(term);
+      expect(glamour.initiative.terms).not.toContainEqual(term);
+    });
+
     it("adds half the proficiency bonus, rounded down, to a check the bard lacks proficiency in", () => {
       const bard = featureCatalog("Bard");
       const jack = deriveCharacter(as("Bard", 5), bard);

@@ -4447,13 +4447,7 @@ const TASHAS_CAULDRON: FeatureMechanics[] = [
       count: 1,
       from: ["deception", "performance", "persuasion"],
     },
-    // A bonus falls on named skills only, so a Charisma check outside these four goes without.
-    {
-      kind: "roll",
-      roll: "check",
-      skills: ["deception", "intimidation", "performance", "persuasion"],
-      bonus: "wis",
-    },
+    { kind: "roll", roll: "check", abilities: ["cha"], bonus: "wis" },
   ]),
   tceFeature(rogue, ["Soulknife", "TCE"], "Psychic Veil", 13, [
     LONG_REST_USE,
@@ -5393,12 +5387,7 @@ const PLAYERS_HANDBOOK_2024_ROLLS: FeatureMechanics[] = [
       count: 1,
       from: ["deception", "performance", "persuasion"],
     },
-    {
-      kind: "roll",
-      roll: "check",
-      skills: ["deception", "intimidation", "performance", "persuasion"],
-      bonus: "wis",
-    },
+    { kind: "roll", roll: "check", abilities: ["cha"], bonus: "wis" },
   ]),
   subclassFeature(ranger24, ["Fey Wanderer", "XPHB"], ["Beguiling Twist", "XPHB"], 7, [
     saveAdvantage(CHARMED_OR_FRIGHTENED_END),

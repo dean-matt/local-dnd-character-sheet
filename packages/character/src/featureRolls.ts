@@ -14,9 +14,9 @@ import { totalLevel } from "./summaries.ts";
 
 type RollMechanic = Extract<Mechanic, { kind: "roll" }>;
 
-/** A bonus that always holds, on the saves of `target` or every save, or on the skill `target` names. */
+/** A bonus that always holds: on the saves of `target` or every save, on the checks of the ability `target`, or on the skill `target` names. */
 export type FeatureRollBonus = {
-  roll: "save" | "skill";
+  roll: "save" | "check" | "skill";
   target?: string;
   term: Term<TermReference>;
 };
@@ -79,7 +79,7 @@ function addMechanic(
     const on = { roll, ...(target && { target }) };
     if (bonus === undefined) {
       into.effects.push({ source: ref.name, mode: "advantage", ...on, ...condition });
-    } else if (roll === "save" || roll === "skill") {
+    } else if (roll === "save" || roll === "check" || roll === "skill") {
       const value = bonusValue(bonus, levels, proficiency, modifier);
       const at = { roll, ...(target && { target }) };
       if (condition) into.options.push({ source: ref.name, value, ...at, ...condition });
@@ -110,16 +110,20 @@ export function featureRolls(
   return rolls;
 }
 
-/** The terms of the bonuses that always hold on one save or one skill. */
+/** The terms of the bonuses that always hold on one save, one ability check or one skill, a skill taking its ability's check bonuses. */
 export function rollBonusTerms(
   bonuses: readonly FeatureRollBonus[],
-  on: { roll: "save"; ability: Ability } | { roll: "skill"; skill: string },
+  on:
+    | { roll: "save" | "check"; ability: Ability }
+    | { roll: "skill"; skill: string; ability: Ability | null },
 ): Term<TermReference>[] {
-  return bonuses
-    .filter(({ roll, target }) =>
-      on.roll === "save"
-        ? roll === "save" && (target === undefined || target === on.ability)
-        : roll === "skill" && target?.toLowerCase() === on.skill.toLowerCase(),
-    )
-    .map(({ term }) => term);
+  const holds = ({ roll, target }: FeatureRollBonus) => {
+    if (on.roll === "save")
+      return roll === "save" && (target === undefined || target === on.ability);
+    if (roll === "check") return target === on.ability;
+    return (
+      on.roll === "skill" && roll === "skill" && target?.toLowerCase() === on.skill.toLowerCase()
+    );
+  };
+  return bonuses.filter(holds).map(({ term }) => term);
 }

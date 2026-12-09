@@ -319,7 +319,8 @@ const speedMechanicSchema = z
  * Advantage, or a bonus, on saving throws, ability checks, initiative or death saves: of the
  * `abilities` named, or of every one, and for a check of the `skills` named alone. A bonus is
  * a number, an ability's modifier of at least +1, the levels in the feature's class, or the
- * character's proficiency bonus, and falls on saves or named skills. `dice` is a die the player
+ * character's proficiency bonus, and falls on saves, named skills or every check of the named
+ * `abilities`, skills of those abilities included. `dice` is a die the player
  * adds to a check of the named skills, to any check where none are named, to a save or to
  * initiative. `against` says when it holds, and the roll offers it rather than applying it; a
  * `dice` mechanic always names it. `races` keeps it to those of a shared trait's races that
@@ -363,9 +364,11 @@ const rollMechanicSchema = z
       (!skills || roll === "check") && (!abilities || roll === "save" || roll === "check"),
     { error: "only a check names skills, and only a save or check names abilities" },
   )
-  .refine(({ bonus, roll, skills }) => bonus === undefined || roll === "save" || skills, {
-    error: "a bonus falls on saves or on named skills",
-  });
+  .refine(
+    ({ bonus, roll, skills, abilities }) =>
+      bonus === undefined || roll === "save" || (roll === "check" && (skills || abilities)),
+    { error: "a bonus falls on saves, on named skills or on the checks of named abilities" },
+  );
 
 const diceSchema = z.string().regex(/^\d+d\d+$/);
 

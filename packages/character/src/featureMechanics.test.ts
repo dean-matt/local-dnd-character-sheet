@@ -104,7 +104,8 @@ describe("featureMechanicsSchema", () => {
     expect(parse({ roll: "save", skills: ["stealth"], advantage: true })).toBe(false);
     expect(parse({ roll: "initiative", abilities: ["dex"], advantage: true })).toBe(false);
     expect(parse({ roll: "check", skills: ["stealth"], bonus: 10 })).toBe(true);
-    expect(parse({ roll: "check", abilities: ["int"], bonus: 2 })).toBe(false);
+    expect(parse({ roll: "check", abilities: ["int"], bonus: 2 })).toBe(true);
+    expect(parse({ roll: "check", bonus: 2 })).toBe(false);
     expect(parse({ roll: "initiative", bonus: 2 })).toBe(false);
   });
 

@@ -1396,7 +1396,11 @@ export function deriveCharacter(
     const skillBonus = [
       ...checkBonus,
       ...modifierTerms(state, onSkill(skill.ref)),
-      ...rollBonusTerms(rolls.bonuses, { roll: "skill", skill: skill.ref.name }),
+      ...rollBonusTerms(rolls.bonuses, {
+        roll: "skill",
+        skill: skill.ref.name,
+        ability: skill.ability === "flat" ? null : skill.ability,
+      }),
       ...(unproficient && skill.ability !== "flat" ? halfProficient(skill.ability) : []),
     ];
     const { total, terms } = skillModifier(
@@ -1435,6 +1439,7 @@ export function deriveCharacter(
       breakdown<TermReference>([
         { label: "Ability modifier", value: modifier },
         ...halfProficient(ability),
+        ...rollBonusTerms(rolls.bonuses, { roll: "check", ability }),
         ...exhaustion,
       ]),
     );
@@ -1489,6 +1494,7 @@ export function deriveCharacter(
       breakdown([
         ...abilityModifierBreakdown<TermReference>(scores.dex.total).terms,
         ...checkBonus,
+        ...rollBonusTerms(rolls.bonuses, { roll: "check", ability: "dex" }),
         ...exhaustion,
         ...featInitiativeTerms(definition, proficiencyBonus.total),
         ...(initiativeUsesProficiency(definition) ? [] : halfProficient("dex")),
