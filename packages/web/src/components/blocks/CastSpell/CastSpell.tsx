@@ -171,6 +171,7 @@ function itemIdentity(
  * first, and the amount lands with the cast in the one write, so one undo reverses both. A spell
  * with a recorded ongoing effect can be cast on the character too: the effect starts in that one
  * write, ending with the concentration it holds.
+ * Neither the Cast button nor the dialog's starts another cast until the last one's rolls settle.
  */
 export function CastSpell({
   characterId,
@@ -189,6 +190,9 @@ export function CastSpell({
   const [open, setOpen] = useState(false);
   const [refused, setRefused] = useState<string>();
   const [summonAt, setSummonAt] = useState<number>();
+  const [casting, setCasting] = useState(false);
+  // A second press can land before the first one's render marks the cast busy.
+  const castRunning = useRef(false);
   const character = useCharacter(characterId).data;
   const summons = summonSpells([spell])[0];
   const button = useRef<HTMLButtonElement>(null);
@@ -429,6 +433,18 @@ export function CastSpell({
   }
 
   async function cast(choice: Choice) {
+    if (castRunning.current) return;
+    castRunning.current = true;
+    setCasting(true);
+    try {
+      await castOnce(choice);
+    } finally {
+      castRunning.current = false;
+      setCasting(false);
+    }
+  }
+
+  async function castOnce(choice: Choice) {
     if (!stored || !ref) return;
     both.reset();
     setRefused(undefined);
@@ -477,9 +493,9 @@ export function CastSpell({
         ref={button}
         type="button"
         aria-label={`Cast ${spell.name}`}
-        aria-disabled={!stored || undefined}
-        onClick={() => stored && setOpen(true)}
-        className={`${TOGGLE_PILL} border-border bg-surface text-ink`}
+        aria-disabled={!stored || casting || undefined}
+        onClick={() => stored && !casting && setOpen(true)}
+        className={`${TOGGLE_PILL} border-border bg-surface text-ink aria-disabled:cursor-wait aria-disabled:opacity-50`}
       >
         Cast
       </button>
@@ -498,7 +514,7 @@ export function CastSpell({
           held={held}
           consumed={consumed}
           inventory={entries}
-          busy={replace.writing}
+          busy={replace.writing || casting}
           error={refused ?? (both.error ?? replace.error)?.message}
           onCast={cast}
           onClose={close}
