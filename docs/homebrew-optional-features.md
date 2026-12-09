@@ -11,7 +11,10 @@ A `spells` mechanic's `picks`, on any homebrew feature a character holds, appear
 `pickedFor` as `{kind: "feat" | "optionalFeature" | "race", ref: {name, source: "HB"}}`; one for a class or
 subclass feature, as a catalog one's `classFeature` grantor. Removing the level or feat that took
 the feature drops its picks, matched by that stored name, so while one homebrew row of a name and
-kind stays, removing another of that name keeps the picks made for either.
+kind stays, removing another of that name keeps the picks made for either. Since a pick names
+its feature and not the row's id, a homebrew save that renames, moves or drops a feature a
+holder picked spells for is refused with a 409 naming the characters, and the editor holds
+Save until the draft keeps it.
 
 This is the pool half of the join in `docs/optional-features.md`. The count half, a class's or
 subclass's `optionalfeatureProgression`, rides in a homebrew class's or subclass's own `json` in

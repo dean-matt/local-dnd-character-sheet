@@ -1594,6 +1594,75 @@ describe("Homebrew kind page", () => {
       });
     });
   });
+  describe("a held feat a spell was picked for", () => {
+    const stored = {
+      id: "f1",
+      name: "Ironbound",
+      edition: "one",
+      json: { name: "Ironbound", source: "HB" },
+      createdAt: CREATED_AT,
+    };
+    const picker = (id: string, name: string, picked: boolean) => {
+      const record = characterRecord(id, name);
+      return {
+        ...record,
+        definition: {
+          ...record.definition,
+          feats: [{ ref: { homebrewId: "f1" } }],
+          spells: picked
+            ? [
+                {
+                  ref: { name: "Druidcraft", source: "XPHB" },
+                  prepared: false,
+                  pickedFor: { kind: "feat", ref: { name: "Ironbound", source: "HB" } },
+                },
+              ]
+            : [],
+        },
+      };
+    };
+    const rename = async (name: string) => {
+      await editRow(screen.getByRole("region", { name: "Feats" }), "Ironbound");
+      fireEvent.change(field("textbox", "Name"), { target: { value: name } });
+    };
+    const save = () => within(editor()).getByRole("button", { name: "Save" });
+
+    it("holds Save on a rename, naming and linking only the character who picked", async () => {
+      stubApi({
+        feats: [stored],
+        characters: [picker("x1", "Vex", true), picker("x2", "Bram", false)],
+      });
+      renderPage("feats");
+
+      await rename("Ironbound II");
+      await waitFor(() => expect(save()).toHaveAttribute("aria-disabled", "true"));
+      fireEvent.click(within(editor()).getByRole("button", { name: "Why Save is unavailable" }));
+
+      expect(
+        within(editor()).getByText(
+          "Ironbound is held by this character, who picked spells for it, so it keeps its name. Keep Ironbound, or add a feat with the new name.",
+        ),
+      ).toBeVisible();
+      expect(within(editor()).getByRole("link", { name: "Vex" })).toHaveAttribute(
+        "href",
+        "/characters/x1",
+      );
+      expect(within(editor()).queryByRole("link", { name: "Bram" })).toBeNull();
+    });
+
+    it("saves a rename no holder picked spells for", async () => {
+      const fetchMock = stubApi({ feats: [stored], characters: [picker("x2", "Bram", false)] }, [
+        { status: 200, body: stored },
+      ]);
+      const client = renderPage("feats");
+
+      await rename("Ironbound II");
+      await waitFor(() => expect(client.getQueryState(charactersKey)?.status).toBe("success"));
+      fireEvent.click(save());
+
+      await waitFor(() => expect(writesOf(fetchMock)).toHaveLength(1));
+    });
+  });
 
   it("refuses to delete a row a character holds, naming each character", async () => {
     const fetchMock = stubApi({ items: [sunblade] }, [
