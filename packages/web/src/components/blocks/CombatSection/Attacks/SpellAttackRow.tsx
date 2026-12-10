@@ -17,6 +17,7 @@ import { spellDamageParts } from "../../../../lib/spellDamageParts.ts";
 import { DetailTrigger } from "../../../DetailTrigger.tsx";
 import { RulesEntries } from "../../../RulesEntries/RulesEntries.tsx";
 import { RollingSpell } from "../../../rollerContext.ts";
+import { SplitRoll } from "../../../SplitRoll.tsx";
 import { AbsentValue } from "../../AbsentValue.tsx";
 import { CastSpell } from "../../CastSpell/CastSpell.tsx";
 import { LockedCast } from "../../LockedCast.tsx";
@@ -24,7 +25,6 @@ import { AttackRoll } from "./AttackRoll.tsx";
 import { AttackRow } from "./AttackRow.tsx";
 import { DamageFace } from "./DamageFace.tsx";
 import { SpellDamageRoll } from "./SpellDamageRoll.tsx";
-import { SplitRoll } from "./SplitRoll.tsx";
 
 type Spell = Extract<SheetSpell, { resolved: true }>;
 

@@ -32,13 +32,14 @@ function offered(effects: readonly RollEffectEntry[]): Mode {
  * changes. A logged roll that adds it clears it in one state write.
  * The sources of every effect, a conditional one included, are spoken with the control.
  * `children` sit between the mode and the button.
- * On an attack row the button shows the bonus and the mode, and every control moves into the
- * row's options panel as a toggle, counted there while it is on.
+ * On a row with a Roll options panel the button shows the bonus and the mode, on `badgeSide`,
+ * and every control moves into the panel as a toggle, counted there while it is on.
  */
 export function ModeRoll({
   effects = [],
   options = [],
   modeLabel,
+  badgeSide,
   children,
   ...roll
 }: Omit<ComponentProps<typeof RollBonusButton>, "mode"> & {
@@ -46,6 +47,7 @@ export function ModeRoll({
   options?: readonly RollOption[];
   /** What the mode control names, where the roll's label changes under it. */
   modeLabel?: string;
+  badgeSide?: ComponentProps<typeof RollFace>["badgeSide"];
   children?: ReactNode;
 }) {
   const characterId = useRollingFor();
@@ -55,7 +57,7 @@ export function ModeRoll({
   const label = modeLabel ?? roll.label;
   const state = useRollState(characterId, effects, options, roll);
   useOptionCount(`roll:${label}`, state.on);
-  const face = slot && <RollFace {...state} />;
+  const face = slot && <RollFace {...state} badgeSide={badgeSide} />;
   if (characterId === null)
     return face && <span className="inline-flex items-center gap-1">{face}</span>;
   const button = (
@@ -78,12 +80,12 @@ export function ModeRoll({
     return (
       <>
         {button}
-        {slot.attack &&
+        {slot.panel &&
           createPortal(
             <RollPanelControls {...state} label={label} sources={sources} extraError={extraError}>
               {children}
             </RollPanelControls>,
-            slot.attack,
+            slot.panel,
           )}
       </>
     );

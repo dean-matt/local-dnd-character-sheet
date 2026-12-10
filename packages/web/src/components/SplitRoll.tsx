@@ -1,6 +1,6 @@
 import { Info } from "lucide-react";
 import type { ReactNode } from "react";
-import { Popover } from "../../../Popover.tsx";
+import { Popover } from "./Popover.tsx";
 
 /**
  * A roll button and, where `info` is given, an info button inside one outline: the roll on the

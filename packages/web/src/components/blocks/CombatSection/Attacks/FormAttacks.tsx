@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRollingFor } from "../../../../hooks/useRollingFor.ts";
 import { rollTerms } from "../../../../lib/rollTerms.ts";
 import { RollBonusButton } from "../../../RollBonusButton.tsx";
+import { SplitRoll } from "../../../SplitRoll.tsx";
 import { AbsentValue } from "../../AbsentValue.tsx";
 import { DerivedBreakdown } from "../../DerivedBreakdown.tsx";
 import { FormMark } from "../../FormMark.tsx";
@@ -11,7 +12,6 @@ import { signed } from "../../signed.ts";
 import { AttackRoll } from "./AttackRoll.tsx";
 import { AttackRow } from "./AttackRow.tsx";
 import { DamageFace } from "./DamageFace.tsx";
-import { SplitRoll } from "./SplitRoll.tsx";
 
 /**
  * A row per attack of the `form` a Polymorph or Wild Shape holds the character in, read off its
