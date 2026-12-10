@@ -554,7 +554,7 @@ describe("AbilitiesSection", () => {
     expect(ring("STR")).toHaveAttribute("title", "Not proficient");
   });
 
-  it("marks the saves and skills an item grants advantage on with a badge, outlined for a condition only the table can judge", () => {
+  it("marks the saves and skills an item grants advantage on with a badge, asterisked for a condition only the table can judge", () => {
     const record = warlock();
     const derived = derivedFor(record);
     renderSection(record, {
@@ -1361,6 +1361,33 @@ describe("AbilitiesSection", () => {
       await waitFor(() => expect(posts[1]?.mode).toBe("advantage"));
       await waitFor(() => expect(brave).toHaveAttribute("aria-pressed", "false"));
       expect(normal).toHaveAttribute("aria-pressed", "true");
+    });
+
+    it("offers the mode every conditional effect would give with the ones that hold", () => {
+      const record = warlock();
+      renderRolling(201, record, {
+        ...derivedFor(record),
+        rollEffects: {
+          computed: [
+            { source: "Boots of Elvenkind", mode: "advantage", roll: "skill", target: "Stealth" },
+            {
+              source: "Spell",
+              mode: "disadvantage",
+              roll: "skill",
+              target: "Stealth",
+              condition: "in dim light",
+            },
+          ],
+          manual: null,
+          terms: [],
+        },
+      });
+      fireEvent.click(optionsPanel("Stealth check").getByRole("button", { name: "Normal" }));
+      expect(
+        screen.getByRole("button", {
+          name: "Roll Stealth check, advantage and disadvantage offered on a condition",
+        }),
+      ).toHaveTextContent(/^ADV\/DIS\*[+-]\d+$/);
     });
 
     it("adds a ticked option's bonus to the roll as a term naming it", async () => {

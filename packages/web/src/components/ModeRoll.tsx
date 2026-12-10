@@ -202,7 +202,7 @@ function useRollState(
     rider: `${roll.rider ?? ""}${dice.join("")}`,
     dice: `${roll.rider ?? ""}${dice.join("")}${parseExtraDie(extra).notation}${inspiration === undefined ? "" : `+1d${inspiration}`}`,
     badge: mode !== "normal" ? mode : net?.mode === "cancel" ? ("cancel" as const) : null,
-    offer: netRollEffect(effects.filter((effect) => !holds(effect)))?.mode ?? null,
+    offer: effects.some((effect) => !holds(effect)) ? (netRollEffect(effects)?.mode ?? null) : null,
     on:
       ticked.size +
       Number(extra !== "") +

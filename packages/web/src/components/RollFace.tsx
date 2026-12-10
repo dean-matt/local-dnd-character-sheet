@@ -4,7 +4,7 @@ import { ModeBadge } from "./ModeBadge.tsx";
 
 /**
  * A roll button's face: the bonus with every die the roll adds, and its mode before or after it.
- * Where it rolls normally, an `offer` is the mode its conditional effects would give once on.
+ * Where it rolls normally, an `offer` is the mode it would roll in once every conditional effect is on.
  */
 export function RollFace({
   bonus,
