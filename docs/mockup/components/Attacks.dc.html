@@ -82,8 +82,8 @@ class Component extends DCLogic {
     super(props);
     this.state = {
       attacks: [
-        { name: 'Longbow +1', bonus: 8, dice: '1d8', mod: 5, type: 'piercing', breakdown: 'proficiency +4 + DEX +3 + magic +1', modBreakdown: 'DEX +4 + magic +1', range: '150/600 ft.', desc: 'A magic longbow that grants a +1 bonus to attack and damage rolls.' },
-        { name: 'Shortsword', bonus: 7, dice: '1d6', mod: 4, type: 'piercing', breakdown: 'proficiency +4 + STR +3', modBreakdown: 'DEX +4', range: '5 ft. reach', desc: 'A light, finesse melee weapon.' }
+        { name: 'Longbow +1', bonus: 8, dice: '1d8', type: 'piercing', breakdown: 'proficiency +4 + DEX +3 + magic +1', modBreakdown: 'DEX +3 + magic +1', mod: 4, range: '150/600 ft.', desc: 'A magic longbow that grants a +1 bonus to attack and damage rolls.' },
+        { name: 'Shortsword', bonus: 7, dice: '1d6', mod: 3, type: 'piercing', breakdown: 'proficiency +4 + STR +3', modBreakdown: 'STR +3', range: '5 ft. reach', desc: 'A light, finesse melee weapon.' }
       ],
       calcKey: null,
       openKey: null,
