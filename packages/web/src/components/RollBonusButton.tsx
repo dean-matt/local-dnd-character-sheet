@@ -46,7 +46,7 @@ function rollName(
  * the roll was a critical hit, whether it was logged, and what was rolled.
  * A `face` draws the button as what it rolls, such as `+7` or `1d8+4 slashing`, in place of the
  * dice icon, and stays as text where nothing records the roll. Its name says the mode an `offer`
- * of conditional effects would give, as the face's outlined badge shows it.
+ * of conditional effects would give, as the face's asterisked badge shows it.
  */
 export function RollBonusButton({
   label,
