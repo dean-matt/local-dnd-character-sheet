@@ -126,7 +126,7 @@ describe("Attacks", () => {
 
     expect(await screen.findByRole("rowheader", { name: "Longsword" })).toBeInTheDocument();
     expect(rows().map((row) => row.textContent)).toEqual([
-      "NameTo hitDamageBreakdown and roll options",
+      "NameTo hitDamageRoll options",
       "Longsword+51d8-1 slashing",
       "Unarmed Strike+11d1-1 bludgeoning",
       "Warlock spell attack+5—None",
@@ -192,7 +192,7 @@ describe("Attacks", () => {
 
     expect(await screen.findByRole("rowheader", { name: "Longsword" })).toBeInTheDocument();
     expect(rows().map((row) => row.textContent)).toEqual([
-      "NameTo hitDamageBreakdown and roll options",
+      "NameTo hitDamageRoll options",
       "Longsword+5DIS1d8-1 slashing",
       "Unarmed Strike+1DIS1d1-1 bludgeoning",
       "Warlock spell attack+5DIS—None",
@@ -217,7 +217,7 @@ describe("Attacks", () => {
 
     expect(await screen.findByRole("rowheader", { name: "Longsword" })).toBeInTheDocument();
     expect(rows().map((row) => row.textContent)).toEqual([
-      "NameTo hitDamageBreakdown and roll options",
+      "NameTo hitDamageRoll options",
       "Longsword+5DIS1d8-1 slashing",
       "Unarmed Strike+1DIS1d1-1 bludgeoning",
       "Warlock spell attack+5—None",
@@ -240,8 +240,8 @@ describe("Attacks", () => {
   it("opens a weapon's attack terms from its bonus", async () => {
     renderAttacks({ ...derivedRecord(), attacks: [attack(0, 5)] });
 
-    fireEvent.click(await screen.findByRole("button", { name: "Longsword breakdown" }));
-    expect(screen.getByRole("group", { name: "Longsword breakdown" })).toHaveTextContent(
+    fireEvent.click(await screen.findByRole("button", { name: "Longsword attack breakdown" }));
+    expect(screen.getByRole("group", { name: "Longsword attack breakdown" })).toHaveTextContent(
       "Strength5",
     );
   });
@@ -324,7 +324,7 @@ describe("Attacks", () => {
 
     expect(await screen.findByRole("rowheader", { name: "Unarmed Strike" })).toBeInTheDocument();
     expect(rows().map((row) => row.textContent)).toEqual([
-      "NameTo hitDamageBreakdown and roll options",
+      "NameTo hitDamageRoll options",
       "Unarmed Strike+51d1 bludgeoning",
     ]);
   });
@@ -332,10 +332,10 @@ describe("Attacks", () => {
   it("opens the unarmed strike's bonus terms", async () => {
     renderAttacks({ ...derivedRecord(), attacks: [], unarmedStrike });
 
-    fireEvent.click(await screen.findByRole("button", { name: "Unarmed Strike breakdown" }));
-    expect(screen.getByRole("group", { name: "Unarmed Strike breakdown" })).toHaveTextContent(
-      "Strength3Proficiency2",
-    );
+    fireEvent.click(await screen.findByRole("button", { name: "Unarmed Strike attack breakdown" }));
+    expect(
+      screen.getByRole("group", { name: "Unarmed Strike attack breakdown" }),
+    ).toHaveTextContent("Strength3Proficiency2");
   });
 
   it("saves an unarmed strike's bonus, damage modifier and critical threshold under its own key", async () => {
@@ -347,17 +347,22 @@ describe("Attacks", () => {
       </SaveOverride.Provider>,
     );
 
-    fireEvent.click(await screen.findByRole("button", { name: "Unarmed Strike breakdown" }));
-    for (const [name, value] of [
+    const edit = async (part: string, fields: readonly (readonly [string, string])[]) => {
+      fireEvent.click(
+        await screen.findByRole("button", { name: `Unarmed Strike ${part} breakdown` }),
+      );
+      for (const [name, value] of fields) {
+        fireEvent.change(screen.getByRole("textbox", { name }), { target: { value } });
+      }
+      fireEvent.keyDown(screen.getByRole("group", { name: `Unarmed Strike ${part} breakdown` }), {
+        key: "Escape",
+      });
+    };
+    await edit("attack", [
       ["Unarmed Strike attack bonus override", "7"],
-      ["Unarmed Strike damage modifier override", "2"],
       ["Unarmed Strike critical hit threshold override", "19"],
-    ] as const) {
-      fireEvent.change(screen.getByRole("textbox", { name }), { target: { value } });
-    }
-    fireEvent.keyDown(screen.getByRole("group", { name: "Unarmed Strike breakdown" }), {
-      key: "Escape",
-    });
+    ]);
+    await edit("damage", [["Unarmed Strike damage modifier override", "2"]]);
     await waitFor(() => {
       expect(save).toHaveBeenCalledWith("unarmedStrike.attackBonus", 7);
       expect(save).toHaveBeenCalledWith("unarmedStrike.damage.modifier", 2);

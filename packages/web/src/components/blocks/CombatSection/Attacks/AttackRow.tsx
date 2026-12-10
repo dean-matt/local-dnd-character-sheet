@@ -1,6 +1,5 @@
-import { Info, SlidersHorizontal } from "lucide-react";
+import { SlidersHorizontal } from "lucide-react";
 import { type ReactNode, useCallback, useContext, useId, useMemo, useState } from "react";
-import { Popover } from "../../../Popover.tsx";
 import { RollOptionsSlot } from "../../../rollOptionsContext.ts";
 import { AttacksLocked } from "./attacksLocked.ts";
 
@@ -9,7 +8,7 @@ const SECTION = "font-semibold text-[10px] text-muted uppercase tracking-[0.06em
 
 /**
  * One attack on the card: its name and notes, the button that rolls to hit, the one that rolls
- * damage, the breakdown behind the row's numbers, and a Roll options button that opens a panel
+ * damage, and a Roll options button that opens a panel
  * under the row. The panel's attack section takes the options the attack roll offers, through
  * {@link RollOptionsSlot}, then `attackOptions`; its damage section takes `damageOptions`. The
  * row counts the options on, `taken` of them held by the caller.
@@ -23,7 +22,6 @@ export function AttackRow({
   rollAttack,
   rollDamage,
   afterDamage,
-  breakdown,
   options,
   attackOptions,
   damageOptions,
@@ -36,7 +34,6 @@ export function AttackRow({
   rollAttack: ReactNode;
   rollDamage: ReactNode;
   afterDamage?: ReactNode;
-  breakdown?: ReactNode;
   /** Whether the row offers a roll option, which its attack roll does by its mode. */
   options: boolean;
   attackOptions?: ReactNode;
@@ -89,15 +86,6 @@ export function AttackRow({
           </td>
           <td className={`${CELL} px-0`}>
             <span className="flex min-h-7 items-center justify-end gap-1">
-              {breakdown && (
-                <Popover
-                  trigger={<Info size={14} aria-hidden="true" className="block text-muted" />}
-                  triggerLabel={`${name} breakdown`}
-                  label={`${name} breakdown`}
-                >
-                  {breakdown}
-                </Popover>
-              )}
               {options &&
                 lock(
                   <button

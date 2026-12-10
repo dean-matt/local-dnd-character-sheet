@@ -11,6 +11,7 @@ import { signed } from "../../signed.ts";
 import { AttackRoll } from "./AttackRoll.tsx";
 import { AttackRow } from "./AttackRow.tsx";
 import { DamageFace } from "./DamageFace.tsx";
+import { SplitRoll } from "./SplitRoll.tsx";
 
 /**
  * A row per attack of the `form` a Polymorph or Wild Shape holds the character in, read off its
@@ -46,40 +47,50 @@ export function FormAttacks({
         key={index}
         name={name}
         options={rolling}
-        breakdown={
-          (attackBonus.terms ?? []).length > 0 && (
-            <DerivedBreakdown name={`${name} attack bonus`} value={attackBonus} format={signed} />
-          )
-        }
         afterDamage={!dice && damage.length > 0 && <span>{damageText}</span>}
         notes={dice && critical[index] && <p className="font-semibold text-label">Critical hit</p>}
         rollAttack={
           <span className="inline-flex flex-wrap items-center gap-1">
-            <AttackRoll
-              label={`${name} attack`}
-              type="attack"
-              origin={name}
-              bonus={derivedValue(attackBonus)}
-              terms={rollTerms(attackBonus)}
-              effects={effects}
-              critAt={20}
-              onRolled={(hit) => crit(index, hit)}
-            />
+            <SplitRoll
+              name={`${name} attack`}
+              info={
+                (attackBonus.terms ?? []).length > 0 && (
+                  <DerivedBreakdown
+                    name={`${name} attack bonus`}
+                    value={attackBonus}
+                    format={signed}
+                  />
+                )
+              }
+            >
+              <AttackRoll
+                label={`${name} attack`}
+                type="attack"
+                origin={name}
+                bonus={derivedValue(attackBonus)}
+                terms={rollTerms(attackBonus)}
+                effects={effects}
+                critAt={20}
+                onRolled={(hit) => crit(index, hit)}
+              />
+            </SplitRoll>
             <FormMark form={form} />
           </span>
         }
         rollDamage={
           dice ? (
-            <RollBonusButton
-              label={`${name} damage`}
-              type="damage"
-              origin={name}
-              dice={dice}
-              bonus={bonus}
-              critical={critical[index] ?? false}
-              onRolled={() => crit(index, false)}
-              face={<DamageFace dice={damageText} critical={critical[index] ?? false} />}
-            />
+            <SplitRoll name={`${name} damage`}>
+              <RollBonusButton
+                label={`${name} damage`}
+                type="damage"
+                origin={name}
+                dice={dice}
+                bonus={bonus}
+                critical={critical[index] ?? false}
+                onRolled={() => crit(index, false)}
+                face={<DamageFace dice={damageText} critical={critical[index] ?? false} />}
+              />
+            </SplitRoll>
           ) : (
             damage.length === 0 && <AbsentValue />
           )

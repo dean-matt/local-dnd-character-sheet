@@ -28,16 +28,23 @@ const attack = (overrides: { modifier?: number; crit?: number } = {}): Attack =>
 });
 
 describe("AttackBreakdown", () => {
-  it("saves the attack bonus, the damage modifier and the critical threshold under the weapon's key", async () => {
+  it("saves the attack bonus and the critical threshold under the weapon's key", async () => {
     const save = vi.fn().mockResolvedValue(undefined);
     render(
       <SaveOverride.Provider value={save}>
-        <AttackBreakdown name="Longsword" attack={attack()} overrideKey="attacks.k#0" />
+        <AttackBreakdown
+          name="Longsword"
+          attack={attack()}
+          overrideKey="attacks.k#0"
+          part="attack"
+        />
       </SaveOverride.Provider>,
     );
+    expect(
+      screen.queryByRole("textbox", { name: "Longsword damage modifier override" }),
+    ).toBeNull();
     for (const [name, value] of [
       ["Longsword attack bonus override", "7"],
-      ["Longsword damage modifier override", "5"],
       ["Longsword critical hit threshold override", "19"],
     ] as const) {
       const field = screen.getByRole("textbox", { name });
@@ -46,8 +53,26 @@ describe("AttackBreakdown", () => {
     }
     await waitFor(() => {
       expect(save).toHaveBeenCalledWith("attacks.k#0.attackBonus", 7);
-      expect(save).toHaveBeenCalledWith("attacks.k#0.damage.modifier", 5);
       expect(save).toHaveBeenCalledWith("attacks.k#0.critThreshold", 19);
     });
+  });
+
+  it("saves the damage modifier alone under the weapon's key", async () => {
+    const save = vi.fn().mockResolvedValue(undefined);
+    render(
+      <SaveOverride.Provider value={save}>
+        <AttackBreakdown
+          name="Longsword"
+          attack={attack()}
+          overrideKey="attacks.k#0"
+          part="damage"
+        />
+      </SaveOverride.Provider>,
+    );
+    expect(screen.queryByRole("textbox", { name: "Longsword attack bonus override" })).toBeNull();
+    const field = screen.getByRole("textbox", { name: "Longsword damage modifier override" });
+    fireEvent.change(field, { target: { value: "5" } });
+    fireEvent.blur(field);
+    await waitFor(() => expect(save).toHaveBeenCalledWith("attacks.k#0.damage.modifier", 5));
   });
 });
