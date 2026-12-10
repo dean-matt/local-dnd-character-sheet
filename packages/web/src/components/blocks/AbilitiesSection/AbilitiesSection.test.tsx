@@ -834,6 +834,35 @@ describe("AbilitiesSection", () => {
     expect(card("Skills").queryByRole("button", { name: /^Roll / })).not.toBeInTheDocument();
   });
 
+  it("names each advantage and disadvantage with its source in the breakdown, a conditional one included", async () => {
+    const record = warlock();
+    renderSection(record, {
+      ...derivedFor(record),
+      rollEffects: {
+        computed: [
+          {
+            source: "Mantle of Spell Resistance",
+            mode: "advantage",
+            roll: "save",
+            condition: "against spells",
+          },
+          { source: "Boots of Elvenkind", mode: "advantage", roll: "skill", target: "Stealth" },
+        ],
+        manual: null,
+        terms: [],
+      },
+    });
+    screen.getByRole("button", { name: "Stealth check breakdown" }).focus();
+    const stealth = await screen.findByRole("group", { name: "Stealth check breakdown" });
+    expect(stealth).toHaveTextContent("Advantage (Boots of Elvenkind)");
+    expect(stealth).toHaveTextContent(/\)Advantage$/);
+
+    screen.getByRole("button", { name: "Wisdom save breakdown" }).focus();
+    expect(await screen.findByRole("group", { name: "Wisdom save breakdown" })).toHaveTextContent(
+      "Advantage against spells (Mantle of Spell Resistance)Advantage if every condition holds",
+    );
+  });
+
   it("marks an overridden save beside its total and offers the override in its breakdown", async () => {
     const record = warlock();
     const derived = derivedFor(record);

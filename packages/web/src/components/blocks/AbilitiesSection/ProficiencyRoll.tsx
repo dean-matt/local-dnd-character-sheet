@@ -14,12 +14,14 @@ import { FailureChips } from "../FailureChips.tsx";
 import { FormLines } from "../FormLines.tsx";
 import { FormMark } from "../FormMark.tsx";
 import type { FormSource } from "../formSource.ts";
+import { RollEffectLines } from "../RollEffectLines.tsx";
 import { signed } from "../signed.ts";
 
 /**
  * A save's or check's roll at the end of its row: the mark of a form that supplies the
  * modifier, the modifier as the button that rolls it, with the mode's badge before it, beside
- * the button that opens its breakdown and override, then a Roll options button that opens a
+ * the button that opens its breakdown, override and the source of each advantage and
+ * disadvantage on it, then a Roll options button that opens a
  * panel spanning the row beneath. With rolling off the modifier is text and there is no panel.
  */
 export function ProficiencyRoll({
@@ -53,7 +55,8 @@ export function ProficiencyRoll({
   const { panelId, open, setOpen, setSlot, provided, on } = useRollOptionsPanel();
   // A value a form supplies is none of the character's, so no override of it saves.
   const editable = save !== null && !from?.own;
-  const explained = (modifier.terms ?? []).length > 0 || modifier.manual !== null;
+  const explained =
+    (modifier.terms ?? []).length > 0 || modifier.manual !== null || effects.length > 0;
   const breakdown = (explained || editable || from) && (
     <DerivedBreakdown
       name={roll}
@@ -62,6 +65,7 @@ export function ProficiencyRoll({
       overrideKey={from?.own ? undefined : overrideKey}
     >
       {from && <FormLines from={from} format={signed} />}
+      <RollEffectLines effects={effects} />
     </DerivedBreakdown>
   );
   return (
