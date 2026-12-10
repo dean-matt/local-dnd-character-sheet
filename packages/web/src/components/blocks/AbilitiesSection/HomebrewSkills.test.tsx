@@ -96,7 +96,7 @@ describe("a homebrew skill on the sheet", () => {
 
     renderSeeded(holding([{ ref: SAILING, level: "none" }]), catalogSkills);
     const row = screen.getByText("Sailing").closest("li") as HTMLElement;
-    expect(within(row).getByRole("button", { name: "Sailing check: Advantage" })).toBeVisible();
+    expect(row).toHaveTextContent(/ADV[+-]\d/);
   });
 
   it("marks a homebrew row beside its ability, and a catalog row not", () => {

@@ -110,6 +110,16 @@ function spoken(element: HTMLElement): string {
 
 const card = (name: string) => within(screen.getByRole("region", { name }));
 
+/** The list row that names `name` on `region`'s card. */
+const rowOf = (region: string, name: string) =>
+  card(region).getByText(name).closest("li") as HTMLElement;
+
+/** Opens the Roll options panel of the row that rolls `roll`, and returns the panel. */
+const optionsPanel = (roll: string) => {
+  fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${roll} roll options`) }));
+  return within(screen.getByRole("region", { name: `${roll} roll options` }));
+};
+
 /** One tile's term and value together, found by the full name a screen reader speaks. */
 const tile = (region: string, name: string) =>
   card(region).getAllByText(name)[0]?.closest("div") as HTMLElement;
@@ -544,7 +554,7 @@ describe("AbilitiesSection", () => {
     expect(ring("STR")).toHaveAttribute("title", "Not proficient");
   });
 
-  it("marks the saves and skills an item grants advantage on with a chip, and flags a condition instead of stating it", () => {
+  it("marks the saves and skills an item grants advantage on with a badge, asterisked for a condition only the table can judge", () => {
     const record = warlock();
     const derived = derivedFor(record);
     renderSection(record, {
@@ -565,20 +575,10 @@ describe("AbilitiesSection", () => {
       },
     });
 
-    const saves = card("Saving Throws");
-    expect(
-      saves.getAllByRole("button", { name: /save: Advantage if every condition holds$/ }),
-    ).toHaveLength(6);
-    const skills = card("Skills");
-    expect(skills.getByRole("button", { name: "Stealth check: Advantage" })).toHaveTextContent(
-      /^ADV$/,
-    );
-    expect(skills.getByRole("button", { name: "Deception check: Disadvantage" })).toHaveTextContent(
-      /^DIS$/,
-    );
-    expect(skills.queryByRole("button", { name: /^Arcana check: / })).not.toBeInTheDocument();
-    const stealth = skills.getByRole("button", { name: "Stealth check: Advantage" }).closest("li");
-    expect(stealth).toHaveTextContent("Stealth, expertisedexDexterityADV+7");
+    expect(card("Saving Throws").getAllByText("ADV*")).toHaveLength(6);
+    expect(rowOf("Skills", "Stealth")).toHaveTextContent("Stealth, expertisedexDexterityADV+7");
+    expect(rowOf("Skills", "Deception")).toHaveTextContent(/DIS[+-]\d/);
+    expect(rowOf("Skills", "Arcana")).not.toHaveTextContent(/ADV|DIS/);
   });
 
   it("marks initiative with a feature's advantage on it, and with a Dexterity check's", () => {
@@ -598,29 +598,19 @@ describe("AbilitiesSection", () => {
     it("marks every skill check while Poisoned, and no save", async () => {
       renderSection(warlock(), undefined, 0, ["Poisoned"]);
 
-      expect(
-        await card("Skills").findByRole("button", { name: "Deception check: Disadvantage" }),
-      ).toHaveTextContent(/^DIS$/);
-      expect(
-        card("Saving Throws").queryByRole("button", { name: /save: Disadvantage/ }),
-      ).not.toBeInTheDocument();
+      await waitFor(() => expect(rowOf("Skills", "Deception")).toHaveTextContent(/DIS[+-]\d/));
+      expect(card("Saving Throws").queryAllByText("DIS")).toHaveLength(0);
     });
 
     it("marks the Dexterity save alone while Restrained, and nothing once it is removed", async () => {
       renderSection(warlock(), undefined, 0, ["Restrained"]);
 
-      expect(
-        await card("Saving Throws").findAllByRole("button", { name: /save: Disadvantage$/ }),
-      ).toHaveLength(1);
-      expect(
-        card("Saving Throws").getByRole("button", { name: "Dexterity save: Disadvantage" }),
-      ).toBeVisible();
+      await waitFor(() => expect(card("Saving Throws").getAllByText("DIS")).toHaveLength(1));
+      expect(rowOf("Saving Throws", "Dexterity")).toHaveTextContent(/DIS[+-]\d/);
       cleanup();
 
       renderSection(warlock());
-      expect(
-        card("Saving Throws").queryByRole("button", { name: /save: Disadvantage/ }),
-      ).not.toBeInTheDocument();
+      expect(card("Saving Throws").queryAllByText("DIS")).toHaveLength(0);
     });
   });
 
@@ -637,21 +627,14 @@ describe("AbilitiesSection", () => {
     it("marks every check at level 1 and names the level, leaving saves alone until level 3", async () => {
       renderSection(classic(), undefined, 1);
 
-      const skills = card("Skills");
-      expect(
-        await skills.findByRole("button", { name: "Deception check: Disadvantage" }),
-      ).toHaveTextContent(/^DIS$/);
-      expect(
-        card("Saving Throws").queryByRole("button", { name: /save: Disadvantage/ }),
-      ).not.toBeInTheDocument();
+      await waitFor(() => expect(rowOf("Skills", "Deception")).toHaveTextContent(/DIS[+-]\d/));
+      expect(card("Saving Throws").queryAllByText("DIS")).toHaveLength(0);
     });
 
     it("marks every saving throw from level 3", async () => {
       renderSection(classic(), undefined, 3);
 
-      expect(
-        await card("Saving Throws").findAllByRole("button", { name: /save: Disadvantage$/ }),
-      ).toHaveLength(6);
+      await waitFor(() => expect(card("Saving Throws").getAllByText("DIS")).toHaveLength(6));
     });
 
     it("marks the concentration save from level 3 and initiative from level 1", async () => {
@@ -662,11 +645,9 @@ describe("AbilitiesSection", () => {
         concentrationSave: { computed: 4, manual: null, terms: [] },
       };
       renderSection(record, withConcentration, 3);
-      expect(
-        await card("Saving Throws").findByRole("button", {
-          name: "Concentration save: Disadvantage",
-        }),
-      ).toBeVisible();
+      await waitFor(() =>
+        expect(rowOf("Saving Throws", "Concentration")).toHaveTextContent(/DIS[+-]\d/),
+      );
       cleanup();
 
       renderSection(record, withConcentration, 1);
@@ -684,21 +665,19 @@ describe("AbilitiesSection", () => {
         ["Restrained"],
       );
 
-      expect(
-        await card("Saving Throws").findByRole("button", {
-          name: "Concentration save: Disadvantage",
-        }),
-      ).toBeVisible();
+      await waitFor(() =>
+        expect(rowOf("Saving Throws", "Concentration")).toHaveTextContent(/DIS[+-]\d/),
+      );
     });
 
     it("changes nothing at level 0 or for a 2024 character", async () => {
       renderSection(classic(), undefined, 0);
       await card("Skills").findByText("Deception");
-      expect(card("Skills").queryByRole("button", { name: /check: Disadvantage/ })).toBeNull();
+      expect(card("Skills").queryAllByText("DIS")).toHaveLength(0);
       cleanup();
       renderSection(warlock(), undefined, 6);
       await card("Skills").findByText("Deception");
-      expect(card("Skills").queryByRole("button", { name: /check: Disadvantage/ })).toBeNull();
+      expect(card("Skills").queryAllByText("DIS")).toHaveLength(0);
     });
   });
 
@@ -836,6 +815,87 @@ describe("AbilitiesSection", () => {
     expect(
       screen.getByRole("button", { name: "Armor Class 18, overridden from 13" }),
     ).toBeVisible();
+  });
+
+  it("shows a save's and a skill's total as text, its badge first, and no Roll options while nothing rolls", () => {
+    const record = warlock();
+    renderSection(record, {
+      ...derivedFor(record),
+      rollEffects: {
+        computed: [
+          { source: "Boots of Elvenkind", mode: "advantage", roll: "skill", target: "Stealth" },
+        ],
+        manual: null,
+        terms: [],
+      },
+    });
+    expect(spoken(rowOf("Skills", "Stealth"))).toMatch(/ADV\+7$/);
+    expect(screen.queryByRole("button", { name: /roll options/ })).not.toBeInTheDocument();
+    expect(card("Skills").queryByRole("button", { name: /^Roll / })).not.toBeInTheDocument();
+  });
+
+  it("names each advantage and disadvantage with its source in the breakdown, a conditional one included", async () => {
+    const record = warlock();
+    renderSection(record, {
+      ...derivedFor(record),
+      rollEffects: {
+        computed: [
+          {
+            source: "Mantle of Spell Resistance",
+            mode: "advantage",
+            roll: "save",
+            condition: "against spells",
+          },
+          { source: "Boots of Elvenkind", mode: "advantage", roll: "skill", target: "Stealth" },
+        ],
+        manual: null,
+        terms: [],
+      },
+    });
+    screen.getByRole("button", { name: "Stealth check breakdown" }).focus();
+    const stealth = await screen.findByRole("group", { name: "Stealth check breakdown" });
+    expect(stealth).toHaveTextContent("Advantage (Boots of Elvenkind)");
+    expect(stealth).toHaveTextContent(/\)Advantage$/);
+
+    screen.getByRole("button", { name: "Wisdom save breakdown" }).focus();
+    expect(await screen.findByRole("group", { name: "Wisdom save breakdown" })).toHaveTextContent(
+      "Advantage against spells (Mantle of Spell Resistance)Advantage if every condition holds",
+    );
+  });
+
+  it("marks an overridden save beside its total and offers the override in its breakdown", async () => {
+    const record = warlock();
+    const derived = derivedFor(record);
+    renderSection(record, {
+      ...derived,
+      savingThrows: { ...derived.savingThrows, wis: { ...derived.savingThrows.wis, manual: -2 } },
+    });
+    expect(spoken(rowOf("Saving Throws", "Wisdom"))).toContain("-2, overridden from");
+    screen.getByRole("button", { name: "Wisdom save breakdown" }).focus();
+    const breakdown = await screen.findByRole("group", { name: "Wisdom save breakdown" });
+    expect(breakdown).toHaveTextContent("Overridden from");
+  });
+
+  it("fills the skills down the first column, then the second", () => {
+    renderSection();
+    const [first = [], second = []] = card("Skills")
+      .getAllByRole("list")
+      .slice(0, 2)
+      .map((list) =>
+        within(list)
+          .getAllByRole("listitem")
+          .map(
+            (item) =>
+              within(item)
+                .getAllByRole("button")
+                .find((button) => button.textContent)?.textContent ?? "",
+          ),
+      );
+    const names = [...first, ...second];
+    expect(names.length).toBeGreaterThan(2);
+    expect(names.every((name) => name.length > 0)).toBe(true);
+    expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)));
+    expect(first).toHaveLength(Math.ceil(names.length / 2));
   });
 
   it("spells out every mark on the page, since a tooltip never reaches a touch reader", () => {
@@ -1087,22 +1147,27 @@ describe("AbilitiesSection", () => {
     it("marks no check FAIL* once Blinded is removed", async () => {
       renderRolling(201, warlock(), undefined, null, null, ["Poisoned"]);
       expect(
-        await screen.findByRole("button", { name: "Stealth check: Disadvantage" }),
+        await screen.findByRole("button", { name: "Roll Stealth check with disadvantage" }),
       ).toBeInTheDocument();
       expect(screen.queryByRole("button", { name: /: fails / })).not.toBeInTheDocument();
     });
 
     it("offers a check, save or skill normal, advantage or disadvantage, and rolls the choice", async () => {
       const { posts } = renderRolling();
-      for (const [name, roll] of [
-        ["Charisma check", "Roll Charisma check"],
-        ["Wisdom saving throw", "Roll Wisdom saving throw"],
-        ["Stealth check", "Roll Stealth check"],
-      ] as const) {
-        const mode = screen.getByRole("combobox", { name: `${name} mode` });
-        expect(mode).toHaveValue("normal");
-        fireEvent.change(mode, { target: { value: "disadvantage" } });
-        fireEvent.click(screen.getByRole("button", { name: roll }));
+      const charisma = screen.getByRole("combobox", { name: "Charisma check mode" });
+      expect(charisma).toHaveValue("normal");
+      fireEvent.change(charisma, { target: { value: "disadvantage" } });
+      fireEvent.click(screen.getByRole("button", { name: "Roll Charisma check" }));
+      for (const name of ["Wisdom saving throw", "Stealth check"]) {
+        const panel = optionsPanel(name);
+        expect(panel.getByRole("button", { name: "Normal" })).toHaveAttribute(
+          "aria-pressed",
+          "true",
+        );
+        fireEvent.click(panel.getByRole("button", { name: "Disadvantage" }));
+        const roll = screen.getByRole("button", { name: `Roll ${name} with disadvantage` });
+        expect(roll).toHaveTextContent(/^DIS[+-]\d+$/);
+        fireEvent.click(roll);
       }
       await waitFor(() => expect(posts).toHaveLength(3));
       for (const post of posts as { mode: string; dice: unknown[] }[]) {
@@ -1113,7 +1178,9 @@ describe("AbilitiesSection", () => {
 
     it("adds or subtracts a die the player names, rolled with the d20 and announced", async () => {
       const { posts } = renderRolling();
-      const extra = screen.getByRole("textbox", { name: "Stealth check extra die" });
+      const extra = optionsPanel("Stealth check").getByRole("textbox", {
+        name: "Stealth check extra die",
+      });
       fireEvent.change(extra, { target: { value: "+1d4" } });
       fireEvent.click(screen.getByRole("button", { name: "Roll Stealth check" }));
       fireEvent.change(extra, { target: { value: "-1d4" } });
@@ -1203,7 +1270,9 @@ describe("AbilitiesSection", () => {
 
     it("rolls nothing for an extra die that is not one, and says so", async () => {
       const { posts } = renderRolling();
-      const extra = screen.getByRole("textbox", { name: "Stealth check extra die" });
+      const extra = optionsPanel("Stealth check").getByRole("textbox", {
+        name: "Stealth check extra die",
+      });
       fireEvent.change(extra, { target: { value: "bless" } });
       expect(extra).toHaveAttribute("aria-invalid", "true");
       fireEvent.click(screen.getByRole("button", { name: "Roll Stealth check" }));
@@ -1213,7 +1282,7 @@ describe("AbilitiesSection", () => {
       expect(posts).toHaveLength(0);
     });
 
-    it("starts a skill on what its chip shows, lets the player change it, and cancels a pair", async () => {
+    it("starts a skill on what its badge shows, lets the player change it, and cancels a pair", async () => {
       const record = warlock();
       const derived = derivedFor(record);
       const { posts } = renderRolling(201, record, {
@@ -1228,20 +1297,31 @@ describe("AbilitiesSection", () => {
           terms: [],
         },
       });
-      const stealth = screen.getByRole("combobox", { name: "Stealth check mode" });
-      expect(stealth).toHaveValue("advantage");
-      expect(screen.getByRole("combobox", { name: "Arcana check mode" })).toHaveValue("normal");
-      fireEvent.click(screen.getByRole("button", { name: "Roll Stealth check" }));
+      const stealth = optionsPanel("Stealth check");
+      expect(stealth.getByRole("button", { name: "Advantage" })).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+      expect(
+        screen.getByRole("button", { name: "Roll Stealth check with advantage" }),
+      ).toHaveTextContent(/^ADV\+\d+$/);
+      const arcana = screen.getByRole("button", { name: "Roll Arcana check" });
+      expect(arcana).toHaveTextContent(/^ADV\/DIS[+-]\d+$/);
+      expect(optionsPanel("Arcana check").getByRole("button", { name: "Normal" })).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Roll Stealth check with advantage" }));
       await waitFor(() => expect(posts[0]?.mode).toBe("advantage"));
       expect(
         (await screen.findAllByText(/^Stealth check with advantage: \d+$/))[0],
       ).toHaveAttribute("role", "status");
-      fireEvent.change(stealth, { target: { value: "normal" } });
+      fireEvent.click(stealth.getByRole("button", { name: "Normal" }));
       fireEvent.click(screen.getByRole("button", { name: "Roll Stealth check" }));
       await waitFor(() => expect(posts[1]?.mode).toBe("normal"));
     });
 
-    it("offers a conditional advantage as a checkbox, rolls with it only when ticked, then unticks it", async () => {
+    it("offers a conditional advantage as a toggle, rolls with it only when on, then turns it off", async () => {
       const record = warlock();
       const derived = derivedFor(record);
       const { posts } = renderRolling(201, record, {
@@ -1259,24 +1339,55 @@ describe("AbilitiesSection", () => {
           terms: [],
         },
       });
-      const row = within(
-        screen
-          .getByRole("button", { name: "Roll Wisdom saving throw" })
-          .closest("li") as HTMLElement,
-      );
-      const mode = row.getByRole("combobox", { name: "Wisdom saving throw mode" });
-      fireEvent.click(row.getByRole("button", { name: "Wisdom saving throw options" }));
-      const brave = screen.getByRole("checkbox", { name: "Brave: Adv against being frightened" });
-      expect(mode).toHaveValue("normal");
-      fireEvent.click(screen.getByRole("button", { name: "Roll Wisdom saving throw" }));
+      const panel = optionsPanel("Wisdom saving throw");
+      const normal = panel.getByRole("button", { name: "Normal" });
+      const brave = panel.getByRole("button", { name: "Brave: Adv against being frightened" });
+      expect(normal).toHaveAttribute("aria-pressed", "true");
+      const offered = screen.getByRole("button", {
+        name: "Roll Wisdom saving throw, advantage offered on a condition",
+      });
+      expect(offered).toHaveTextContent(/^ADV\*[+-]\d+$/);
+      fireEvent.click(offered);
       await waitFor(() => expect(posts[0]?.mode).toBe("normal"));
 
       fireEvent.click(brave);
-      expect(mode).toHaveValue("advantage");
-      fireEvent.click(screen.getByRole("button", { name: "Roll Wisdom saving throw" }));
+      expect(panel.getByRole("button", { name: "Advantage" })).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+      fireEvent.click(
+        screen.getByRole("button", { name: "Roll Wisdom saving throw with advantage" }),
+      );
       await waitFor(() => expect(posts[1]?.mode).toBe("advantage"));
-      await waitFor(() => expect(brave).not.toBeChecked());
-      expect(mode).toHaveValue("normal");
+      await waitFor(() => expect(brave).toHaveAttribute("aria-pressed", "false"));
+      expect(normal).toHaveAttribute("aria-pressed", "true");
+    });
+
+    it("offers the mode every conditional effect would give with the ones that hold", () => {
+      const record = warlock();
+      renderRolling(201, record, {
+        ...derivedFor(record),
+        rollEffects: {
+          computed: [
+            { source: "Boots of Elvenkind", mode: "advantage", roll: "skill", target: "Stealth" },
+            {
+              source: "Spell",
+              mode: "disadvantage",
+              roll: "skill",
+              target: "Stealth",
+              condition: "in dim light",
+            },
+          ],
+          manual: null,
+          terms: [],
+        },
+      });
+      fireEvent.click(optionsPanel("Stealth check").getByRole("button", { name: "Normal" }));
+      expect(
+        screen.getByRole("button", {
+          name: "Roll Stealth check, advantage and disadvantage offered on a condition",
+        }),
+      ).toHaveTextContent(/^ADV\/DIS\*[+-]\d+$/);
     });
 
     it("adds a ticked option's bonus to the roll as a term naming it", async () => {
@@ -1298,13 +1409,15 @@ describe("AbilitiesSection", () => {
           terms: [],
         },
       });
-      fireEvent.click(screen.getByRole("button", { name: "Stealth check options" }));
-      expect(screen.getAllByRole("checkbox", { name: /^Hide in Plain Sight/ })).toHaveLength(1);
+      const panel = optionsPanel("Stealth check");
+      expect(panel.getAllByRole("button", { name: /^Hide in Plain Sight/ })).toHaveLength(1);
       fireEvent.click(
-        screen.getByRole("checkbox", {
-          name: "Hide in Plain Sight: +10 while camouflaged and still",
-        }),
+        panel.getByRole("button", { name: "Hide in Plain Sight: +10 while camouflaged and still" }),
       );
+      expect(screen.getByRole("button", { name: "Roll Stealth check" })).toHaveTextContent("+17");
+      expect(
+        screen.getByRole("button", { name: "Stealth check roll options (1 on)" }),
+      ).toBeInTheDocument();
       fireEvent.click(screen.getByRole("button", { name: "Roll Stealth check" }));
       await waitFor(() => expect(posts[0]?.notation).toBe("1d20+17"));
       expect(posts[0]?.terms).toContainEqual({ source: "Hide in Plain Sight", value: 10 });
@@ -1333,22 +1446,14 @@ describe("AbilitiesSection", () => {
       fireEvent.click(roll);
       await waitFor(() => expect(posts[0]?.notation).toBe("1d20+7"));
       expect(
-        screen.queryByRole("checkbox", { name: /Sentinel's Intuition/ }),
+        screen.queryByRole("button", { name: /Sentinel's Intuition/ }),
       ).not.toBeInTheDocument();
-      expect(screen.queryByRole("button", { name: "Athletics check dice options" })).toBeNull();
-      fireEvent.click(screen.getByRole("button", { name: "Stealth check dice options" }));
-      const box = screen.getByRole("checkbox", {
+      const box = optionsPanel("Stealth check").getByRole("button", {
         name: "Sentinel's Intuition: +1d4 roll a d4 and add it to the check",
       });
-      expect(box).not.toBeChecked();
+      expect(box).toHaveAttribute("aria-pressed", "false");
       fireEvent.click(box);
-      const trigger = screen.getByRole("button", {
-        name: "Stealth check dice options, Sentinel's Intuition +1d4 ticked",
-      });
-      expect(trigger).toHaveTextContent("+1d4");
-      fireEvent.keyDown(box, { key: "Escape" });
-      expect(screen.queryByRole("checkbox", { name: /Sentinel's Intuition/ })).toBeNull();
-      expect(trigger).toHaveFocus();
+      expect(roll).toHaveTextContent(/^\+7\+1d4$/);
       fireEvent.click(roll);
       await waitFor(() => expect(posts[1]?.notation).toBe("1d20+1d4+7"));
     });
@@ -1375,6 +1480,33 @@ describe("AbilitiesSection", () => {
       fireEvent.click(screen.getByRole("checkbox", { name: "Guidance: +1d4 one ability check" }));
       fireEvent.click(screen.getByRole("button", { name: "Roll Strength check" }));
       await waitFor(() => expect(posts[0]?.notation).toMatch(/^1d20\+1d4/));
+    });
+
+    it("rolls a save or skill from its total, with no mode select, extra die or checkbox on its row", () => {
+      renderRolling();
+      for (const roll of ["Wisdom saving throw", "Stealth check"]) {
+        const button = screen.getByRole("button", { name: `Roll ${roll}` });
+        expect(button).toHaveTextContent(/^[+-]\d+$/);
+        const row = within(button.closest("li") as HTMLElement);
+        expect(row.queryByRole("combobox")).not.toBeInTheDocument();
+        expect(row.queryByRole("textbox")).not.toBeInTheDocument();
+        expect(row.queryByRole("checkbox")).not.toBeInTheDocument();
+      }
+    });
+
+    it("opens a row's Roll options panel under that row and closes it again", () => {
+      renderRolling();
+      const toggle = screen.getByRole("button", { name: "Stealth check roll options" });
+      expect(toggle).toHaveAttribute("aria-expanded", "false");
+      fireEvent.click(toggle);
+      expect(toggle).toHaveAttribute("aria-expanded", "true");
+      const panel = screen.getByRole("region", { name: "Stealth check roll options" });
+      expect(panel.closest("li")).toBe(toggle.closest("li"));
+      expect(within(panel).getByRole("group", { name: "Stealth check mode" })).toBeVisible();
+      fireEvent.click(toggle);
+      expect(
+        screen.queryByRole("region", { name: "Stealth check roll options" }),
+      ).not.toBeInTheDocument();
     });
 
     it("rolls with an override in place of the computed bonus", async () => {
@@ -1552,11 +1684,9 @@ describe("AbilitiesSection", () => {
       expect(row("Saving Throws", "Charisma")).toContain("Charisma-2, from Giant Ape");
       expect(row("Saving Throws", "Constitution")).toContain("Constitution+4, from Giant Ape");
       expect(row("Saving Throws", "Wisdom")).not.toContain("proficient");
-      expect(row("Skills", "Perception")).toBe(
-        "Perception, proficientWisdom+4, from Giant ApeNormalAdvDis",
-      );
-      expect(row("Skills", "Stealth")).toBe("StealthDexterity+2, from Giant ApeNormalAdvDis");
-      expect(row("Skills", "Deception")).toBe("DeceptionCharisma-2, from Giant ApeNormalAdvDis");
+      expect(row("Skills", "Perception")).toBe("Perception, proficientWisdom+4, from Giant Ape");
+      expect(row("Skills", "Stealth")).toBe("StealthDexterity+2, from Giant Ape");
+      expect(row("Skills", "Deception")).toBe("DeceptionCharisma-2, from Giant Ape");
       expect(screen.queryByRole("button", { name: /Stealth proficiency/ })).not.toBeInTheDocument();
       expect(
         spoken(card("Skills").getByText("Passive Perception").parentElement as HTMLElement),
@@ -1631,7 +1761,7 @@ describe("AbilitiesSection", () => {
       renderPolymorphed();
       await screen.findByText(/^These are Giant Ape's scores/);
 
-      fireEvent.focus(screen.getByRole("button", { name: /^Constitution save \+4/ }));
+      fireEvent.focus(screen.getByRole("button", { name: "Constitution save breakdown" }));
 
       const breakdown = await screen.findByRole("group", { name: "Constitution save breakdown" });
       expect(breakdown).toHaveTextContent("Constitution4");
@@ -1768,7 +1898,7 @@ describe("AbilitiesSection", () => {
       expect(row("Saving Throws", "Charisma")).not.toContain("from Wolf");
       expect(row("Saving Throws", "Strength")).toContain("Strength+1, from Wolf");
 
-      fireEvent.focus(screen.getByRole("button", { name: /^Stealth check \+6/ }));
+      fireEvent.focus(screen.getByRole("button", { name: "Stealth check breakdown" }));
       expect(
         await screen.findByRole("group", { name: "Stealth check breakdown" }),
       ).toHaveTextContent(

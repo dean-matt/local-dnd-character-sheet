@@ -2,29 +2,23 @@ import {
   ABILITY_LABEL,
   type Ability,
   type Derived,
-  derivedValue,
   type RollEffectEntry,
   type RollOption,
 } from "@dnd/character";
 import { FlaskConical } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
-import { rollTerms } from "../../../lib/rollTerms.ts";
-import { ModeRoll } from "../../ModeRoll.tsx";
 import { Popover } from "../../Popover.tsx";
-import { DerivedValue } from "../DerivedValue.tsx";
-import { FormMark } from "../FormMark.tsx";
 import type { FormSource } from "../formSource.ts";
-import { RollEffectChip } from "../RollEffectChip.tsx";
 import type { Rules } from "./abilityRules.ts";
 import { DetailName } from "./DetailName/DetailName.tsx";
 import { ProficiencyRing } from "./ProficiencyRing.tsx";
+import { ProficiencyRoll } from "./ProficiencyRoll.tsx";
 import { PROFICIENCY_MARK, type ProficiencyLevel } from "./proficiencyMark.ts";
 
 /**
  * One row of a proficiency list: the ring a reader checks as often as the total, the name
- * and what it rolls on, then the chip, the mark of a form that supplies the total, and the
- * total in a column every row shares.
+ * and what it rolls on, then the roll itself.
  */
 export function ProficiencyRow({
   level,
@@ -66,7 +60,7 @@ export function ProficiencyRow({
 }) {
   const roll = ability ? `${name} check` : `${name} save`;
   return (
-    <li className="flex min-w-0 flex-wrap items-center gap-x-2 py-0.5 text-body">
+    <li className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 py-0.5 text-body">
       {onCycleLevel ? (
         <button
           type="button"
@@ -130,25 +124,18 @@ export function ProficiencyRow({
           )}
         </span>
       )}
-      <span className="ms-auto flex items-center gap-2">
-        <RollEffectChip roll={roll} effects={effects} check={ability ? name : undefined} />
-        {from?.own && <FormMark form={from.form} silent />}
-        <span className="flex w-7 justify-end font-semibold">
-          <DerivedValue named name={roll} value={modifier} overrideKey={overrideKey} from={from} />
-          {from?.own && <span className="sr-only">, from {from.form}</span>}
-        </span>
-      </span>
-      <span className="flex shrink-0 justify-center empty:hidden">
-        <ModeRoll
-          effects={effects}
-          options={options}
-          label={ability ? roll : title}
-          type={ability ? "check" : "save"}
-          origin={name}
-          bonus={derivedValue(modifier)}
-          terms={rollTerms(modifier)}
-        />
-      </span>
+      <ProficiencyRoll
+        roll={roll}
+        label={ability ? roll : title}
+        type={ability ? "check" : "save"}
+        origin={name}
+        modifier={modifier}
+        overrideKey={overrideKey}
+        effects={effects}
+        options={options}
+        failures={ability !== undefined}
+        from={from}
+      />
     </li>
   );
 }

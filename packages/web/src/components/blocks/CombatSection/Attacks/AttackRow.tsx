@@ -1,6 +1,6 @@
-import { SlidersHorizontal } from "lucide-react";
-import { type ReactNode, useCallback, useContext, useId, useMemo, useState } from "react";
-import { CountBadge } from "../../../CountBadge.tsx";
+import { type ReactNode, useContext } from "react";
+import { useRollOptionsPanel } from "../../../../hooks/useRollOptionsPanel.ts";
+import { RollOptionsButton } from "../../../RollOptionsButton.tsx";
 import { RollOptionsSlot } from "../../../rollOptionsContext.ts";
 import { AttacksLocked } from "./attacksLocked.ts";
 
@@ -42,16 +42,7 @@ export function AttackRow({
   taken?: number;
 }) {
   const locked = useContext(AttacksLocked);
-  const panelId = useId();
-  const [open, setOpen] = useState(false);
-  const [slot, setSlot] = useState<HTMLElement | null>(null);
-  const [counts, setCounts] = useState<Record<string, number>>({});
-  const count = useCallback(
-    (id: string, on: number) => setCounts((now) => (now[id] === on ? now : { ...now, [id]: on })),
-    [],
-  );
-  const provided = useMemo(() => ({ attack: open ? slot : null, count }), [open, slot, count]);
-  const on = Object.values(counts).reduce((sum, each) => sum + each, taken);
+  const { panelId, open, setOpen, setSlot, provided, on } = useRollOptionsPanel(taken);
   // A disabled fieldset disables every control inside it, however deep.
   const lock = (cell: ReactNode) =>
     locked ? (
@@ -84,17 +75,14 @@ export function AttackRow({
             <span className="flex min-h-7 items-center justify-end gap-1">
               {options &&
                 lock(
-                  <button
-                    type="button"
-                    aria-label={`${name} roll options${on > 0 ? ` (${on} on)` : ""}`}
-                    aria-expanded={open}
-                    aria-controls={open ? panelId : undefined}
-                    onClick={() => setOpen(!open)}
-                    className={`relative flex size-7 cursor-pointer items-center justify-center rounded-control border ${open || on > 0 ? "border-accent text-accent-text" : "border-border text-muted"} ${open ? "bg-accent-tint" : "bg-surface"}`}
-                  >
-                    <SlidersHorizontal size={14} aria-hidden="true" />
-                    <CountBadge count={on} className="-top-1.5 -right-1.5" />
-                  </button>,
+                  <RollOptionsButton
+                    name={name}
+                    on={on}
+                    open={open}
+                    panelId={panelId}
+                    onToggle={() => setOpen(!open)}
+                    size="size-7"
+                  />,
                 )}
             </span>
           </td>
