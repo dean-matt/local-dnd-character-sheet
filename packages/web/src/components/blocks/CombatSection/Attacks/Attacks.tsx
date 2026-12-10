@@ -91,8 +91,6 @@ const withDamageDice = <T extends { source: string }>(
   ...(critical && criticalDice ? [criticalDice] : []),
 ];
 
-const NO_MODIFIER = { computed: 0, manual: null, terms: [] };
-
 /** " with" each source, for a roll's label. */
 const withSources = (entries: readonly { source: string }[]) =>
   entries.map(({ source }) => ` with ${source}`).join("");
@@ -613,9 +611,11 @@ export function Attacks({
         return { ...now, [rowKey]: on ? [...rest, tradeKey(trade)] : rest };
       });
     const { pickFor, added, spend } = rowDamage(rowKey, attack.featureDamage);
-    const damageDice = `${damage?.dice}${struck.map(({ dice }) => `+${dice}`).join("")}${added.dice}`;
-    const damageBonus =
-      addUp(taken, "damage", derivedValue(damage?.modifier ?? NO_MODIFIER)) + added.bonus;
+    const rolled = damage && {
+      ...damage,
+      dice: `${damage.dice}${struck.map(({ dice }) => `+${dice}`).join("")}${added.dice}`,
+      bonus: addUp(taken, "damage", derivedValue(damage.modifier)) + added.bonus,
+    };
     return (
       <AttackRow
         key={key}
@@ -657,23 +657,23 @@ export function Attacks({
           />
         }
         rollDamage={
-          damage ? (
+          rolled ? (
             <RollBonusButton
               label={`${name} damage${struck.map(({ dice, type }) => ` and ${dice} ${type}`).join("")}${withSources(
-                withDamageDice([...taken, ...added.taken], damage, critical),
+                withDamageDice([...taken, ...added.taken], rolled, critical),
               )}`}
               type="damage"
               origin={name}
-              dice={damageDice}
-              bonus={damageBonus}
+              dice={rolled.dice}
+              bonus={rolled.bonus}
               critical={critical}
-              lowDice={damage.lowDice}
-              criticalDice={damage.criticalDice?.dice}
+              lowDice={rolled.lowDice}
+              criticalDice={rolled.criticalDice?.dice}
               beforeRoll={spend}
               face={
                 <DamageFace
-                  dice={damageDice}
-                  bonus={damageBonus}
+                  dice={rolled.dice}
+                  bonus={rolled.bonus}
                   deals={damageTypes(attack, struck, added.taken).join(" + ")}
                   critical={critical}
                 />

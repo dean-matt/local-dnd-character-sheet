@@ -68,13 +68,9 @@ export function AttackRow({
       <tbody className={`border-border border-t ${locked ? "opacity-50" : ""}`}>
         <tr>
           <th scope="row" className={`${CELL} font-normal`}>
-            {heading ? (
-              <div className="flex min-h-7 items-center">{heading}</div>
-            ) : (
-              <div className="flex min-h-7 items-center">
-                <span className="truncate">{name}</span>
-              </div>
-            )}
+            <div className="flex min-h-7 items-center">
+              {heading ?? <span className="truncate">{name}</span>}
+            </div>
             {on > 0 && (
               <p className="text-accent-text text-label">
                 {on} {on === 1 ? "option" : "options"} on

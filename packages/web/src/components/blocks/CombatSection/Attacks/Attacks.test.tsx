@@ -1859,6 +1859,7 @@ describe("Attacks", () => {
       const fist = () => within(screen.getByRole("rowheader", { name: "Fist" }).closest("tr")!);
       fireEvent.click(await screen.findByRole("button", { name: "Roll Fist attack" }));
       expect(await fist().findByText("Critical hit")).toBeVisible();
+      expect(screen.getByRole("button", { name: "Roll Fist damage" })).toHaveTextContent(/CRIT$/);
 
       fireEvent.click(screen.getByRole("button", { name: "Roll Rock damage" }));
       await waitFor(() => expect(posts).toHaveLength(2));
@@ -1898,6 +1899,14 @@ describe("Attacks", () => {
       expect(listed()).toEqual([["Claws", "+0, from Cat", "1 slashing"]]);
       expect(screen.getByRole("button", { name: "Roll Claws attack" })).toBeVisible();
       expect(screen.queryByRole("button", { name: "Roll Claws damage" })).toBeNull();
+    });
+
+    it("offers no roll options on a form's attacks once rolling is off", async () => {
+      setRolling(false);
+      renderPolymorphed(giantApe);
+
+      await screen.findByRole("rowheader", { name: "Fist" });
+      expect(screen.queryByRole("button", { name: /roll options$/ })).toBeNull();
     });
 
     it("rolls with a condition another creature put on the character, not its own features' effects", async () => {
@@ -2066,6 +2075,17 @@ describe("Attacks", () => {
       await screen.findByRole("button", { name: "Ice Storm" });
       expect(row("Ice Storm")[1]).toHaveTextContent(/^2d8 bludgeoning, cold$/);
       expect(row("Eldritch Blast")[1]).toHaveTextContent(/^1d10\+3 force · 2 beams$/);
+    });
+
+    it("marks a spell's damage critical after a natural 20 on its attack", async () => {
+      vi.spyOn(Math, "random").mockReturnValue(0.99);
+      renderSpells();
+      const damage = await screen.findByRole("button", {
+        name: "Roll Eldritch Blast damage (Agonizing Blast)",
+      });
+      expect(damage).not.toHaveTextContent(/CRIT$/);
+      fireEvent.click(screen.getByRole("button", { name: "Roll Eldritch Blast attack" }));
+      await waitFor(() => expect(damage).toHaveTextContent(/CRIT$/));
     });
 
     it("rolls a spell's attack and its damage with the bonuses that always apply", async () => {
