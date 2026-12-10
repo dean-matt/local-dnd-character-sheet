@@ -249,6 +249,7 @@ const ROWS: Record<string, unknown> = {
     feature("Fiend Gift", 3, { choose: 1 }),
     feature("Hellfire", 3, { offeredBy: XPHB("Fiend Gift") }),
   ]),
+  "/api/classes/Warlock/XPHB/subclasses/Fiend%20Patron/XPHB/at/5": grants(5, 0, []),
   ...Object.fromEntries(
     [3, 4].map((level) => [
       `/api/classes/Warlock/XPHB/subclasses/Archfey%20Patron/XPHB/at/${level}`,
@@ -854,9 +855,10 @@ describe("LevelUp", () => {
     }
 
     it("offers Agonizing Blast (XPHB) again once every taking has its cantrip, and adds a taking", async () => {
-      renderSeeded(
-        warlock(4, { optionalFeatures: [blast("XPHB", "Eldritch Blast"), blast("PHB"), armor] }),
-      );
+      const held = [blast("XPHB", "Eldritch Blast"), blast("PHB"), armor];
+      const patron = { class: WARLOCK, subclass: XPHB("Fiend Patron") };
+      const levels = [{ class: WARLOCK }, { class: WARLOCK }, patron, { class: WARLOCK }];
+      renderSeeded(warlock(4, { optionalFeatures: held, levels }));
       await open();
       const [xphb, phb, shadows] = await invocationOptions();
       expect(phb).toHaveTextContent("Chosen already");
@@ -865,11 +867,23 @@ describe("LevelUp", () => {
       fireEvent.click(xphb as HTMLElement);
 
       const region = within(dialog()).getByRole("region", { name: "New Eldritch Invocation" });
-      expect(
-        await within(region).findByRole("button", { name: "Remove Agonizing Blast" }),
-      ).toBeVisible();
+      const removeBlast = () =>
+        within(region).findByRole("button", { name: "Remove Agonizing Blast" });
+      expect(await removeBlast()).toBeVisible();
       const [again] = await invocationOptions();
       expect(again).toHaveTextContent("Chosen already");
+
+      fireEvent.click(await removeBlast());
+      const [freed] = await invocationOptions();
+      expect(freed).not.toHaveTextContent("Chosen already");
+      fireEvent.click(freed as HTMLElement);
+      await removeBlast();
+
+      fireEvent.click(within(dialog()).getByRole("button", { name: "Average (5)" }));
+      await waitFor(() => expect(applyButton()).toHaveAttribute("aria-disabled", "false"));
+      fireEvent.click(applyButton());
+      await waitFor(() => expect(writes).toHaveBeenCalledTimes(1));
+      expect(sent().optionalFeatures).toEqual([...held, { ...blast("XPHB"), level: 5 }]);
     });
 
     it("marks Agonizing Blast (XPHB) chosen already while a taking has no cantrip", async () => {
