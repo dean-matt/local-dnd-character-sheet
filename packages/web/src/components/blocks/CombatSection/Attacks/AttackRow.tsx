@@ -95,7 +95,7 @@ export function AttackRow({
             <span className="flex min-h-7 items-center justify-end gap-1">
               {breakdown && (
                 <Popover
-                  trigger={<Info size={14} aria-hidden="true" className="text-muted" />}
+                  trigger={<Info size={14} aria-hidden="true" className="block text-muted" />}
                   triggerLabel={`${name} breakdown`}
                   label={`${name} breakdown`}
                 >
