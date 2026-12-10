@@ -8,7 +8,8 @@
  * Content stays in the DOM right after the trigger rather than portalled, so Tab
  * order runs trigger then content with no focus trap to build or break. On the
  * page it sits absolutely beside the trigger, beneath the pinned chrome and the
- * search panel, and shifts left where it would run past the viewport. Inside a modal it draws in the top layer instead, anchored to the
+ * search panel, shifts left where it would run past the viewport, and opens above
+ * its trigger where the room below is too short. Inside a modal it draws in the top layer instead, anchored to the
  * trigger by CSS anchor positioning, so the modal's scrolling body cannot clip it.
  * Nesting stops one level down: a term inside a breakdown may open its own
  * explanation, but a trigger inside *that* renders as plain text. Stacking a third
