@@ -1,5 +1,5 @@
 import { ChevronRight, Lock } from "lucide-react";
-import { type ReactNode, useId, useState } from "react";
+import { type ReactNode, useState } from "react";
 import { AttacksLocked } from "./attacksLocked.ts";
 
 /**
@@ -18,16 +18,14 @@ export function UnavailableAttacks({
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
-  const rows = useId();
   return (
     <>
       <tbody>
         <tr className="border-border border-t">
-          <td colSpan={5} className="px-0.5 py-1.5">
+          <td colSpan={4} className="px-0.5 py-1.5">
             <button
               type="button"
               aria-expanded={open}
-              aria-controls={rows}
               onClick={() => setOpen(!open)}
               className="flex min-h-6 items-center gap-1 text-muted text-row hover:text-ink"
             >
@@ -43,9 +41,7 @@ export function UnavailableAttacks({
           </td>
         </tr>
       </tbody>
-      <tbody id={rows}>
-        {open && <AttacksLocked.Provider value={true}>{children}</AttacksLocked.Provider>}
-      </tbody>
+      {open && <AttacksLocked.Provider value={true}>{children}</AttacksLocked.Provider>}
     </>
   );
 }

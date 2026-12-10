@@ -123,8 +123,21 @@ function renderMastery(block: CharacterDerived, held: Partial<CharacterState> = 
   );
 }
 
-const rowOf = async (name: RegExp) =>
-  within((await screen.findByRole("rowheader", { name })).closest("tr") as HTMLElement);
+/** A row with its Roll options panel opened. */
+async function rowOf(name: RegExp) {
+  const row = within(
+    (await screen.findByRole("rowheader", { name })).closest("tbody") as HTMLElement,
+  );
+  const closed = row.queryByRole("button", { name: /roll options$/, expanded: false });
+  if (closed) fireEvent.click(closed);
+  return row;
+}
+
+/** The mode a row's attack roll has pressed. */
+const modeOf = (row: ReturnType<typeof within>, attack: string) =>
+  within(row.getByRole("group", { name: `${attack} attack mode` })).getByRole("button", {
+    pressed: true,
+  });
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -167,9 +180,11 @@ describe("weapon mastery on an attack", () => {
       await waitFor(() => expect(puts).toHaveLength(1));
       expect(puts[0]?.activeEffects).toEqual([{ name: "Vex", round: 2 }]);
 
-      const mode = screen.getByRole("combobox", { name: "Unarmed Strike attack mode" });
-      await waitFor(() => expect(mode).toHaveValue("advantage"));
-      fireEvent.click(screen.getByRole("button", { name: "Roll Unarmed Strike attack" }));
+      const unarmed = await rowOf(/^Unarmed Strike/);
+      await waitFor(() => expect(modeOf(unarmed, "Unarmed Strike")).toHaveTextContent("Advantage"));
+      fireEvent.click(
+        screen.getByRole("button", { name: "Roll Unarmed Strike attack with advantage" }),
+      );
       await waitFor(() => expect(puts).toHaveLength(2));
       expect(posts[0]).toMatchObject({ mode: "advantage" });
       expect(puts[1]?.activeEffects).toEqual([]);
@@ -178,8 +193,8 @@ describe("weapon mastery on an attack", () => {
     it("stays waiting when the player unticks it for an attack on another creature", async () => {
       renderMastery(vexing, { activeEffects: [{ name: "Vex" }] });
       const row = await rowOf(/^Greataxe/);
-      fireEvent.click(row.getByRole("checkbox", { name: "Vex" }));
-      expect(row.getByRole("combobox", { name: "Greataxe attack mode" })).toHaveValue("normal");
+      fireEvent.click(row.getByRole("button", { name: "Vex", pressed: true }));
+      expect(modeOf(row, "Greataxe")).toHaveTextContent("Normal");
       fireEvent.click(row.getByRole("button", { name: "Roll Greataxe attack" }));
 
       await row.findByText(/^Greataxe attack: \d+/);
@@ -192,8 +207,8 @@ describe("weapon mastery on an attack", () => {
     it("offers no advantage before a hit is marked", async () => {
       renderMastery(vexing);
       const row = await rowOf(/^Greataxe/);
-      expect(row.queryByRole("checkbox", { name: "Vex" })).toBeNull();
-      expect(row.getByRole("combobox", { name: "Greataxe attack mode" })).toHaveValue("normal");
+      expect(row.queryByRole("button", { name: "Vex" })).toBeNull();
+      expect(modeOf(row, "Greataxe")).toHaveTextContent("Normal");
     });
   });
 

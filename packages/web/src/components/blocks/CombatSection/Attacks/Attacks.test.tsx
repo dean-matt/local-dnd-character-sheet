@@ -81,7 +81,42 @@ function renderAttacks(derived: CharacterDerived) {
 }
 
 const longsword = () =>
-  within(screen.getByRole("rowheader", { name: /^Longsword/ }).closest("tr") as HTMLElement);
+  within(screen.getByRole("rowheader", { name: /^Longsword/ }).closest("tbody") as HTMLElement);
+
+/** The row, with its Roll options panel opened first. */
+function opened(row: () => ReturnType<typeof within>) {
+  const closed = row().queryByRole("button", {
+    name: /roll options( \(\d+ on\))?$/,
+    expanded: false,
+  });
+  if (closed) fireEvent.click(closed);
+  return row();
+}
+
+const rowOf = (name: string) => () =>
+  within(
+    screen
+      .getByRole("rowheader", { name: new RegExp(`^${name.replace(/[()]/g, "\\$&")}`) })
+      .closest("tbody") as HTMLElement,
+  );
+
+/** The mode control of an attack, its row's Roll options panel opened once its roll shows. */
+async function modeGroup(row: string) {
+  await screen.findByRole("button", { name: new RegExp(`^Roll ${row} attack`) });
+  opened(rowOf(row));
+  return screen.getByRole("group", { name: `${row} attack mode` });
+}
+
+/** An option in a row's opened panel, once it can be taken. */
+const option = (row: () => ReturnType<typeof within>, name: string | RegExp) =>
+  waitFor(() => {
+    const button = opened(row).getByRole("button", { name });
+    expect(button).toBeEnabled();
+    return button;
+  });
+
+/** The mode a mode control has pressed. */
+const pressedIn = (group: HTMLElement) => within(group).getByRole("button", { pressed: true });
 
 const rows = () =>
   within(screen.getByRole("region", { name: "Attacks & Spellcasting" })).getAllByRole("row");
@@ -94,7 +129,7 @@ describe("Attacks", () => {
 
     expect(await screen.findByRole("rowheader", { name: "Longsword" })).toBeInTheDocument();
     expect(rows().map((row) => row.textContent)).toEqual([
-      "NameBonusDamage / TypeRoll attackRoll damage",
+      "NameTo hitDamageRoll options",
       "Longsword+51d8-1 slashing",
       "Unarmed Strike+11d1-1 bludgeoning",
       "Warlock spell attack+5—None",
@@ -141,9 +176,7 @@ describe("Attacks", () => {
     });
 
     expect(await screen.findByRole("rowheader", { name: "Longsword" })).toBeInTheDocument();
-    expect(rows().map((row) => row.textContent)).toContain(
-      "Longsword+51d8-1 slashing · Crit 19–20",
-    );
+    expect(rows().map((row) => row.textContent)).toContain("Longsword+51d8-1 slashingCrit 19–20");
   });
 
   it("marks each attack bonus with the advantage or disadvantage an item grants on attack rolls", async () => {
@@ -152,12 +185,7 @@ describe("Attacks", () => {
       attacks: [attack(0, 5)],
       rollEffects: {
         computed: [
-          {
-            source: "Oathbow",
-            mode: "disadvantage",
-            roll: "attack",
-            condition: "with all other weapons",
-          },
+          { source: "Oathbow", mode: "disadvantage", roll: "attack" },
           { source: "Boots of Elvenkind", mode: "advantage", roll: "skill", target: "Stealth" },
         ],
         manual: null,
@@ -165,23 +193,16 @@ describe("Attacks", () => {
       },
     });
 
-    fireEvent.focus(
-      await screen.findByRole("button", {
-        name: "Longsword: Disadvantage if every condition holds",
-      }),
-    );
-    expect(
-      screen.getByRole("group", { name: "Longsword advantage and disadvantage" }),
-    ).toHaveTextContent("Disadvantage with all other weapons (Oathbow)");
-    expect(screen.getByRole("rowheader", { name: /^Longsword/ })).not.toHaveTextContent("Oathbow");
-    expect(
-      screen.getByRole("button", {
-        name: "Warlock spell attack: Disadvantage if every condition holds",
-      }),
-    ).toHaveTextContent(/^DIS\*$/);
+    expect(await screen.findByRole("rowheader", { name: "Longsword" })).toBeInTheDocument();
+    expect(rows().map((row) => row.textContent)).toEqual([
+      "NameTo hitDamageRoll options",
+      "Longsword+5DIS1d8-1 slashing",
+      "Unarmed Strike+1DIS1d1-1 bludgeoning",
+      "Warlock spell attack+5DIS—None",
+    ]);
   });
 
-  it("marks only the attacks that use the ability an effect names, citing its source", async () => {
+  it("marks only the attacks that use the ability an effect names", async () => {
     renderAttacks({
       ...derivedRecord(),
       attacks: [attack(0, 5)],
@@ -197,11 +218,13 @@ describe("Attacks", () => {
       },
     });
 
-    fireEvent.focus(await screen.findByRole("button", { name: "Longsword: Disadvantage" }));
-    expect(
-      screen.getByRole("group", { name: "Longsword advantage and disadvantage" }),
-    ).toHaveTextContent("Disadvantage (Heavily encumbered)");
-    expect(screen.queryByRole("button", { name: /^Warlock spell attack:/ })).toBeNull();
+    expect(await screen.findByRole("rowheader", { name: "Longsword" })).toBeInTheDocument();
+    expect(rows().map((row) => row.textContent)).toEqual([
+      "NameTo hitDamageRoll options",
+      "Longsword+5DIS1d8-1 slashing",
+      "Unarmed Strike+1DIS1d1-1 bludgeoning",
+      "Warlock spell attack+5—None",
+    ]);
   });
 
   it("notes under each spell attack that armor worn without proficiency stops casting", async () => {
@@ -220,10 +243,10 @@ describe("Attacks", () => {
   it("opens a weapon's attack terms from its bonus", async () => {
     renderAttacks({ ...derivedRecord(), attacks: [attack(0, 5)] });
 
-    fireEvent.click(await screen.findByRole("button", { name: "Longsword attack bonus +5" }));
-    expect(
-      screen.getByRole("group", { name: "Longsword attack bonus breakdown" }),
-    ).toHaveTextContent("Strength5");
+    fireEvent.click(await screen.findByRole("button", { name: "Longsword attack breakdown" }));
+    expect(screen.getByRole("group", { name: "Longsword attack breakdown" })).toHaveTextContent(
+      "Strength5",
+    );
   });
 
   it("names the mastery a chosen weapon has, linked to its rules text", async () => {
@@ -293,10 +316,10 @@ describe("Attacks", () => {
   it("opens a class's spell attack terms from its bonus", async () => {
     renderAttacks(derivedRecord());
 
-    fireEvent.click(await screen.findByRole("button", { name: "Warlock spell attack bonus +5" }));
-    expect(
-      screen.getByRole("group", { name: "Warlock spell attack bonus breakdown" }),
-    ).toHaveTextContent("Charisma3Proficiency2");
+    fireEvent.click(await screen.findByRole("button", { name: "Warlock spell attack breakdown" }));
+    expect(screen.getByRole("group", { name: "Warlock spell attack breakdown" })).toHaveTextContent(
+      "Charisma3Proficiency2",
+    );
   });
 
   it("lists an unarmed strike when nothing is equipped and nothing casts", async () => {
@@ -304,7 +327,7 @@ describe("Attacks", () => {
 
     expect(await screen.findByRole("rowheader", { name: "Unarmed Strike" })).toBeInTheDocument();
     expect(rows().map((row) => row.textContent)).toEqual([
-      "NameBonusDamage / TypeRoll attackRoll damage",
+      "NameTo hitDamageRoll options",
       "Unarmed Strike+51d1 bludgeoning",
     ]);
   });
@@ -312,9 +335,9 @@ describe("Attacks", () => {
   it("opens the unarmed strike's bonus terms", async () => {
     renderAttacks({ ...derivedRecord(), attacks: [], unarmedStrike });
 
-    fireEvent.click(await screen.findByRole("button", { name: "Unarmed Strike attack bonus +5" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Unarmed Strike attack breakdown" }));
     expect(
-      screen.getByRole("group", { name: "Unarmed Strike attack bonus breakdown" }),
+      screen.getByRole("group", { name: "Unarmed Strike attack breakdown" }),
     ).toHaveTextContent("Strength3Proficiency2");
   });
 
@@ -327,23 +350,24 @@ describe("Attacks", () => {
       </SaveOverride.Provider>,
     );
 
-    fireEvent.click(await screen.findByRole("button", { name: "Unarmed Strike attack bonus +5" }));
-    const bonus = screen.getByRole("textbox", { name: "Unarmed Strike attack bonus override" });
-    fireEvent.change(bonus, { target: { value: "7" } });
-    fireEvent.blur(bonus);
-    await waitFor(() => expect(save).toHaveBeenCalledWith("unarmedStrike.attackBonus", 7));
-
-    fireEvent.click(screen.getByRole("button", { name: "1d1 bludgeoning" }));
-    for (const [name, value] of [
-      ["Unarmed Strike damage modifier override", "2"],
+    const edit = async (part: string, fields: readonly (readonly [string, string])[]) => {
+      fireEvent.click(
+        await screen.findByRole("button", { name: `Unarmed Strike ${part} breakdown` }),
+      );
+      for (const [name, value] of fields) {
+        fireEvent.change(screen.getByRole("textbox", { name }), { target: { value } });
+      }
+      fireEvent.keyDown(screen.getByRole("group", { name: `Unarmed Strike ${part} breakdown` }), {
+        key: "Escape",
+      });
+    };
+    await edit("attack", [
+      ["Unarmed Strike attack bonus override", "7"],
       ["Unarmed Strike critical hit threshold override", "19"],
-    ] as const) {
-      fireEvent.change(screen.getByRole("textbox", { name }), { target: { value } });
-    }
-    fireEvent.keyDown(screen.getByRole("group", { name: "Unarmed Strike damage breakdown" }), {
-      key: "Escape",
-    });
+    ]);
+    await edit("damage", [["Unarmed Strike damage modifier override", "2"]]);
     await waitFor(() => {
+      expect(save).toHaveBeenCalledWith("unarmedStrike.attackBonus", 7);
       expect(save).toHaveBeenCalledWith("unarmedStrike.damage.modifier", 2);
       expect(save).toHaveBeenCalledWith("unarmedStrike.critThreshold", 19);
     });
@@ -421,9 +445,15 @@ describe("Attacks", () => {
       setRolling(false);
       renderRolling({ ...derivedRecord(), attacks: [attack(0, 5)] });
 
-      expect(await screen.findByText("1d8-1 slashing")).toBeInTheDocument();
+      expect(await screen.findByText("1d8-1")).toBeInTheDocument();
+      expect(screen.getByText("slashing")).toBeInTheDocument();
+      expect(screen.getByText("1d8-1").closest(".border-accent")).toBeNull();
+      for (const bonus of screen.getAllByText("+5"))
+        expect(bonus.closest(".border-accent")).toBeNull();
       expect(screen.queryByRole("button", { name: /^Roll / })).not.toBeInTheDocument();
-      expect(screen.queryByRole("checkbox", { name: "Critical hit" })).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: /roll options( \(\d+ on\))?$/ }),
+      ).not.toBeInTheDocument();
     });
 
     it("rolls the unarmed strike's attack and damage, each labelled and from its origin", async () => {
@@ -465,9 +495,13 @@ describe("Attacks", () => {
 
     it("rolls a die the player names with the attack, as its own signed term", async () => {
       const { posts } = renderRolling({ ...derivedRecord(), attacks: [attack(0, 5)] });
-      fireEvent.change(await screen.findByRole("textbox", { name: "Longsword attack extra die" }), {
-        target: { value: "+1d4" },
-      });
+      await screen.findByRole("button", { name: "Roll Longsword attack" });
+      fireEvent.change(
+        opened(longsword).getByRole("textbox", { name: "Longsword attack extra die" }),
+        {
+          target: { value: "+1d4" },
+        },
+      );
       fireEvent.click(screen.getByRole("button", { name: "Roll Longsword attack" }));
 
       await waitFor(() => expect(posts).toHaveLength(1));
@@ -482,18 +516,21 @@ describe("Attacks", () => {
     it("calls out a natural 20 and doubles the damage dice, not the modifier, once", async () => {
       vi.spyOn(Math, "random").mockReturnValue(0.99);
       const { posts } = renderRolling({ ...derivedRecord(), attacks: [attack(0, 5)] });
-      const mark = await longsword().findByRole("checkbox", { name: "Critical hit" });
-      expect(mark).not.toBeChecked();
+      const mark = await option(longsword, "Critical hit");
+      expect(mark).not.toBePressed();
       fireEvent.click(screen.getByRole("button", { name: "Roll Longsword attack" }));
 
-      await waitFor(() => expect(mark).toBeChecked());
+      await waitFor(() => expect(mark).toBePressed());
       expect(await screen.findByText(/: 25, critical hit$/)).toHaveAttribute("role", "status");
-      fireEvent.click(screen.getByRole("button", { name: "Roll Longsword damage" }));
+      const damage = screen.getByRole("button", { name: "Roll Longsword damage" });
+      expect(damage).toHaveTextContent(/^1d8-1 slashingCRIT$/);
+      fireEvent.click(damage);
 
       await waitFor(() => expect(posts).toHaveLength(2));
       expect(posts[1]).toMatchObject({ critical: true, modifier: -1, total: 15 });
       expect(posts[1]?.dice).toHaveLength(2);
-      await waitFor(() => expect(mark).not.toBeChecked());
+      await waitFor(() => expect(mark).not.toBePressed());
+      expect(damage).toHaveTextContent(/^1d8-1 slashing$/);
     });
 
     it("adds an item's extra damage to the damage roll for the target alignment chosen", async () => {
@@ -522,7 +559,7 @@ describe("Attacks", () => {
       expect(posts[1]).toMatchObject({ notation: "1d8+1d6-1" });
       expect(posts[1]?.dice).toHaveLength(2);
 
-      fireEvent.click(longsword().getByRole("checkbox", { name: "Critical hit" }));
+      fireEvent.click(opened(longsword).getByRole("button", { name: "Critical hit" }));
       fireEvent.click(
         await screen.findByRole("button", { name: "Roll Longsword damage and 1d6 radiant" }),
       );
@@ -533,7 +570,7 @@ describe("Attacks", () => {
 
     it("offers no target alignment where no item deals extra damage", async () => {
       renderRolling({ ...derivedRecord(), attacks: [attack(0, 5)] });
-      await longsword().findByRole("checkbox", { name: "Critical hit" });
+      await option(longsword, "Critical hit");
       expect(longsword().queryByRole("combobox", { name: "Target alignment" })).toBeNull();
     });
 
@@ -546,7 +583,7 @@ describe("Attacks", () => {
       renderRolling({ ...derivedRecord(), attacks: [lowered] });
       fireEvent.click(await screen.findByRole("button", { name: "Roll Longsword attack" }));
       await waitFor(() =>
-        expect(longsword().getByRole("checkbox", { name: "Critical hit" })).toBeChecked(),
+        expect(opened(longsword).getByRole("button", { name: "Critical hit" })).toBePressed(),
       );
     });
 
@@ -565,18 +602,18 @@ describe("Attacks", () => {
         ...derivedRecord(),
         attacks: [{ ...attack(0, 5), options: [curse] }],
       });
-      const mark = await longsword().findByRole("checkbox", { name: "Critical hit" });
+      const mark = await option(longsword, "Critical hit");
       fireEvent.click(screen.getByRole("button", { name: "Roll Longsword attack" }));
       await waitFor(() => expect(posts).toHaveLength(1));
-      expect(mark).not.toBeChecked();
+      expect(mark).not.toBePressed();
 
       fireEvent.click(
-        longsword().getByRole("checkbox", {
+        opened(longsword).getByRole("button", {
           name: "Hexblade's Curse crit 19–20, against your cursed target",
         }),
       );
       fireEvent.click(screen.getByRole("button", { name: "Roll Longsword attack" }));
-      await waitFor(() => expect(mark).toBeChecked());
+      await waitFor(() => expect(mark).toBePressed());
       expect(posts[1]).toMatchObject({ terms: [{ source: "Strength", value: 5 }] });
     });
 
@@ -594,17 +631,19 @@ describe("Attacks", () => {
         ...derivedRecord(),
         attacks: [{ ...attack(0, 5), options: [blade(1), blade(2), blade(3)] }],
       });
-      const two = await longsword().findByRole("checkbox", {
+      const two = await opened(longsword).findByRole("button", {
         name: "Sharpen the Blade +2/+2, 2 ki",
       });
-      const three = longsword().getByRole("checkbox", { name: "Sharpen the Blade +3/+3, 3 ki" });
+      const three = opened(longsword).getByRole("button", {
+        name: "Sharpen the Blade +3/+3, 3 ki",
+      });
       fireEvent.click(three);
       fireEvent.click(two);
-      expect(two).toBeChecked();
-      expect(three).not.toBeChecked();
+      expect(two).toBePressed();
+      expect(three).not.toBePressed();
       expect(
-        longsword().getByRole("checkbox", { name: "Sharpen the Blade +1/+1, 1 ki" }),
-      ).not.toBeChecked();
+        opened(longsword).getByRole("button", { name: "Sharpen the Blade +1/+1, 1 ki" }),
+      ).not.toBePressed();
       fireEvent.click(screen.getByRole("button", { name: "Roll Longsword attack" }));
       await waitFor(() => expect(posts).toHaveLength(1));
       expect(posts[0]).toMatchObject({
@@ -630,7 +669,7 @@ describe("Attacks", () => {
         ...derivedRecord(),
         attacks: [{ ...attack(0, 5), options: [bolster] }],
       });
-      const taken = await longsword().findByRole("checkbox", {
+      const taken = await opened(longsword).findByRole("button", {
         name: "Emboldening Bond +1d3, once a turn while a bonded creature is within 30 feet",
       });
       fireEvent.click(taken);
@@ -639,7 +678,7 @@ describe("Attacks", () => {
       );
       await waitFor(() => expect(posts).toHaveLength(1));
       expect(posts[0]?.notation).toMatch(/^1d20\+1d3\+5$/);
-      await waitFor(() => expect(taken).not.toBeChecked());
+      await waitFor(() => expect(taken).not.toBePressed());
     });
 
     it("keeps a die ticked for as long as its feature lasts", async () => {
@@ -656,7 +695,7 @@ describe("Attacks", () => {
         ...derivedRecord(),
         attacks: [{ ...attack(0, 5), options: [bolster] }],
       });
-      const taken = await longsword().findByRole("checkbox", {
+      const taken = await opened(longsword).findByRole("button", {
         name: "Bolstering Magic +1d3, for the 10 minutes Bolstering Magic lasts on you",
       });
       fireEvent.click(taken);
@@ -668,7 +707,7 @@ describe("Attacks", () => {
       fireEvent.click(roll);
       await waitFor(() => expect(posts).toHaveLength(2));
       expect(posts[1]?.notation).toMatch(/^1d20\+1d3\+5$/);
-      expect(taken).toBeChecked();
+      expect(taken).toBePressed();
     });
 
     it("adds a bonus or die to the attack that landed, logging the new total once per feature", async () => {
@@ -757,7 +796,7 @@ describe("Attacks", () => {
       const { posts } = renderRolling({ ...derivedRecord(), attacks: [lowered] });
       fireEvent.click(await screen.findByRole("button", { name: "Roll Longsword attack" }));
       await waitFor(() => expect(posts).toHaveLength(1));
-      expect(longsword().getByRole("checkbox", { name: "Critical hit" })).not.toBeChecked();
+      expect(opened(longsword).getByRole("button", { name: "Critical hit" })).not.toBePressed();
     });
 
     it("calls out a spell attack's natural 20 and clears it on the next roll", async () => {
@@ -778,12 +817,12 @@ describe("Attacks", () => {
       const { posts } = renderRolling({ ...derivedRecord(), attacks: [attack(0, 5)] });
       fireEvent.click(await screen.findByRole("button", { name: "Roll Longsword attack" }));
       await waitFor(() => expect(posts).toHaveLength(1));
-      expect(longsword().getByRole("checkbox", { name: "Critical hit" })).not.toBeChecked();
+      expect(opened(longsword).getByRole("button", { name: "Critical hit" })).not.toBePressed();
     });
 
     it("doubles the damage dice of a roll marked critical by hand", async () => {
       const { posts } = renderRolling({ ...derivedRecord(), attacks: [attack(0, 5)] });
-      fireEvent.click(await longsword().findByRole("checkbox", { name: "Critical hit" }));
+      fireEvent.click(await option(longsword, "Critical hit"));
       fireEvent.click(screen.getByRole("button", { name: "Roll Longsword damage" }));
 
       await waitFor(() => expect(posts).toHaveLength(1));
@@ -796,7 +835,7 @@ describe("Attacks", () => {
       const { posts } = renderRolling({ ...derivedRecord(), attacks: [attack(0, 5)] }, 201, [], {
         criticalHit: "maximum",
       });
-      fireEvent.click(await longsword().findByRole("checkbox", { name: "Critical hit" }));
+      fireEvent.click(await option(longsword, "Critical hit"));
       fireEvent.click(screen.getByRole("button", { name: "Roll Longsword damage" }));
 
       await waitFor(() => expect(posts).toHaveLength(1));
@@ -868,9 +907,7 @@ describe("Attacks", () => {
         ...derivedRecord(),
         attacks: [styled({ source: "Great Weapon Fighting", atMost: 2 })],
       });
-      fireEvent.click(
-        await longsword().findByRole("checkbox", { name: "Sneak Attack +3d6, with advantage" }),
-      );
+      fireEvent.click(await option(longsword, "Sneak Attack +3d6, with advantage"));
       fireEvent.click(screen.getByRole("button", { name: /Roll Longsword damage/ }));
 
       await waitFor(() => expect(posts).toHaveLength(1));
@@ -892,10 +929,8 @@ describe("Attacks", () => {
         ...derivedRecord(),
         attacks: [styled({ source: "Great Weapon Fighting", atMost: 2, as: 3 })],
       });
-      fireEvent.click(
-        await longsword().findByRole("checkbox", { name: "Sneak Attack +3d6, with advantage" }),
-      );
-      fireEvent.click(longsword().getByRole("checkbox", { name: "Critical hit" }));
+      fireEvent.click(await option(longsword, "Sneak Attack +3d6, with advantage"));
+      fireEvent.click(opened(longsword).getByRole("button", { name: "Critical hit" }));
       fireEvent.click(screen.getByRole("button", { name: /Roll Longsword damage/ }));
 
       await waitFor(() => expect(posts).toHaveLength(1));
@@ -922,7 +957,7 @@ describe("Attacks", () => {
       it("rolls its dice once more on a critical hit", async () => {
         vi.spyOn(Math, "random").mockReturnValue(0);
         const { posts } = renderRolling({ ...derivedRecord(), attacks: [brutal()] });
-        fireEvent.click(await longsword().findByRole("checkbox", { name: "Critical hit" }));
+        fireEvent.click(await option(longsword, "Critical hit"));
         fireEvent.click(screen.getByRole("button", { name: /Roll Longsword damage/ }));
 
         await waitFor(() => expect(posts).toHaveLength(1));
@@ -947,7 +982,7 @@ describe("Attacks", () => {
       it("offers none as printed", async () => {
         renderRolling({ ...derivedRecord(), attacks: [attack(0, 5)] });
         await screen.findByRole("button", { name: "Roll Longsword attack" });
-        expect(longsword().queryByRole("checkbox", { name: "Flanking" })).toBeNull();
+        expect(opened(longsword).queryByRole("button", { name: "Flanking" })).toBeNull();
       });
 
       it("offers none on a weapon that states a range", async () => {
@@ -961,7 +996,7 @@ describe("Attacks", () => {
           { flanking: "advantage" },
         );
         await screen.findByRole("button", { name: "Roll Longsword attack" });
-        expect(longsword().queryByRole("checkbox", { name: "Flanking" })).toBeNull();
+        expect(opened(longsword).queryByRole("button", { name: "Flanking" })).toBeNull();
       });
 
       it("offers none on a weapon that fires ammunition", async () => {
@@ -980,16 +1015,16 @@ describe("Attacks", () => {
           { flanking: "advantage" },
         );
         await screen.findByRole("button", { name: "Roll Longsword attack" });
-        expect(longsword().queryByRole("checkbox", { name: "Flanking" })).toBeNull();
+        expect(opened(longsword).queryByRole("button", { name: "Flanking" })).toBeNull();
       });
 
       it("gives advantage that nets against a condition's disadvantage", async () => {
         renderRolling({ ...derivedRecord(), attacks: [attack(0, 5)] }, 201, [], {
           flanking: "advantage",
         });
-        const mode = await screen.findByRole("combobox", { name: "Longsword attack mode" });
-        fireEvent.click(longsword().getByRole("checkbox", { name: "Flanking" }));
-        expect(mode).toHaveValue("advantage");
+        const mode = await modeGroup("Longsword");
+        fireEvent.click(opened(longsword).getByRole("button", { name: "Flanking" }));
+        expect(pressedIn(mode)).toHaveTextContent("Advantage");
         expect(mode).toHaveAccessibleDescription("Flanking: advantage");
       });
 
@@ -1000,19 +1035,19 @@ describe("Attacks", () => {
           [{ name: "Poisoned", source: "x" }],
           { flanking: "advantage" },
         );
-        const mode = await screen.findByRole("combobox", { name: "Longsword attack mode" });
-        await waitFor(() => expect(mode).toHaveValue("disadvantage"));
-        fireEvent.click(longsword().getByRole("checkbox", { name: "Flanking" }));
-        expect(mode).toHaveValue("normal");
+        const mode = await modeGroup("Longsword");
+        await waitFor(() => expect(pressedIn(mode)).toHaveTextContent("Disadvantage"));
+        fireEvent.click(opened(longsword).getByRole("button", { name: "Flanking" }));
+        expect(pressedIn(mode)).toHaveTextContent("Normal");
       });
 
       it("offers flanking on the unarmed strike's attack roll", async () => {
         renderRolling({ ...derivedRecord(), attacks: [], unarmedStrike }, 201, [], {
           flanking: "advantage",
         });
-        const mode = await screen.findByRole("combobox", { name: "Unarmed Strike attack mode" });
-        fireEvent.click(screen.getByRole("checkbox", { name: "Flanking" }));
-        expect(mode).toHaveValue("advantage");
+        const mode = await modeGroup("Unarmed Strike");
+        fireEvent.click(screen.getByRole("button", { name: "Flanking" }));
+        expect(pressedIn(mode)).toHaveTextContent("Advantage");
       });
 
       it("adds 2 and names it in the logged roll", async () => {
@@ -1020,7 +1055,7 @@ describe("Attacks", () => {
         const { posts } = renderRolling({ ...derivedRecord(), attacks: [attack(0, 5)] }, 201, [], {
           flanking: "bonus",
         });
-        fireEvent.click(await longsword().findByRole("checkbox", { name: "Flanking" }));
+        fireEvent.click(await option(longsword, "Flanking"));
         fireEvent.click(
           screen.getByRole("button", { name: "Roll Longsword attack while flanking +2" }),
         );
@@ -1040,6 +1075,7 @@ describe("Attacks", () => {
           "role",
           "status",
         );
+        expect(longsword().getByRole("button", { name: "Flanking" })).not.toBePressed();
       });
     });
 
@@ -1057,11 +1093,20 @@ describe("Attacks", () => {
         ...derivedRecord(),
         attacks: [{ ...attack(0, 5), options: [sharpshooter] }],
       });
-      const trade = await longsword().findByRole("checkbox", {
+      const trade = await opened(longsword).findByRole("button", {
         name: "Sharpshooter -5/+10, before the attack",
       });
       expect(longsword().getByText("Sharpshooter -5/+10")).toBeInTheDocument();
       fireEvent.click(trade);
+      expect(screen.getByRole("button", { name: "Roll Longsword attack" })).toHaveTextContent(
+        /^\+0$/,
+      );
+      expect(
+        screen.getByRole("button", { name: "Roll Longsword damage with Sharpshooter" }),
+      ).toHaveTextContent(/^1d8\+9 slashing$/);
+      expect(
+        longsword().getByRole("button", { name: "Longsword roll options (1 on)" }),
+      ).toHaveClass("border-accent");
       fireEvent.click(screen.getByRole("button", { name: "Roll Longsword attack" }));
       await waitFor(() => expect(posts).toHaveLength(1));
       expect(posts[0]).toMatchObject({
@@ -1071,14 +1116,14 @@ describe("Attacks", () => {
           { source: "Sharpshooter", value: -5 },
         ],
       });
-      expect(trade).toBeChecked();
+      expect(trade).toBePressed();
       fireEvent.click(
         screen.getByRole("button", { name: "Roll Longsword damage with Sharpshooter" }),
       );
 
       await waitFor(() => expect(posts).toHaveLength(2));
       expect(posts[1]).toMatchObject({ notation: "1d8+9", modifier: 9 });
-      await waitFor(() => expect(trade).not.toBeChecked());
+      await waitFor(() => expect(trade).not.toBePressed());
     });
 
     const sneakAttack = {
@@ -1094,7 +1139,7 @@ describe("Attacks", () => {
         ...derivedRecord(),
         attacks: [{ ...attack(0, 5), featureDamage: [sneakAttack] }],
       });
-      const offer = await longsword().findByRole("checkbox", {
+      const offer = await opened(longsword).findByRole("button", {
         name: "Sneak Attack +3d6, with advantage",
       });
       fireEvent.click(offer);
@@ -1105,7 +1150,7 @@ describe("Attacks", () => {
       await waitFor(() => expect(posts).toHaveLength(1));
       expect(posts[0]).toMatchObject({ notation: "1d8+3d6-1" });
       expect(puts).toEqual([]);
-      await waitFor(() => expect(offer).not.toBeChecked());
+      await waitFor(() => expect(offer).not.toBePressed());
     });
 
     it("offers a once-a-turn feature once a turn while an encounter runs", async () => {
@@ -1116,7 +1161,7 @@ describe("Attacks", () => {
         {},
         { encounter: { round: 1, initiative: null } },
       );
-      fireEvent.click(await longsword().findByRole("checkbox", { name: /^Sneak Attack/ }));
+      fireEvent.click(await option(longsword, /^Sneak Attack/));
       fireEvent.click(
         screen.getByRole("button", { name: "Roll Longsword damage with Sneak Attack" }),
       );
@@ -1135,8 +1180,8 @@ describe("Attacks", () => {
           turn: { ...stateRecord().state.turn, features: ["Sneak Attack"] },
         },
       );
-      expect(await longsword().findByText("Sneak Attack used this turn")).toBeInTheDocument();
-      expect(longsword().queryByRole("checkbox", { name: /^Sneak Attack/ })).toBeNull();
+      expect(await opened(longsword).findByText("Sneak Attack used this turn")).toBeInTheDocument();
+      expect(opened(longsword).queryByRole("button", { name: /^Sneak Attack/ })).toBeNull();
     });
 
     it("adds damage that always lands to the roll and the cell", async () => {
@@ -1151,7 +1196,9 @@ describe("Attacks", () => {
         ...derivedRecord(),
         attacks: [{ ...attack(0, 5), featureDamage: [smite] }],
       });
-      expect(await longsword().findByText("+1d8 radiant Improved Divine Smite")).toBeVisible();
+      expect(
+        await opened(longsword).findByText("+1d8 radiant Improved Divine Smite"),
+      ).toBeVisible();
       fireEvent.click(screen.getByRole("button", { name: "Roll Longsword damage" }));
       await waitFor(() => expect(posts).toHaveLength(1));
       expect(posts[0]).toMatchObject({ notation: "1d8+1d8-1" });
@@ -1177,11 +1224,13 @@ describe("Attacks", () => {
         ],
         attacks: [{ ...attack(0, 5), featureDamage: [smite] }],
       });
-      fireEvent.click(await longsword().findByRole("checkbox", { name: /^Divine Smite/ }));
+      fireEvent.click(await option(longsword, /^Divine Smite/));
       fireEvent.change(longsword().getByRole("combobox", { name: "Divine Smite slot" }), {
         target: { value: "slot:3" },
       });
-      fireEvent.click(longsword().getByRole("checkbox", { name: "Against an undead or a fiend" }));
+      fireEvent.click(
+        opened(longsword).getByRole("button", { name: "Against an undead or a fiend" }),
+      );
       fireEvent.click(
         screen.getByRole("button", { name: "Roll Longsword damage with Divine Smite" }),
       );
@@ -1209,14 +1258,14 @@ describe("Attacks", () => {
         pactSlots: { level: 3, total: { computed: 2, manual: null, terms: [] } },
         attacks: [{ ...attack(0, 5), featureDamage: [smite] }],
       });
-      fireEvent.click(await longsword().findByRole("checkbox", { name: /^Eldritch Smite \+4d8/ }));
+      fireEvent.click(await option(longsword, /^Eldritch Smite \+4d8/));
       const slot = longsword().getByRole("combobox", { name: "Eldritch Smite slot" });
       expect(
         within(slot)
           .getAllByRole("option")
           .map((option) => option.textContent),
       ).toEqual(["Level 3 pact (2 left)"]);
-      expect(longsword().queryByRole("checkbox", { name: /^Against/ })).toBeNull();
+      expect(opened(longsword).queryByRole("button", { name: /^Against/ })).toBeNull();
       fireEvent.click(
         screen.getByRole("button", { name: "Roll Longsword damage with Eldritch Smite" }),
       );
@@ -1244,8 +1293,8 @@ describe("Attacks", () => {
         pactSlots: null,
         attacks: [{ ...attack(0, 5), featureDamage: [smite] }],
       });
-      expect(await longsword().findByText("No pact slot left")).toBeInTheDocument();
-      expect(longsword().getByRole("checkbox", { name: /^Eldritch Smite/ })).toBeDisabled();
+      expect(await opened(longsword).findByText("No pact slot left")).toBeInTheDocument();
+      expect(opened(longsword).getByRole("button", { name: /^Eldritch Smite/ })).toBeDisabled();
     });
 
     it("applies each slot-spending feature taken on one hit, spending a slot for each", async () => {
@@ -1271,10 +1320,10 @@ describe("Attacks", () => {
           },
         ],
       });
-      fireEvent.click(await longsword().findByRole("checkbox", { name: /^Divine Smite/ }));
-      fireEvent.click(longsword().getByRole("checkbox", { name: /^Eldritch Smite/ }));
-      expect(longsword().getByRole("checkbox", { name: /^Divine Smite/ })).toBeChecked();
-      expect(longsword().getByRole("checkbox", { name: /^Eldritch Smite/ })).toBeChecked();
+      fireEvent.click(await option(longsword, /^Divine Smite/));
+      fireEvent.click(opened(longsword).getByRole("button", { name: /^Eldritch Smite/ }));
+      expect(opened(longsword).getByRole("button", { name: /^Divine Smite/ })).toBePressed();
+      expect(opened(longsword).getByRole("button", { name: /^Eldritch Smite/ })).toBePressed();
       fireEvent.click(
         screen.getByRole("button", {
           name: "Roll Longsword damage with Divine Smite with Eldritch Smite",
@@ -1301,8 +1350,8 @@ describe("Attacks", () => {
         pactSlots: null,
         attacks: [{ ...attack(0, 5), featureDamage: [smite("Divine Smite"), smite("Holy Smite")] }],
       });
-      fireEvent.click(await longsword().findByRole("checkbox", { name: /^Divine Smite/ }));
-      fireEvent.click(longsword().getByRole("checkbox", { name: /^Holy Smite/ }));
+      fireEvent.click(await option(longsword, /^Divine Smite/));
+      fireEvent.click(opened(longsword).getByRole("button", { name: /^Holy Smite/ }));
       fireEvent.click(
         screen.getByRole("button", {
           name: "Roll Longsword damage with Divine Smite with Holy Smite",
@@ -1327,7 +1376,7 @@ describe("Attacks", () => {
         attacks: [{ ...attack(0, 5), featureDamage: [harm] }],
       });
       fireEvent.click(
-        await longsword().findByRole("checkbox", {
+        await opened(longsword).findByRole("button", {
           name: "Hand of Harm +1d6+2 necrotic, spending 1 ki point",
         }),
       );
@@ -1366,10 +1415,12 @@ describe("Attacks", () => {
       });
       const unarmed = () =>
         within(
-          screen.getByRole("rowheader", { name: /^Unarmed Strike/ }).closest("tr") as HTMLElement,
+          screen
+            .getByRole("rowheader", { name: /^Unarmed Strike/ })
+            .closest("tbody") as HTMLElement,
         );
-      fireEvent.click(await longsword().findByRole("checkbox", { name: /^Divine Smite/ }));
-      fireEvent.click(unarmed().getByRole("checkbox", { name: /^Divine Smite/ }));
+      fireEvent.click(await option(longsword, /^Divine Smite/));
+      fireEvent.click(opened(unarmed).getByRole("button", { name: /^Divine Smite/ }));
       fireEvent.click(
         screen.getByRole("button", { name: "Roll Longsword damage with Divine Smite" }),
       );
@@ -1397,7 +1448,7 @@ describe("Attacks", () => {
         attacks: [{ ...attack(0, 5), damage: null, options: [trade] }],
       });
       await screen.findByRole("button", { name: "Roll Longsword attack" });
-      expect(screen.queryByRole("checkbox", { name: /Sharpshooter/ })).toBeNull();
+      expect(opened(longsword).queryByRole("button", { name: /Sharpshooter/ })).toBeNull();
     });
 
     const effects = (...list: CharacterDerived["rollEffects"]["computed"]) => ({
@@ -1406,12 +1457,34 @@ describe("Attacks", () => {
       terms: [],
     });
 
+    it("counts the options on and clears them once the attack is logged", async () => {
+      const { posts } = renderRolling({ ...derivedRecord(), attacks: [attack(0, 5)] });
+      const mode = await modeGroup("Longsword");
+      expect(longsword().getByRole("button", { name: "Longsword roll options" })).toBeVisible();
+      fireEvent.click(within(mode).getByRole("button", { name: "Advantage" }));
+      const extra = longsword().getByRole("textbox", { name: "Longsword attack extra die" });
+      fireEvent.change(extra, { target: { value: "+1d4" } });
+      expect(
+        longsword().getByRole("button", { name: "Longsword roll options (2 on)" }),
+      ).toHaveTextContent("2");
+      fireEvent.click(screen.getByRole("button", { name: "Roll Longsword attack with advantage" }));
+
+      await waitFor(() => expect(posts).toHaveLength(1));
+      await waitFor(() => expect(pressedIn(mode)).toHaveTextContent("Normal"));
+      expect(extra).toHaveValue("");
+      expect(longsword().getByRole("button", { name: "Longsword roll options" })).toHaveTextContent(
+        /^$/,
+      );
+    });
+
     it("rolls two dice and records the mode and the discarded die when rolled with advantage", async () => {
       const { posts } = renderRolling({ ...derivedRecord(), attacks: [attack(0, 5)] });
-      const mode = await screen.findByRole("combobox", { name: "Longsword attack mode" });
-      expect(mode).toHaveValue("normal");
-      fireEvent.change(mode, { target: { value: "advantage" } });
-      fireEvent.click(screen.getByRole("button", { name: "Roll Longsword attack" }));
+      const mode = await modeGroup("Longsword");
+      expect(pressedIn(mode)).toHaveTextContent("Normal");
+      fireEvent.click(within(mode).getByRole("button", { name: "Advantage" }));
+      const roll = screen.getByRole("button", { name: "Roll Longsword attack with advantage" });
+      expect(roll).toHaveTextContent(/^\+5ADV$/);
+      fireEvent.click(roll);
 
       await waitFor(() => expect(posts).toHaveLength(1));
       const [post] = posts as { mode: string; dice: { kept: boolean }[] }[];
@@ -1432,8 +1505,8 @@ describe("Attacks", () => {
           { source: "Ring", mode: "disadvantage", roll: "attack", condition: "in sunlight" },
         ),
       });
-      const mode = await screen.findByRole("combobox", { name: "Longsword attack mode" });
-      expect(mode).toHaveValue("advantage");
+      const mode = await modeGroup("Longsword");
+      expect(pressedIn(mode)).toHaveTextContent("Advantage");
       expect(mode).toHaveAccessibleDescription(
         "Oathbow: advantage; Ring: disadvantage in sunlight",
       );
@@ -1448,19 +1521,42 @@ describe("Attacks", () => {
           { source: "Armor", mode: "disadvantage", roll: "attack" },
         ),
       });
-      expect(await screen.findByRole("combobox", { name: "Longsword attack mode" })).toHaveValue(
-        "normal",
+      expect(pressedIn(await modeGroup("Longsword"))).toHaveTextContent("Normal");
+      const badge = within(screen.getByRole("button", { name: "Roll Longsword attack" })).getByText(
+        "ADV/DIS",
       );
+      expect(badge).toHaveClass("line-through");
+    });
+
+    it("adds a held Bardic Inspiration die taken in the panel, and spends it once logged", async () => {
+      const { posts, puts } = renderRolling(
+        { ...derivedRecord(), attacks: [attack(0, 5)] },
+        201,
+        [],
+        {},
+        { bardicInspiration: 6 },
+      );
+      const inspiration = await option(longsword, "Bardic Inspiration d6");
+      fireEvent.click(inspiration);
+      const roll = screen.getByRole("button", { name: "Roll Longsword attack" });
+      expect(roll).toHaveTextContent(/^\+5\+1d6$/);
+      fireEvent.click(roll);
+
+      await waitFor(() => expect(posts).toHaveLength(1));
+      expect(posts[0]).toMatchObject({ notation: "1d20+1d6+5" });
+      await waitFor(() => expect(puts.at(-1)?.bardicInspiration).toBeNull());
     });
 
     it("starts a poisoned character's attack on disadvantage", async () => {
       const { posts } = renderRolling({ ...derivedRecord(), attacks: [attack(0, 5)] }, 201, [
         { name: "Poisoned", source: "XPHB" },
       ]);
-      const mode = await screen.findByRole("combobox", { name: "Longsword attack mode" });
-      await waitFor(() => expect(mode).toHaveValue("disadvantage"));
+      const mode = await modeGroup("Longsword");
+      await waitFor(() => expect(pressedIn(mode)).toHaveTextContent("Disadvantage"));
       expect(mode).toHaveAccessibleDescription("Poisoned: disadvantage");
-      fireEvent.click(screen.getByRole("button", { name: "Roll Longsword attack" }));
+      const roll = screen.getByRole("button", { name: "Roll Longsword attack with disadvantage" });
+      expect(roll).toHaveTextContent(/^\+5DIS$/);
+      fireEvent.click(roll);
       await waitFor(() => expect(posts[0]?.mode).toBe("disadvantage"));
     });
 
@@ -1659,12 +1755,12 @@ describe("Attacks", () => {
 
       expect(group).toHaveAttribute("aria-expanded", "true");
       expect(screen.getByText(/^Polymorph melds .*'s gear into the form\./)).toBeVisible();
-      expect(screen.getByRole("rowheader", { name: "Longsword" }).closest("tr")).toHaveClass(
+      expect(screen.getByRole("rowheader", { name: "Longsword" }).closest("tbody")).toHaveClass(
         "opacity-50",
       );
-      expect(screen.getByRole("button", { name: "Roll Longsword attack" })).toBeDisabled();
+      expect(screen.getByRole("button", { name: /^Roll Longsword attack/ })).toBeDisabled();
       expect(screen.getByRole("button", { name: "Roll Longsword damage" })).toBeDisabled();
-      fireEvent.click(screen.getByRole("button", { name: "Roll Longsword attack" }));
+      fireEvent.click(screen.getByRole("button", { name: /^Roll Longsword attack/ }));
       expect(posts).toEqual([]);
       expect(screen.getByRole("button", { name: "Roll Fist attack" })).toBeEnabled();
     });
@@ -1715,7 +1811,7 @@ describe("Attacks", () => {
         ),
       ).toBeVisible();
       expect(
-        screen.getByRole("rowheader", { name: /^Warlock spell attack/ }).closest("tr"),
+        screen.getByRole("rowheader", { name: /^Warlock spell attack/ }).closest("tbody"),
       ).toHaveClass("opacity-50");
     });
 
@@ -1760,7 +1856,7 @@ describe("Attacks", () => {
       fireEvent.click(
         screen.getByRole("button", { name: /'s attacks, unavailable as Giant Spider \(4\)$/ }),
       );
-      expect(screen.getByRole("button", { name: "Eldritch Blast" }).closest("tr")).toHaveClass(
+      expect(screen.getByRole("button", { name: "Eldritch Blast" }).closest("tbody")).toHaveClass(
         "opacity-50",
       );
     });
@@ -1771,6 +1867,7 @@ describe("Attacks", () => {
       const fist = () => within(screen.getByRole("rowheader", { name: "Fist" }).closest("tr")!);
       fireEvent.click(await screen.findByRole("button", { name: "Roll Fist attack" }));
       expect(await fist().findByText("Critical hit")).toBeVisible();
+      expect(screen.getByRole("button", { name: "Roll Fist damage" })).toHaveTextContent(/CRIT$/);
 
       fireEvent.click(screen.getByRole("button", { name: "Roll Rock damage" }));
       await waitFor(() => expect(posts).toHaveLength(2));
@@ -1812,12 +1909,18 @@ describe("Attacks", () => {
       expect(screen.queryByRole("button", { name: "Roll Claws damage" })).toBeNull();
     });
 
+    it("offers no roll options on a form's attacks once rolling is off", async () => {
+      setRolling(false);
+      renderPolymorphed(giantApe);
+
+      await screen.findByRole("rowheader", { name: "Fist" });
+      expect(screen.queryByRole("button", { name: /roll options( \(\d+ on\))?$/ })).toBeNull();
+    });
+
     it("rolls with a condition another creature put on the character, not its own features' effects", async () => {
       renderPolymorphed(giantApe, { conditions: [{ name: "Poisoned", source: "XPHB" }] });
 
-      expect(await screen.findByRole("combobox", { name: "Fist attack mode" })).toHaveValue(
-        "disadvantage",
-      );
+      expect(pressedIn(await modeGroup("Fist"))).toHaveTextContent("Disadvantage");
     });
 
     it("lists the character's own attacks and mastery picks again once a 2024 form ends, writing nothing", async () => {
@@ -1841,7 +1944,7 @@ describe("Attacks", () => {
         "Unarmed Strike",
         "Warlock spell attack",
       ]);
-      fireEvent.click(screen.getByRole("button", { name: "Roll Longsword attack" }));
+      fireEvent.click(screen.getByRole("button", { name: /^Roll Longsword attack/ }));
       await waitFor(() => expect(posts).toHaveLength(2));
       expect(posts[1]).toMatchObject({ notation: "1d20+5" });
       expect(writes).toEqual(["POST /api/characters/1/rolls", "POST /api/characters/1/rolls"]);
@@ -1944,7 +2047,7 @@ describe("Attacks", () => {
           .slice(1)
           .map((row) => cells(row).slice(0, 3)),
       ).toEqual([
-        ["Unarmed Strike", "+1", "1d1-1 bludgeoningCritical hit"],
+        ["Unarmed Strike", "+1", "1d1-1 bludgeoning"],
         ["Warlock spell attack", "+5", "—None"],
         ["Cantrips"],
         ["Eldritch Blast", "+5", "1d10+3 force"],
@@ -1952,6 +2055,14 @@ describe("Attacks", () => {
         ["Burning Hands", "DC 13 DEX", "3d6 fire"],
         ["Shield", "—None", "—None"],
       ]);
+    });
+
+    it("offers no roll options on a spell row once rolling is off", async () => {
+      setRolling(false);
+      renderSpells();
+
+      await screen.findByRole("rowheader", { name: /^Eldritch Blast/ });
+      expect(screen.queryByRole("button", { name: /roll options( \(\d+ on\))?$/ })).toBeNull();
     });
 
     it("keeps a spell's die apart from two damage types, and counts a cantrip's beams", async () => {
@@ -1970,8 +2081,19 @@ describe("Attacks", () => {
       const row = (name: string) =>
         within(screen.getByRole("row", { name: new RegExp(`^${name}`) })).getAllByRole("cell");
       await screen.findByRole("button", { name: "Ice Storm" });
-      expect(row("Ice Storm")[1]).toHaveTextContent(/^2d8 · bludgeoning, cold$/);
+      expect(row("Ice Storm")[1]).toHaveTextContent(/^2d8 bludgeoning, cold$/);
       expect(row("Eldritch Blast")[1]).toHaveTextContent(/^1d10\+3 force · 2 beams$/);
+    });
+
+    it("marks a spell's damage critical after a natural 20 on its attack", async () => {
+      vi.spyOn(Math, "random").mockReturnValue(0.99);
+      renderSpells();
+      const damage = await screen.findByRole("button", {
+        name: "Roll Eldritch Blast damage (Agonizing Blast)",
+      });
+      expect(damage).not.toHaveTextContent(/CRIT$/);
+      fireEvent.click(screen.getByRole("button", { name: "Roll Eldritch Blast attack" }));
+      await waitFor(() => expect(damage).toHaveTextContent(/CRIT$/));
     });
 
     it("rolls a spell's attack and its damage with the bonuses that always apply", async () => {

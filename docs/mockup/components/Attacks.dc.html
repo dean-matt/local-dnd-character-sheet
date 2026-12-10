@@ -16,21 +16,42 @@
 </style>
 </helmet>
 
-<div style="width: 460px; height: 240px; box-sizing: border-box; padding: 32px; display: flex; align-items: center; background: #f4f5f7; position: relative;">
+<div style="width: 520px; height: 320px; box-sizing: border-box; padding: 32px; display: flex; align-items: center; background: #f4f5f7; position: relative;">
   <div style="width: 100%; background: #ffffff; border: 1px solid #dde1e6; border-radius: 8px; padding: 14px; display: flex; flex-direction: column; gap: 10px;">
     <div style="font-size: 11px; font-weight: 600; letter-spacing: 0.08em; color: #6b7280; text-transform: uppercase;">Attacks &amp; Spellcasting</div>
-    <div style="display: grid; grid-template-columns: 1fr 60px 1fr; gap: 8px; font-size: 10px; font-weight: 600; letter-spacing: 0.06em; color: #6b7280; text-transform: uppercase; padding: 0 2px;">
-      <div>Name</div><div>Bonus</div><div>Damage / Type</div>
+    <div style="display: grid; grid-template-columns: 1fr 96px 1fr 32px; gap: 8px; font-size: 10px; font-weight: 600; letter-spacing: 0.06em; color: #6b7280; text-transform: uppercase; padding: 0 2px;">
+      <div>Name</div><div>To hit</div><div>Damage</div><div></div>
     </div>
     <sc-for list="{{attacks}}" as="atk" hint-placeholder-count="2">
-      <div style="display: grid; grid-template-columns: 1fr 60px 1fr; gap: 8px; font-size: 13px; padding: 6px 2px; border-top: 1px solid #eceef1; position: relative;">
-        <button aria-label="View {{atk.name}} details" onClick="{{atk.openDetail}}" style="all: unset; cursor: pointer; color: #1f2430;">{{atk.name}}</button>
-        <button aria-label="Roll {{atk.name}} attack" onClick="{{atk.roll}}" onMouseEnter="{{atk.showCalc}}" onMouseLeave="{{atk.hideCalc}}" onFocus="{{atk.showCalc}}" onBlur="{{atk.hideCalc}}" aria-describedby="{{atk.calcId}}" style="font-weight: 600; color: #1f2430; background: none; border: none; padding: 0; text-align: left;">{{atk.bonus}}</button>
-        <div style="color: #6b7280;">{{atk.dmg}}</div>
+      <div style="border-top: 1px solid #eceef1; position: relative;">
+        <div style="display: grid; grid-template-columns: 1fr 96px 1fr 32px; gap: 8px; align-items: center; font-size: 13px; padding: 6px 2px;">
+          <div><button aria-label="View {{atk.name}} details" onClick="{{atk.openDetail}}" style="all: unset; cursor: pointer; color: #1f2430;">{{atk.name}}</button></div>
+          <div><span style="display: inline-flex; align-items: stretch; height: 28px; border: 1px solid #c1272d; border-radius: 6px; background: #ffffff; color: #c1272d;"><button aria-label="{{atk.rollLabel}}" onClick="{{atk.roll}}" style="all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; padding: 0 8px; font-size: 13px; line-height: 1; white-space: nowrap; font-weight: 700;">{{atk.bonus}}<sc-if value="{{atk.hasBadge}}" hint-placeholder-val="{{false}}"><span style="background: #c1272d; color: #ffffff; border-radius: 3px; padding: 1px 2px; font-size: 9px; font-weight: 600; letter-spacing: 0.04em;">{{atk.badge}}</span></sc-if></button><button aria-label="{{atk.name}} attack breakdown" aria-expanded="{{atk.attackCalcOpen}}" onClick="{{atk.toggleAttackCalc}}" style="all: unset; cursor: pointer; display: flex; align-items: center; padding: 0 6px; border-left: 1px solid #c1272d;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4"></path><path d="M12 8h.01"></path></svg></button></span></div>
+          <div><span style="display: inline-flex; align-items: stretch; height: 28px; border: 1px solid #c1272d; border-radius: 6px; background: #ffffff; color: #c1272d;"><button aria-label="Roll {{atk.name}} damage" onClick="{{atk.rollDamage}}" style="all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; padding: 0 8px; font-size: 13px; line-height: 1; white-space: nowrap;"><b>{{atk.dice}}</b> <span style="font-size: 11px; font-weight: 500;">{{atk.type}}</span><sc-if value="{{atk.crit}}" hint-placeholder-val="{{false}}"><span style="background: #c1272d; color: #ffffff; border-radius: 3px; padding: 1px 2px; font-size: 9px; font-weight: 600; letter-spacing: 0.04em;">CRIT</span></sc-if></button><button aria-label="{{atk.name}} damage breakdown" aria-expanded="{{atk.damageCalcOpen}}" onClick="{{atk.toggleDamageCalc}}" style="all: unset; cursor: pointer; display: flex; align-items: center; padding: 0 6px; border-left: 1px solid #c1272d;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4"></path><path d="M12 8h.01"></path></svg></button></span></div>
+          <div style="display: flex; justify-content: flex-end; align-items: center;">
+            <button aria-label="{{atk.optionsLabel}}" aria-expanded="{{atk.open}}" onClick="{{atk.toggleOpen}}" style="position: relative; width: 28px; height: 28px; border-radius: 6px; border: 1px solid {{atk.optionsBorder}}; background: {{atk.optionsBg}}; color: {{atk.optionsColor}}; padding: 0; display: flex; align-items: center; justify-content: center;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 5H3"></path><path d="M12 19H3"></path><path d="M14 3v4"></path><path d="M16 17v4"></path><path d="M21 12h-9"></path><path d="M21 19h-5"></path><path d="M21 5h-7"></path><path d="M8 10v4"></path><path d="M8 12H3"></path></svg><sc-if value="{{atk.optionsOn}}" hint-placeholder-val="{{false}}"><span aria-hidden="true" style="position: absolute; top: -6px; right: -6px; min-width: 16px; border-radius: 999px; background: #c1272d; color: #ffffff; padding: 0 4px; font-size: 10px; line-height: 16px; font-weight: 600; text-align: center;">{{atk.optionsCount}}</span></sc-if></button>
+          </div>
+        </div>
         <sc-if value="{{atk.calcOpen}}" hint-placeholder-val="{{false}}">
-          <div role="tooltip" id="{{atk.calcId}}" style="position: absolute; top: calc(100% + 2px); left: 96px; z-index: 20; background: #ffffff; color: #1f2430; border: 1px solid #dde1e6; border-radius: 6px; box-shadow: 0 4px 12px rgba(0,0,0,0.18); padding: 8px 10px; max-width: 220px; white-space: normal; pointer-events: none;">
+          <div role="group" aria-label="{{atk.calcLabel}}" style="position: absolute; top: 36px; left: {{atk.calcLeft}}; z-index: 20; background: #ffffff; color: #1f2430; border: 1px solid #dde1e6; border-radius: 6px; box-shadow: 0 4px 12px rgba(0,0,0,0.18); padding: 8px 10px; max-width: 220px; white-space: normal;">
             <div style="font-size: 11px; font-weight: 700; margin-bottom: 2px;">{{atk.calcLabel}}</div>
             <div style="font-size: 11px; color: #6b7280;">{{atk.calcText}}</div>
+          </div>
+        </sc-if>
+        <sc-if value="{{atk.open}}" hint-placeholder-val="{{false}}">
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; background: #f4f5f7; border-radius: 6px; padding: 10px; margin: 0 2px 8px;">
+            <div style="display: flex; flex-direction: column; align-items: flex-start; gap: 6px;">
+              <div style="font-size: 10px; font-weight: 600; letter-spacing: 0.06em; color: #6b7280; text-transform: uppercase;">Attack roll</div>
+              <div role="group" aria-label="{{atk.name}} attack mode" style="display: flex; gap: 4px;">
+                <sc-for list="{{atk.modes}}" as="m" hint-placeholder-count="3">
+                  <button aria-pressed="{{m.pressed}}" onClick="{{m.pick}}" style="min-height: 24px; padding: 0 8px; border-radius: 999px; border: 1px solid {{m.border}}; background: {{m.bg}}; color: {{m.color}}; font-size: 11px;">{{m.label}}</button>
+                </sc-for>
+              </div>
+            </div>
+            <div style="display: flex; flex-direction: column; align-items: flex-start; gap: 6px;">
+              <div style="font-size: 10px; font-weight: 600; letter-spacing: 0.06em; color: #6b7280; text-transform: uppercase;">Damage</div>
+              <button aria-pressed="{{atk.crit}}" onClick="{{atk.toggleCrit}}" style="min-height: 24px; padding: 0 8px; border-radius: 999px; border: 1px solid {{atk.critBorder}}; background: {{atk.critBg}}; color: {{atk.critColor}}; font-size: 11px;">Critical hit</button>
+            </div>
           </div>
         </sc-if>
       </div>
@@ -55,38 +76,90 @@
   </sc-if>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":460,"height":240}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":520,"height":320}}'>
 class Component extends DCLogic {
   constructor(props) {
     super(props);
     this.state = {
       attacks: [
-        { name: 'Longbow +1', bonus: 8, dmg: '1d8+5 piercing', breakdown: 'proficiency +4 + DEX +3 + magic +1', range: '150/600 ft.', desc: 'A magic longbow that grants a +1 bonus to attack and damage rolls.' },
-        { name: 'Shortsword', bonus: 7, dmg: '1d6+4 piercing', breakdown: 'proficiency +4 + STR +3', range: '5 ft. reach', desc: 'A light, finesse melee weapon.' }
+        { name: 'Longbow +1', bonus: 8, dice: '1d8', type: 'piercing', breakdown: 'proficiency +4 + DEX +3 + magic +1', modBreakdown: 'DEX +3 + magic +1', mod: 4, range: '150/600 ft.', desc: 'A magic longbow that grants a +1 bonus to attack and damage rolls.' },
+        { name: 'Shortsword', bonus: 7, dice: '1d6', mod: 3, type: 'piercing', breakdown: 'proficiency +4 + STR +3', modBreakdown: 'STR +3', range: '5 ft. reach', desc: 'A light, finesse melee weapon.' }
       ],
-      hoverKey: null,
+      calcKey: null,
+      openKey: null,
+      modes: {},
+      crits: {},
       lastRoll: null,
       modalItem: null
     };
   }
   renderVals() {
     const fmt = (n) => (n >= 0 ? '+' + n : String(n));
-    const attacks = this.state.attacks.map((a, idx) => ({
-      name: a.name,
-      bonus: fmt(a.bonus),
-      dmg: a.dmg,
-      calcId: 'atk-calc-' + idx,
-      calcOpen: this.state.hoverKey === idx,
-      calcLabel: a.name + ' Attack Bonus',
-      calcText: a.breakdown + ' = ' + fmt(a.bonus),
-      showCalc: () => this.setState({ hoverKey: idx }),
-      hideCalc: () => this.setState({ hoverKey: null }),
-      roll: () => {
-        const natural = 1 + Math.floor(Math.random() * 20);
-        this.setState({ lastRoll: { text: a.name + ': d20 (' + natural + ') + ' + fmt(a.bonus) + ' = ' + (natural + a.bonus) } });
-      },
-      openDetail: () => this.setState({ modalItem: { name: a.name, bonus: fmt(a.bonus), calcText: a.breakdown + ' = ' + fmt(a.bonus), dmg: a.dmg + ', ' + a.range, desc: a.desc } })
-    }));
+    const ACCENT = '#c1272d';
+    const pill = (on) => ({ border: on ? ACCENT : '#dde1e6', bg: on ? '#fdf3ea' : '#ffffff', color: on ? ACCENT : '#1f2430' });
+    const attacks = this.state.attacks.map((a, idx) => {
+      const mode = this.state.modes[idx] || 'normal';
+      const crit = !!this.state.crits[idx];
+      const on = (mode === 'normal' ? 0 : 1) + (crit ? 1 : 0);
+      const open = this.state.openKey === idx;
+      const [calcIdx, calcPart] = (this.state.calcKey || '').split(':');
+      const calc = calcIdx === String(idx) ? calcPart : null;
+      const critPill = pill(crit);
+      return {
+        name: a.name,
+        bonus: fmt(a.bonus),
+        hasBadge: mode !== 'normal',
+        badge: mode === 'advantage' ? 'ADV' : 'DIS',
+        rollLabel: 'Roll ' + a.name + ' attack' + (mode === 'normal' ? '' : ' with ' + mode),
+        dice: a.dice + fmt(a.mod),
+        type: a.type,
+        attackCalcOpen: calc === 'attack',
+        damageCalcOpen: calc === 'damage',
+        calcOpen: calc !== null,
+        calcLeft: calc === 'damage' ? '50%' : '25%',
+        calcLabel: calc === 'damage' ? a.name + ' Damage Modifier' : a.name + ' Attack Bonus',
+        calcText: calc === 'damage' ? a.modBreakdown + ' = ' + fmt(a.mod) : a.breakdown + ' = ' + fmt(a.bonus) + '; critical hit on 20',
+        toggleAttackCalc: () => this.setState({ calcKey: calc === 'attack' ? null : idx + ':attack' }),
+        toggleDamageCalc: () => this.setState({ calcKey: calc === 'damage' ? null : idx + ':damage' }),
+        open,
+        toggleOpen: () => this.setState({ openKey: open ? null : idx }),
+        optionsOn: on > 0,
+        optionsCount: on,
+        optionsLabel: a.name + ' roll options' + (on > 0 ? ' (' + on + ' on)' : ''),
+        optionsBorder: open || on > 0 ? ACCENT : '#dde1e6',
+        optionsBg: open ? '#fdf3ea' : '#ffffff',
+        optionsColor: open || on > 0 ? ACCENT : '#6b7280',
+        modes: [['disadvantage', 'Disadvantage'], ['normal', 'Normal'], ['advantage', 'Advantage']].map(([value, label]) => ({
+          label,
+          pressed: mode === value,
+          ...pill(mode === value),
+          pick: () => this.setState({ modes: { ...this.state.modes, [idx]: value } }),
+        })),
+        crit,
+        critBorder: critPill.border,
+        critBg: critPill.bg,
+        critColor: critPill.color,
+        toggleCrit: () => this.setState({ crits: { ...this.state.crits, [idx]: !crit } }),
+        roll: () => {
+          const d20 = () => 1 + Math.floor(Math.random() * 20);
+          const [x, y] = [d20(), d20()];
+          const natural = mode === 'advantage' ? Math.max(x, y) : mode === 'disadvantage' ? Math.min(x, y) : x;
+          this.setState({
+            lastRoll: { text: a.name + ': d20 (' + natural + ') + ' + fmt(a.bonus) + ' = ' + (natural + a.bonus) },
+            modes: { ...this.state.modes, [idx]: 'normal' },
+            crits: { ...this.state.crits, [idx]: natural === 20 },
+          });
+        },
+        rollDamage: () => {
+          const [base, faces] = a.dice.split('d').map(Number);
+          const count = crit ? base * 2 : base;
+          let total = a.mod;
+          for (let i = 0; i < count; i++) total += 1 + Math.floor(Math.random() * faces);
+          this.setState({ lastRoll: { text: a.name + ' damage: ' + count + 'd' + faces + fmt(a.mod) + ' = ' + total }, crits: { ...this.state.crits, [idx]: false } });
+        },
+        openDetail: () => this.setState({ modalItem: { name: a.name, bonus: fmt(a.bonus), calcText: a.breakdown + ' = ' + fmt(a.bonus), dmg: a.dice + fmt(a.mod) + ' ' + a.type + ', ' + a.range, desc: a.desc } })
+      };
+    });
     const modalItem = this.state.modalItem;
     return {
       attacks,

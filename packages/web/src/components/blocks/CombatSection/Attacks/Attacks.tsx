@@ -3,7 +3,7 @@
  * second light weapon, an unarmed strike for every character, then a row per casting class's spell attack for a spell the list below does not cover. Every number comes off the derived
  * block; a weapon's name comes off `/characters/{id}/inventory`, since the derived block keys a weapon by its entry.
  * Where an item deals extra damage by a target's alignment, the damage cell asks for the target's alignment, since an attack carries no target.
- * Damage a feature offers is taken by checkbox, and its slot or once-a-turn use is spent before the damage roll.
+ * Damage a feature offers is taken in the row's Roll options panel, and its slot or once-a-turn use is spent before the damage roll.
  * After them, every spell the character has ready, grouped by level, each with its attack or save, its damage and a Cast control.
  * While Polymorphed, the form's attacks stand in for every row, spell attacks included, since a form that casts carries its spellcasting in its stat block.
  * A weapon with Cleave adds a row for its second attack, and Nick moves the off-hand attack into the Attack action; each is spent once a turn as it is rolled.
@@ -55,21 +55,26 @@ import { rollTerms } from "../../../../lib/rollTerms.ts";
 import { readySpells, spellCaster } from "../../../../lib/spellCaster.ts";
 import { Announcer } from "../../../Announcer.tsx";
 import { Card } from "../../../Card.tsx";
+import { OptionToggle } from "../../../OptionToggle.tsx";
 import { RollBonusButton } from "../../../RollBonusButton.tsx";
 import { RulesText } from "../../../RulesText/RulesText.tsx";
 import { RollingFor } from "../../../rollerContext.ts";
 import { AbsentValue } from "../../AbsentValue.tsx";
-import { damageText, type Landed, tradeKey } from "../../attack.ts";
+import { type Landed, tradeKey } from "../../attack.ts";
 import { CastingBlockedNote } from "../../CastingBlockedNote.tsx";
-import { DerivedValue } from "../../DerivedValue.tsx";
+import { DerivedBreakdown } from "../../DerivedBreakdown.tsx";
+import { signed } from "../../signed.ts";
 import { AttackAfterRoll } from "./AttackAfterRoll.tsx";
-import { AttackDamage } from "./AttackDamage.tsx";
+import { AttackBreakdown } from "./AttackBreakdown.tsx";
 import { AttackRoll } from "./AttackRoll.tsx";
 import { AttackRow } from "./AttackRow.tsx";
 import { AttackTrades } from "./AttackTrades.tsx";
+import { DamageFace } from "./DamageFace.tsx";
 import { FeatureDamage } from "./FeatureDamage.tsx";
 import { FormAttacks } from "./FormAttacks.tsx";
+import { OverrideMarks } from "./OverrideMarks.tsx";
 import { ReadySpellRows } from "./ReadySpellRows.tsx";
+import { SplitRoll } from "./SplitRoll.tsx";
 import { UnavailableAttacks } from "./UnavailableAttacks.tsx";
 import { WeaponMastery } from "./WeaponMastery.tsx";
 import { WeaponMasteryChoice } from "./WeaponMasteryChoice.tsx";
@@ -87,10 +92,26 @@ const withDamageDice = <T extends { source: string }>(
   ...(critical && criticalDice ? [criticalDice] : []),
 ];
 
+/** " with" each source, for a roll's label. */
+const withSources = (entries: readonly { source: string }[]) =>
+  entries.map(({ source }) => ` with ${source}`).join("");
+
 /** Beside the damage only where an item lowers the number a critical hit needs, so the usual 20 adds nothing. */
 function critRange({ critThreshold }: Pick<Attack, "critThreshold">) {
   const lowest = derivedValue(critThreshold);
-  return lowest < 20 ? ` · Crit ${lowest}–20` : null;
+  return lowest < 20 && <span className="text-label text-muted">Crit {lowest}–20</span>;
+}
+
+/** Each type a row's damage deals: the weapon's, the item damage `struck`, and the feature damage that lands. */
+function damageTypes(
+  { damage, featureDamage }: Pick<Attack, "damage" | "featureDamage">,
+  struck: NonNullable<Attack["extraDamage"]>,
+  taken: Attack["featureDamage"],
+) {
+  const types = new Set([damage?.type, ...struck.map(({ type }) => type)]);
+  for (const entry of featureDamage)
+    if (!entry.offer || taken.includes(entry)) types.add(entry.type ?? undefined);
+  return [...types].filter((type): type is string => !!type);
 }
 
 /** The table's flanking rule for a weapon that states no range, which the sheet takes for melee; a thrown weapon states one and is offered none. */
@@ -185,9 +206,6 @@ function tradedAttack(field: Attack["attackBonus"], taken: Attack["options"]) {
     ],
   };
 }
-
-/** The override key of `field` under `key`, absent where the row overrides nothing. */
-const fieldKey = (key: string | undefined, field: string) => key && `${key}.${field}`;
 
 /** The target's alignment, asked where an item deals extra damage by it, each option naming that damage. */
 function alignmentPicker(
@@ -351,20 +369,18 @@ export function Attacks({
   /** What a row's attack roll applies of a waiting Vex: absent where none waits or the player unticked it. */
   const vexOf = (rowKey: string) => (unvexed[rowKey] ? undefined : vexes.take);
   /**
-   * The checkbox that applies a waiting Vex to a row's attack roll, ticked to start, since the
+   * The toggle that applies a waiting Vex to a row's attack roll, on to start, since the
    * sheet cannot tell which creature the attack aims at.
    */
   const vexBox = (rowKey: string) =>
     rolling &&
     vexes.take && (
-      <label className="flex items-center gap-1 text-label">
-        <input
-          type="checkbox"
-          checked={!unvexed[rowKey]}
-          onChange={(event) => setUnvexed((now) => ({ ...now, [rowKey]: !event.target.checked }))}
-        />
+      <OptionToggle
+        pressed={!unvexed[rowKey]}
+        onToggle={(on) => setUnvexed((now) => ({ ...now, [rowKey]: !on }))}
+      >
         {VEX}
-      </label>
+      </OptionToggle>
     );
   const heldEffects = play.data ? conditionRollEffects(play.data.state, definition, "attack") : [];
   const held = useHeldForm(character.id);
@@ -596,95 +612,117 @@ export function Attacks({
         return { ...now, [rowKey]: on ? [...rest, tradeKey(trade)] : rest };
       });
     const { pickFor, added, spend } = rowDamage(rowKey, attack.featureDamage);
+    const rolled = damage && {
+      ...damage,
+      dice: `${damage.dice}${struck.map(({ dice }) => `+${dice}`).join("")}${added.dice}`,
+      bonus: addUp(taken, "damage", derivedValue(damage.modifier)) + added.bonus,
+    };
     return (
       <AttackRow
         key={key}
         name={name}
-        effects={attackEffects(ability)}
         notes={notes}
-        bonus={
-          <DerivedValue
-            named
-            name={`${name} attack bonus`}
-            value={attack.attackBonus}
-            overrideKey={fieldKey(overrideKey, "attackBonus")}
-          />
-        }
+        options={rolling}
+        taken={taken.length + added.taken.length + (critical ? 1 : 0)}
         rollAttack={
-          <AttackRoll
-            label={`${name} attack`}
-            type="attack"
-            origin={name}
-            {...tradedAttack(attack.attackBonus, taken)}
-            effects={attackEffects(ability)}
-            beforeRoll={beforeRoll}
-            critAt={Math.min(
-              derivedValue(attack.critThreshold),
-              ...taken.map(({ critical }) => critical ?? 20),
-            )}
-            flanking={flanking}
-            riders={ridersOf(taken)}
-            vex={vexOf(rowKey)}
-            onRolled={(hit, logged, rolled) => {
-              setCritical(rowKey, hit);
-              if (!logged) return;
-              const spent = new Set(
-                taken.filter(({ dice, oncePerTurn }) => dice && oncePerTurn).map(tradeKey),
-              );
-              setTraded((now) => ({
-                ...now,
-                [rowKey]: (now[rowKey] ?? []).filter((each) => !spent.has(each)),
-              }));
-              setLanded((now) => ({
-                ...now,
-                [rowKey]: { label: `${name} attack`, roll: rolled, sources: [] },
-              }));
-            }}
-          />
-        }
-        rollDamage={
-          damage && (
-            <RollBonusButton
-              label={`${name} damage${struck.map(({ dice, type }) => ` and ${dice} ${type}`).join("")}${withDamageDice(
-                [...taken, ...added.taken],
-                damage,
-                critical,
-              )
-                .map(({ source }) => ` with ${source}`)
-                .join("")}`}
-              type="damage"
+          <SplitRoll
+            outlined={rolling}
+            name={`${name} attack`}
+            info={
+              <AttackBreakdown
+                name={name}
+                attack={attack}
+                overrideKey={overrideKey}
+                part="attack"
+              />
+            }
+          >
+            <AttackRoll
+              label={`${name} attack`}
+              type="attack"
               origin={name}
-              dice={`${damage.dice}${struck.map(({ dice }) => `+${dice}`).join("")}${added.dice}`}
-              bonus={addUp(taken, "damage", derivedValue(damage.modifier)) + added.bonus}
-              critical={critical}
-              lowDice={damage.lowDice}
-              criticalDice={damage.criticalDice?.dice}
-              beforeRoll={spend}
-              onRolled={(_hit, logged) => {
-                setCritical(rowKey, false);
-                if (logged) clearTaken(rowKey);
+              {...tradedAttack(attack.attackBonus, taken)}
+              effects={attackEffects(ability)}
+              beforeRoll={beforeRoll}
+              critAt={Math.min(
+                derivedValue(attack.critThreshold),
+                ...taken.map(({ critical }) => critical ?? 20),
+              )}
+              flanking={flanking}
+              riders={ridersOf(taken)}
+              vex={vexOf(rowKey)}
+              onRolled={(hit, logged, rolled) => {
+                setCritical(rowKey, hit);
+                if (!logged) return;
+                const spent = new Set(
+                  taken.filter(({ dice, oncePerTurn }) => dice && oncePerTurn).map(tradeKey),
+                );
+                setTraded((now) => ({
+                  ...now,
+                  [rowKey]: (now[rowKey] ?? []).filter((each) => !spent.has(each)),
+                }));
+                setLanded((now) => ({
+                  ...now,
+                  [rowKey]: { label: `${name} attack`, roll: rolled, sources: [] },
+                }));
               }}
             />
+          </SplitRoll>
+        }
+        rollDamage={
+          rolled ? (
+            <SplitRoll
+              outlined={rolling}
+              name={`${name} damage`}
+              info={
+                <AttackBreakdown
+                  name={name}
+                  attack={attack}
+                  overrideKey={overrideKey}
+                  part="damage"
+                />
+              }
+            >
+              <RollBonusButton
+                label={`${name} damage${struck.map(({ dice, type }) => ` and ${dice} ${type}`).join("")}${withSources(
+                  withDamageDice([...taken, ...added.taken], rolled, critical),
+                )}`}
+                type="damage"
+                origin={name}
+                dice={rolled.dice}
+                bonus={rolled.bonus}
+                critical={critical}
+                lowDice={rolled.lowDice}
+                criticalDice={rolled.criticalDice?.dice}
+                beforeRoll={spend}
+                face={
+                  <DamageFace
+                    dice={rolled.dice}
+                    bonus={rolled.bonus}
+                    deals={damageTypes(attack, struck, added.taken).join(" + ")}
+                    critical={critical}
+                  />
+                }
+                onRolled={(_hit, logged) => {
+                  setCritical(rowKey, false);
+                  if (logged) clearTaken(rowKey);
+                }}
+              />
+            </SplitRoll>
+          ) : (
+            <AbsentValue />
           )
         }
-        damage={
+        afterDamage={
           <>
-            <AttackDamage name={name} attack={attack} overrideKey={overrideKey}>
-              {damage ? `${damageText(damage)} ${damage.type ?? ""}`.trim() : <AbsentValue />}
-              {critRange(attack)}
-            </AttackDamage>
-            {damage && rolling && (
-              <label className="flex items-center gap-1 text-label">
-                <input
-                  type="checkbox"
-                  checked={crit[rowKey] ?? false}
-                  onChange={(event) => setCritical(rowKey, event.target.checked)}
-                />
-                Critical hit
-              </label>
-            )}
-            {vexBox(rowKey)}
-            {damage && rolling && <AttackTrades options={options} taken={taken} take={take} />}
+            <OverrideMarks
+              fields={[
+                { what: "attack bonus", value: attack.attackBonus, format: signed },
+                { what: "damage modifier", value: damage?.modifier, format: signed },
+                { what: "critical hit on", value: attack.critThreshold, format: String },
+              ]}
+            />
+            {critRange(attack)}
             {damage && rolling && (
               <AttackAfterRoll
                 characterId={character.id}
@@ -694,7 +732,6 @@ export function Attacks({
                 applied={(next) => setLanded((now) => ({ ...now, [rowKey]: next }))}
               />
             )}
-            {featureCell(rowKey, attack, pickFor)}
             {damage &&
               rolling &&
               alignments.length > 0 &&
@@ -702,6 +739,22 @@ export function Attacks({
                 setTarget((now) => ({ ...now, [rowKey]: code })),
               )}
           </>
+        }
+        attackOptions={
+          <>
+            {vexBox(rowKey)}
+            {damage && <AttackTrades options={options} taken={taken} take={take} />}
+          </>
+        }
+        damageOptions={
+          damage && (
+            <span className="flex flex-col items-start gap-1">
+              <OptionToggle pressed={critical} onToggle={(on) => setCritical(rowKey, on)}>
+                Critical hit
+              </OptionToggle>
+              {featureCell(rowKey, attack, pickFor)}
+            </span>
+          )
         }
       />
     );
@@ -800,34 +853,38 @@ export function Attacks({
       <AttackRow
         key={entryKey(caster.class)}
         name={name}
-        bonus={
-          <DerivedValue
-            named
-            name={`${name} bonus`}
-            value={caster.attackBonus}
-            overrideKey={`${overrideKey("spellcasting", caster, definition)}.attackBonus`}
-          />
+        options={rolling}
+        rollDamage={<AbsentValue />}
+        afterDamage={
+          <OverrideMarks fields={[{ what: "bonus", value: caster.attackBonus, format: signed }]} />
         }
-        damage={
-          <>
-            <AbsentValue />
-            {vexBox(spellKey)}
-          </>
-        }
+        attackOptions={vexBox(spellKey)}
         rollAttack={
-          <AttackRoll
-            label={name}
-            type="spell-attack"
-            origin={origin}
-            bonus={derivedValue(caster.attackBonus)}
-            terms={rollTerms(caster.attackBonus)}
-            effects={attackEffects(caster.ability)}
-            critAt={20}
-            vex={vexOf(spellKey)}
-            onRolled={(hit) => setCritical(spellKey, hit)}
-          />
+          <SplitRoll
+            outlined={rolling}
+            name={name}
+            info={
+              <DerivedBreakdown
+                name={`${name} bonus`}
+                value={caster.attackBonus}
+                format={signed}
+                overrideKey={`${overrideKey("spellcasting", caster, definition)}.attackBonus`}
+              />
+            }
+          >
+            <AttackRoll
+              label={name}
+              type="spell-attack"
+              origin={origin}
+              bonus={derivedValue(caster.attackBonus)}
+              terms={rollTerms(caster.attackBonus)}
+              effects={attackEffects(caster.ability)}
+              critAt={20}
+              vex={vexOf(spellKey)}
+              onRolled={(hit) => setCritical(spellKey, hit)}
+            />
+          </SplitRoll>
         }
-        effects={attackEffects(caster.ability)}
         notes={
           <>
             {crit[spellKey] && <p className="font-semibold text-label">Critical hit</p>}
@@ -861,10 +918,9 @@ export function Attacks({
       <table className="w-full table-fixed text-body">
         <colgroup>
           <col />
-          <col className="w-[88px]" />
+          <col className="w-24" />
           <col />
-          <col className="w-[120px]" />
-          <col className="w-6" />
+          <col className="w-10" />
         </colgroup>
         <thead className="font-semibold text-[10px] text-muted uppercase tracking-[0.06em]">
           <tr>
@@ -872,37 +928,32 @@ export function Attacks({
               Name
             </th>
             <th scope="col" className="px-0.5 pb-0.5 text-left">
-              Bonus
+              To hit
             </th>
             <th scope="col" className="px-0.5 pb-0.5 text-left">
-              Damage / Type
+              Damage
             </th>
             <th scope="col" className="px-0 pb-0.5">
-              <span className="sr-only">Roll attack</span>
-            </th>
-            <th scope="col" className="px-0 pb-0.5">
-              <span className="sr-only">Roll damage</span>
+              <span className="sr-only">Roll options</span>
             </th>
           </tr>
         </thead>
-        <tbody>
-          {held ? (
-            <>
-              <FormAttacks
-                form={held.form.name}
-                attacks={formAttacks(held.form, held.state, definition)}
-                effects={heldEffects}
-              />
-              {formSpellAttacks}
-              {spellRows(true)}
-            </>
-          ) : (
-            <>
-              {own}
-              {spellRows(false)}
-            </>
-          )}
-        </tbody>
+        {held ? (
+          <>
+            <FormAttacks
+              form={held.form.name}
+              attacks={formAttacks(held.form, held.state, definition)}
+              effects={heldEffects}
+            />
+            {formSpellAttacks}
+            {spellRows(true)}
+          </>
+        ) : (
+          <>
+            {own}
+            {spellRows(false)}
+          </>
+        )}
         {limits && (
           <UnavailableAttacks
             label={`${character.name}'s attacks, ${limits.unavailable}`}

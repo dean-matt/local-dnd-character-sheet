@@ -1,7 +1,8 @@
 import { Dices } from "lucide-react";
-import { useRef, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { useRollAndRecord } from "../../../../hooks/useRollAndRecord.ts";
 import { useRollingFor } from "../../../../hooks/useRollingFor.ts";
+import { ROLL_FACE } from "../../../../lib/rollFace.ts";
 
 type DamageRoll = {
   label: string;
@@ -15,7 +16,8 @@ type DamageRoll = {
  * under its own label; nothing where no character's sheet is open to record to or Display has
  * rolling off. `critical` doubles the dice of every roll. Its status region speaks each total,
  * and says so of a roll that could not be logged. `onRolled` hears once the last roll settles.
- * The button is unavailable from the first roll until the last settles.
+ * The button is unavailable from the first roll until the last settles. A `face` draws the
+ * button as the damage it rolls, and stays as text where nothing records the roll.
  */
 export function SpellDamageRoll({
   label,
@@ -23,12 +25,14 @@ export function SpellDamageRoll({
   rolls,
   critical,
   onRolled,
+  face,
 }: {
   label: string;
   origin: string;
   rolls: readonly DamageRoll[];
   critical: boolean;
   onRolled: () => void;
+  face?: ReactNode;
 }) {
   const characterId = useRollingFor();
   const { roll } = useRollAndRecord(characterId ?? "");
@@ -36,7 +40,8 @@ export function SpellDamageRoll({
   const [busy, setBusy] = useState(false);
   // A second click can land before the first one's render marks the button busy.
   const running = useRef(false);
-  if (characterId === null) return null;
+  if (characterId === null)
+    return face ? <span className="inline-flex items-center gap-1">{face}</span> : null;
 
   function settle() {
     running.current = false;
@@ -89,9 +94,13 @@ export function SpellDamageRoll({
         }}
         aria-label={`Roll ${label}`}
         title={`Roll ${label}`}
-        className="flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-control text-muted hover:bg-subtle hover:text-ink aria-disabled:cursor-wait aria-disabled:opacity-50"
+        className={
+          face
+            ? ROLL_FACE
+            : "flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-control text-muted hover:bg-subtle hover:text-ink aria-disabled:cursor-wait aria-disabled:opacity-50"
+        }
       >
-        <Dices size={14} aria-hidden="true" />
+        {face ?? <Dices size={14} aria-hidden="true" />}
       </button>
       <span role="status" className="sr-only">
         {heard}
