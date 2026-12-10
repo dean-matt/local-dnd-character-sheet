@@ -1,7 +1,8 @@
-import { displayName, entryKey, grantorKey } from "@dnd/character";
+import { displayName, grantorKey } from "@dnd/character";
 import { useHomebrewNames } from "../../../hooks/useHomebrewNames.ts";
 import { featureTypeLabel, featureTypeNoun } from "../../../lib/featureTypeLabel.ts";
 import {
+  heldOptions,
   optionalFeatureJudge,
   prerequisiteFacts,
 } from "../../../lib/optionalFeaturePrerequisites.ts";
@@ -18,7 +19,7 @@ export function LevelUpOptions({ plan }: { plan: ReturnType<typeof useLevelUpPla
   const { gains, add, remove } = plan.optionPicks;
   const facts = prerequisiteFacts(plan.draft);
   // Held under any type: one fighting style is never taken twice, though four classes offer it.
-  const held = new Set(plan.draft.optionalFeatures.map((pick) => entryKey(pick.ref)));
+  const held = heldOptions(plan.draft.optionalFeatures);
   const types = gains.map((gain) => gain.featureType);
   return gains.map((gain) => {
     const label = featureTypeLabel(gain.featureType);

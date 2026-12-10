@@ -75,6 +75,13 @@ const entryRow = (ref: { name: string; source: string }, hitDie: number, json: o
   json: { ...ref, ...json },
 });
 
+const OPTFEATURES = ["Feint", "Parry", "Rally", "Riposte"].map((name) => ({
+  type: "optfeature",
+  name,
+  source: "PHB",
+  edition: "classic",
+  optionalFeature: { prerequisites: [] },
+}));
 const SEARCH: Record<string, object[]> = {
   class: [ROGUE, PALADIN, BARD, WARLOCK].map((ref) => ({ type: "class", ...ref, edition: "one" })),
   item: ["Lute", "Flute"].map((name) => ({
@@ -83,13 +90,7 @@ const SEARCH: Record<string, object[]> = {
     edition: "one",
     item: { kinds: ["tool"], rarity: null, category: null, tool: "instrument" },
   })),
-  optfeature: ["Feint", "Parry", "Rally", "Riposte"].map((name) => ({
-    type: "optfeature",
-    name,
-    source: "PHB",
-    edition: "classic",
-    optionalFeature: { prerequisites: [] },
-  })),
+  optfeature: OPTFEATURES,
   "skill,language": ["Acrobatics", "Stealth"].map((name) => ({
     type: "skill",
     ...XPHB(name),
@@ -239,6 +240,7 @@ const ROWS: Record<string, unknown> = {
     feature("Pact of the Blade", 4, { offeredBy: XPHB("Pact Choice") }),
     feature("Pact of the Tome", 4, { offeredBy: XPHB("Pact Choice") }),
   ]),
+  "/api/classes/Warlock/XPHB/at/5": grants(5, 4, []),
   "/api/classes/Warlock/XPHB/subclasses/Fiend%20Patron/XPHB/at/3": grants(3, 0, [
     feature("Dark One's Blessing", 3),
   ]),
@@ -247,6 +249,7 @@ const ROWS: Record<string, unknown> = {
     feature("Fiend Gift", 3, { choose: 1 }),
     feature("Hellfire", 3, { offeredBy: XPHB("Fiend Gift") }),
   ]),
+  "/api/classes/Warlock/XPHB/subclasses/Fiend%20Patron/XPHB/at/5": grants(5, 0, []),
   ...Object.fromEntries(
     [3, 4].map((level) => [
       `/api/classes/Warlock/XPHB/subclasses/Archfey%20Patron/XPHB/at/${level}`,
@@ -813,6 +816,82 @@ describe("LevelUp", () => {
         level: 3,
       })),
     );
+  });
+
+  describe("a repeatable invocation", () => {
+    const blast = (source: string, cantrip?: string) => ({
+      ref: { name: "Agonizing Blast", source },
+      featureType: "EI",
+      grantedBy: { kind: "class" as const, ref: WARLOCK },
+      level: 2,
+      ...(cantrip && { spell: XPHB(cantrip) }),
+    });
+    const armor = { ...blast("XPHB"), ref: XPHB("Armor of Shadows") };
+    const invocations = ["Agonizing Blast|XPHB", "Agonizing Blast|PHB", "Armor of Shadows|XPHB"];
+
+    beforeEach(() => {
+      SEARCH.optfeature = invocations.map((key) => {
+        const [name, source] = key.split("|");
+        return {
+          type: "optfeature",
+          name,
+          source,
+          edition: source === "PHB" ? "classic" : "one",
+          optionalFeature: { prerequisites: [] },
+        };
+      });
+    });
+    afterEach(() => {
+      SEARCH.optfeature = OPTFEATURES;
+    });
+
+    async function invocationOptions() {
+      fireEvent.focus(
+        within(dialog()).getByRole("combobox", { name: "Add an eldritch invocation" }),
+      );
+      const list = await within(dialog()).findByRole("listbox");
+      await waitFor(() => expect(within(list).getAllByRole("option")).toHaveLength(3));
+      return within(list).getAllByRole("option");
+    }
+
+    it("offers Agonizing Blast (XPHB) again once every taking has its cantrip, and adds a taking", async () => {
+      const held = [blast("XPHB", "Eldritch Blast"), blast("PHB"), armor];
+      const patron = { class: WARLOCK, subclass: XPHB("Fiend Patron") };
+      const levels = [{ class: WARLOCK }, { class: WARLOCK }, patron, { class: WARLOCK }];
+      renderSeeded(warlock(4, { optionalFeatures: held, levels }));
+      await open();
+      const [xphb, phb, shadows] = await invocationOptions();
+      expect(phb).toHaveTextContent("Chosen already");
+      expect(shadows).toHaveTextContent("Chosen already");
+      expect(xphb).not.toHaveTextContent("Chosen already");
+      fireEvent.click(xphb as HTMLElement);
+
+      const region = within(dialog()).getByRole("region", { name: "New Eldritch Invocation" });
+      const removeBlast = () =>
+        within(region).findByRole("button", { name: "Remove Agonizing Blast" });
+      expect(await removeBlast()).toBeVisible();
+      const [again] = await invocationOptions();
+      expect(again).toHaveTextContent("Chosen already");
+
+      fireEvent.click(await removeBlast());
+      const [freed] = await invocationOptions();
+      expect(freed).not.toHaveTextContent("Chosen already");
+      fireEvent.click(freed as HTMLElement);
+      await removeBlast();
+
+      fireEvent.click(within(dialog()).getByRole("button", { name: "Average (5)" }));
+      await waitFor(() => expect(applyButton()).toHaveAttribute("aria-disabled", "false"));
+      fireEvent.click(applyButton());
+      await waitFor(() => expect(writes).toHaveBeenCalledTimes(1));
+      expect(sent().optionalFeatures).toEqual([...held, { ...blast("XPHB"), level: 5 }]);
+    });
+
+    it("marks Agonizing Blast (XPHB) chosen already while a taking has no cantrip", async () => {
+      renderSeeded(warlock(4, { optionalFeatures: [blast("XPHB")] }));
+      await open();
+      const [xphb] = await invocationOptions();
+      expect(xphb).toHaveTextContent("Chosen already");
+    });
   });
 
   it("asks for the improvement and each feature's option the level brings", async () => {

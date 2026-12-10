@@ -2,9 +2,9 @@ import { optionalFeatureCountsSchema } from "@dnd/catalog";
 import {
   type CharacterDefinition,
   type EntryRef,
-  entryKey,
   grantorKey,
   type OptionalFeatureEntitlement,
+  optionalFeaturePickKey as pickKey,
 } from "@dnd/character";
 import { useFormContext } from "react-hook-form";
 import { setRefValue } from "../../../lib/setRefValue.ts";
@@ -15,8 +15,6 @@ type Pick = CharacterDefinition["optionalFeatures"][number];
 
 /** Options of one type the level adds, spent under the class or subclass whose table grew. */
 export type OptionGain = Omit<OptionalFeatureEntitlement, "known"> & { count: number };
-
-const pickKey = (pick: Pick) => `${pick.featureType}|${entryKey(pick.ref)}`;
 
 /** A homebrew entry's counts at `level` as a grants table holds them; none below level 1. */
 const homebrewTable = (json: unknown, level: number) => ({
@@ -98,7 +96,7 @@ export function useLevelUpOptions(
       write([...optionalFeatures, pick]);
     },
     remove: (gain: OptionGain, ref: EntryRef) => {
-      const key = pickKey({ ref, featureType: gain.featureType, grantedBy: gain.grantedBy });
+      const key = pickKey({ ref, featureType: gain.featureType });
       write(optionalFeatures.filter((pick) => prior.has(pickKey(pick)) || pickKey(pick) !== key));
     },
   };
