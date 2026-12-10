@@ -855,10 +855,16 @@ describe("AbilitiesSection", () => {
       .map((list) =>
         within(list)
           .getAllByRole("listitem")
-          .map((item) => within(item).getAllByRole("button")[0]?.textContent ?? ""),
+          .map(
+            (item) =>
+              within(item)
+                .getAllByRole("button")
+                .find((button) => button.textContent)?.textContent ?? "",
+          ),
       );
     const names = [...first, ...second];
     expect(names.length).toBeGreaterThan(2);
+    expect(names.every((name) => name.length > 0)).toBe(true);
     expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)));
     expect(first).toHaveLength(Math.ceil(names.length / 2));
   });
