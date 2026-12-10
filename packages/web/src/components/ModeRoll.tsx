@@ -70,6 +70,7 @@ export function ModeRoll({
       extra={state.extra}
       inspiration={state.inspiration}
       face={face}
+      offer={state.badge ? null : state.offer}
       onRolled={(hit, logged, rolled) => {
         roll.onRolled?.(hit, logged, rolled);
         if (logged) state.clear(slot !== null);
@@ -201,6 +202,7 @@ function useRollState(
     rider: `${roll.rider ?? ""}${dice.join("")}`,
     dice: `${roll.rider ?? ""}${dice.join("")}${parseExtraDie(extra).notation}${inspiration === undefined ? "" : `+1d${inspiration}`}`,
     badge: mode !== "normal" ? mode : net?.mode === "cancel" ? ("cancel" as const) : null,
+    offer: netRollEffect(effects.filter((effect) => !holds(effect)))?.mode ?? null,
     on:
       ticked.size +
       Number(extra !== "") +

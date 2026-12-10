@@ -554,7 +554,7 @@ describe("AbilitiesSection", () => {
     expect(ring("STR")).toHaveAttribute("title", "Not proficient");
   });
 
-  it("marks the saves and skills an item grants advantage on with a badge, and none for a condition only the table can judge", () => {
+  it("marks the saves and skills an item grants advantage on with a badge, outlined for a condition only the table can judge", () => {
     const record = warlock();
     const derived = derivedFor(record);
     renderSection(record, {
@@ -575,7 +575,7 @@ describe("AbilitiesSection", () => {
       },
     });
 
-    expect(card("Saving Throws").queryAllByText(/^(ADV|DIS)$/)).toHaveLength(0);
+    expect(card("Saving Throws").getAllByText("ADV*")).toHaveLength(6);
     expect(rowOf("Skills", "Stealth")).toHaveTextContent("Stealth, expertisedexDexterityADV+7");
     expect(rowOf("Skills", "Deception")).toHaveTextContent(/DIS[+-]\d/);
     expect(rowOf("Skills", "Arcana")).not.toHaveTextContent(/ADV|DIS/);
@@ -1343,7 +1343,11 @@ describe("AbilitiesSection", () => {
       const normal = panel.getByRole("button", { name: "Normal" });
       const brave = panel.getByRole("button", { name: "Brave: Adv against being frightened" });
       expect(normal).toHaveAttribute("aria-pressed", "true");
-      fireEvent.click(screen.getByRole("button", { name: "Roll Wisdom saving throw" }));
+      const offered = screen.getByRole("button", {
+        name: "Roll Wisdom saving throw, advantage offered on a condition",
+      });
+      expect(offered).toHaveTextContent(/^ADV\*[+-]\d+$/);
+      fireEvent.click(offered);
       await waitFor(() => expect(posts[0]?.mode).toBe("normal"));
 
       fireEvent.click(brave);

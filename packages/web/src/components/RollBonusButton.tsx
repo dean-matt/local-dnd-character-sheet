@@ -17,6 +17,20 @@ function included(
   return count === 0 ? "" : `, including ${extraTotal(dice, count)} from ${notation}`;
 }
 
+/** The button's name: what it rolls, and where a face shows them, its mode or the one on offer. */
+function rollName(
+  label: string,
+  faced: boolean,
+  mode: RollRecord["mode"],
+  offer: "advantage" | "disadvantage" | "cancel" | null | undefined,
+) {
+  if (!faced) return `Roll ${label}`;
+  const offered = offer
+    ? `, ${offer === "cancel" ? "advantage and disadvantage" : offer} offered on a condition`
+    : "";
+  return `Roll ${label}${mode && mode !== "normal" ? ` with ${mode}` : ""}${offered}`;
+}
+
 /**
  * Rolls `dice` (a d20 unless told otherwise) plus `bonus` and records it under `label`, `type`
  * and `origin`; nothing where no character's sheet is open to record to or Display has rolling
@@ -31,7 +45,8 @@ function included(
  * and says so; `critical` rolls the damage of one, doubling the dice. `onRolled` hears whether
  * the roll was a critical hit, whether it was logged, and what was rolled.
  * A `face` draws the button as what it rolls, such as `+7` or `1d8+4 slashing`, in place of the
- * dice icon, and stays as text where nothing records the roll.
+ * dice icon, and stays as text where nothing records the roll. Its name says the mode an `offer`
+ * of conditional effects would give, as the face's outlined badge shows it.
  */
 export function RollBonusButton({
   label,
@@ -51,6 +66,7 @@ export function RollBonusButton({
   criticalDice,
   onRolled,
   face,
+  offer,
 }: Pick<RollRecord, "label" | "type" | "origin" | "mode" | "terms"> & {
   bonus: number;
   dice?: string;
@@ -67,6 +83,7 @@ export function RollBonusButton({
   onRolled?: (hit: boolean, logged: boolean, rolled: ReturnType<typeof rollDice>) => void;
   beforeRoll?: () => Promise<boolean>;
   face?: ReactNode;
+  offer?: "advantage" | "disadvantage" | "cancel" | null;
 }) {
   const characterId = useRollingFor();
   const { roll } = useRollAndRecord(characterId ?? "");
@@ -77,7 +94,7 @@ export function RollBonusButton({
   const inspired = inspiration === undefined ? "" : `+1d${inspiration}`;
   const added = { notation: `${die.notation}${inspired}`, count: die.count + (inspired ? 1 : 0) };
   // A face shows the mode as a badge, so its name says the mode too.
-  const named = `Roll ${label}${face && mode && mode !== "normal" ? ` with ${mode}` : ""}`;
+  const named = rollName(label, Boolean(face), mode, offer);
   const notation = `${dice}${rider}${added.notation}${bonus === 0 ? "" : `${bonus < 0 ? "-" : "+"}${Math.abs(bonus)}`}`;
 
   return (
