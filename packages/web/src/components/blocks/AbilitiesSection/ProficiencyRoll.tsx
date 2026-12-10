@@ -19,10 +19,10 @@ import { signed } from "../signed.ts";
 
 /**
  * A save's or check's roll at the end of its row: the mark of a form that supplies the
- * modifier, the modifier as the button that rolls it, with the mode's badge before it, beside
- * the button that opens its breakdown, override and the source of each advantage and
- * disadvantage on it, then a Roll options button that opens a
- * panel spanning the row beneath. With rolling off the modifier is text and there is no panel.
+ * modifier, the modifier as the button that rolls it, with the mode's badge before it, and the
+ * button that opens its breakdown: the terms, each advantage and disadvantage with its source,
+ * and the override. Then a Roll options button opens a panel spanning the row beneath. With
+ * rolling off the modifier is text and there is no panel.
  */
 export function ProficiencyRoll({
   roll,
