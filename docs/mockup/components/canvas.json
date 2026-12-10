@@ -10,7 +10,7 @@
     "Skills.dc.html": { "x": 1000, "y": 0, "w": 480, "h": 560, "title": "Skills", "is_interactive": true },
     "Combat.dc.html": { "x": 1580, "y": 0, "w": 460, "h": 200, "title": "Combat Stats", "is_interactive": true },
 
-    "Attacks.dc.html": { "x": 660, "y": 880, "w": 460, "h": 240, "title": "Attacks & Spellcasting", "is_interactive": true },
+    "Attacks.dc.html": { "x": 660, "y": 880, "w": 520, "h": 320, "title": "Attacks & Spellcasting", "is_interactive": true },
     "Status.dc.html": { "x": 1220, "y": 880, "w": 420, "h": 260, "title": "Status Effects", "is_interactive": true },
 
     "Weapons.dc.html": { "x": 440, "y": 1960, "w": 460, "h": 490, "title": "Weapons", "is_interactive": true },
