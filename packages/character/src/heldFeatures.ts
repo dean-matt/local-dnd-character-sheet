@@ -242,8 +242,11 @@ export type Held = {
   homebrew?: true;
   /** Set where the feature is a homebrew row's own, whose mechanics the row records. */
   own?: true;
-  /** Set where a homebrew race trait shares its name with its subrace's, so its effect is held by its uses key too. */
-  shared?: true;
+  /**
+   * Set where a homebrew race trait's effect is held by its uses key: it shares its name with its
+   * subrace's, or its effect was started under the key while it did.
+   */
+  keyed?: true;
 };
 
 const BY_KEY = new Map(FEATURE_MECHANICS.map((entry) => [featureMechanicsKey(entry), entry]));
@@ -516,9 +519,9 @@ function withHomebrewEffect(held: Held, effects?: HomebrewEffects): Held {
 }
 
 /** The effect a held feature starts, as `activeEffects` holds it. */
-const effectOf = ({ ref, usesKey, shared }: Held): NamedEffect => ({
+const effectOf = ({ ref, usesKey, keyed }: Held): NamedEffect => ({
   name: ref.name,
-  ...(shared && { key: usesKey }),
+  ...(keyed && { key: usesKey }),
 });
 
 /** `held` without the mechanics its effect's state rules out: `while: "active"` ones when it is not running, `while: "inactive"` ones when it is. */
@@ -526,7 +529,7 @@ function asStarted(held: Held, started: ReadonlySet<string>): Held {
   const { mechanics } = held.entry;
   if (!mechanics) return held;
   const { name, key } = effectOf(held);
-  // A key never reads as a name, so the name alone is an effect saved before a key told twins apart.
+  // An entry saved by name alone predates keys and runs both twins.
   const running = started.has(name) || (key !== undefined && started.has(key));
   const idle = running ? "inactive" : "active";
   const now = mechanics.filter((mechanic) => !("while" in mechanic) || mechanic.while !== idle);
@@ -556,12 +559,15 @@ export function heldFeatures(definition: HoldsFeatures): Held[] {
   const started = definition.started ?? new Set();
   const isTrait = (feature: Held) => feature.own && feature.origin === "race";
   const traits = [...held.values()].filter(isTrait).map(({ ref }) => ref.name);
-  const shared = (feature: Held): Held =>
-    isTrait(feature) && traits.indexOf(feature.ref.name) !== traits.lastIndexOf(feature.ref.name)
-      ? { ...feature, shared: true }
+  // A trait whose twin is gone keeps its key while its keyed effect runs, so the effect can still end.
+  const keyed = (feature: Held): Held =>
+    isTrait(feature) &&
+    (traits.indexOf(feature.ref.name) !== traits.lastIndexOf(feature.ref.name) ||
+      started.has(feature.usesKey))
+      ? { ...feature, keyed: true }
       : feature;
   return [
-    ...[...held.values()].map((feature) => asStarted(shared(feature), started)),
+    ...[...held.values()].map((feature) => asStarted(keyed(feature), started)),
     ...castEffects(definition, levels),
   ];
 }

@@ -273,6 +273,20 @@ describe("a homebrew race trait and its subrace trait of one name", () => {
     expect(effectEnded(saved, subrace).activeEffects).toEqual([]);
   });
 
+  it("keeps a trait's keyed effect running and endable once its twin is gone", () => {
+    const [raceOnly] = keen([RACE]).homebrewGranted ?? [];
+    if (!raceOnly) throw new Error("the race trait is granted");
+    const alone = { ...keen([RACE]), homebrewGranted: [raceOnly] };
+    expect(walk(alone)).toBe(40);
+    const [left] = startableFeatures(alone);
+    if (!left) throw new Error("the race trait starts an effect");
+    expect(left.key).toBe(RACE);
+    const running = { activeEffects: [{ name: "Keen Senses", key: RACE }] };
+    expect(effectRunning(running, left)).toBe(true);
+    expect(effectEnded(running, left).activeEffects).toEqual([]);
+    expect(startableFeatures({ ...alone, started: new Set() })[0]?.key).toBeUndefined();
+  });
+
   it("leaves a feature with no twin keyed by name alone", () => {
     expect(startableFeatures(bladesinger()).map(({ key }) => key)).toEqual([undefined]);
     expect(effectStarted({ activeEffects: [] }, "Bladesong").activeEffects).toEqual([
