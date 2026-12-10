@@ -105,105 +105,112 @@ export function CatalogSkills({
     });
   }
 
-  return (
-    <ul className="grid gap-x-5 gap-y-0.5 sm:grid-cols-[repeat(2,minmax(0,1fr))]">
-      {skills.map((skill) => {
-        const key = refKey(skill.ref);
-        const homebrew = skill.ref.source === HOMEBREW_SOURCE;
-        return (
-          <ProficiencyRow
-            key={key}
-            level={
-              form
-                ? form.skills[skill.ref.name.toLowerCase()] === undefined
-                  ? "none"
-                  : "proficient"
-                : shown(key)
-            }
-            name={skill.ref.name}
-            ability={skill.ability ?? "flat"}
-            modifier={skill.modifier}
-            overrideKey={`${overrideKey("skills", skill, character.definition)}.modifier`}
-            title={skill.ref.name}
-            rules={
-              homebrew
-                ? undefined
-                : { tag: "skill", name: skill.ref.name, source: skill.ref.source }
-            }
-            effects={[
-              ...effectsOnRoll(rollEffects, {
-                roll: "skill",
-                skill: skill.ref.name,
-                ability: skill.ability,
-              }),
-              ...checkEffects,
-            ]}
-            options={effectsOnRoll(rollOptions, {
-              roll: "skill",
-              skill: skill.ref.name,
-              ability: skill.ability,
-            })}
-            onCycleLevel={form ? undefined : () => cycle(skill.ref)}
-            homebrew={homebrew}
-            from={source?.(skill)}
-            detailFooter={
-              <div className="flex flex-1 items-center gap-3">
-                {homebrew && (
-                  <RemoveSkill
-                    characterId={character.id}
-                    name={skill.ref.name}
-                    overridePrefix={`skills.${key}.`}
-                    without={(latest) => ({
-                      ...latest,
-                      proficiencies: {
-                        ...latest.proficiencies,
-                        skills: latest.proficiencies.skills.filter(
-                          (each) => refKey(each.ref) !== key,
-                        ),
-                      },
-                    })}
-                    onRemoved={() => setRemoved(skill.ref)}
-                  />
-                )}
-                <div className="ms-auto flex items-center gap-4">
-                  {!form && homebrew && skill.ability === null && (
-                    <div className="flex items-center gap-2">
-                      <span aria-hidden="true" className="text-muted text-row">
-                        Flat bonus
-                      </span>
-                      <Field
-                        mode="edit"
-                        label={`${skill.ref.name} flat bonus`}
-                        labelHidden
-                        inputClassName="w-12 text-right"
-                        current={stored(key)?.flat ?? 0}
-                        format={String}
-                        parse={wholeNumber}
-                        schema={flatSkillBonusSchema}
-                        onSave={async (flat: number) => {
-                          await flats.mutateAsync((latest) => ({
-                            ...latest,
-                            proficiencies: {
-                              ...latest.proficiencies,
-                              skills: latest.proficiencies.skills.map((each) =>
-                                refKey(each.ref) === key ? { ...each, flat } : each,
-                              ),
-                            },
-                          }));
-                        }}
-                      />
-                    </div>
-                  )}
-                  <span className="flex items-baseline gap-2 text-row">
-                    <span className="text-muted">Total</span>
-                    <span className="font-semibold">{signed(derivedValue(skill.modifier))}</span>
+  const row = (skill: (typeof skills)[number]) => {
+    const key = refKey(skill.ref);
+    const homebrew = skill.ref.source === HOMEBREW_SOURCE;
+    return (
+      <ProficiencyRow
+        key={key}
+        level={
+          form
+            ? form.skills[skill.ref.name.toLowerCase()] === undefined
+              ? "none"
+              : "proficient"
+            : shown(key)
+        }
+        name={skill.ref.name}
+        ability={skill.ability ?? "flat"}
+        modifier={skill.modifier}
+        overrideKey={`${overrideKey("skills", skill, character.definition)}.modifier`}
+        title={skill.ref.name}
+        rules={
+          homebrew ? undefined : { tag: "skill", name: skill.ref.name, source: skill.ref.source }
+        }
+        effects={[
+          ...effectsOnRoll(rollEffects, {
+            roll: "skill",
+            skill: skill.ref.name,
+            ability: skill.ability,
+          }),
+          ...checkEffects,
+        ]}
+        options={effectsOnRoll(rollOptions, {
+          roll: "skill",
+          skill: skill.ref.name,
+          ability: skill.ability,
+        })}
+        onCycleLevel={form ? undefined : () => cycle(skill.ref)}
+        homebrew={homebrew}
+        from={source?.(skill)}
+        detailFooter={
+          <div className="flex flex-1 items-center gap-3">
+            {homebrew && (
+              <RemoveSkill
+                characterId={character.id}
+                name={skill.ref.name}
+                overridePrefix={`skills.${key}.`}
+                without={(latest) => ({
+                  ...latest,
+                  proficiencies: {
+                    ...latest.proficiencies,
+                    skills: latest.proficiencies.skills.filter((each) => refKey(each.ref) !== key),
+                  },
+                })}
+                onRemoved={() => setRemoved(skill.ref)}
+              />
+            )}
+            <div className="ms-auto flex items-center gap-4">
+              {!form && homebrew && skill.ability === null && (
+                <div className="flex items-center gap-2">
+                  <span aria-hidden="true" className="text-muted text-row">
+                    Flat bonus
                   </span>
+                  <Field
+                    mode="edit"
+                    label={`${skill.ref.name} flat bonus`}
+                    labelHidden
+                    inputClassName="w-12 text-right"
+                    current={stored(key)?.flat ?? 0}
+                    format={String}
+                    parse={wholeNumber}
+                    schema={flatSkillBonusSchema}
+                    onSave={async (flat: number) => {
+                      await flats.mutateAsync((latest) => ({
+                        ...latest,
+                        proficiencies: {
+                          ...latest.proficiencies,
+                          skills: latest.proficiencies.skills.map((each) =>
+                            refKey(each.ref) === key ? { ...each, flat } : each,
+                          ),
+                        },
+                      }));
+                    }}
+                  />
                 </div>
-              </div>
-            }
-          />
-        );
-      })}
-    </ul>
+              )}
+              <span className="flex items-baseline gap-2 text-row">
+                <span className="text-muted">Total</span>
+                <span className="font-semibold">{signed(derivedValue(skill.modifier))}</span>
+              </span>
+            </div>
+          </div>
+        }
+      />
+    );
+  };
+
+  const half = Math.ceil(skills.length / 2);
+  // Each column stacks on its own, so a row's open panel moves only the rows below it.
+  return (
+    <div className="grid items-start gap-x-5 sm:grid-cols-[repeat(2,minmax(0,1fr))]">
+      {[
+        { key: "first", column: skills.slice(0, half) },
+        { key: "second", column: skills.slice(half) },
+      ].map(({ key, column }) => (
+        <ul key={key} className="flex flex-col gap-y-0.5">
+          {column.map(row)}
+        </ul>
+      ))}
+    </div>
   );
 }
