@@ -9,6 +9,7 @@ import {
   spellDamageRolls,
 } from "@dnd/character";
 import { useState } from "react";
+import { useRollingFor } from "../../../../hooks/useRollingFor.ts";
 import { spellDamageLabel, spellRollLabel } from "../../../../lib/castRolls.ts";
 import { rollTerms } from "../../../../lib/rollTerms.ts";
 import { castingClass, spellCaster, withCastingOrigin } from "../../../../lib/spellCaster.ts";
@@ -21,6 +22,7 @@ import { CastSpell } from "../../CastSpell/CastSpell.tsx";
 import { LockedCast } from "../../LockedCast.tsx";
 import { AttackRoll } from "./AttackRoll.tsx";
 import { AttackRow } from "./AttackRow.tsx";
+import { DamageFace } from "./DamageFace.tsx";
 import { SpellDamageRoll } from "./SpellDamageRoll.tsx";
 
 type Spell = Extract<SheetSpell, { resolved: true }>;
@@ -65,6 +67,7 @@ export function SpellAttackRow({
   effects: (ability: Ability) => readonly RollEffectEntry[];
 }) {
   const [critical, setCritical] = useState(false);
+  const rolling = useRollingFor() !== null;
   const caster = castingClass(derived, spell);
   const attack = spell.attack && caster;
   const save = spell.saves && caster;
@@ -91,7 +94,7 @@ export function SpellAttackRow({
           {spell.name}
         </DetailTrigger>
       }
-      options={attack !== undefined && attack !== null}
+      options={rolling && attack !== undefined && attack !== null}
       rollAttack={
         <span className="flex flex-col items-start gap-1">
           {attack && (
@@ -119,12 +122,11 @@ export function SpellAttackRow({
             critical={critical}
             onRolled={() => setCritical(false)}
             face={
-              <>
-                <span className="font-bold text-body">{damage.rolls[0]?.notation}</span>{" "}
-                {parts.length > 0 && (
-                  <span className="font-medium text-label">{parts.join(" · ")}</span>
-                )}
-              </>
+              <DamageFace
+                dice={damage.rolls[0]?.notation ?? ""}
+                deals={parts.join(" · ")}
+                critical={critical}
+              />
             }
           />
         ) : (

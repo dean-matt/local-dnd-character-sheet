@@ -1,6 +1,7 @@
 import { derivedValue, type formAttacks, type RollEffectEntry } from "@dnd/character";
 import { parseTags, renderText } from "@dnd/tags";
 import { useState } from "react";
+import { useRollingFor } from "../../../../hooks/useRollingFor.ts";
 import { rollTerms } from "../../../../lib/rollTerms.ts";
 import { RollBonusButton } from "../../../RollBonusButton.tsx";
 import { AbsentValue } from "../../AbsentValue.tsx";
@@ -9,6 +10,7 @@ import { FormMark } from "../../FormMark.tsx";
 import { signed } from "../../signed.ts";
 import { AttackRoll } from "./AttackRoll.tsx";
 import { AttackRow } from "./AttackRow.tsx";
+import { DamageFace } from "./DamageFace.tsx";
 
 /**
  * A row per attack of the `form` a Polymorph or Wild Shape holds the character in, read off its
@@ -26,6 +28,7 @@ export function FormAttacks({
   effects: readonly RollEffectEntry[];
 }) {
   const [critical, setCritical] = useState<Record<number, boolean>>({});
+  const rolling = useRollingFor() !== null;
   const crit = (index: number, on: boolean) => setCritical((now) => ({ ...now, [index]: on }));
   return attacks.map(({ name: printed, attackBonus, damage }, index) => {
     const name = renderText(parseTags(printed));
@@ -42,7 +45,7 @@ export function FormAttacks({
         // biome-ignore lint/suspicious/noArrayIndexKey: a stat block may print two actions of one name.
         key={index}
         name={name}
-        options
+        options={rolling}
         breakdown={
           (attackBonus.terms ?? []).length > 0 && (
             <DerivedBreakdown name={`${name} attack bonus`} value={attackBonus} format={signed} />
@@ -75,7 +78,7 @@ export function FormAttacks({
               bonus={bonus}
               critical={critical[index] ?? false}
               onRolled={() => crit(index, false)}
-              face={<span className="font-bold text-body">{damageText}</span>}
+              face={<DamageFace dice={damageText} critical={critical[index] ?? false} />}
             />
           ) : (
             damage.length === 0 && <AbsentValue />

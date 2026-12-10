@@ -1,22 +1,30 @@
+import { ModeBadge } from "../../../ModeBadge.tsx";
 import { signed } from "../../signed.ts";
 
-/** The damage button's face: the dice and flat bonus it rolls, then each type it deals. */
+/**
+ * The damage button's face: the dice and flat bonus it rolls, what it deals, and a CRIT badge
+ * while it rolls a critical hit.
+ */
 export function DamageFace({
   dice,
-  bonus,
-  types,
+  bonus = 0,
+  deals,
+  critical,
 }: {
   dice: string;
-  bonus: number;
-  types: readonly string[];
+  bonus?: number;
+  deals?: string;
+  critical: boolean;
 }) {
   return (
     <>
       <span className="font-bold text-body">
         {dice}
         {bonus === 0 ? "" : signed(bonus)}
-      </span>{" "}
-      <span className="font-medium text-label">{types.join(" + ")}</span>
+      </span>
+      {deals && " "}
+      {deals && <span className="font-medium text-label">{deals}</span>}
+      {critical && <ModeBadge mode="critical" />}
     </>
   );
 }

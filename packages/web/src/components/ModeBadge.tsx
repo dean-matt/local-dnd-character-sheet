@@ -1,6 +1,14 @@
-const BADGE = { advantage: "ADV", disadvantage: "DIS", cancel: "ADV/DIS" } as const;
+const BADGE = {
+  advantage: "ADV",
+  disadvantage: "DIS",
+  cancel: "ADV/DIS",
+  critical: "CRIT",
+} as const;
 
-/** The advantage or disadvantage a roll button rolls in, struck through where the two cancel. */
+/**
+ * The advantage or disadvantage a roll button rolls in, struck through where the two cancel, or
+ * the critical hit a damage button rolls.
+ */
 export function ModeBadge({ mode }: { mode: keyof typeof BADGE }) {
   return (
     <span

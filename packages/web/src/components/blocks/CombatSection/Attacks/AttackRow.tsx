@@ -68,7 +68,13 @@ export function AttackRow({
       <tbody className={`border-border border-t ${locked ? "opacity-50" : ""}`}>
         <tr>
           <th scope="row" className={`${CELL} font-normal`}>
-            {heading ?? <div className="truncate">{name}</div>}
+            {heading ? (
+              <div className="flex min-h-7 items-center">{heading}</div>
+            ) : (
+              <div className="flex min-h-7 items-center">
+                <span className="truncate">{name}</span>
+              </div>
+            )}
             {on > 0 && (
               <p className="text-accent-text text-label">
                 {on} {on === 1 ? "option" : "options"} on
@@ -76,15 +82,17 @@ export function AttackRow({
             )}
             {lock(notes)}
           </th>
-          <td className={CELL}>{lock(rollAttack)}</td>
           <td className={CELL}>
-            <span className="flex flex-wrap items-center gap-1">
+            <span className="flex min-h-7 flex-wrap items-center gap-1">{lock(rollAttack)}</span>
+          </td>
+          <td className={CELL}>
+            <span className="flex min-h-7 flex-wrap items-center gap-1">
               {lock(rollDamage)}
               {afterDamage}
             </span>
           </td>
           <td className={`${CELL} px-0`}>
-            <span className="flex items-center justify-end gap-1">
+            <span className="flex min-h-7 items-center justify-end gap-1">
               {breakdown && (
                 <Popover
                   trigger={<Info size={14} aria-hidden="true" className="text-muted" />}

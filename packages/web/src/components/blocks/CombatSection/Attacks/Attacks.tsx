@@ -91,6 +91,8 @@ const withDamageDice = <T extends { source: string }>(
   ...(critical && criticalDice ? [criticalDice] : []),
 ];
 
+const NO_MODIFIER = { computed: 0, manual: null, terms: [] };
+
 /** " with" each source, for a roll's label. */
 const withSources = (entries: readonly { source: string }[]) =>
   entries.map(({ source }) => ` with ${source}`).join("");
@@ -611,6 +613,9 @@ export function Attacks({
         return { ...now, [rowKey]: on ? [...rest, tradeKey(trade)] : rest };
       });
     const { pickFor, added, spend } = rowDamage(rowKey, attack.featureDamage);
+    const damageDice = `${damage?.dice}${struck.map(({ dice }) => `+${dice}`).join("")}${added.dice}`;
+    const damageBonus =
+      addUp(taken, "damage", derivedValue(damage?.modifier ?? NO_MODIFIER)) + added.bonus;
     return (
       <AttackRow
         key={key}
@@ -659,17 +664,18 @@ export function Attacks({
               )}`}
               type="damage"
               origin={name}
-              dice={`${damage.dice}${struck.map(({ dice }) => `+${dice}`).join("")}${added.dice}`}
-              bonus={addUp(taken, "damage", derivedValue(damage.modifier)) + added.bonus}
+              dice={damageDice}
+              bonus={damageBonus}
               critical={critical}
               lowDice={damage.lowDice}
               criticalDice={damage.criticalDice?.dice}
               beforeRoll={spend}
               face={
                 <DamageFace
-                  dice={`${damage.dice}${struck.map(({ dice }) => `+${dice}`).join("")}${added.dice}`}
-                  bonus={addUp(taken, "damage", derivedValue(damage.modifier)) + added.bonus}
-                  types={damageTypes(attack, struck, added.taken)}
+                  dice={damageDice}
+                  bonus={damageBonus}
+                  deals={damageTypes(attack, struck, added.taken).join(" + ")}
+                  critical={critical}
                 />
               }
               onRolled={(_hit, logged) => {

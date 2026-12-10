@@ -509,12 +509,15 @@ describe("Attacks", () => {
 
       await waitFor(() => expect(mark).toBePressed());
       expect(await screen.findByText(/: 25, critical hit$/)).toHaveAttribute("role", "status");
-      fireEvent.click(screen.getByRole("button", { name: "Roll Longsword damage" }));
+      const damage = screen.getByRole("button", { name: "Roll Longsword damage" });
+      expect(damage).toHaveTextContent(/^1d8-1 slashingCRIT$/);
+      fireEvent.click(damage);
 
       await waitFor(() => expect(posts).toHaveLength(2));
       expect(posts[1]).toMatchObject({ critical: true, modifier: -1, total: 15 });
       expect(posts[1]?.dice).toHaveLength(2);
       await waitFor(() => expect(mark).not.toBePressed());
+      expect(damage).toHaveTextContent(/^1d8-1 slashing$/);
     });
 
     it("adds an item's extra damage to the damage roll for the target alignment chosen", async () => {
@@ -1059,6 +1062,7 @@ describe("Attacks", () => {
           "role",
           "status",
         );
+        expect(longsword().getByRole("button", { name: "Flanking" })).not.toBePressed();
       });
     });
 
@@ -1510,6 +1514,29 @@ describe("Attacks", () => {
         ),
       });
       expect(pressedIn(await modeGroup("Longsword"))).toHaveTextContent("Normal");
+      const badge = within(screen.getByRole("button", { name: "Roll Longsword attack" })).getByText(
+        "ADV/DIS",
+      );
+      expect(badge).toHaveClass("line-through");
+    });
+
+    it("adds a held Bardic Inspiration die taken in the panel, and spends it once logged", async () => {
+      const { posts, puts } = renderRolling(
+        { ...derivedRecord(), attacks: [attack(0, 5)] },
+        201,
+        [],
+        {},
+        { bardicInspiration: 6 },
+      );
+      const inspiration = await option(longsword, "Bardic Inspiration d6");
+      fireEvent.click(inspiration);
+      const roll = screen.getByRole("button", { name: "Roll Longsword attack" });
+      expect(roll).toHaveTextContent(/^\+5\+1d6$/);
+      fireEvent.click(roll);
+
+      await waitFor(() => expect(posts).toHaveLength(1));
+      expect(posts[0]).toMatchObject({ notation: "1d20+1d6+5" });
+      await waitFor(() => expect(puts.at(-1)?.bardicInspiration).toBeNull());
     });
 
     it("starts a poisoned character's attack on disadvantage", async () => {
@@ -2011,6 +2038,14 @@ describe("Attacks", () => {
         ["Burning Hands", "DC 13 DEX", "3d6 fire"],
         ["Shield", "—None", "—None"],
       ]);
+    });
+
+    it("offers no roll options on a spell row once rolling is off", async () => {
+      setRolling(false);
+      renderSpells();
+
+      await screen.findByRole("rowheader", { name: /^Eldritch Blast/ });
+      expect(screen.queryByRole("button", { name: /roll options$/ })).toBeNull();
     });
 
     it("keeps a spell's die apart from two damage types, and counts a cantrip's beams", async () => {
