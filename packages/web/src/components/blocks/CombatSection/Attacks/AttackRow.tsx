@@ -1,5 +1,6 @@
 import { SlidersHorizontal } from "lucide-react";
 import { type ReactNode, useCallback, useContext, useId, useMemo, useState } from "react";
+import { CountBadge } from "../../../CountBadge.tsx";
 import { RollOptionsSlot } from "../../../rollOptionsContext.ts";
 import { AttacksLocked } from "./attacksLocked.ts";
 
@@ -68,11 +69,6 @@ export function AttackRow({
             <div className="flex min-h-7 items-center">
               {heading ?? <span className="truncate">{name}</span>}
             </div>
-            {on > 0 && (
-              <p className="text-accent-text text-label">
-                {on} {on === 1 ? "option" : "options"} on
-              </p>
-            )}
             {lock(notes)}
           </th>
           <td className={CELL}>
@@ -90,13 +86,14 @@ export function AttackRow({
                 lock(
                   <button
                     type="button"
-                    aria-label={`${name} roll options`}
+                    aria-label={`${name} roll options${on > 0 ? ` (${on} on)` : ""}`}
                     aria-expanded={open}
                     aria-controls={open ? panelId : undefined}
                     onClick={() => setOpen(!open)}
-                    className={`flex size-7 cursor-pointer items-center justify-center rounded-control border ${open || on > 0 ? "border-accent text-accent-text" : "border-border text-muted"} ${open ? "bg-accent-tint" : "bg-surface"}`}
+                    className={`relative flex size-7 cursor-pointer items-center justify-center rounded-control border ${open || on > 0 ? "border-accent text-accent-text" : "border-border text-muted"} ${open ? "bg-accent-tint" : "bg-surface"}`}
                   >
                     <SlidersHorizontal size={14} aria-hidden="true" />
+                    <CountBadge count={on} className="-top-1.5 -right-1.5" />
                   </button>,
                 )}
             </span>

@@ -85,7 +85,10 @@ const longsword = () =>
 
 /** The row, with its Roll options panel opened first. */
 function opened(row: () => ReturnType<typeof within>) {
-  const closed = row().queryByRole("button", { name: /roll options$/, expanded: false });
+  const closed = row().queryByRole("button", {
+    name: /roll options( \(\d+ on\))?$/,
+    expanded: false,
+  });
   if (closed) fireEvent.click(closed);
   return row();
 }
@@ -445,7 +448,9 @@ describe("Attacks", () => {
       expect(await screen.findByText("1d8-1")).toBeInTheDocument();
       expect(screen.getByText("slashing")).toBeInTheDocument();
       expect(screen.queryByRole("button", { name: /^Roll / })).not.toBeInTheDocument();
-      expect(screen.queryByRole("button", { name: /roll options$/ })).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: /roll options( \(\d+ on\))?$/ }),
+      ).not.toBeInTheDocument();
     });
 
     it("rolls the unarmed strike's attack and damage, each labelled and from its origin", async () => {
@@ -1096,12 +1101,9 @@ describe("Attacks", () => {
       expect(
         screen.getByRole("button", { name: "Roll Longsword damage with Sharpshooter" }),
       ).toHaveTextContent(/^1d8\+9 slashing$/);
-      expect(screen.getByRole("rowheader", { name: /^Longsword/ })).toHaveTextContent(
-        "1 option on",
-      );
-      expect(longsword().getByRole("button", { name: "Longsword roll options" })).toHaveClass(
-        "border-accent",
-      );
+      expect(
+        longsword().getByRole("button", { name: "Longsword roll options (1 on)" }),
+      ).toHaveClass("border-accent");
       fireEvent.click(screen.getByRole("button", { name: "Roll Longsword attack" }));
       await waitFor(() => expect(posts).toHaveLength(1));
       expect(posts[0]).toMatchObject({
@@ -1455,22 +1457,20 @@ describe("Attacks", () => {
     it("counts the options on and clears them once the attack is logged", async () => {
       const { posts } = renderRolling({ ...derivedRecord(), attacks: [attack(0, 5)] });
       const mode = await modeGroup("Longsword");
-      expect(screen.getByRole("rowheader", { name: /^Longsword/ })).not.toHaveTextContent(
-        "options on",
-      );
+      expect(longsword().getByRole("button", { name: "Longsword roll options" })).toBeVisible();
       fireEvent.click(within(mode).getByRole("button", { name: "Advantage" }));
       const extra = longsword().getByRole("textbox", { name: "Longsword attack extra die" });
       fireEvent.change(extra, { target: { value: "+1d4" } });
-      expect(screen.getByRole("rowheader", { name: /^Longsword/ })).toHaveTextContent(
-        "2 options on",
-      );
+      expect(
+        longsword().getByRole("button", { name: "Longsword roll options (2 on)" }),
+      ).toHaveTextContent("2");
       fireEvent.click(screen.getByRole("button", { name: "Roll Longsword attack with advantage" }));
 
       await waitFor(() => expect(posts).toHaveLength(1));
       await waitFor(() => expect(pressedIn(mode)).toHaveTextContent("Normal"));
       expect(extra).toHaveValue("");
-      expect(screen.getByRole("rowheader", { name: /^Longsword/ })).not.toHaveTextContent(
-        "options on",
+      expect(longsword().getByRole("button", { name: "Longsword roll options" })).toHaveTextContent(
+        /^$/,
       );
     });
 
@@ -1911,7 +1911,7 @@ describe("Attacks", () => {
       renderPolymorphed(giantApe);
 
       await screen.findByRole("rowheader", { name: "Fist" });
-      expect(screen.queryByRole("button", { name: /roll options$/ })).toBeNull();
+      expect(screen.queryByRole("button", { name: /roll options( \(\d+ on\))?$/ })).toBeNull();
     });
 
     it("rolls with a condition another creature put on the character, not its own features' effects", async () => {
@@ -2059,7 +2059,7 @@ describe("Attacks", () => {
       renderSpells();
 
       await screen.findByRole("rowheader", { name: /^Eldritch Blast/ });
-      expect(screen.queryByRole("button", { name: /roll options$/ })).toBeNull();
+      expect(screen.queryByRole("button", { name: /roll options( \(\d+ on\))?$/ })).toBeNull();
     });
 
     it("keeps a spell's die apart from two damage types, and counts a cantrip's beams", async () => {
