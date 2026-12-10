@@ -1,10 +1,14 @@
 import type { RollRecord } from "@dnd/character";
 import type { rollDice } from "@dnd/dice";
 import { Dices } from "lucide-react";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { useRollAndRecord } from "../hooks/useRollAndRecord.ts";
 import { useRollingFor } from "../hooks/useRollingFor.ts";
 import { extraTotal, parseExtraDie } from "../lib/extraDie.ts";
+import { ROLL_FACE } from "../lib/rollFace.ts";
+
+const ICON =
+  "flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-control text-muted hover:bg-subtle hover:text-ink";
 
 function included(
   dice: Parameters<typeof extraTotal>[0],
@@ -26,6 +30,8 @@ function included(
  * `critAt` makes it an attack that scores a critical hit on a kept die of that number or more,
  * and says so; `critical` rolls the damage of one, doubling the dice. `onRolled` hears whether
  * the roll was a critical hit, whether it was logged, and what was rolled.
+ * A `face` draws the button as what it rolls, such as `+7` or `1d8+4 slashing`, in place of the
+ * dice icon, and stays as text where nothing records the roll.
  */
 export function RollBonusButton({
   label,
@@ -44,6 +50,7 @@ export function RollBonusButton({
   lowDice,
   criticalDice,
   onRolled,
+  face,
 }: Pick<RollRecord, "label" | "type" | "origin" | "mode" | "terms"> & {
   bonus: number;
   dice?: string;
@@ -59,14 +66,18 @@ export function RollBonusButton({
   criticalDice?: number;
   onRolled?: (hit: boolean, logged: boolean, rolled: ReturnType<typeof rollDice>) => void;
   beforeRoll?: () => Promise<boolean>;
+  face?: ReactNode;
 }) {
   const characterId = useRollingFor();
   const { roll } = useRollAndRecord(characterId ?? "");
   const [heard, setHeard] = useState("");
-  if (characterId === null) return null;
+  if (characterId === null)
+    return face ? <span className="inline-flex items-center gap-1">{face}</span> : null;
   const die = parseExtraDie(extra);
   const inspired = inspiration === undefined ? "" : `+1d${inspiration}`;
   const added = { notation: `${die.notation}${inspired}`, count: die.count + (inspired ? 1 : 0) };
+  // A face shows the mode as a badge, so its name says the mode too.
+  const named = `Roll ${label}${face && mode && mode !== "normal" ? ` with ${mode}` : ""}`;
   const notation = `${dice}${rider}${added.notation}${bonus === 0 ? "" : `${bonus < 0 ? "-" : "+"}${Math.abs(bonus)}`}`;
 
   return (
@@ -96,11 +107,11 @@ export function RollBonusButton({
             },
           );
         }}
-        aria-label={`Roll ${label}`}
-        title={`Roll ${label}`}
-        className="flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-control text-muted hover:bg-subtle hover:text-ink"
+        aria-label={named}
+        title={named}
+        className={face ? ROLL_FACE : ICON}
       >
-        <Dices size={14} aria-hidden="true" />
+        {face ?? <Dices size={14} aria-hidden="true" />}
       </button>
       <span role="status" className="sr-only">
         {heard}

@@ -1,3 +1,4 @@
+import { OptionToggle } from "../../../OptionToggle.tsx";
 import { type Attack, tradeKey } from "../../attack.ts";
 import { signed } from "../../signed.ts";
 
@@ -11,7 +12,7 @@ const tradeText = ({ source, attack, damage, critical, dice }: Trade) => {
 };
 
 /**
- * A checkbox per trade a feature offers on the row, such as Sharpshooter's -5/+10. A feature
+ * A toggle per trade a feature offers on the row, such as Sharpshooter's -5/+10. A feature
  * offering several sizes of one trade takes one at a time.
  */
 export function AttackTrades({
@@ -24,14 +25,14 @@ export function AttackTrades({
   take: (trade: Trade, on: boolean) => void;
 }) {
   return options.map((option) => (
-    <label key={tradeKey(option)} className="flex items-center gap-1 text-label">
-      <input
-        type="checkbox"
-        checked={taken.includes(option)}
-        aria-label={`${tradeText(option)}, ${option.condition}`}
-        onChange={(event) => take(option, event.target.checked)}
-      />
-      <span title={option.condition}>{tradeText(option)}</span>
-    </label>
+    <OptionToggle
+      key={tradeKey(option)}
+      pressed={taken.includes(option)}
+      label={`${tradeText(option)}, ${option.condition}`}
+      title={option.condition}
+      onToggle={(on) => take(option, on)}
+    >
+      {tradeText(option)}
+    </OptionToggle>
   ));
 }

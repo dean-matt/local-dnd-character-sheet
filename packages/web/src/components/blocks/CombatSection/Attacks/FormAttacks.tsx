@@ -4,7 +4,7 @@ import { useState } from "react";
 import { rollTerms } from "../../../../lib/rollTerms.ts";
 import { RollBonusButton } from "../../../RollBonusButton.tsx";
 import { AbsentValue } from "../../AbsentValue.tsx";
-import { DerivedValue } from "../../DerivedValue.tsx";
+import { DerivedBreakdown } from "../../DerivedBreakdown.tsx";
 import { FormMark } from "../../FormMark.tsx";
 import { signed } from "../../signed.ts";
 import { AttackRoll } from "./AttackRoll.tsx";
@@ -31,45 +31,42 @@ export function FormAttacks({
     const name = renderText(parseTags(printed));
     const bonus = damage.reduce((sum, roll) => sum + roll.bonus, 0);
     const dice = damage.flatMap((roll) => (roll.dice ? [roll.dice] : [])).join("+");
+    const damageText = damage
+      .map(
+        (roll) =>
+          `${roll.dice ? `${roll.dice}${roll.bonus === 0 ? "" : signed(roll.bonus)}` : roll.bonus} ${roll.type}`,
+      )
+      .join(" plus ");
     return (
       <AttackRow
         // biome-ignore lint/suspicious/noArrayIndexKey: a stat block may print two actions of one name.
         key={index}
         name={name}
-        effects={effects}
-        bonus={
-          <span className="inline-flex items-center gap-1">
-            <DerivedValue named name={`${name} attack bonus`} value={attackBonus} />
+        options
+        breakdown={
+          (attackBonus.terms ?? []).length > 0 && (
+            <DerivedBreakdown name={`${name} attack bonus`} value={attackBonus} format={signed} />
+          )
+        }
+        afterDamage={!dice && damage.length > 0 && <span>{damageText}</span>}
+        notes={dice && critical[index] && <p className="font-semibold text-label">Critical hit</p>}
+        rollAttack={
+          <span className="inline-flex flex-wrap items-center gap-1">
+            <AttackRoll
+              label={`${name} attack`}
+              type="attack"
+              origin={name}
+              bonus={derivedValue(attackBonus)}
+              terms={rollTerms(attackBonus)}
+              effects={effects}
+              critAt={20}
+              onRolled={(hit) => crit(index, hit)}
+            />
             <FormMark form={form} />
           </span>
         }
-        damage={
-          damage.length === 0 ? (
-            <AbsentValue />
-          ) : (
-            damage
-              .map(
-                (roll) =>
-                  `${roll.dice ? `${roll.dice}${roll.bonus === 0 ? "" : signed(roll.bonus)}` : roll.bonus} ${roll.type}`,
-              )
-              .join(" plus ")
-          )
-        }
-        notes={dice && critical[index] && <p className="font-semibold text-label">Critical hit</p>}
-        rollAttack={
-          <AttackRoll
-            label={`${name} attack`}
-            type="attack"
-            origin={name}
-            bonus={derivedValue(attackBonus)}
-            terms={rollTerms(attackBonus)}
-            effects={effects}
-            critAt={20}
-            onRolled={(hit) => crit(index, hit)}
-          />
-        }
         rollDamage={
-          dice && (
+          dice ? (
             <RollBonusButton
               label={`${name} damage`}
               type="damage"
@@ -78,7 +75,10 @@ export function FormAttacks({
               bonus={bonus}
               critical={critical[index] ?? false}
               onRolled={() => crit(index, false)}
+              face={<span className="font-bold text-body">{damageText}</span>}
             />
+          ) : (
+            damage.length === 0 && <AbsentValue />
           )
         }
       />

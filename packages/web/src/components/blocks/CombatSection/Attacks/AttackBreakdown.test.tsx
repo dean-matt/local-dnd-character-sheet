@@ -1,0 +1,53 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { SaveOverride } from "../../../overrideContext.ts";
+import type { Attack } from "../../attack.ts";
+import { AttackBreakdown } from "./AttackBreakdown.tsx";
+
+const plain = { manual: null, terms: [] };
+const attack = (overrides: { modifier?: number; crit?: number } = {}): Attack => ({
+  entry: 0,
+  ability: "str",
+  attackBonus: { computed: 5, ...plain },
+  critThreshold: { computed: 20, ...plain, manual: overrides.crit ?? null },
+  damage: {
+    dice: "1d8",
+    type: "slashing",
+    modifier: { computed: 3, ...plain, manual: overrides.modifier ?? null },
+  },
+  grip: null,
+  mastery: [],
+  graze: null,
+  toppleDc: null,
+  cleaveModifier: null,
+  range: null,
+  ammunition: null,
+  reload: null,
+  options: [],
+  featureDamage: [],
+});
+
+describe("AttackBreakdown", () => {
+  it("saves the attack bonus, the damage modifier and the critical threshold under the weapon's key", async () => {
+    const save = vi.fn().mockResolvedValue(undefined);
+    render(
+      <SaveOverride.Provider value={save}>
+        <AttackBreakdown name="Longsword" attack={attack()} overrideKey="attacks.k#0" />
+      </SaveOverride.Provider>,
+    );
+    for (const [name, value] of [
+      ["Longsword attack bonus override", "7"],
+      ["Longsword damage modifier override", "5"],
+      ["Longsword critical hit threshold override", "19"],
+    ] as const) {
+      const field = screen.getByRole("textbox", { name });
+      fireEvent.change(field, { target: { value } });
+      fireEvent.blur(field);
+    }
+    await waitFor(() => {
+      expect(save).toHaveBeenCalledWith("attacks.k#0.attackBonus", 7);
+      expect(save).toHaveBeenCalledWith("attacks.k#0.damage.modifier", 5);
+      expect(save).toHaveBeenCalledWith("attacks.k#0.critThreshold", 19);
+    });
+  });
+});

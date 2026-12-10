@@ -1,6 +1,8 @@
 import { type RollEffectEntry, VEX } from "@dnd/character";
 import { type ComponentProps, useState } from "react";
+import { useOptionCount } from "../../../../hooks/useOptionCount.ts";
 import { ModeRoll } from "../../../ModeRoll.tsx";
+import { OptionToggle } from "../../../OptionToggle.tsx";
 import type { RollBonusButton } from "../../../RollBonusButton.tsx";
 
 const FLANKING: RollEffectEntry = { source: "Flanking", mode: "advantage", roll: "attack" };
@@ -18,7 +20,7 @@ const plusFlanking = (terms: Terms, bonus: number): Terms => [
  * An attack's roll button with the mode it rolls in: the net of the advantage and
  * disadvantage on it to start, changed by the player. The sources of every effect, a
  * conditional one included, are spoken with the control. Where the table plays `flanking`, a
- * melee attack offers a Flanking checkbox: as advantage it joins the effects, as a bonus it adds 2
+ * melee attack offers a Flanking toggle: as advantage it joins the effects, as a bonus it adds 2
  * and the roll's label names it, so the log shows what the total holds. Each of `riders` is
  * a die that rolls with the d20, named in the label as well. A `vex` the player applies joins the
  * effects, and a logged roll takes it.
@@ -52,6 +54,7 @@ export function AttackRoll({
   const flanks = flanking !== undefined && flanking !== "none";
   const flankedBy = flanks && flanked ? flanking : null;
   const flankingBonus = flankedBy === "bonus";
+  useOptionCount(`flanking:${label}`, flankedBy ? 1 : 0);
   const named = riders.map(({ source }) => ` with ${source}`).join("");
   return (
     <ModeRoll
@@ -71,18 +74,15 @@ export function AttackRoll({
       critAt={critAt}
       onRolled={(hit, logged, rolled) => {
         onRolled?.(hit, logged, rolled);
-        if (logged) vex?.();
+        if (!logged) return;
+        vex?.();
+        setFlanked(false);
       }}
     >
       {flanks && (
-        <label className="flex items-center gap-1 text-label">
-          <input
-            type="checkbox"
-            checked={flanked}
-            onChange={(event) => setFlanked(event.target.checked)}
-          />
+        <OptionToggle pressed={flanked} onToggle={setFlanked}>
           Flanking
-        </label>
+        </OptionToggle>
       )}
     </ModeRoll>
   );

@@ -19,7 +19,6 @@ import { RollingSpell } from "../../../rollerContext.ts";
 import { AbsentValue } from "../../AbsentValue.tsx";
 import { CastSpell } from "../../CastSpell/CastSpell.tsx";
 import { LockedCast } from "../../LockedCast.tsx";
-import { signed } from "../../signed.ts";
 import { AttackRoll } from "./AttackRoll.tsx";
 import { AttackRow } from "./AttackRow.tsx";
 import { SpellDamageRoll } from "./SpellDamageRoll.tsx";
@@ -70,12 +69,12 @@ export function SpellAttackRow({
   const attack = spell.attack && caster;
   const save = spell.saves && caster;
   const damage = damageRoll(derived, spell, characterLevel);
-  const numbers = [
-    attack && signed(derivedValue(attack.attackBonus)),
+  const saveText =
     save &&
-      `DC ${derivedValue(save.saveDc)} ${spell.saves?.map((ability) => ability.toUpperCase()).join("/")}`,
-  ].filter(Boolean);
+    `DC ${derivedValue(save.saveDc)} ${spell.saves?.map((ability) => ability.toUpperCase()).join("/")}`;
   const attackEffects = attack ? effects(attack.ability) : [];
+  // Without the dice, the parts are the types and the beams the face prints beside them.
+  const parts = spellDamageParts(spell, undefined, characterLevel);
   return (
     <AttackRow
       name={spell.name}
@@ -92,38 +91,44 @@ export function SpellAttackRow({
           {spell.name}
         </DetailTrigger>
       }
-      effects={attackEffects}
-      bonus={numbers.length > 0 ? numbers.join(", ") : <AbsentValue />}
-      damage={
-        damage ? (
-          spellDamageParts(spell, damage.rolls[0]?.notation, characterLevel).join(" · ")
-        ) : (
-          <AbsentValue />
-        )
-      }
+      options={attack !== undefined && attack !== null}
       rollAttack={
-        attack && (
-          <AttackRoll
-            label={`${spell.name} attack`}
-            type="spell-attack"
-            origin={spell.name}
-            bonus={derivedValue(attack.attackBonus)}
-            terms={rollTerms(attack.attackBonus)}
-            effects={attackEffects}
-            critAt={20}
-            onRolled={(hit) => setCritical(hit)}
-          />
-        )
+        <span className="flex flex-col items-start gap-1">
+          {attack && (
+            <AttackRoll
+              label={`${spell.name} attack`}
+              type="spell-attack"
+              origin={spell.name}
+              bonus={derivedValue(attack.attackBonus)}
+              terms={rollTerms(attack.attackBonus)}
+              effects={attackEffects}
+              critAt={20}
+              onRolled={(hit) => setCritical(hit)}
+            />
+          )}
+          {saveText && <span className="font-semibold">{saveText}</span>}
+          {!attack && !save && <AbsentValue />}
+        </span>
       }
       rollDamage={
-        damage && (
+        damage ? (
           <SpellDamageRoll
             label={damage.label}
             origin={spell.name}
             rolls={damage.rolls}
             critical={critical}
             onRolled={() => setCritical(false)}
+            face={
+              <>
+                <span className="font-bold text-body">{damage.rolls[0]?.notation}</span>{" "}
+                {parts.length > 0 && (
+                  <span className="font-medium text-label">{parts.join(" · ")}</span>
+                )}
+              </>
+            }
           />
+        ) : (
+          <AbsentValue />
         )
       }
       notes={

@@ -102,13 +102,15 @@ Things card. The rest are mapped. The count is pinned so that a new tag's rows g
 
 An equipped item, attuned where it requires attunement, lists its effects in
 `rollEffects`, and the sheet marks the save, skill or attack they apply to with one chip
-after its bonus. An item's attack effect marks every attack row, a spell attack included.
+after its bonus. An item's attack effect applies to every attack row, a spell attack included,
+whose to-hit button carries the net as an ADV or DIS badge in place of the chip.
 Heavy encumbrance under the encumbrance variant adds Strength, Dexterity and Constitution
-disadvantage to the same list, and its attack effects mark only the rows using those abilities.
-Advantage and disadvantage on one roll cancel, and the chip strikes them through. A
+disadvantage to the same list, and its attack effects reach only the rows using those abilities.
+Advantage and disadvantage on one roll cancel, and the chip, or the badge, strikes them through. A
 conditional effect draws the chip in outline with an asterisk, since whether a condition
 holds is the table's call; the chip's popover lists each effect and the net result, and the
-roll offers the effect as a checkbox the player ticks where it holds. An ability check effect
+roll offers the effect as a checkbox the player ticks where it holds, or on an attack row a
+toggle in the row's Roll options panel. An ability check effect
 marks the ability's own check and the skills that use it, and a Dexterity one marks initiative
 too. A homebrew item states its own
 in an `advantage` array, which the item form edits.

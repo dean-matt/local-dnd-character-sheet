@@ -1,4 +1,5 @@
 import { featureDamageDice, offerSlots, type SpellCastOption } from "@dnd/character";
+import { OptionToggle } from "../../../OptionToggle.tsx";
 import type { Attack } from "../../attack.ts";
 
 type Entry = Attack["featureDamage"][number];
@@ -13,7 +14,7 @@ const amount = (entry: Entry, slot?: SpellCastOption, versus = false) => {
 };
 
 /**
- * The damage held features add to one row: a line per feature that always lands, a checkbox
+ * The damage held features add to one row: a line per feature that always lands, a toggle
  * per one the attack offers, and a note for a once-a-turn one already used. A feature that
  * spends a slot asks for the slot once taken and, where it names a kind of target, whether the
  * target is that kind.
@@ -59,19 +60,16 @@ export function FeatureDamage({
     const noSlot = offer.slot !== null && own.length === 0;
     const { slot: at, versus } = pickFor(entry);
     return (
-      <div key={source} className="flex flex-col gap-0.5">
-        <label className="flex items-center gap-1 text-label">
-          <input
-            type="checkbox"
-            checked={checked && !noSlot}
-            disabled={noSlot}
-            aria-label={`${source} ${amount(entry, at, versus)}, ${offer.condition}`}
-            onChange={(event) => take(source, event.target.checked)}
-          />
-          <span title={offer.condition}>
-            {source} {amount(entry, at, versus)}
-          </span>
-        </label>
+      <div key={source} className="flex flex-col items-start gap-1">
+        <OptionToggle
+          pressed={checked && !noSlot}
+          disabled={noSlot}
+          label={`${source} ${amount(entry, at, versus)}, ${offer.condition}`}
+          title={offer.condition}
+          onToggle={(on) => take(source, on)}
+        >
+          {source} {amount(entry, at, versus)}
+        </OptionToggle>
         {noSlot && (
           <p className="text-label text-muted">
             No {offer.slot?.pact ? "pact" : "spell"} slot left
@@ -99,14 +97,9 @@ export function FeatureDamage({
               </select>
             </label>
             {offer.slot.versus && (
-              <label className="flex items-center gap-1 text-label">
-                <input
-                  type="checkbox"
-                  checked={versus}
-                  onChange={(event) => setVersus(source, event.target.checked)}
-                />
+              <OptionToggle pressed={versus} onToggle={(on) => setVersus(source, on)}>
                 Against {offer.slot.versus}
-              </label>
+              </OptionToggle>
             )}
           </>
         )}
