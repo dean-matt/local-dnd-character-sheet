@@ -6,6 +6,9 @@ import { doing, optionKey } from "../lib/rollOption.ts";
 import { ExtraDieInput } from "./ExtraDieInput.tsx";
 import { OptionToggle } from "./OptionToggle.tsx";
 
+/** Disadvantage to the left of advantage, as the panel reads low to high. */
+const ORDER: readonly Mode[] = ["disadvantage", "normal", "advantage"];
+
 /** A roll's controls in its row's options panel, each a toggle. */
 export function RollPanelControls({
   label,
@@ -50,11 +53,13 @@ export function RollPanelControls({
         aria-describedby={names.length > 0 ? sources : undefined}
         className="flex flex-wrap gap-1"
       >
-        {MODES.map(({ value, label: text }) => (
-          <OptionToggle key={value} pressed={mode === value} onToggle={() => pick(value)}>
-            {text}
-          </OptionToggle>
-        ))}
+        {[...MODES]
+          .sort((a, b) => ORDER.indexOf(a.value) - ORDER.indexOf(b.value))
+          .map(({ value, label: text }) => (
+            <OptionToggle key={value} pressed={mode === value} onToggle={() => pick(value)}>
+              {text}
+            </OptionToggle>
+          ))}
       </span>
       {names.length > 0 && (
         <span id={sources} className="text-label text-muted">
