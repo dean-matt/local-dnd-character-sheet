@@ -447,6 +447,9 @@ describe("Attacks", () => {
 
       expect(await screen.findByText("1d8-1")).toBeInTheDocument();
       expect(screen.getByText("slashing")).toBeInTheDocument();
+      expect(screen.getByText("1d8-1").closest(".border-accent")).toBeNull();
+      for (const bonus of screen.getAllByText("+5"))
+        expect(bonus.closest(".border-accent")).toBeNull();
       expect(screen.queryByRole("button", { name: /^Roll / })).not.toBeInTheDocument();
       expect(
         screen.queryByRole("button", { name: /roll options( \(\d+ on\))?$/ }),

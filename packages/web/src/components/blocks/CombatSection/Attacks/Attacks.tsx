@@ -626,6 +626,7 @@ export function Attacks({
         taken={taken.length + added.taken.length + (critical ? 1 : 0)}
         rollAttack={
           <SplitRoll
+            outlined={rolling}
             name={`${name} attack`}
             info={
               <AttackBreakdown
@@ -671,6 +672,7 @@ export function Attacks({
         rollDamage={
           rolled ? (
             <SplitRoll
+              outlined={rolling}
               name={`${name} damage`}
               info={
                 <AttackBreakdown
@@ -859,6 +861,7 @@ export function Attacks({
         attackOptions={vexBox(spellKey)}
         rollAttack={
           <SplitRoll
+            outlined={rolling}
             name={name}
             info={
               <DerivedBreakdown

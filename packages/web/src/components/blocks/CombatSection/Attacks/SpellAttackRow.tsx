@@ -99,7 +99,7 @@ export function SpellAttackRow({
       rollAttack={
         <span className="flex flex-col items-start gap-1">
           {attack && (
-            <SplitRoll name={`${spell.name} attack`}>
+            <SplitRoll outlined={rolling} name={`${spell.name} attack`}>
               <AttackRoll
                 label={`${spell.name} attack`}
                 type="spell-attack"
@@ -118,7 +118,7 @@ export function SpellAttackRow({
       }
       rollDamage={
         damage ? (
-          <SplitRoll name={`${spell.name} damage`}>
+          <SplitRoll outlined={rolling} name={`${spell.name} damage`}>
             <SpellDamageRoll
               label={damage.label}
               origin={spell.name}

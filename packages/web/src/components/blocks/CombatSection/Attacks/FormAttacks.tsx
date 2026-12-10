@@ -52,6 +52,7 @@ export function FormAttacks({
         rollAttack={
           <span className="inline-flex flex-wrap items-center gap-1">
             <SplitRoll
+              outlined={rolling}
               name={`${name} attack`}
               info={
                 (attackBonus.terms ?? []).length > 0 && (
@@ -79,7 +80,7 @@ export function FormAttacks({
         }
         rollDamage={
           dice ? (
-            <SplitRoll name={`${name} damage`}>
+            <SplitRoll outlined={rolling} name={`${name} damage`}>
               <RollBonusButton
                 label={`${name} damage`}
                 type="damage"
