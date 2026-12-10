@@ -1101,6 +1101,48 @@ describe("derivedRoutes", () => {
       ]);
     });
 
+    it("starts the effect of a homebrew race's trait apart from its subrace's of the same name", async () => {
+      const keen = (mechanics: object[]) => ({
+        type: "entries",
+        name: "Keen Senses",
+        entries: ["Trait."],
+        mechanics: [{ kind: "active" }, ...mechanics],
+      });
+      insertHomebrewRace(opened.homebrewDb, "r", {
+        name: "Harrier",
+        edition: "classic",
+        size: ["M"],
+        speed: 30,
+        entries: [keen([{ kind: "speed", bonus: 10, while: "active" }])],
+      });
+      insertHomebrewSubrace(opened.homebrewDb, "sr", {
+        name: "Alert",
+        edition: "classic",
+        parent: { raceId: "r" },
+        entries: [keen([{ kind: "speed", bonus: 5, while: "inactive" }])],
+      });
+      store(definitionWith({ race: { homebrewId: "r" }, subrace: { homebrewId: "sr" } }));
+      const race = { name: "Keen Senses", key: "trait|homebrew|r|Keen Senses" };
+      const subrace = { name: "Keen Senses", key: "trait|homebrew|r|1|Keen Senses" };
+      const walkWith = async (activeEffects: { name: string; key?: string }[]) => {
+        updateCharacterState(opened.charactersDb, "1", {
+          ...defaultCharacterState(),
+          activeEffects,
+        });
+        return (await derived()).speed.computed.walk;
+      };
+
+      expect((await derived()).startableFeatures.map(({ key }) => key)).toEqual([
+        race.key,
+        subrace.key,
+      ]);
+      const idle = await walkWith([]);
+      expect(await walkWith([race])).toBe(idle + 10);
+      expect(await walkWith([subrace])).toBe(idle - 5);
+      expect(await walkWith([race, subrace])).toBe(idle + 5);
+      expect(await walkWith([{ name: "Keen Senses" }])).toBe(idle + 5);
+    });
+
     it("keys a subrace's trait apart from its race's same-named trait that records nothing", async () => {
       const keen = { type: "entries", name: "Keen Senses", entries: ["Trait."] };
       insertHomebrewRace(opened.homebrewDb, "r", {

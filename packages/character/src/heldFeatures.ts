@@ -21,6 +21,7 @@ import {
 } from "./featureMechanics.ts";
 import type { HouseRules } from "./houseRules.ts";
 import { classFeatureUsesKey, entryKey, featureKey, featureUsesKey, refKey } from "./keys.ts";
+import type { NamedEffect } from "./ongoingEffects.ts";
 import { type Ability, type ContentRef, catalogRef, type FeatureKey } from "./refs.ts";
 import { houseRule as houseRuleOf } from "./resolve.ts";
 import { classLevels, totalLevel } from "./summaries.ts";
@@ -241,6 +242,11 @@ export type Held = {
   homebrew?: true;
   /** Set where the feature is a homebrew row's own, whose mechanics the row records. */
   own?: true;
+  /**
+   * Set where a homebrew race trait's effect is held by its uses key: it shares its name with its
+   * subrace's, or its effect was started under the key while it did.
+   */
+  keyed?: true;
 };
 
 const BY_KEY = new Map(FEATURE_MECHANICS.map((entry) => [featureMechanicsKey(entry), entry]));
@@ -369,7 +375,7 @@ const RACE_FEATURES = FEATURE_MECHANICS.flatMap((entry) =>
 
 export type HoldsFeatures = Partial<Pick<CharacterDefinition, "featureChoices" | "houseRules">> &
   Pick<CharacterDefinition, "feats" | "optionalFeatures" | "race" | "subrace" | "levels"> & {
-    /** The names of the features whose effect runs, as the state's `activeEffects` holds them; none where absent. */
+    /** The key, or else the name, of each effect the state's `activeEffects` holds; none where absent. */
     started?: ReadonlySet<string>;
     /** The effects of spells cast on the character and of items used on them that run, as the state's `activeEffects` holds them; none where absent. */
     cast?: readonly CastEffect[];
@@ -512,11 +518,20 @@ function withHomebrewEffect(held: Held, effects?: HomebrewEffects): Held {
   return entry === held.entry ? held : { ...held, entry, homebrew: true };
 }
 
+/** The effect a held feature starts, as `activeEffects` holds it. */
+const effectOf = ({ ref, usesKey, keyed }: Held): NamedEffect => ({
+  name: ref.name,
+  ...(keyed && { key: usesKey }),
+});
+
 /** `held` without the mechanics its effect's state rules out: `while: "active"` ones when it is not running, `while: "inactive"` ones when it is. */
 function asStarted(held: Held, started: ReadonlySet<string>): Held {
   const { mechanics } = held.entry;
   if (!mechanics) return held;
-  const idle = started.has(held.ref.name) ? "inactive" : "active";
+  const { name, key } = effectOf(held);
+  // An entry saved by name alone predates keys and runs both twins.
+  const running = started.has(name) || (key !== undefined && started.has(key));
+  const idle = running ? "inactive" : "active";
   const now = mechanics.filter((mechanic) => !("while" in mechanic) || mechanic.while !== idle);
   return now.length === mechanics.length
     ? held
@@ -542,8 +557,17 @@ export function heldFeatures(definition: HoldsFeatures): Held[] {
       withHomebrewEffect(feature, definition.homebrewEffects),
     );
   const started = definition.started ?? new Set();
+  const isTrait = (feature: Held) => feature.own && feature.origin === "race";
+  const traits = [...held.values()].filter(isTrait).map(({ ref }) => ref.name);
+  // A trait whose twin is gone keeps its key while its keyed effect runs, so the effect can still end.
+  const keyed = (feature: Held): Held =>
+    isTrait(feature) &&
+    (traits.indexOf(feature.ref.name) !== traits.lastIndexOf(feature.ref.name) ||
+      started.has(feature.usesKey))
+      ? { ...feature, keyed: true }
+      : feature;
   return [
-    ...[...held.values()].map((feature) => asStarted(feature, started)),
+    ...[...held.values()].map((feature) => asStarted(keyed(feature), started)),
     ...castEffects(definition, levels),
   ];
 }
@@ -573,10 +597,11 @@ function castEffects(definition: HoldsFeatures, levels: number): Held[] {
  */
 export const startableFeatures = (
   definition: HoldsFeatures,
-): (ContentRef & { endsOn: EffectEnd[]; rounds?: number; lasts?: "long" })[] => [
-  ...heldFeatures(definition).flatMap(({ ref, entry }) =>
-    mechanicsOfKind(entry, "active").map(({ endsOn = [], rounds }) => ({
-      ...ref,
+): (ContentRef & { key?: string; endsOn: EffectEnd[]; rounds?: number; lasts?: "long" })[] => [
+  ...heldFeatures(definition).flatMap((held) =>
+    mechanicsOfKind(held.entry, "active").map(({ endsOn = [], rounds }) => ({
+      ...held.ref,
+      ...effectOf(held),
       endsOn,
       ...(rounds !== undefined && { rounds }),
     })),

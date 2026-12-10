@@ -193,3 +193,77 @@ describe("FeatureEffect", () => {
     ).toBeNull();
   });
 });
+
+describe("FeatureEffect on a race's and its subrace's traits of one name", () => {
+  const RACE = "trait|homebrew|r|Keen Senses";
+  const SUBRACE = "trait|homebrew|r|1|Keen Senses";
+
+  function renderTwins(activeEffects: CharacterState["activeEffects"]) {
+    let stored = { ...stateRecord(), state: { ...stateRecord().state, activeEffects } };
+    const writes: CharacterState[] = [];
+    const keen = (usesKey: string) => ({
+      resolved: true as const,
+      name: "Keen Senses",
+      source: "HB",
+      entries: [],
+      usesKey,
+    });
+    const features: CharacterFeatures = {
+      groups: [{ origin: "race", name: "Harrier (Alert)", features: [keen(RACE), keen(SUBRACE)] }],
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        if (url === "/api/characters/1/features") return new Response(JSON.stringify(features));
+        if (url !== "/api/characters/1/state") return new Response("{}", { status: 404 });
+        if (init?.method === "PUT") {
+          const written = JSON.parse(String(init.body));
+          writes.push(written);
+          stored = { ...stored, state: written };
+        }
+        return new Response(JSON.stringify(stored));
+      }),
+    );
+    const startable = (key: string) => ({
+      name: "Keen Senses",
+      source: "HB",
+      key,
+      endsOn: [],
+      blockedBy: null,
+    });
+    const derived = {
+      ...derivedRecord(),
+      startableFeatures: [startable(RACE), startable(SUBRACE)],
+    };
+    renderWithClient(<FeaturesSection character={characterRecord("1", "Vex")} derived={derived} />);
+    return { writes };
+  }
+
+  const toggle = /^(Start|End) Keen Senses$/;
+  const controls = async () =>
+    (await screen.findAllByRole("button", { name: toggle })).map((button) =>
+      button.getAttribute("aria-label"),
+    );
+
+  it("starts one trait's effect under its own key, leaving the other's off", async () => {
+    const { writes } = renderTwins([]);
+    expect(await controls()).toEqual(["Start Keen Senses", "Start Keen Senses"]);
+
+    fireEvent.click(screen.getAllByRole("button", { name: "Start Keen Senses" })[1] as HTMLElement);
+    await waitFor(() => expect(writes).toHaveLength(1));
+    expect(writes[0]?.activeEffects).toEqual([{ name: "Keen Senses", key: SUBRACE }]);
+    await waitFor(async () =>
+      expect(await controls()).toEqual(["Start Keen Senses", "End Keen Senses"]),
+    );
+  });
+
+  it("shows an effect saved by name alone on both, and ending one ends it", async () => {
+    const { writes } = renderTwins([{ name: "Keen Senses" }]);
+    expect(await controls()).toEqual(["End Keen Senses", "End Keen Senses"]);
+
+    fireEvent.click(screen.getAllByRole("button", { name: "End Keen Senses" })[0] as HTMLElement);
+    await waitFor(() => expect(writes).toHaveLength(1));
+    expect(writes[0]?.activeEffects).toEqual([]);
+  });
+});

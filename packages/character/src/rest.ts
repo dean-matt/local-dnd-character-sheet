@@ -132,10 +132,10 @@ export function restedState(
   // A short rest takes an hour, which outlasts every recorded effect but the 2014 Dragon
   // Wings, whose restart spends nothing, and the spells that last 8 hours or more.
   const effectsEnded = derived.startableFeatures.reduce(
-    (ending, { name, lasts }) =>
-      lasts === "long" && length === "short"
+    (ending, effect) =>
+      effect.lasts === "long" && length === "short"
         ? ending
-        : effectRemoved(length === "short" ? effectTimeCharged(ending, name) : ending, name),
+        : effectRemoved(length === "short" ? effectTimeCharged(ending, effect) : ending, effect),
     rageEnded(rested),
   );
   const held = state.concentration?.spell;

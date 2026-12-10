@@ -1284,7 +1284,7 @@ export function deriveCharacter(
   },
   names?: HomebrewNames,
 ): CharacterDerived {
-  const started = new Set(state.activeEffects.map(({ name }) => name));
+  const started = new Set(state.activeEffects.map(({ name, key }) => key ?? name));
   const cast = runningCasts(state, input.inventory);
   const stored = {
     ...input,

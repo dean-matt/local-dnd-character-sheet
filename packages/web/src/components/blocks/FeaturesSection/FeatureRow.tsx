@@ -72,12 +72,17 @@ function featureControls(
   return featIndex !== undefined && <FeatPicks character={character} index={featIndex} />;
 }
 
-/** The element of a derived list naming the feature `name` from `source`, if one does. */
-const findHeld = <T extends ContentRef>(
+/** The element of a derived list naming the feature `name` from `source`, and keyed by `usesKey` where it is keyed at all, if one does. */
+const findHeld = <T extends ContentRef & { key?: string }>(
   list: readonly T[] | undefined,
   name: string,
   source: string,
-) => list?.find((ref) => ref.name === name && ref.source === source);
+  usesKey?: string,
+) =>
+  list?.find(
+    (ref) =>
+      ref.name === name && ref.source === source && (ref.key === undefined || ref.key === usesKey),
+  );
 
 /** Whether starting the feature's effect gives what its use restores, which its spend then must not. */
 const startsRestore = (
@@ -173,7 +178,7 @@ export function FeatureRow({
   const controls = featureControls(feature, character, featIndex, optionIndex);
   const { source } = feature;
   const held = heldSource(feature);
-  const startable = findHeld(derived?.startableFeatures, feature.name, held);
+  const startable = findHeld(derived?.startableFeatures, feature.name, held, feature.usesKey);
   const startsRestored = startsRestore(derived, feature.name, held, startable);
   const homebrew = derived?.homebrewEffects.some(
     (ref) => ref.name === feature.name && ref.source === source,

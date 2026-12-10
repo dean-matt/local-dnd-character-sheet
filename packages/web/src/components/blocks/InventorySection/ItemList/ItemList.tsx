@@ -2,8 +2,8 @@ import { isConsumable, type SheetItem } from "@dnd/catalog";
 import {
   type CharacterDerived,
   type CharacterRecord,
-  type CharacterState,
   effectsEndedBy,
+  effectsGone,
   houseRule,
   isRaging,
   mergedInto,
@@ -52,11 +52,6 @@ type Donned = "medium" | "heavy" | "shield";
 const isDonned = (category: string | undefined): category is Donned =>
   category === "medium" || category === "heavy" || category === "shield";
 
-const endedNames = (before: CharacterState, after: CharacterState) =>
-  before.activeEffects
-    .filter(({ name }) => !after.activeEffects.some((effect) => effect.name === name))
-    .map(({ name }) => name);
-
 export function ItemList({
   character,
   derived,
@@ -92,7 +87,7 @@ export function ItemList({
       startable,
       category,
     );
-    const ended = endedNames(stored, after);
+    const ended = effectsGone(stored, after);
     if (ended.length === 0) return settled();
     try {
       await replaceState.mutateAsync(after);

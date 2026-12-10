@@ -308,6 +308,21 @@ describe("a rest ends a rage and a held feature's effect", () => {
   });
 });
 
+describe("a rest and two effects of one name", () => {
+  const race = { name: "Keen Senses", key: "trait|homebrew|r|Keen Senses" };
+  const subrace = { name: "Keen Senses", key: "trait|homebrew|r|1|Keen Senses" };
+
+  it("ends the held feature's effect and leaves its twin's", () => {
+    const definition = { edition: "one" as const, houseRules: {}, inventory: [], overrides: {} };
+    const held = {
+      ...sheet,
+      startableFeatures: [{ ...race, source: "HB", endsOn: [], blockedBy: null }],
+    };
+    const both = { ...defaultCharacterState(), activeEffects: [race, subrace] };
+    expect(restedState(definition, held, both, "short").activeEffects).toEqual([subrace]);
+  });
+});
+
 describe("a rest and concentration", () => {
   const concentrating = {
     ...defaultCharacterState(),
