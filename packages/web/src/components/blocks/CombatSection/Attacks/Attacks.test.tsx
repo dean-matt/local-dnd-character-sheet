@@ -558,12 +558,10 @@ describe("Attacks", () => {
     it("rolls a die the player names with the attack, as its own signed term", async () => {
       const { posts } = renderRolling({ ...derivedRecord(), attacks: [attack(0, 5)] });
       await screen.findByRole("button", { name: "Roll Longsword attack" });
-      fireEvent.change(
-        opened(longsword).getByRole("textbox", { name: "Longsword attack extra die" }),
-        {
-          target: { value: "+1d4" },
-        },
-      );
+      fireEvent.click(opened(longsword).getByRole("button", { name: "Bonus die" }));
+      fireEvent.change(longsword().getByRole("textbox", { name: "Longsword attack extra die" }), {
+        target: { value: "+1d4" },
+      });
       fireEvent.click(screen.getByRole("button", { name: "Roll Longsword attack" }));
 
       await waitFor(() => expect(posts).toHaveLength(1));
@@ -1158,7 +1156,7 @@ describe("Attacks", () => {
       const trade = await opened(longsword).findByRole("button", {
         name: "Sharpshooter -5/+10, before the attack",
       });
-      expect(longsword().getByText("Sharpshooter -5/+10")).toBeInTheDocument();
+      expect(trade).toHaveTextContent(/^Sharpshooterbefore the attack-5\/\+10$/);
       fireEvent.click(trade);
       expect(screen.getByRole("button", { name: "Roll Longsword attack" })).toHaveTextContent(
         /^\+0$/,
@@ -1525,6 +1523,7 @@ describe("Attacks", () => {
       const mode = await modeGroup("Longsword");
       expect(longsword().getByRole("button", { name: "Longsword roll options" })).toBeVisible();
       fireEvent.click(within(mode).getByRole("button", { name: "Advantage" }));
+      fireEvent.click(longsword().getByRole("button", { name: "Bonus die" }));
       const extra = longsword().getByRole("textbox", { name: "Longsword attack extra die" });
       fireEvent.change(extra, { target: { value: "+1d4" } });
       expect(
@@ -1534,15 +1533,43 @@ describe("Attacks", () => {
 
       await waitFor(() => expect(posts).toHaveLength(1));
       await waitFor(() => expect(pressedIn(mode)).toHaveTextContent("Normal"));
-      expect(extra).toHaveValue("");
+      expect(longsword().queryByRole("textbox", { name: "Longsword attack extra die" })).toBeNull();
       expect(longsword().getByRole("button", { name: "Longsword roll options" })).toHaveTextContent(
         /^$/,
       );
     });
 
+    it("lays an attack's Roll options out as Roll mode, To hit and Damage columns", async () => {
+      renderRolling({ ...derivedRecord(), attacks: [attack(0, 5)] });
+      await modeGroup("Longsword");
+      const popover = longsword().getByRole("group", { name: "Longsword roll options" });
+      const headings = within(popover)
+        .getAllByRole("heading")
+        .map((heading) => heading.textContent);
+      expect(headings).toEqual(["Roll modeNormal", "To hitNone on", "DamageNone on"]);
+      fireEvent.click(within(popover).getByRole("button", { name: "Critical hit" }));
+      expect(within(popover).getByRole("heading", { name: /^Damage/ })).toHaveTextContent("1 on");
+      expect(within(popover).getByRole("heading", { name: /^To hit/ })).toHaveTextContent(
+        "None on",
+      );
+    });
+
+    it("counts a ticked Flanking in the To hit column and not in Damage", async () => {
+      renderRolling({ ...derivedRecord(), attacks: [attack(0, 5)] }, 201, [], {
+        flanking: "advantage",
+      });
+      await modeGroup("Longsword");
+      const popover = () =>
+        within(longsword().getByRole("group", { name: "Longsword roll options" }));
+      fireEvent.click(popover().getByRole("button", { name: "Flanking" }));
+      expect(popover().getByRole("heading", { name: /^To hit/ })).toHaveTextContent("1 on");
+      expect(popover().getByRole("heading", { name: /^Damage/ })).toHaveTextContent("None on");
+    });
+
     it("keeps its Roll options popover open while options change, and the count after it closes", async () => {
       renderRolling({ ...derivedRecord(), attacks: [attack(0, 5)] });
       const mode = await modeGroup("Longsword");
+      fireEvent.click(longsword().getByRole("button", { name: "Bonus die" }));
       fireEvent.change(longsword().getByRole("textbox", { name: "Longsword attack extra die" }), {
         target: { value: "+1d4" },
       });

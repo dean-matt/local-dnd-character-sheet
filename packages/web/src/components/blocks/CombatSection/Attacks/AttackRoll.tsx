@@ -2,7 +2,7 @@ import { type RollEffectEntry, VEX } from "@dnd/character";
 import { type ComponentProps, useState } from "react";
 import { useOptionCount } from "../../../../hooks/useOptionCount.ts";
 import { ModeRoll } from "../../../ModeRoll.tsx";
-import { OptionToggle } from "../../../OptionToggle.tsx";
+import { OptionRow } from "../../../OptionRow.tsx";
 import type { RollBonusButton } from "../../../RollBonusButton.tsx";
 
 const FLANKING: RollEffectEntry = { source: "Flanking", mode: "advantage", roll: "attack" };
@@ -79,11 +79,7 @@ export function AttackRoll({
         setFlanked(false);
       }}
     >
-      {flanks && (
-        <OptionToggle pressed={flanked} onToggle={setFlanked}>
-          Flanking
-        </OptionToggle>
-      )}
+      {flanks && <OptionRow pressed={flanked} onToggle={setFlanked} name="Flanking" />}
     </ModeRoll>
   );
 }

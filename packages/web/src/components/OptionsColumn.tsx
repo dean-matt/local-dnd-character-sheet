@@ -1,0 +1,32 @@
+import type { ReactNode } from "react";
+import { COLUMN, HEADER, TITLE } from "../lib/breakdownStyles.ts";
+
+/**
+ * A column of a Roll options popover, headed as a breakdown's is: the title, then a figure. Where
+ * `figure` is absent it is how many of the column's options are on.
+ */
+export function OptionsColumn({
+  title,
+  on = 0,
+  figure,
+  children,
+}: {
+  title: string;
+  on?: number;
+  figure?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <section className={COLUMN}>
+      <h4 className={HEADER}>
+        <span className={TITLE}>{title}</span>
+        {figure ?? (
+          <span className={`font-semibold ${on > 0 ? "text-accent-text" : "text-muted"}`}>
+            {on > 0 ? `${on} on` : "None on"}
+          </span>
+        )}
+      </h4>
+      <div className="flex flex-col gap-2">{children}</div>
+    </section>
+  );
+}

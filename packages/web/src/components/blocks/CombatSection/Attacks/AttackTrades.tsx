@@ -1,14 +1,12 @@
-import { OptionToggle } from "../../../OptionToggle.tsx";
+import { OptionRow } from "../../../OptionRow.tsx";
 import { type Attack, tradeKey } from "../../attack.ts";
 import { signed } from "../../signed.ts";
 
 type Trade = Attack["options"][number];
 
-const tradeText = ({ source, attack, damage, critical, dice }: Trade) => {
-  if (dice) return `${source} +${dice}`;
-  return critical === null
-    ? `${source} ${signed(attack)}/${signed(damage)}`
-    : `${source} crit ${critical}–20`;
+const tradeValue = ({ attack, damage, critical, dice }: Trade) => {
+  if (dice) return `+${dice}`;
+  return critical === null ? `${signed(attack)}/${signed(damage)}` : `crit ${critical}–20`;
 };
 
 /**
@@ -25,14 +23,14 @@ export function AttackTrades({
   take: (trade: Trade, on: boolean) => void;
 }) {
   return options.map((option) => (
-    <OptionToggle
+    <OptionRow
       key={tradeKey(option)}
       pressed={taken.includes(option)}
-      label={`${tradeText(option)}, ${option.condition}`}
-      title={option.condition}
+      label={`${option.source} ${tradeValue(option)}, ${option.condition}`}
+      name={option.source}
+      condition={option.condition}
+      value={tradeValue(option)}
       onToggle={(on) => take(option, on)}
-    >
-      {tradeText(option)}
-    </OptionToggle>
+    />
   ));
 }

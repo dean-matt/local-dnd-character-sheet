@@ -164,6 +164,7 @@ function useRollState(
   );
   const dice = added.flatMap((option) => (option.dice === undefined ? [] : [`+${option.dice}`]));
   const [extra, setExtra] = useState("");
+  const [cleared, setCleared] = useState(0);
   const held = useCharacterState(characterId ?? "").data?.state.bardicInspiration ?? null;
   const replace = useReplaceCharacterState(characterId ?? "");
   const [inspired, inspire] = useState(false);
@@ -187,6 +188,8 @@ function useRollState(
     inspire,
     inspiration,
     mode,
+    start,
+    cleared,
     pick: (next: Mode) => setChosen({ start, mode: next }),
     toggle: (key: string, on: boolean) => {
       const next = new Set(ticked);
@@ -212,6 +215,7 @@ function useRollState(
       if (ticked.size > 0) setTicked(new Set());
       if (reset) {
         setExtra("");
+        setCleared((now) => now + 1);
         setChosen({ start, mode: start });
       }
       if (inspiration === undefined) return;

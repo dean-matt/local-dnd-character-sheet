@@ -1,17 +1,18 @@
 import { type ReactNode, useContext } from "react";
 import { useRollOptionsSlot } from "../../../../hooks/useRollOptionsSlot.ts";
+import { OptionsColumn } from "../../../OptionsColumn.tsx";
+import { OptionsGrid } from "../../../OptionsGrid.tsx";
 import { RollOptionsButton } from "../../../RollOptionsButton.tsx";
-import { RollOptionsSlot } from "../../../rollOptionsContext.ts";
+import { RollOptionsAdds, RollOptionsSlot } from "../../../rollOptionsContext.ts";
 import { AttacksLocked } from "./attacksLocked.ts";
 
 const CELL = "px-0.5 py-1.5 text-left align-top";
-const SECTION = "font-semibold text-[10px] text-muted uppercase tracking-[0.06em]";
 
 /**
  * One attack on the card: its name and notes, the button that rolls to hit, the one that rolls
  * damage, and a Roll options button that opens a popover. Its attack section takes the options
  * the attack roll offers, through {@link RollOptionsSlot}, then `attackOptions`; its damage section
- * takes `damageOptions`. The row counts the options on, `taken` of them held by the caller.
+ * takes `damageOptions`. The row counts the options on, `attackTaken` and `damageTaken` of them held by the caller.
  * `heading` stands in for `name` in the name cell, where the name is more than text. It truncates
  * itself, since a truncating wrapper's `nowrap` would reach a modal it opens.
  */
@@ -25,7 +26,8 @@ export function AttackRow({
   options,
   attackOptions,
   damageOptions,
-  taken = 0,
+  attackTaken = 0,
+  damageTaken = 0,
 }: {
   name: string;
   heading?: ReactNode;
@@ -38,10 +40,13 @@ export function AttackRow({
   options: boolean;
   attackOptions?: ReactNode;
   damageOptions?: ReactNode;
-  taken?: number;
+  /** How many of `attackOptions` are on. */
+  attackTaken?: number;
+  /** How many of `damageOptions` are on. */
+  damageTaken?: number;
 }) {
   const locked = useContext(AttacksLocked);
-  const { setSlot, provided, on } = useRollOptionsSlot(taken);
+  const { setSlot, provided, on } = useRollOptionsSlot(attackTaken + damageTaken);
   // A disabled fieldset disables every control inside it, however deep.
   const lock = (cell: ReactNode) =>
     locked ? (
@@ -53,53 +58,46 @@ export function AttackRow({
     );
   return (
     <RollOptionsSlot.Provider value={provided}>
-      <tbody className={`border-border border-t ${locked ? "opacity-50" : ""}`}>
-        <tr>
-          <th scope="row" className={`${CELL} font-normal`}>
-            <div className="flex min-h-7 items-center">
-              {heading ?? <span className="truncate">{name}</span>}
-            </div>
-            {lock(notes)}
-          </th>
-          <td className={CELL}>
-            <span className="flex min-h-7 flex-wrap items-center gap-1">{lock(rollAttack)}</span>
-          </td>
-          <td className={CELL}>
-            <span className="flex min-h-7 flex-wrap items-center gap-1">
-              {lock(rollDamage)}
-              {afterDamage}
-            </span>
-          </td>
-          <td className={`${CELL} px-0`}>
-            <span className="flex min-h-7 items-center justify-end gap-1">
-              {options &&
-                lock(
-                  <RollOptionsButton name={name} on={on} size="size-7">
-                    <div className="grid max-w-[calc(100vw-2rem)] gap-3 p-2.5 sm:grid-cols-2">
-                      <section
-                        aria-label={`${name} attack roll options`}
-                        className="flex flex-col items-start gap-1.5"
-                      >
-                        <h4 className={SECTION}>Attack roll</h4>
-                        <div ref={setSlot} />
-                        {attackOptions}
-                      </section>
-                      <section
-                        aria-label={`${name} damage options`}
-                        className="flex flex-col items-start gap-1.5"
-                      >
-                        <h4 className={SECTION}>Damage</h4>
-                        {damageOptions ?? (
-                          <p className="text-label text-muted">Nothing adds to this damage.</p>
-                        )}
-                      </section>
-                    </div>
-                  </RollOptionsButton>,
-                )}
-            </span>
-          </td>
-        </tr>
-      </tbody>
+      <RollOptionsAdds.Provider
+        value={{ title: "To hit", rows: attackOptions, on: on - damageTaken }}
+      >
+        <tbody className={`border-border border-t ${locked ? "opacity-50" : ""}`}>
+          <tr>
+            <th scope="row" className={`${CELL} font-normal`}>
+              <div className="flex min-h-7 items-center">
+                {heading ?? <span className="truncate">{name}</span>}
+              </div>
+              {lock(notes)}
+            </th>
+            <td className={CELL}>
+              <span className="flex min-h-7 flex-wrap items-center gap-1">{lock(rollAttack)}</span>
+            </td>
+            <td className={CELL}>
+              <span className="flex min-h-7 flex-wrap items-center gap-1">
+                {lock(rollDamage)}
+                {afterDamage}
+              </span>
+            </td>
+            <td className={`${CELL} px-0`}>
+              <span className="flex min-h-7 items-center justify-end gap-1">
+                {options &&
+                  lock(
+                    <RollOptionsButton name={name} on={on} size="size-7">
+                      <OptionsGrid columns={3}>
+                        <div ref={setSlot} className="contents" />
+                        <OptionsColumn title="Damage" on={damageTaken}>
+                          {damageOptions ?? (
+                            <p className="text-label text-muted">Nothing adds to this damage.</p>
+                          )}
+                        </OptionsColumn>
+                      </OptionsGrid>
+                    </RollOptionsButton>,
+                  )}
+              </span>
+            </td>
+          </tr>
+        </tbody>
+      </RollOptionsAdds.Provider>
     </RollOptionsSlot.Provider>
   );
 }

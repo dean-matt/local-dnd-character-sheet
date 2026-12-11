@@ -1,5 +1,6 @@
 import { type Derived, derivedValue, netRollEffect, type RollEffectEntry } from "@dnd/character";
 import { type ReactNode, useContext } from "react";
+import { COLUMN, COLUMNS, HEADER, TITLE } from "../../lib/breakdownStyles.ts";
 import { netEffectLabel } from "../../lib/rollEffectLabel.ts";
 import { SaveOverride } from "../overrideContext.ts";
 import { TermList } from "../TermList.tsx";
@@ -28,9 +29,6 @@ const WIDTH = [
   "w-[min(36rem,calc(100vw-2rem))]",
 ] as const;
 
-const HEADER = "flex min-h-8 items-center justify-between gap-4";
-const COLUMN = "flex flex-col gap-2 bg-surface px-3 py-2.5";
-
 /**
  * What a roll's breakdown popover opens: a column per derived number, each headed by its title
  * and its figure, then a Roll mode column when advantage or disadvantage applies, headed by the net
@@ -53,13 +51,11 @@ export function RollBreakdown({
   );
   return (
     <div className={`flex flex-col ${WIDTH[columns.length + (net ? 1 : 0)]}`}>
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(10rem,1fr))] gap-px bg-border">
+      <div className={COLUMNS}>
         {columns.map(({ title, value, format, children }) => (
           <section key={title} className={COLUMN}>
             <h4 className={HEADER}>
-              <span className="font-semibold text-label text-muted uppercase tracking-label">
-                {title}
-              </span>
+              <span className={TITLE}>{title}</span>
               <span className="font-bold text-number">{format(derivedValue(value))}</span>
             </h4>
             {value.manual !== null ? (
@@ -80,9 +76,7 @@ export function RollBreakdown({
         {net && (
           <section className={COLUMN}>
             <h4 className={HEADER}>
-              <span className="font-semibold text-label text-muted uppercase tracking-label">
-                Roll mode
-              </span>
+              <span className={TITLE}>Roll mode</span>
               <span>
                 <span className="sr-only">{netEffectLabel(effects)}</span>
                 <RollEffectBadge mode={net.mode} conditional={net.conditional} large />
