@@ -219,7 +219,7 @@ export function AbilityScores({
                 </span>
               )}
               <ProficiencyRoll
-                className="mt-1 flex-wrap justify-center font-normal"
+                className="mt-1 flex-wrap justify-center font-normal text-row"
                 roll={`${ABILITY_LABEL[ability]} check`}
                 label={`${ABILITY_LABEL[ability]} check`}
                 type="check"

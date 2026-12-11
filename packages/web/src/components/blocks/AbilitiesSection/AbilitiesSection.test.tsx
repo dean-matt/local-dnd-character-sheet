@@ -238,6 +238,9 @@ describe("AbilitiesSection", () => {
     expect(spoken(tile("Ability Scores", "Strength"))).toContain("Strength score-1");
     expect(screen.getByRole("textbox", { name: "Charisma score" })).toHaveValue("17");
     expect(spoken(tile("Ability Scores", "Charisma"))).toContain("Charisma score+3");
+    const strength = within(tile("Ability Scores", "Strength"));
+    expect(strength.queryByRole("button", { name: /^Roll Strength check/ })).toBeNull();
+    expect(strength.queryByRole("button", { name: /roll options/ })).toBeNull();
   });
 
   it.each(["1e1", "0x1E", "+5"])(
@@ -629,6 +632,14 @@ describe("AbilitiesSection", () => {
 
       await waitFor(() => expect(rowOf("Skills", "Deception")).toHaveTextContent(/DIS[+-]\d/));
       expect(card("Saving Throws").queryAllByText("DIS")).toHaveLength(0);
+    });
+
+    it("marks an ability tile's check at level 1", async () => {
+      renderSection(classic(), undefined, 1);
+
+      await waitFor(() =>
+        expect(tile("Ability Scores", "Strength")).toHaveTextContent(/DIS[+-]\d/),
+      );
     });
 
     it("marks every saving throw from level 3", async () => {
@@ -1613,6 +1624,16 @@ describe("AbilitiesSection", () => {
       expect(breakdown.getByText("Poisoned")).toBeVisible();
     });
 
+    it("marks a Blinded character's ability check FAIL* beside its roll", async () => {
+      renderRolling(201, warlock(), undefined, null, null, ["Blinded"]);
+      const strength = within(tile("Ability Scores", "Strength"));
+      expect(
+        await strength.findByRole("button", {
+          name: "Strength check: fails if the check requires sight (Blinded)",
+        }),
+      ).toBeVisible();
+    });
+
     it("rolls an ability check with an override in place of its computed total, and says so", async () => {
       const record = warlock();
       const derived = derivedFor(record);
@@ -1818,6 +1839,16 @@ describe("AbilitiesSection", () => {
 
       await waitFor(() => expect(posts).toHaveLength(3));
       expect(posts.map((post) => post.modifier)).toEqual([6, 4, 4]);
+    });
+
+    it("names the form on a check it supplies and offers no override of it", async () => {
+      renderPolymorphed();
+      await screen.findByText(/^These are Giant Ape's scores/);
+      const strength = within(tile("Ability Scores", "Strength"));
+      fireEvent.click(strength.getByRole("button", { name: "Strength check breakdown" }));
+      const breakdown = screen.getByRole("group", { name: "Strength check breakdown" });
+      expect(breakdown).toHaveTextContent("Giant Ape");
+      expect(within(breakdown).queryByRole("textbox")).toBeNull();
     });
 
     const combat = (name: string) => spoken(tile("Combat", name));
