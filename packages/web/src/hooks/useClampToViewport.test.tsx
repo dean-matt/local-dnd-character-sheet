@@ -3,9 +3,9 @@ import { useRef } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useClampToViewport } from "./useClampToViewport.ts";
 
-function Floating() {
+function Floating({ align }: { align?: "start" | "end" }) {
   const ref = useRef<HTMLSpanElement>(null);
-  useClampToViewport(ref, true);
+  useClampToViewport(ref, true, align);
   return (
     <span data-testid="anchor">
       <span ref={ref} data-testid="floating" />
@@ -13,7 +13,12 @@ function Floating() {
   );
 }
 
-function place(anchorTop: number, anchorBottom: number, height: number) {
+function place(
+  anchorTop: number,
+  anchorBottom: number,
+  height: number,
+  anchor: { x: number; align?: "start" | "end" } = { x: 100 },
+) {
   vi.stubGlobal(
     "ResizeObserver",
     class {
@@ -31,9 +36,9 @@ function place(anchorTop: number, anchorBottom: number, height: number) {
     return this.parentElement;
   });
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(
-    DOMRect.fromRect({ x: 100, y: anchorTop, width: 50, height: anchorBottom - anchorTop }),
+    DOMRect.fromRect({ x: anchor.x, y: anchorTop, width: 50, height: anchorBottom - anchorTop }),
   );
-  return render(<Floating />).getByTestId("floating");
+  return render(<Floating align={anchor.align} />).getByTestId("floating");
 }
 
 describe("useClampToViewport", () => {
@@ -51,6 +56,14 @@ describe("useClampToViewport", () => {
   it("stays below where it fits there", () => {
     const floating = place(100, 128, 300);
     expect(floating.style.bottom).toBe("");
+  });
+
+  it("lines its right edge up with the anchor's and shifts right where the left edge would pass the viewport's", () => {
+    expect(place(100, 128, 300, { x: 100, align: "end" }).style.right).toBe("-58px");
+  });
+
+  it("leaves a right-aligned element on the anchor's right edge where it fits", () => {
+    expect(place(100, 128, 300, { x: 1000, align: "end" }).style.right).toBe("");
   });
 
   it("stays below where the room above is smaller still", () => {

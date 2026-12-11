@@ -20,6 +20,7 @@ export function RollOptionsButton({
   return (
     <Popover
       wide
+      align="end"
       label={`${name} roll options`}
       triggerLabel={`${name} roll options${on > 0 ? ` (${on} on)` : ""}`}
       trigger={

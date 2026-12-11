@@ -47,6 +47,8 @@ export interface PopoverProps {
   triggerLabel?: string;
   /** For content that sets its own width and padding, such as a breakdown in columns. */
   wide?: boolean;
+  /** Which edge of the trigger the content lines up with: `end` for a trigger at the end of a row. */
+  align?: "start" | "end";
   /** A pointer tooltip on the trigger, for one whose breakdown holds more than its terms. */
   title?: string;
   /** For a caller that hands focus back to the trigger, such as after a modal it opened. */
@@ -60,6 +62,7 @@ export function Popover({
   label,
   triggerLabel,
   wide = false,
+  align = "start",
   title,
   triggerRef,
   children,
@@ -92,7 +95,7 @@ export function Popover({
   useEffect(() => () => clearTimeout(hoverTimer.current), []);
 
   useTopLayer(contentRef, inModal && open);
-  useClampToViewport(contentRef, !inModal && open);
+  useClampToViewport(contentRef, !inModal && open, align);
 
   // A pointer down anywhere outside the trigger and its content closes it —
   // the only way a mouse user dismisses one opened by hover, since it never
@@ -194,8 +197,15 @@ export function Popover({
           id={contentId}
           role="group"
           aria-label={label}
-          style={inModal ? anchoredStyle(anchorName, "bottom span-right") : undefined}
-          className={`${inModal ? ANCHORED_CLASSES : "absolute top-full left-0 z-10"} mt-1 w-max ${wide ? "overflow-hidden" : "max-w-xs p-2"} rounded-card border border-border bg-surface text-ink text-row shadow-popover`}
+          style={
+            inModal
+              ? anchoredStyle(
+                  anchorName,
+                  align === "end" ? "bottom span-left" : "bottom span-right",
+                )
+              : undefined
+          }
+          className={`${inModal ? ANCHORED_CLASSES : `absolute top-full ${align === "end" ? "right-0" : "left-0"} z-10`} mt-1 w-max ${wide ? "overflow-hidden" : "max-w-xs p-2"} rounded-card border border-border bg-surface text-ink text-row shadow-popover`}
         >
           <DepthContext.Provider value={depth + 1}>
             {typeof children === "function" ? children({ pinned, close }) : children}
