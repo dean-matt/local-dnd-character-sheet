@@ -39,6 +39,7 @@ export function SplitRoll({
             triggerLabel={`${name} breakdown`}
             label={`${name} breakdown`}
             wide={wide}
+            align="end"
           >
             {info}
           </Popover>
