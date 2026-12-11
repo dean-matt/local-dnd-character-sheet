@@ -64,6 +64,7 @@ import { AbsentValue } from "../../AbsentValue.tsx";
 import { type Landed, tradeKey } from "../../attack.ts";
 import { CastingBlockedNote } from "../../CastingBlockedNote.tsx";
 import { DerivedBreakdown } from "../../DerivedBreakdown.tsx";
+import { RollEffectLines } from "../../RollEffectLines.tsx";
 import { signed } from "../../signed.ts";
 import { AttackAfterRoll } from "./AttackAfterRoll.tsx";
 import { AttackBreakdown } from "./AttackBreakdown.tsx";
@@ -634,6 +635,7 @@ export function Attacks({
                 attack={attack}
                 overrideKey={overrideKey}
                 part="attack"
+                effects={attackEffects(ability)}
               />
             }
           >
@@ -869,7 +871,9 @@ export function Attacks({
                 value={caster.attackBonus}
                 format={signed}
                 overrideKey={`${overrideKey("spellcasting", caster, definition)}.attackBonus`}
-              />
+              >
+                <RollEffectLines effects={attackEffects(caster.ability)} />
+              </DerivedBreakdown>
             }
           >
             <AttackRoll
