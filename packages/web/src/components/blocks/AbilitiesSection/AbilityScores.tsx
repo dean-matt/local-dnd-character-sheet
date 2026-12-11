@@ -235,6 +235,7 @@ export function AbilityScores({
                   ability,
                 })}
                 failures
+                tight
                 from={from}
               />
             </StatTile>

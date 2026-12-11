@@ -36,6 +36,7 @@ export function ProficiencyRoll({
   failures,
   from,
   className = "ms-auto",
+  tight,
 }: {
   /** What the row rolls, such as "Stealth check", naming its controls. */
   roll: string;
@@ -52,6 +53,8 @@ export function ProficiencyRoll({
   from: FormSource | undefined;
   /** Places the roll in its row: at the end of a list row, or centered in a tile. */
   className?: string;
+  /** Narrows the roll button, for a tile. */
+  tight?: boolean;
 }) {
   const rolling = useRollingFor() !== null;
   const save = useContext(SaveOverride);
@@ -91,6 +94,7 @@ export function ProficiencyRoll({
               bonus={derivedValue(modifier)}
               terms={rollTerms(modifier)}
               badgeSide="start"
+              tight={tight}
             />
           </SplitRoll>
           {modifier.manual !== null && <OverrideMark computed={signed(modifier.computed)} />}
