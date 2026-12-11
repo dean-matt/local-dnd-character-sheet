@@ -114,10 +114,10 @@ const card = (name: string) => within(screen.getByRole("region", { name }));
 const rowOf = (region: string, name: string) =>
   card(region).getByText(name).closest("li") as HTMLElement;
 
-/** Opens the Roll options panel of the row that rolls `roll`, and returns the panel. */
+/** Opens the Roll options popover of the row that rolls `roll`, and returns it. */
 const optionsPanel = (roll: string) => {
   fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${roll} roll options`) }));
-  return within(screen.getByRole("region", { name: `${roll} roll options` }));
+  return within(screen.getByRole("group", { name: `${roll} roll options` }));
 };
 
 /** One tile's term and value together, found by the full name a screen reader speaks. */
@@ -1495,19 +1495,27 @@ describe("AbilitiesSection", () => {
       }
     });
 
-    it("opens a row's Roll options panel under that row and closes it again", () => {
+    it("opens a row's Roll options in a popover beside its button, which the button, Escape and a click outside close", () => {
       renderRolling();
       const toggle = screen.getByRole("button", { name: "Stealth check roll options" });
       expect(toggle).toHaveAttribute("aria-expanded", "false");
+      const items = screen.getAllByRole("listitem").length;
       fireEvent.click(toggle);
       expect(toggle).toHaveAttribute("aria-expanded", "true");
-      const panel = screen.getByRole("region", { name: "Stealth check roll options" });
-      expect(panel.closest("li")).toBe(toggle.closest("li"));
-      expect(within(panel).getByRole("group", { name: "Stealth check mode" })).toBeVisible();
+      const popover = screen.getByRole("group", { name: "Stealth check roll options" });
+      expect(popover.closest("li")).toBe(toggle.closest("li"));
+      expect(screen.getAllByRole("listitem")).toHaveLength(items);
+      expect(screen.queryByRole("region", { name: "Stealth check roll options" })).toBeNull();
+      expect(within(popover).getByRole("group", { name: "Stealth check mode" })).toBeVisible();
       fireEvent.click(toggle);
-      expect(
-        screen.queryByRole("region", { name: "Stealth check roll options" }),
-      ).not.toBeInTheDocument();
+      expect(screen.queryByRole("group", { name: "Stealth check roll options" })).toBeNull();
+      fireEvent.click(toggle);
+      fireEvent.keyDown(toggle, { key: "Escape" });
+      expect(screen.queryByRole("group", { name: "Stealth check roll options" })).toBeNull();
+      expect(toggle).toHaveFocus();
+      fireEvent.click(toggle);
+      fireEvent.pointerDown(document.body);
+      expect(screen.queryByRole("group", { name: "Stealth check roll options" })).toBeNull();
     });
 
     it("rolls with an override in place of the computed bonus", async () => {

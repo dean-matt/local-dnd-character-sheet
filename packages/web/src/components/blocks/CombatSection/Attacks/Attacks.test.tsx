@@ -83,7 +83,7 @@ function renderAttacks(derived: CharacterDerived) {
 const longsword = () =>
   within(screen.getByRole("rowheader", { name: /^Longsword/ }).closest("tbody") as HTMLElement);
 
-/** The row, with its Roll options panel opened first. */
+/** The row, with its Roll options popover opened first. */
 function opened(row: () => ReturnType<typeof within>) {
   const closed = row().queryByRole("button", {
     name: /roll options( \(\d+ on\))?$/,
@@ -100,14 +100,14 @@ const rowOf = (name: string) => () =>
       .closest("tbody") as HTMLElement,
   );
 
-/** The mode control of an attack, its row's Roll options panel opened once its roll shows. */
+/** The mode control of an attack, its row's Roll options popover opened once its roll shows. */
 async function modeGroup(row: string) {
   await screen.findByRole("button", { name: new RegExp(`^Roll ${row} attack`) });
   opened(rowOf(row));
   return screen.getByRole("group", { name: `${row} attack mode` });
 }
 
-/** An option in a row's opened panel, once it can be taken. */
+/** An option in a row's opened popover, once it can be taken. */
 const option = (row: () => ReturnType<typeof within>, name: string | RegExp) =>
   waitFor(() => {
     const button = opened(row).getByRole("button", { name });
@@ -1167,7 +1167,8 @@ describe("Attacks", () => {
         screen.getByRole("button", { name: "Roll Longsword damage with Sharpshooter" }),
       ).toHaveTextContent(/^1d8\+9 slashing$/);
       expect(
-        longsword().getByRole("button", { name: "Longsword roll options (1 on)" }),
+        longsword().getByRole("button", { name: "Longsword roll options (1 on)" })
+          .firstElementChild,
       ).toHaveClass("border-accent");
       fireEvent.click(screen.getByRole("button", { name: "Roll Longsword attack" }));
       await waitFor(() => expect(posts).toHaveLength(1));

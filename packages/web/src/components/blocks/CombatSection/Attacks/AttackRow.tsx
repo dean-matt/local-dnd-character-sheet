@@ -9,10 +9,9 @@ const SECTION = "font-semibold text-[10px] text-muted uppercase tracking-[0.06em
 
 /**
  * One attack on the card: its name and notes, the button that rolls to hit, the one that rolls
- * damage, and a Roll options button that opens a panel
- * under the row. The panel's attack section takes the options the attack roll offers, through
- * {@link RollOptionsSlot}, then `attackOptions`; its damage section takes `damageOptions`. The
- * row counts the options on, `taken` of them held by the caller.
+ * damage, and a Roll options button that opens a popover. Its attack section takes the options
+ * the attack roll offers, through {@link RollOptionsSlot}, then `attackOptions`; its damage section
+ * takes `damageOptions`. The row counts the options on, `taken` of them held by the caller.
  * `heading` stands in for `name` in the name cell, where the name is more than text. It truncates
  * itself, since a truncating wrapper's `nowrap` would reach a modal it opens.
  */
@@ -42,7 +41,7 @@ export function AttackRow({
   taken?: number;
 }) {
   const locked = useContext(AttacksLocked);
-  const { panelId, open, setOpen, setSlot, provided, on } = useRollOptionsPanel(taken);
+  const { setSlot, provided, on } = useRollOptionsPanel(taken);
   // A disabled fieldset disables every control inside it, however deep.
   const lock = (cell: ReactNode) =>
     locked ? (
@@ -75,45 +74,31 @@ export function AttackRow({
             <span className="flex min-h-7 items-center justify-end gap-1">
               {options &&
                 lock(
-                  <RollOptionsButton
-                    name={name}
-                    on={on}
-                    open={open}
-                    panelId={panelId}
-                    onToggle={() => setOpen(!open)}
-                    size="size-7"
-                  />,
+                  <RollOptionsButton name={name} on={on} size="size-7">
+                    <div className="grid max-w-[calc(100vw-2rem)] gap-3 p-2.5 sm:grid-cols-2">
+                      <section
+                        aria-label={`${name} attack roll options`}
+                        className="flex flex-col items-start gap-1.5"
+                      >
+                        <h4 className={SECTION}>Attack roll</h4>
+                        <div ref={setSlot} />
+                        {attackOptions}
+                      </section>
+                      <section
+                        aria-label={`${name} damage options`}
+                        className="flex flex-col items-start gap-1.5"
+                      >
+                        <h4 className={SECTION}>Damage</h4>
+                        {damageOptions ?? (
+                          <p className="text-label text-muted">Nothing adds to this damage.</p>
+                        )}
+                      </section>
+                    </div>
+                  </RollOptionsButton>,
                 )}
             </span>
           </td>
         </tr>
-        {open && (
-          <tr id={panelId}>
-            <td colSpan={4} className="px-0.5 pb-2">
-              {lock(
-                <div className="grid grid-cols-2 gap-3 rounded-control bg-subtle p-2.5">
-                  <section
-                    aria-label={`${name} attack roll options`}
-                    className="flex flex-col items-start gap-1.5"
-                  >
-                    <h4 className={SECTION}>Attack roll</h4>
-                    <div ref={setSlot} />
-                    {attackOptions}
-                  </section>
-                  <section
-                    aria-label={`${name} damage options`}
-                    className="flex flex-col items-start gap-1.5"
-                  >
-                    <h4 className={SECTION}>Damage</h4>
-                    {damageOptions ?? (
-                      <p className="text-label text-muted">Nothing adds to this damage.</p>
-                    )}
-                  </section>
-                </div>,
-              )}
-            </td>
-          </tr>
-        )}
       </tbody>
     </RollOptionsSlot.Provider>
   );

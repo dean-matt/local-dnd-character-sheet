@@ -51,7 +51,7 @@ export function ProficiencyRoll({
 }) {
   const rolling = useRollingFor() !== null;
   const save = useContext(SaveOverride);
-  const { panelId, open, setOpen, setSlot, provided, on } = useRollOptionsPanel();
+  const { setSlot, provided, on } = useRollOptionsPanel();
   // A value a form supplies is none of the character's, so no override of it saves.
   const editable = save !== null && !from?.own;
   const explained =
@@ -91,25 +91,11 @@ export function ProficiencyRoll({
         {modifier.manual !== null && <OverrideMark computed={signed(modifier.computed)} />}
         {from?.own && <span className="sr-only">, from {from.form}</span>}
         {rolling && (
-          <RollOptionsButton
-            name={label}
-            on={on}
-            open={open}
-            panelId={panelId}
-            onToggle={() => setOpen(!open)}
-            size="size-6.5"
-          />
+          <RollOptionsButton name={label} on={on} size="size-6.5">
+            <div ref={setSlot} className="p-2.5" />
+          </RollOptionsButton>
         )}
       </span>
-      {open && rolling && (
-        <section
-          id={panelId}
-          aria-label={`${label} roll options`}
-          className="mb-1 basis-full rounded-control bg-subtle p-2.5"
-        >
-          <div ref={setSlot} />
-        </section>
-      )}
     </RollOptionsSlot.Provider>
   );
 }

@@ -32,8 +32,8 @@ function offered(effects: readonly RollEffectEntry[]): Mode {
  * changes. A logged roll that adds it clears it in one state write.
  * The sources of every effect, a conditional one included, are spoken with the control.
  * `children` sit between the mode and the button.
- * On a row with a Roll options panel the button shows the bonus and the mode, on `badgeSide`,
- * and every control moves into the panel as a toggle, counted there while it is on.
+ * On a row with a Roll options popover the button shows the bonus and the mode, on `badgeSide`,
+ * and every control moves into the popover as a toggle, counted there while it is on.
  */
 export function ModeRoll({
   effects = [],
