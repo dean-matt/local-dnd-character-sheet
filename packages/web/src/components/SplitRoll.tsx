@@ -22,11 +22,11 @@ export function SplitRoll({
 }) {
   return (
     <span
-      className={`inline-flex shrink-0 items-stretch ${outlined ? "rounded-control border border-accent bg-surface text-accent-text" : "gap-1"}`}
+      className={`inline-flex shrink-0 items-stretch ${outlined ? "rounded-control border border-border bg-surface" : "gap-1"}`}
     >
       {children}
       {info && (
-        <span className={`flex ${outlined ? "border-accent border-l" : "text-muted"}`}>
+        <span className={`flex text-muted ${outlined ? "border-border border-l" : ""}`}>
           <Popover
             trigger={
               <span className={`flex h-6.5 items-center ${outlined ? "px-1.5" : ""}`}>
