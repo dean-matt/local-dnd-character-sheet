@@ -38,6 +38,11 @@ const HOVER_CLOSE_DELAY_MS = 150;
 
 const DepthContext = createContext(0);
 
+const PLACEMENT = {
+  start: { page: "left-0", area: "bottom span-right" },
+  end: { page: "right-0", area: "bottom span-left" },
+} as const;
+
 export interface PopoverProps {
   /** The inline text or value that opens the explanation. */
   trigger: ReactNode;
@@ -49,6 +54,8 @@ export interface PopoverProps {
   wide?: boolean;
   /** Which edge of the trigger the content lines up with: `end` for a trigger at the end of a row. */
   align?: "start" | "end";
+  /** Off for content with controls the reader works in, so only a click opens it. */
+  hover?: boolean;
   /** A pointer tooltip on the trigger, for one whose breakdown holds more than its terms. */
   title?: string;
   /** For a caller that hands focus back to the trigger, such as after a modal it opened. */
@@ -63,6 +70,7 @@ export function Popover({
   triggerLabel,
   wide = false,
   align = "start",
+  hover = true,
   title,
   triggerRef,
   children,
@@ -142,6 +150,7 @@ export function Popover({
   }
 
   function handleTriggerFocus() {
+    if (!hover) return;
     if (returningFocus.current) {
       returningFocus.current = false;
       return;
@@ -171,8 +180,7 @@ export function Popover({
     <span
       ref={wrapperRef}
       className="relative inline-block"
-      onMouseEnter={show}
-      onMouseLeave={scheduleHide}
+      {...(hover && { onMouseEnter: show, onMouseLeave: scheduleHide })}
       onKeyDown={handleKeyDown}
       onBlur={handleBlur}
     >
@@ -197,15 +205,8 @@ export function Popover({
           id={contentId}
           role="group"
           aria-label={label}
-          style={
-            inModal
-              ? anchoredStyle(
-                  anchorName,
-                  align === "end" ? "bottom span-left" : "bottom span-right",
-                )
-              : undefined
-          }
-          className={`${inModal ? ANCHORED_CLASSES : `absolute top-full ${align === "end" ? "right-0" : "left-0"} z-10`} mt-1 w-max ${wide ? "overflow-hidden" : "max-w-xs p-2"} rounded-card border border-border bg-surface text-ink text-row shadow-popover`}
+          style={inModal ? anchoredStyle(anchorName, PLACEMENT[align].area) : undefined}
+          className={`${inModal ? ANCHORED_CLASSES : `absolute top-full ${PLACEMENT[align].page} z-10`} mt-1 w-max ${wide ? "overflow-hidden" : "max-w-xs p-2"} rounded-card border border-border bg-surface text-ink text-row shadow-popover`}
         >
           <DepthContext.Provider value={depth + 1}>
             {typeof children === "function" ? children({ pinned, close }) : children}

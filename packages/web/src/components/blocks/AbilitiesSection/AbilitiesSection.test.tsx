@@ -1495,11 +1495,14 @@ describe("AbilitiesSection", () => {
       }
     });
 
-    it("opens a row's Roll options in a popover beside its button, which the button, Escape and a click outside close", () => {
+    it("opens a row's Roll options in a popover on a click, not on hover or focus, which the button, Escape and a click outside close", () => {
       renderRolling();
       const toggle = screen.getByRole("button", { name: "Stealth check roll options" });
       expect(toggle).toHaveAttribute("aria-expanded", "false");
       const items = screen.getAllByRole("listitem").length;
+      fireEvent.mouseEnter(toggle);
+      fireEvent.focus(toggle);
+      expect(screen.queryByRole("group", { name: "Stealth check roll options" })).toBeNull();
       fireEvent.click(toggle);
       expect(toggle).toHaveAttribute("aria-expanded", "true");
       const popover = screen.getByRole("group", { name: "Stealth check roll options" });
