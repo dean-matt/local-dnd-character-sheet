@@ -47,7 +47,10 @@ export function RollBreakdown({
 }) {
   const net = netRollEffect(effects);
   const canOverride = useContext(SaveOverride) !== null;
-  const overridable = columns.filter(({ overrideKey }) => overrideKey !== undefined);
+  const overridable = columns.filter(
+    (column): column is BreakdownColumn & { overrideKey: string } =>
+      column.overrideKey !== undefined,
+  );
   return (
     <div className={`flex flex-col ${WIDTH[columns.length + (net ? 1 : 0)]}`}>
       <div className="grid grid-cols-[repeat(auto-fit,minmax(10rem,1fr))] gap-px bg-border">
@@ -97,7 +100,7 @@ export function RollBreakdown({
               name={name}
               label={columns.length > 1 ? `${title} override` : "Override"}
               value={value}
-              overrideKey={overrideKey as string}
+              overrideKey={overrideKey}
               schema={schema}
             />
           ))}

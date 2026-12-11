@@ -118,6 +118,39 @@ describe("RollBreakdown", () => {
     await waitFor(() => expect(save).toHaveBeenCalledWith("attacks.k#0.attackBonus", 8));
   });
 
+  it("labels each footer field with its column's title, and a lone one plain Override", () => {
+    const save = vi.fn().mockResolvedValue(undefined);
+    const { unmount } = render(
+      <SaveOverride.Provider value={save}>
+        <RollBreakdown
+          columns={[
+            { ...modifier({ key: "a.attackBonus" }), title: "Attack bonus", name: "Bow bonus" },
+            {
+              title: "Critical hit on",
+              name: "Bow crit",
+              value: crit,
+              format: String,
+              overrideKey: "a.critThreshold",
+            },
+          ]}
+          effects={[]}
+        />
+      </SaveOverride.Provider>,
+    );
+    expect(screen.getByText("Attack bonus override")).toBeVisible();
+    expect(screen.getByText("Critical hit on override")).toBeVisible();
+    expect(screen.getAllByRole("textbox")).toHaveLength(2);
+    unmount();
+
+    render(
+      <SaveOverride.Provider value={save}>
+        <RollBreakdown columns={[modifier({ key: "skills.stealth" })]} effects={[]} />
+      </SaveOverride.Provider>,
+    );
+    expect(screen.getByText("Override")).toBeVisible();
+    expect(screen.getAllByRole("textbox")).toHaveLength(1);
+  });
+
   it("offers no field where the page saves no override", () => {
     render(<RollBreakdown columns={[modifier({ key: "skills.stealth" })]} effects={[]} />);
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
