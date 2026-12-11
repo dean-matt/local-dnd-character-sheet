@@ -4,6 +4,7 @@ import { useRollingFor } from "../../../hooks/useRollingFor.ts";
 import { useRollOptionsSlot } from "../../../hooks/useRollOptionsSlot.ts";
 import { rollTerms } from "../../../lib/rollTerms.ts";
 import { ModeRoll } from "../../ModeRoll.tsx";
+import { OptionsGrid } from "../../OptionsGrid.tsx";
 import { OverrideMark } from "../../OverrideMark.tsx";
 import { SaveOverride } from "../../overrideContext.ts";
 import { RollOptionsButton } from "../../RollOptionsButton.tsx";
@@ -92,7 +93,9 @@ export function ProficiencyRoll({
         {from?.own && <span className="sr-only">, from {from.form}</span>}
         {rolling && (
           <RollOptionsButton name={label} on={on} size="size-6.5">
-            <div ref={setSlot} className="max-w-[calc(100vw-2rem)] p-2.5" />
+            <OptionsGrid columns={2}>
+              <div ref={setSlot} className="contents" />
+            </OptionsGrid>
           </RollOptionsButton>
         )}
       </span>

@@ -1,5 +1,5 @@
 import { featureDamageDice, offerSlots, type SpellCastOption } from "@dnd/character";
-import { OptionToggle } from "../../../OptionToggle.tsx";
+import { OptionRow } from "../../../OptionRow.tsx";
 import type { Attack } from "../../attack.ts";
 
 type Entry = Attack["featureDamage"][number];
@@ -60,16 +60,16 @@ export function FeatureDamage({
     const noSlot = offer.slot !== null && own.length === 0;
     const { slot: at, versus } = pickFor(entry);
     return (
-      <div key={source} className="flex flex-col items-start gap-1">
-        <OptionToggle
-          pressed={checked && !noSlot}
-          disabled={noSlot}
-          label={`${source} ${amount(entry, at, versus)}, ${offer.condition}`}
-          title={offer.condition}
-          onToggle={(on) => take(source, on)}
-        >
-          {source} {amount(entry, at, versus)}
-        </OptionToggle>
+      <OptionRow
+        key={source}
+        pressed={checked && !noSlot}
+        disabled={noSlot}
+        label={`${source} ${amount(entry, at, versus)}, ${offer.condition}`}
+        name={source}
+        condition={offer.condition}
+        value={amount(entry, at, versus)}
+        onToggle={(on) => take(source, on)}
+      >
         {noSlot && (
           <p className="text-label text-muted">
             No {offer.slot?.pact ? "pact" : "spell"} slot left
@@ -97,13 +97,15 @@ export function FeatureDamage({
               </select>
             </label>
             {offer.slot.versus && (
-              <OptionToggle pressed={versus} onToggle={(on) => setVersus(source, on)}>
-                Against {offer.slot.versus}
-              </OptionToggle>
+              <OptionRow
+                pressed={versus}
+                onToggle={(on) => setVersus(source, on)}
+                name={`Against ${offer.slot.versus}`}
+              />
             )}
           </>
         )}
-      </div>
+      </OptionRow>
     );
   });
 }

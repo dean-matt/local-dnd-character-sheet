@@ -55,7 +55,7 @@ import { rollTerms } from "../../../../lib/rollTerms.ts";
 import { readySpells, spellCaster } from "../../../../lib/spellCaster.ts";
 import { Announcer } from "../../../Announcer.tsx";
 import { Card } from "../../../Card.tsx";
-import { OptionToggle } from "../../../OptionToggle.tsx";
+import { OptionRow } from "../../../OptionRow.tsx";
 import { RollBonusButton } from "../../../RollBonusButton.tsx";
 import { RulesText } from "../../../RulesText/RulesText.tsx";
 import { RollingFor } from "../../../rollerContext.ts";
@@ -375,12 +375,11 @@ export function Attacks({
   const vexBox = (rowKey: string) =>
     rolling &&
     vexes.take && (
-      <OptionToggle
+      <OptionRow
         pressed={!unvexed[rowKey]}
         onToggle={(on) => setUnvexed((now) => ({ ...now, [rowKey]: !on }))}
-      >
-        {VEX}
-      </OptionToggle>
+        name={VEX}
+      />
     );
   const heldEffects = play.data ? conditionRollEffects(play.data.state, definition, "attack") : [];
   const held = useHeldForm(character.id);
@@ -623,7 +622,8 @@ export function Attacks({
         name={name}
         notes={notes}
         options={rolling}
-        taken={taken.length + added.taken.length + (critical ? 1 : 0)}
+        attackTaken={taken.length}
+        damageTaken={added.taken.length + (critical ? 1 : 0)}
         rollAttack={
           <SplitRoll
             outlined={rolling}
@@ -750,12 +750,14 @@ export function Attacks({
         }
         damageOptions={
           damage && (
-            <span className="flex flex-col items-start gap-1">
-              <OptionToggle pressed={critical} onToggle={(on) => setCritical(rowKey, on)}>
-                Critical hit
-              </OptionToggle>
+            <>
+              <OptionRow
+                pressed={critical}
+                onToggle={(on) => setCritical(rowKey, on)}
+                name="Critical hit"
+              />
               {featureCell(rowKey, attack, pickFor)}
-            </span>
+            </>
           )
         }
       />

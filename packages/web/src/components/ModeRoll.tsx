@@ -187,6 +187,7 @@ function useRollState(
     inspire,
     inspiration,
     mode,
+    start,
     pick: (next: Mode) => setChosen({ start, mode: next }),
     toggle: (key: string, on: boolean) => {
       const next = new Set(ticked);

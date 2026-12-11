@@ -1179,9 +1179,9 @@ describe("AbilitiesSection", () => {
 
     it("adds or subtracts a die the player names, rolled with the d20 and announced", async () => {
       const { posts } = renderRolling();
-      const extra = optionsPanel("Stealth check").getByRole("textbox", {
-        name: "Stealth check extra die",
-      });
+      const panel = optionsPanel("Stealth check");
+      fireEvent.click(panel.getByRole("button", { name: "Bonus die" }));
+      const extra = panel.getByRole("textbox", { name: "Stealth check extra die" });
       fireEvent.change(extra, { target: { value: "+1d4" } });
       fireEvent.click(screen.getByRole("button", { name: "Roll Stealth check" }));
       fireEvent.change(extra, { target: { value: "-1d4" } });
@@ -1271,9 +1271,9 @@ describe("AbilitiesSection", () => {
 
     it("rolls nothing for an extra die that is not one, and says so", async () => {
       const { posts } = renderRolling();
-      const extra = optionsPanel("Stealth check").getByRole("textbox", {
-        name: "Stealth check extra die",
-      });
+      const panel = optionsPanel("Stealth check");
+      fireEvent.click(panel.getByRole("button", { name: "Bonus die" }));
+      const extra = panel.getByRole("textbox", { name: "Stealth check extra die" });
       fireEvent.change(extra, { target: { value: "bless" } });
       expect(extra).toHaveAttribute("aria-invalid", "true");
       fireEvent.click(screen.getByRole("button", { name: "Roll Stealth check" }));
@@ -1519,6 +1519,36 @@ describe("AbilitiesSection", () => {
       fireEvent.click(toggle);
       fireEvent.pointerDown(document.body);
       expect(screen.queryByRole("group", { name: "Stealth check roll options" })).toBeNull();
+    });
+
+    it("lays a row's Roll options out as a Roll mode column and an Adds column", () => {
+      renderRolling();
+      const panel = optionsPanel("Stealth check");
+      expect(panel.getByRole("heading", { name: /^Roll mode/ })).toBeVisible();
+      const adds = panel.getByRole("heading", { name: /^Adds/ });
+      expect(adds).toHaveTextContent("None on");
+      expect(panel.getByText("Starts at normal")).toBeVisible();
+      expect(panel.queryByRole("contentinfo")).toBeNull();
+      fireEvent.click(panel.getByRole("button", { name: "Bonus die" }));
+      fireEvent.change(panel.getByRole("textbox", { name: "Stealth check extra die" }), {
+        target: { value: "+1d4" },
+      });
+      expect(adds).toHaveTextContent("1 on");
+    });
+
+    it("shows the bonus die as a hint until ticked, and clears it when unticked", () => {
+      renderRolling();
+      const panel = optionsPanel("Stealth check");
+      const row = panel.getByRole("button", { name: "Bonus die" });
+      expect(row).toHaveAttribute("aria-pressed", "false");
+      expect(panel.queryByRole("textbox", { name: "Stealth check extra die" })).toBeNull();
+      fireEvent.click(row);
+      const field = panel.getByRole("textbox", { name: "Stealth check extra die" });
+      fireEvent.change(field, { target: { value: "+1d4" } });
+      fireEvent.click(row);
+      expect(panel.queryByRole("textbox", { name: "Stealth check extra die" })).toBeNull();
+      fireEvent.click(row);
+      expect(panel.getByRole("textbox", { name: "Stealth check extra die" })).toHaveValue("");
     });
 
     it("rolls with an override in place of the computed bonus", async () => {
