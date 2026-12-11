@@ -1,6 +1,6 @@
 {
   "name": "local-dnd-character-sheet",
-  "version": "0.362.1",
+  "version": "0.363.0",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@12.29.0",

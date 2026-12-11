@@ -9,12 +9,11 @@ import { SaveOverride } from "../../overrideContext.ts";
 import { RollOptionsButton } from "../../RollOptionsButton.tsx";
 import { RollOptionsSlot } from "../../rollOptionsContext.ts";
 import { SplitRoll } from "../../SplitRoll.tsx";
-import { DerivedBreakdown } from "../DerivedBreakdown.tsx";
 import { FailureChips } from "../FailureChips.tsx";
 import { FormLines } from "../FormLines.tsx";
 import { FormMark } from "../FormMark.tsx";
 import type { FormSource } from "../formSource.ts";
-import { RollEffectLines } from "../RollEffectLines.tsx";
+import { RollBreakdown } from "../RollBreakdown.tsx";
 import { signed } from "../signed.ts";
 
 /**
@@ -58,22 +57,26 @@ export function ProficiencyRoll({
   const explained =
     (modifier.terms ?? []).length > 0 || modifier.manual !== null || effects.length > 0;
   const breakdown = (explained || editable || from) && (
-    <DerivedBreakdown
-      name={roll}
-      value={modifier}
-      format={signed}
-      overrideKey={from?.own ? undefined : overrideKey}
-    >
-      {from && <FormLines from={from} format={signed} />}
-      <RollEffectLines effects={effects} />
-    </DerivedBreakdown>
+    <RollBreakdown
+      columns={[
+        {
+          title: "Modifier",
+          name: roll,
+          value: modifier,
+          format: signed,
+          overrideKey: from?.own ? undefined : overrideKey,
+          children: from && <FormLines from={from} format={signed} />,
+        },
+      ]}
+      effects={effects}
+    />
   );
   return (
     <RollOptionsSlot.Provider value={provided}>
       <span className="ms-auto flex items-center gap-1">
         {failures && <FailureChips roll={roll} origin={origin} />}
         {from?.own && <FormMark form={from.form} silent />}
-        <SplitRoll outlined={rolling} name={roll} info={breakdown}>
+        <SplitRoll outlined={rolling} name={roll} info={breakdown} wide>
           <ModeRoll
             effects={effects}
             options={options}

@@ -63,8 +63,7 @@ import { SplitRoll } from "../../../SplitRoll.tsx";
 import { AbsentValue } from "../../AbsentValue.tsx";
 import { type Landed, tradeKey } from "../../attack.ts";
 import { CastingBlockedNote } from "../../CastingBlockedNote.tsx";
-import { DerivedBreakdown } from "../../DerivedBreakdown.tsx";
-import { RollEffectLines } from "../../RollEffectLines.tsx";
+import { RollBreakdown } from "../../RollBreakdown.tsx";
 import { signed } from "../../signed.ts";
 import { AttackAfterRoll } from "./AttackAfterRoll.tsx";
 import { AttackBreakdown } from "./AttackBreakdown.tsx";
@@ -629,6 +628,7 @@ export function Attacks({
           <SplitRoll
             outlined={rolling}
             name={`${name} attack`}
+            wide
             info={
               <AttackBreakdown
                 name={name}
@@ -865,15 +865,20 @@ export function Attacks({
           <SplitRoll
             outlined={rolling}
             name={name}
+            wide
             info={
-              <DerivedBreakdown
-                name={`${name} bonus`}
-                value={caster.attackBonus}
-                format={signed}
-                overrideKey={`${overrideKey("spellcasting", caster, definition)}.attackBonus`}
-              >
-                <RollEffectLines effects={attackEffects(caster.ability)} />
-              </DerivedBreakdown>
+              <RollBreakdown
+                columns={[
+                  {
+                    title: "Attack bonus",
+                    name: `${name} bonus`,
+                    value: caster.attackBonus,
+                    format: signed,
+                    overrideKey: `${overrideKey("spellcasting", caster, definition)}.attackBonus`,
+                  },
+                ]}
+                effects={attackEffects(caster.ability)}
+              />
             }
           >
             <AttackRoll

@@ -1,8 +1,8 @@
 import { netRollEffect, type RollEffectEntry } from "@dnd/character";
-import { CHIP, CONDITIONAL_CHIP } from "../../lib/chipStyles.ts";
-import { netEffectLabel, ROLL_EFFECT_MODE } from "../../lib/rollEffectLabel.ts";
+import { netEffectLabel } from "../../lib/rollEffectLabel.ts";
 import { Popover } from "../Popover.tsx";
 import { FailureChips } from "./FailureChips.tsx";
+import { RollEffectBadge } from "./RollEffectBadge.tsx";
 import { RollEffectLines } from "./RollEffectLines.tsx";
 
 /**
@@ -25,19 +25,11 @@ export function RollEffectChip({
 }) {
   const net = netRollEffect(effects);
   const result = netEffectLabel(effects);
-  const fill = net?.conditional ? CONDITIONAL_CHIP : "border-accent bg-accent text-white";
   return (
     <>
       {net && (
         <Popover
-          trigger={
-            <span
-              className={`${CHIP} ${fill} inline-block whitespace-nowrap leading-3 ${net.mode === "cancel" ? "line-through" : ""}`}
-            >
-              {ROLL_EFFECT_MODE[net.mode].chip}
-              {net.conditional && "*"}
-            </span>
-          }
+          trigger={<RollEffectBadge mode={net.mode} conditional={net.conditional} />}
           triggerLabel={`${roll}: ${result}`}
           label={`${roll} advantage and disadvantage`}
         >

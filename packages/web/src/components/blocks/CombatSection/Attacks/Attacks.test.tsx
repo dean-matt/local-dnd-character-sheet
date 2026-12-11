@@ -245,7 +245,7 @@ describe("Attacks", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: "Longsword attack breakdown" }));
     expect(screen.getByRole("group", { name: "Longsword attack breakdown" })).toHaveTextContent(
-      "Strength5",
+      "Attack bonus+5Strength+5",
     );
   });
 
@@ -323,12 +323,8 @@ describe("Attacks", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: "Longsword attack breakdown" }));
     const breakdown = screen.getByRole("group", { name: "Longsword attack breakdown" });
-    expect(
-      within(breakdown)
-        .getAllByRole("listitem")
-        .map((li) => li.textContent),
-    ).toContain("Disadvantage (Oathbow)");
-    expect(breakdown).toHaveTextContent("Disadvantage (Oathbow)Disadvantage");
+    expect(within(breakdown).getByText("Oathbow")).toBeVisible();
+    expect(breakdown).toHaveTextContent("Roll modeDisadvantageDIS");
   });
 
   it("lists no advantage or disadvantage in a breakdown where no effect applies", async () => {
@@ -351,12 +347,8 @@ describe("Attacks", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: "Warlock spell attack breakdown" }));
     const breakdown = screen.getByRole("group", { name: "Warlock spell attack breakdown" });
-    expect(
-      within(breakdown)
-        .getAllByRole("listitem")
-        .map((li) => li.textContent),
-    ).toContain("Disadvantage (Oathbow)");
-    expect(breakdown).toHaveTextContent("Disadvantage (Oathbow)Disadvantage");
+    expect(within(breakdown).getByText("Oathbow")).toBeVisible();
+    expect(breakdown).toHaveTextContent("Roll modeDisadvantageDIS");
   });
 
   it("names the condition on a conditional effect in an attack's breakdown", async () => {
@@ -379,7 +371,7 @@ describe("Attacks", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: "Longsword attack breakdown" }));
     expect(screen.getByRole("group", { name: "Longsword attack breakdown" })).toHaveTextContent(
-      "Advantage against a sworn enemy (Oathbow)",
+      "Advantage: Oathbowagainst a sworn enemy",
     );
   });
 
@@ -388,7 +380,7 @@ describe("Attacks", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: "Warlock spell attack breakdown" }));
     expect(screen.getByRole("group", { name: "Warlock spell attack breakdown" })).toHaveTextContent(
-      "Charisma3Proficiency2",
+      "Charisma+3Proficiency+2",
     );
   });
 
@@ -408,7 +400,7 @@ describe("Attacks", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Unarmed Strike attack breakdown" }));
     expect(
       screen.getByRole("group", { name: "Unarmed Strike attack breakdown" }),
-    ).toHaveTextContent("Strength3Proficiency2");
+    ).toHaveTextContent("Strength+3Proficiency+2");
   });
 
   it("saves an unarmed strike's bonus, damage modifier and critical threshold under its own key", async () => {
@@ -1796,12 +1788,8 @@ describe("Attacks", () => {
 
       fireEvent.click(await screen.findByRole("button", { name: "Fist attack breakdown" }));
       const breakdown = screen.getByRole("group", { name: "Fist attack breakdown" });
-      expect(
-        within(breakdown)
-          .getAllByRole("listitem")
-          .map((li) => li.textContent),
-      ).toContain("Disadvantage (Poisoned)");
-      expect(breakdown).toHaveTextContent("Disadvantage (Poisoned)Disadvantage");
+      expect(within(breakdown).getByText("Poisoned")).toBeVisible();
+      expect(breakdown).toHaveTextContent("Roll modeDisadvantageDIS");
     });
 
     it("lists a Wild Shape beast's attacks in place of the druid's own, in either edition", async () => {
@@ -2154,7 +2142,8 @@ describe("Attacks", () => {
         await screen.findByRole("button", { name: "Eldritch Blast attack breakdown" }),
       );
       const breakdown = screen.getByRole("group", { name: "Eldritch Blast attack breakdown" });
-      expect(breakdown).toHaveTextContent("Disadvantage (Oathbow)Disadvantage");
+      expect(within(breakdown).getByText("Oathbow")).toBeVisible();
+      expect(breakdown).toHaveTextContent("Roll modeDisadvantageDIS");
     });
 
     it("offers no spell attack info where the bonus has no terms and no effect applies", async () => {

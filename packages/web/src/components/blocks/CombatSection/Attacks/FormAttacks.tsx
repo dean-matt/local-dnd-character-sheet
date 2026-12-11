@@ -6,9 +6,8 @@ import { rollTerms } from "../../../../lib/rollTerms.ts";
 import { RollBonusButton } from "../../../RollBonusButton.tsx";
 import { SplitRoll } from "../../../SplitRoll.tsx";
 import { AbsentValue } from "../../AbsentValue.tsx";
-import { DerivedBreakdown } from "../../DerivedBreakdown.tsx";
 import { FormMark } from "../../FormMark.tsx";
-import { RollEffectLines } from "../../RollEffectLines.tsx";
+import { RollBreakdown } from "../../RollBreakdown.tsx";
 import { signed } from "../../signed.ts";
 import { AttackRoll } from "./AttackRoll.tsx";
 import { AttackRow } from "./AttackRow.tsx";
@@ -55,15 +54,20 @@ export function FormAttacks({
             <SplitRoll
               outlined={rolling}
               name={`${name} attack`}
+              wide
               info={
                 ((attackBonus.terms ?? []).length > 0 || effects.length > 0) && (
-                  <DerivedBreakdown
-                    name={`${name} attack bonus`}
-                    value={attackBonus}
-                    format={signed}
-                  >
-                    <RollEffectLines effects={effects} />
-                  </DerivedBreakdown>
+                  <RollBreakdown
+                    columns={[
+                      {
+                        title: "Attack bonus",
+                        name: `${name} attack bonus`,
+                        value: attackBonus,
+                        format: signed,
+                      },
+                    ]}
+                    effects={effects}
+                  />
                 )
               }
             >
