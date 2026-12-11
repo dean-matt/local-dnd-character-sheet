@@ -1611,6 +1611,20 @@ describe("AbilitiesSection", () => {
       await waitFor(() => expect(posts[0]).toMatchObject({ label: "Strength check" }));
     });
 
+    it("lines a breakdown's right edge up with its info button, as the Roll options popover does", () => {
+      renderRolling();
+      fireEvent.click(screen.getByRole("button", { name: "Stealth check breakdown" }));
+      expect(screen.getByRole("group", { name: "Stealth check breakdown" })).toHaveClass("right-0");
+      fireEvent.click(
+        within(tile("Ability Scores", "Strength")).getByRole("button", {
+          name: "Strength check breakdown",
+        }),
+      );
+      expect(screen.getByRole("group", { name: "Strength check breakdown" })).toHaveClass(
+        "right-0",
+      );
+    });
+
     it("lists where an ability check's disadvantage comes from in its breakdown", async () => {
       renderRolling(201, warlock(), undefined, null, null, ["Poisoned"]);
       const strength = within(tile("Ability Scores", "Strength"));
@@ -1849,6 +1863,15 @@ describe("AbilitiesSection", () => {
       const breakdown = screen.getByRole("group", { name: "Strength check breakdown" });
       expect(breakdown).toHaveTextContent("Giant Ape");
       expect(within(breakdown).queryByRole("textbox")).toBeNull();
+    });
+
+    it("leaves an information popover outside a split roll button aligned to its start", async () => {
+      renderPolymorphed();
+      await screen.findByText(/^These are Giant Ape's scores/);
+      fireEvent.focus(screen.getByRole("button", { name: /^Speed 40/ }));
+      const speed = await screen.findByRole("group", { name: "Speed breakdown" });
+      expect(speed).toHaveClass("left-0");
+      expect(speed).not.toHaveClass("right-0");
     });
 
     const combat = (name: string) => spoken(tile("Combat", name));
