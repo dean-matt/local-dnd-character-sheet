@@ -35,6 +35,8 @@ export function ProficiencyRoll({
   options,
   failures,
   from,
+  className = "ms-auto",
+  tight,
 }: {
   /** What the row rolls, such as "Stealth check", naming its controls. */
   roll: string;
@@ -49,6 +51,10 @@ export function ProficiencyRoll({
   /** Offers the automatic failures held conditions give a check. */
   failures: boolean;
   from: FormSource | undefined;
+  /** Places the roll in its row: at the end of a list row, or centered in a tile. */
+  className?: string;
+  /** Narrows the roll button, for a tile. */
+  tight?: boolean;
 }) {
   const rolling = useRollingFor() !== null;
   const save = useContext(SaveOverride);
@@ -75,7 +81,7 @@ export function ProficiencyRoll({
   return (
     <RollOptionsSlot.Provider value={provided}>
       <RollOptionsAdds.Provider value={{ title: "Adds", rows: null, on }}>
-        <span className="ms-auto flex items-center gap-1">
+        <span className={`flex items-center gap-1 ${className}`}>
           {failures && <FailureChips roll={roll} origin={origin} />}
           {from?.own && <FormMark form={from.form} silent />}
           <SplitRoll outlined={rolling} name={roll} info={breakdown} wide>
@@ -88,6 +94,7 @@ export function ProficiencyRoll({
               bonus={derivedValue(modifier)}
               terms={rollTerms(modifier)}
               badgeSide="start"
+              tight={tight}
             />
           </SplitRoll>
           {modifier.manual !== null && <OverrideMark computed={signed(modifier.computed)} />}

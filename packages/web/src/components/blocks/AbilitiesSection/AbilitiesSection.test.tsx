@@ -235,9 +235,12 @@ describe("AbilitiesSection", () => {
       "inputmode",
       "numeric",
     );
-    expect(spoken(tile("Ability Scores", "Strength"))).toContain("Strength modifier-1");
+    expect(spoken(tile("Ability Scores", "Strength"))).toContain("Strength score-1");
     expect(screen.getByRole("textbox", { name: "Charisma score" })).toHaveValue("17");
-    expect(spoken(tile("Ability Scores", "Charisma"))).toContain("Charisma modifier+3");
+    expect(spoken(tile("Ability Scores", "Charisma"))).toContain("Charisma score+3");
+    const strength = within(tile("Ability Scores", "Strength"));
+    expect(strength.queryByRole("button", { name: /^Roll Strength check/ })).toBeNull();
+    expect(strength.queryByRole("button", { name: /roll options/ })).toBeNull();
   });
 
   it.each(["1e1", "0x1E", "+5"])(
@@ -629,6 +632,14 @@ describe("AbilitiesSection", () => {
 
       await waitFor(() => expect(rowOf("Skills", "Deception")).toHaveTextContent(/DIS[+-]\d/));
       expect(card("Saving Throws").queryAllByText("DIS")).toHaveLength(0);
+    });
+
+    it("marks an ability tile's check at level 1", async () => {
+      renderSection(classic(), undefined, 1);
+
+      await waitFor(() =>
+        expect(tile("Ability Scores", "Strength")).toHaveTextContent(/DIS[+-]\d/),
+      );
     });
 
     it("marks every saving throw from level 3", async () => {
@@ -1155,11 +1166,7 @@ describe("AbilitiesSection", () => {
 
     it("offers a check, save or skill normal, advantage or disadvantage, and rolls the choice", async () => {
       const { posts } = renderRolling();
-      const charisma = screen.getByRole("combobox", { name: "Charisma check mode" });
-      expect(charisma).toHaveValue("normal");
-      fireEvent.change(charisma, { target: { value: "disadvantage" } });
-      fireEvent.click(screen.getByRole("button", { name: "Roll Charisma check" }));
-      for (const name of ["Wisdom saving throw", "Stealth check"]) {
+      for (const name of ["Charisma check", "Wisdom saving throw", "Stealth check"]) {
         const panel = optionsPanel(name);
         expect(panel.getByRole("button", { name: "Normal" })).toHaveAttribute(
           "aria-pressed",
@@ -1205,28 +1212,27 @@ describe("AbilitiesSection", () => {
 
     it("offers a held Bardic Inspiration die, rolls it with the d20 and clears it in one write", async () => {
       const { posts, stateWrites } = renderRolling(201, warlock(), undefined, 8);
-      const offer = await screen.findAllByRole("checkbox", { name: "Bardic Inspiration d8" });
-      expect(offer.length).toBeGreaterThan(1);
-      fireEvent.click(screen.getByRole("button", { name: "Roll Stealth check" }));
+      const panel = optionsPanel("Strength check");
+      const offer = await panel.findByRole("button", { name: "Bardic Inspiration d8" });
+      expect(offer).toHaveAttribute("aria-pressed", "false");
+      fireEvent.click(screen.getByRole("button", { name: "Roll Strength check" }));
       await waitFor(() => expect(posts).toHaveLength(1));
-      expect(posts[0]?.notation).toMatch(/^1d20\+\d+$/);
+      expect(posts[0]?.notation).toMatch(/^1d20[+-]\d+$/);
       expect(stateWrites).toHaveLength(0);
 
-      fireEvent.click(
-        screen.getAllByRole("checkbox", { name: "Bardic Inspiration d8" })[0] as HTMLElement,
-      );
-      fireEvent.click(screen.getAllByRole("button", { name: /^Roll .* check$/ })[0] as HTMLElement);
+      fireEvent.click(offer);
+      fireEvent.click(screen.getByRole("button", { name: "Roll Strength check" }));
 
       await waitFor(() => expect(posts).toHaveLength(2));
       expect(posts[1]?.notation).toMatch(/^1d20\+1d8[+-]\d+$/);
       await waitFor(() => expect(stateWrites).toHaveLength(1));
       expect(stateWrites[0]?.bardicInspiration).toBeNull();
       await waitFor(() =>
-        expect(screen.queryByRole("checkbox", { name: "Bardic Inspiration d8" })).toBeNull(),
+        expect(panel.queryByRole("button", { name: "Bardic Inspiration d8" })).toBeNull(),
       );
     });
 
-    it("unticks the offer on every row when the held die changes, so a die recorded later is not added unasked", async () => {
+    it("unticks the offer when the held die changes, so a die recorded later is not added unasked", async () => {
       function Hold() {
         const replace = useReplaceCharacterState("1");
         return (
@@ -1239,34 +1245,31 @@ describe("AbilitiesSection", () => {
         );
       }
       const { posts } = renderRolling(201, warlock(), undefined, 8, <Hold />);
-      const [first, second] = await screen.findAllByRole("checkbox", {
-        name: "Bardic Inspiration d8",
-      });
-      fireEvent.click(first as HTMLElement);
-      fireEvent.click(second as HTMLElement);
-      fireEvent.click(screen.getAllByRole("button", { name: /^Roll .* check$/ })[1] as HTMLElement);
-      await waitFor(() => expect(posts).toHaveLength(1));
-      await waitFor(() =>
-        expect(screen.queryByRole("checkbox", { name: "Bardic Inspiration d8" })).toBeNull(),
-      );
+      const panel = optionsPanel("Strength check");
+      fireEvent.click(await panel.findByRole("button", { name: "Bardic Inspiration d8" }));
 
       fireEvent.click(screen.getByRole("button", { name: "Hold d12" }));
-      const offers = await screen.findAllByRole("checkbox", { name: "Bardic Inspiration d12" });
-      for (const offer of offers) expect(offer).not.toBeChecked();
-      fireEvent.click(screen.getAllByRole("button", { name: /^Roll .* check$/ })[0] as HTMLElement);
-      await waitFor(() => expect(posts).toHaveLength(2));
-      expect(posts[1]?.notation).not.toContain("1d12");
+      const offer = await panel.findByRole("button", { name: "Bardic Inspiration d12" });
+      expect(offer).toHaveAttribute("aria-pressed", "false");
+      fireEvent.click(screen.getByRole("button", { name: "Roll Strength check" }));
+      await waitFor(() => expect(posts).toHaveLength(1));
+      expect(posts[0]?.notation).not.toContain("1d12");
+      expect(posts[0]?.notation).not.toContain("1d8");
     });
 
     it("keeps the held die when the roll could not be logged", async () => {
       const { posts, stateWrites } = renderRolling(500, warlock(), undefined, 8);
-      const [offer] = await screen.findAllByRole("checkbox", { name: "Bardic Inspiration d8" });
-      fireEvent.click(offer as HTMLElement);
-      fireEvent.click(screen.getAllByRole("button", { name: /^Roll .* check$/ })[0] as HTMLElement);
+      const panel = optionsPanel("Strength check");
+      const offer = await panel.findByRole("button", { name: "Bardic Inspiration d8" });
+      fireEvent.click(offer);
+      fireEvent.click(screen.getByRole("button", { name: "Roll Strength check" }));
       await waitFor(() => expect(posts).toHaveLength(1));
       await screen.findAllByText(/not logged/);
       expect(stateWrites).toHaveLength(0);
-      expect(screen.getAllByRole("checkbox", { name: "Bardic Inspiration d8" })[0]).toBeChecked();
+      expect(panel.getByRole("button", { name: "Bardic Inspiration d8" })).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
     });
 
     it("rolls nothing for an extra die that is not one, and says so", async () => {
@@ -1477,8 +1480,11 @@ describe("AbilitiesSection", () => {
           terms: [],
         },
       });
-      fireEvent.click(screen.getByRole("button", { name: "Strength check dice options" }));
-      fireEvent.click(screen.getByRole("checkbox", { name: "Guidance: +1d4 one ability check" }));
+      fireEvent.click(
+        optionsPanel("Strength check").getByRole("button", {
+          name: "Guidance: +1d4 one ability check",
+        }),
+      );
       fireEvent.click(screen.getByRole("button", { name: "Roll Strength check" }));
       await waitFor(() => expect(posts[0]?.notation).toMatch(/^1d20\+1d4/));
     });
@@ -1589,6 +1595,63 @@ describe("AbilitiesSection", () => {
       });
       fireEvent.click(screen.getByRole("button", { name: "Roll Wisdom saving throw" }));
       await waitFor(() => expect(posts[0]).toMatchObject({ notation: "1d20-2", modifier: -2 }));
+    });
+
+    it("rolls an ability check from one split button with its breakdown and Roll options beside it", async () => {
+      const { posts } = renderRolling();
+      const strength = within(tile("Ability Scores", "Strength"));
+      expect(strength.getByRole("button", { name: "Roll Strength check" })).toHaveTextContent(
+        /^[+-]\d+$/,
+      );
+      expect(strength.getByRole("button", { name: "Strength check breakdown" })).toBeVisible();
+      expect(strength.getByRole("button", { name: "Strength check roll options" })).toBeVisible();
+      expect(strength.queryByRole("combobox", { name: "Strength check mode" })).toBeNull();
+      expect(strength.queryByRole("button", { name: "Strength check dice options" })).toBeNull();
+      fireEvent.click(strength.getByRole("button", { name: "Roll Strength check" }));
+      await waitFor(() => expect(posts[0]).toMatchObject({ label: "Strength check" }));
+    });
+
+    it("lists where an ability check's disadvantage comes from in its breakdown", async () => {
+      renderRolling(201, warlock(), undefined, null, null, ["Poisoned"]);
+      const strength = within(tile("Ability Scores", "Strength"));
+      expect(
+        await strength.findByRole("button", { name: "Roll Strength check with disadvantage" }),
+      ).toHaveTextContent(/^DIS[+-]\d+$/);
+      fireEvent.click(strength.getByRole("button", { name: "Strength check breakdown" }));
+      const breakdown = within(screen.getByRole("group", { name: "Strength check breakdown" }));
+      expect(breakdown.getByText("Modifier")).toBeVisible();
+      expect(breakdown.getByText("Roll mode")).toBeVisible();
+      expect(breakdown.getByText("Poisoned")).toBeVisible();
+    });
+
+    it("marks a Blinded character's ability check FAIL* beside its roll", async () => {
+      renderRolling(201, warlock(), undefined, null, null, ["Blinded"]);
+      const strength = within(tile("Ability Scores", "Strength"));
+      expect(
+        await strength.findByRole("button", {
+          name: "Strength check: fails if the check requires sight (Blinded)",
+        }),
+      ).toBeVisible();
+    });
+
+    it("rolls an ability check with an override in place of its computed total, and says so", async () => {
+      const record = warlock();
+      const derived = derivedFor(record);
+      const { posts } = renderRolling(201, record, {
+        ...derived,
+        abilityChecks: {
+          ...derived.abilityChecks,
+          str: { ...derived.abilityChecks.str, manual: 9 },
+        },
+      });
+      const strength = within(tile("Ability Scores", "Strength"));
+      expect(strength.getByRole("button", { name: "Roll Strength check" })).toHaveTextContent("+9");
+      fireEvent.click(strength.getByRole("button", { name: "Roll Strength check" }));
+      await waitFor(() => expect(posts[0]).toMatchObject({ notation: "1d20+9", modifier: 9 }));
+      fireEvent.click(strength.getByRole("button", { name: "Strength check breakdown" }));
+      expect(screen.getByRole("group", { name: "Strength check breakdown" })).toHaveTextContent(
+        /Computed value was/,
+      );
     });
 
     it("announces what was rolled and the total without moving focus", async () => {
@@ -1743,7 +1806,9 @@ describe("AbilitiesSection", () => {
       ).toBeInTheDocument();
       expect(screen.getByRole("textbox", { name: "Strength score" })).toHaveValue("23");
       expect(screen.getByRole("textbox", { name: "Strength score" })).toHaveAttribute("readonly");
-      expect(spoken(tile("Ability Scores", "Strength"))).toContain("Strength modifier+6");
+      expect(spoken(tile("Ability Scores", "Strength"))).toContain(
+        "Strength scoreset by Giant Ape+6, from Giant Ape",
+      );
       expect(screen.getByRole("textbox", { name: "Intelligence score" })).toHaveValue("7");
       expect(screen.queryByRole("textbox", { name: /override/ })).not.toBeInTheDocument();
     });
@@ -1774,6 +1839,16 @@ describe("AbilitiesSection", () => {
 
       await waitFor(() => expect(posts).toHaveLength(3));
       expect(posts.map((post) => post.modifier)).toEqual([6, 4, 4]);
+    });
+
+    it("names the form on a check it supplies and offers no override of it", async () => {
+      renderPolymorphed();
+      await screen.findByText(/^These are Giant Ape's scores/);
+      const strength = within(tile("Ability Scores", "Strength"));
+      fireEvent.click(strength.getByRole("button", { name: "Strength check breakdown" }));
+      const breakdown = screen.getByRole("group", { name: "Strength check breakdown" });
+      expect(breakdown).toHaveTextContent("Giant Ape");
+      expect(within(breakdown).queryByRole("textbox")).toBeNull();
     });
 
     const combat = (name: string) => spoken(tile("Combat", name));

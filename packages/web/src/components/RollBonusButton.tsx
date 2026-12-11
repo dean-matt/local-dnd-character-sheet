@@ -5,7 +5,7 @@ import { type ReactNode, useState } from "react";
 import { useRollAndRecord } from "../hooks/useRollAndRecord.ts";
 import { useRollingFor } from "../hooks/useRollingFor.ts";
 import { extraTotal, parseExtraDie } from "../lib/extraDie.ts";
-import { ROLL_FACE } from "../lib/rollFace.ts";
+import { ROLL_FACE, ROLL_FACE_TIGHT } from "../lib/rollFace.ts";
 
 const ICON =
   "flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-control text-muted hover:bg-subtle hover:text-ink";
@@ -67,6 +67,7 @@ export function RollBonusButton({
   onRolled,
   face,
   offer,
+  tight = false,
 }: Pick<RollRecord, "label" | "type" | "origin" | "mode" | "terms"> & {
   bonus: number;
   dice?: string;
@@ -84,6 +85,8 @@ export function RollBonusButton({
   beforeRoll?: () => Promise<boolean>;
   face?: ReactNode;
   offer?: "advantage" | "disadvantage" | "cancel" | null;
+  /** Narrows a face's padding, for a roll in a narrow tile. */
+  tight?: boolean;
 }) {
   const characterId = useRollingFor();
   const { roll } = useRollAndRecord(characterId ?? "");
@@ -126,7 +129,7 @@ export function RollBonusButton({
         }}
         aria-label={named}
         title={named}
-        className={face ? ROLL_FACE : ICON}
+        className={face ? (tight ? ROLL_FACE_TIGHT : ROLL_FACE) : ICON}
       >
         {face ?? <Dices size={14} aria-hidden="true" />}
       </button>

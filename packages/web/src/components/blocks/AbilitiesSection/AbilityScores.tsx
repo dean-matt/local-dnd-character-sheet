@@ -16,18 +16,14 @@ import { z } from "zod";
 import { useConditionEffects } from "../../../hooks/useConditionEffects.ts";
 import { useUpdateCharacterDefinition } from "../../../hooks/useUpdateCharacterDefinition.ts";
 import { listed } from "../../../lib/listed.ts";
-import { rollTerms } from "../../../lib/rollTerms.ts";
 import { Card } from "../../Card.tsx";
 import { Field } from "../../Field/Field.tsx";
 import { InputField } from "../../InputField.tsx";
-import { ModeRoll } from "../../ModeRoll.tsx";
 import { Popover } from "../../Popover.tsx";
 import { DerivedBreakdown } from "../DerivedBreakdown.tsx";
-import { DerivedValue } from "../DerivedValue.tsx";
-import { FormMark } from "../FormMark.tsx";
-import { RollEffectChip } from "../RollEffectChip.tsx";
 import { signed } from "../signed.ts";
 import { ABILITY_RULES, editionRules } from "./abilityRules.ts";
+import { ProficiencyRoll } from "./ProficiencyRoll.tsx";
 import { StatTile } from "./StatTile.tsx";
 
 const ABILITY_LABEL_CLASS = "text-[10px] tracking-[0.06em]";
@@ -90,9 +86,7 @@ export function AbilityScores({
       ? ABILITIES.filter((ability) => derived.abilityScores[ability] !== own.abilityScores[ability])
       : [];
   const sourceOf = (ability: Ability) =>
-    form && own && formed.includes(ability)
-      ? { form, own: own.abilityModifiers[ability] }
-      : undefined;
+    form && own && formed.includes(ability) ? { form, own: own.abilityChecks[ability] } : undefined;
   // A form's score is none of the character's, so no override of it saves.
   const scoreKey = (ability: Ability) =>
     sourceOf(ability) ? undefined : `abilityScores.${ability}`;
@@ -224,43 +218,26 @@ export function AbilityScores({
                   </span>
                 </span>
               )}
-              <span className="flex items-center gap-1">
-                <span className="rounded-pill bg-accent px-2 font-semibold text-label text-white [&_.text-accent-text]:text-white">
-                  <DerivedValue
-                    name={`${ABILITY_LABEL[ability]} modifier`}
-                    value={derived.abilityModifiers[ability]}
-                    overrideKey={`abilityModifiers.${ability}`}
-                    from={
-                      supplied && form && own
-                        ? { form, own: own.abilityModifiers[ability] }
-                        : undefined
-                    }
-                  />
-                </span>
-                {from && <FormMark form={from.form} />}
-                <RollEffectChip
-                  roll={`${ABILITY_LABEL[ability]} check`}
-                  effects={[]}
-                  check={ABILITY_LABEL[ability]}
-                />
-              </span>
-              <span className="mt-1 font-normal">
-                <ModeRoll
-                  label={`${ABILITY_LABEL[ability]} check`}
-                  type="check"
-                  origin={ABILITY_LABEL[ability]}
-                  bonus={derivedValue(derived.abilityChecks[ability])}
-                  terms={rollTerms(derived.abilityChecks[ability])}
-                  effects={[
-                    ...effectsOnRoll(derivedValue(derived.rollEffects), { roll: "check", ability }),
-                    ...checkExhaustion,
-                  ]}
-                  options={effectsOnRoll(derivedValue(derived.rollOptions), {
-                    roll: "check",
-                    ability,
-                  })}
-                />
-              </span>
+              <ProficiencyRoll
+                className="mt-1 flex-wrap justify-center font-normal text-row"
+                roll={`${ABILITY_LABEL[ability]} check`}
+                label={`${ABILITY_LABEL[ability]} check`}
+                type="check"
+                origin={ABILITY_LABEL[ability]}
+                modifier={derived.abilityChecks[ability]}
+                overrideKey={`abilityChecks.${ability}`}
+                effects={[
+                  ...effectsOnRoll(derivedValue(derived.rollEffects), { roll: "check", ability }),
+                  ...checkExhaustion,
+                ]}
+                options={effectsOnRoll(derivedValue(derived.rollOptions), {
+                  roll: "check",
+                  ability,
+                })}
+                failures
+                tight
+                from={from}
+              />
             </StatTile>
           );
         })}
