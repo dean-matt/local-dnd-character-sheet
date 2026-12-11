@@ -110,7 +110,7 @@ Advantage and disadvantage on one roll cancel, and the chip, or the badge, strik
 conditional effect draws the chip in outline with an asterisk, since whether a condition
 holds is the table's call; the chip's popover lists each effect and the net result, and the
 roll offers the effect as a checkbox the player ticks where it holds, or on an attack row a
-toggle in the row's Roll options panel. An ability check effect
+toggle in the row's Roll options popover. An ability check effect
 marks the ability's own check and the skills that use it, and a Dexterity one marks initiative
 too. A homebrew item states its own
 in an `advantage` array, which the item form edits.

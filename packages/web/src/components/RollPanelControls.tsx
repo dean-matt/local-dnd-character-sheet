@@ -9,7 +9,7 @@ import { OptionToggle } from "./OptionToggle.tsx";
 /** Disadvantage to the left of advantage, as the panel reads low to high. */
 const ORDER: readonly Mode[] = ["disadvantage", "normal", "advantage"];
 
-/** A roll's controls in its row's options panel, each a toggle. */
+/** A roll's controls in its row's options popover, each a toggle. */
 export function RollPanelControls({
   label,
   mode,

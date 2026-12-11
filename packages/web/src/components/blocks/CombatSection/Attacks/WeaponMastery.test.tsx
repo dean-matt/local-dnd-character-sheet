@@ -123,7 +123,7 @@ function renderMastery(block: CharacterDerived, held: Partial<CharacterState> = 
   );
 }
 
-/** A row with its Roll options panel opened. */
+/** A row with its Roll options popover opened. */
 async function rowOf(name: RegExp) {
   const row = within(
     (await screen.findByRole("rowheader", { name })).closest("tbody") as HTMLElement,

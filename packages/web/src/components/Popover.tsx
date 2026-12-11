@@ -38,6 +38,11 @@ const HOVER_CLOSE_DELAY_MS = 150;
 
 const DepthContext = createContext(0);
 
+const PLACEMENT = {
+  start: { page: "left-0", area: "bottom span-right" },
+  end: { page: "right-0", area: "bottom span-left" },
+} as const;
+
 export interface PopoverProps {
   /** The inline text or value that opens the explanation. */
   trigger: ReactNode;
@@ -47,6 +52,10 @@ export interface PopoverProps {
   triggerLabel?: string;
   /** For content that sets its own width and padding, such as a breakdown in columns. */
   wide?: boolean;
+  /** Which edge of the trigger the content lines up with: `end` for a trigger at the end of a row. */
+  align?: "start" | "end";
+  /** Off for content with controls the reader works in, so only a click opens it. */
+  hover?: boolean;
   /** A pointer tooltip on the trigger, for one whose breakdown holds more than its terms. */
   title?: string;
   /** For a caller that hands focus back to the trigger, such as after a modal it opened. */
@@ -60,6 +69,8 @@ export function Popover({
   label,
   triggerLabel,
   wide = false,
+  align = "start",
+  hover = true,
   title,
   triggerRef,
   children,
@@ -92,7 +103,7 @@ export function Popover({
   useEffect(() => () => clearTimeout(hoverTimer.current), []);
 
   useTopLayer(contentRef, inModal && open);
-  useClampToViewport(contentRef, !inModal && open);
+  useClampToViewport(contentRef, !inModal && open, align);
 
   // A pointer down anywhere outside the trigger and its content closes it —
   // the only way a mouse user dismisses one opened by hover, since it never
@@ -139,6 +150,7 @@ export function Popover({
   }
 
   function handleTriggerFocus() {
+    if (!hover) return;
     if (returningFocus.current) {
       returningFocus.current = false;
       return;
@@ -168,8 +180,7 @@ export function Popover({
     <span
       ref={wrapperRef}
       className="relative inline-block"
-      onMouseEnter={show}
-      onMouseLeave={scheduleHide}
+      {...(hover && { onMouseEnter: show, onMouseLeave: scheduleHide })}
       onKeyDown={handleKeyDown}
       onBlur={handleBlur}
     >
@@ -194,8 +205,8 @@ export function Popover({
           id={contentId}
           role="group"
           aria-label={label}
-          style={inModal ? anchoredStyle(anchorName, "bottom span-right") : undefined}
-          className={`${inModal ? ANCHORED_CLASSES : "absolute top-full left-0 z-10"} mt-1 w-max ${wide ? "overflow-hidden" : "max-w-xs p-2"} rounded-card border border-border bg-surface text-ink text-row shadow-popover`}
+          style={inModal ? anchoredStyle(anchorName, PLACEMENT[align].area) : undefined}
+          className={`${inModal ? ANCHORED_CLASSES : `absolute top-full ${PLACEMENT[align].page} z-10`} mt-1 w-max ${wide ? "overflow-hidden" : "max-w-xs p-2"} rounded-card border border-border bg-surface text-ink text-row shadow-popover`}
         >
           <DepthContext.Provider value={depth + 1}>
             {typeof children === "function" ? children({ pinned, close }) : children}

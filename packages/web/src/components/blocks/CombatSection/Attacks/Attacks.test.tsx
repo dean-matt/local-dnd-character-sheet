@@ -83,7 +83,7 @@ function renderAttacks(derived: CharacterDerived) {
 const longsword = () =>
   within(screen.getByRole("rowheader", { name: /^Longsword/ }).closest("tbody") as HTMLElement);
 
-/** The row, with its Roll options panel opened first. */
+/** The row, with its Roll options popover opened first. */
 function opened(row: () => ReturnType<typeof within>) {
   const closed = row().queryByRole("button", {
     name: /roll options( \(\d+ on\))?$/,
@@ -100,14 +100,14 @@ const rowOf = (name: string) => () =>
       .closest("tbody") as HTMLElement,
   );
 
-/** The mode control of an attack, its row's Roll options panel opened once its roll shows. */
+/** The mode control of an attack, its row's Roll options popover opened once its roll shows. */
 async function modeGroup(row: string) {
   await screen.findByRole("button", { name: new RegExp(`^Roll ${row} attack`) });
   opened(rowOf(row));
   return screen.getByRole("group", { name: `${row} attack mode` });
 }
 
-/** An option in a row's opened panel, once it can be taken. */
+/** An option in a row's opened popover, once it can be taken. */
 const option = (row: () => ReturnType<typeof within>, name: string | RegExp) =>
   waitFor(() => {
     const button = opened(row).getByRole("button", { name });
@@ -1167,7 +1167,8 @@ describe("Attacks", () => {
         screen.getByRole("button", { name: "Roll Longsword damage with Sharpshooter" }),
       ).toHaveTextContent(/^1d8\+9 slashing$/);
       expect(
-        longsword().getByRole("button", { name: "Longsword roll options (1 on)" }),
+        longsword().getByRole("button", { name: "Longsword roll options (1 on)" })
+          .firstElementChild,
       ).toHaveClass("border-accent");
       fireEvent.click(screen.getByRole("button", { name: "Roll Longsword attack" }));
       await waitFor(() => expect(posts).toHaveLength(1));
@@ -1537,6 +1538,22 @@ describe("Attacks", () => {
       expect(longsword().getByRole("button", { name: "Longsword roll options" })).toHaveTextContent(
         /^$/,
       );
+    });
+
+    it("keeps its Roll options popover open while options change, and the count after it closes", async () => {
+      renderRolling({ ...derivedRecord(), attacks: [attack(0, 5)] });
+      const mode = await modeGroup("Longsword");
+      fireEvent.change(longsword().getByRole("textbox", { name: "Longsword attack extra die" }), {
+        target: { value: "+1d4" },
+      });
+      expect(longsword().getByRole("group", { name: "Longsword roll options" })).toBeVisible();
+      expect(mode).toBeVisible();
+      const button = longsword().getByRole("button", { name: "Longsword roll options (1 on)" });
+      fireEvent.keyDown(button, { key: "Escape" });
+      expect(longsword().queryByRole("group", { name: "Longsword roll options" })).toBeNull();
+      expect(button).toHaveAttribute("aria-expanded", "false");
+      expect(button).toHaveTextContent("1");
+      expect(button.firstElementChild).toHaveClass("in-aria-expanded:bg-accent-tint");
     });
 
     it("rolls two dice and records the mode and the discarded die when rolled with advantage", async () => {
