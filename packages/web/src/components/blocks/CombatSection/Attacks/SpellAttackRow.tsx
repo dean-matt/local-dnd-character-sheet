@@ -20,7 +20,10 @@ import { RollingSpell } from "../../../rollerContext.ts";
 import { SplitRoll } from "../../../SplitRoll.tsx";
 import { AbsentValue } from "../../AbsentValue.tsx";
 import { CastSpell } from "../../CastSpell/CastSpell.tsx";
+import { DerivedBreakdown } from "../../DerivedBreakdown.tsx";
 import { LockedCast } from "../../LockedCast.tsx";
+import { RollEffectLines } from "../../RollEffectLines.tsx";
+import { signed } from "../../signed.ts";
 import { AttackRoll } from "./AttackRoll.tsx";
 import { AttackRow } from "./AttackRow.tsx";
 import { DamageFace } from "./DamageFace.tsx";
@@ -99,7 +102,21 @@ export function SpellAttackRow({
       rollAttack={
         <span className="flex flex-col items-start gap-1">
           {attack && (
-            <SplitRoll outlined={rolling} name={`${spell.name} attack`}>
+            <SplitRoll
+              outlined={rolling}
+              name={`${spell.name} attack`}
+              info={
+                (attackEffects.length > 0 || (attack.attackBonus.terms ?? []).length > 0) && (
+                  <DerivedBreakdown
+                    name={`${spell.name} attack bonus`}
+                    value={attack.attackBonus}
+                    format={signed}
+                  >
+                    <RollEffectLines effects={attackEffects} />
+                  </DerivedBreakdown>
+                )
+              }
+            >
               <AttackRoll
                 label={`${spell.name} attack`}
                 type="spell-attack"

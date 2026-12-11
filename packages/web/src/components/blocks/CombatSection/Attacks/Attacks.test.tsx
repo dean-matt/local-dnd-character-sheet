@@ -313,6 +313,76 @@ describe("Attacks", () => {
     expect(screen.queryByText(/Range|Ammunition|Reload/)).not.toBeInTheDocument();
   });
 
+  it("lists the advantage and disadvantage on an attack in its breakdown, with the net, and none where no effect applies", async () => {
+    const effects = {
+      computed: [{ source: "Oathbow", mode: "disadvantage" as const, roll: "attack" as const }],
+      manual: null,
+      terms: [],
+    };
+    renderAttacks({ ...derivedRecord(), attacks: [attack(0, 5)], rollEffects: effects });
+
+    fireEvent.click(await screen.findByRole("button", { name: "Longsword attack breakdown" }));
+    const breakdown = screen.getByRole("group", { name: "Longsword attack breakdown" });
+    expect(
+      within(breakdown)
+        .getAllByRole("listitem")
+        .map((li) => li.textContent),
+    ).toContain("Disadvantage (Oathbow)");
+    expect(breakdown).toHaveTextContent("Disadvantage (Oathbow)Disadvantage");
+  });
+
+  it("lists no advantage or disadvantage in a breakdown where no effect applies", async () => {
+    renderAttacks({ ...derivedRecord(), attacks: [attack(0, 5)] });
+
+    fireEvent.click(await screen.findByRole("button", { name: "Longsword attack breakdown" }));
+    const breakdown = screen.getByRole("group", { name: "Longsword attack breakdown" });
+    expect(breakdown).not.toHaveTextContent(/advantage/i);
+  });
+
+  it("lists the advantage and disadvantage on a class's spell attack in its breakdown, with the net", async () => {
+    renderAttacks({
+      ...derivedRecord(),
+      rollEffects: {
+        computed: [{ source: "Oathbow", mode: "disadvantage", roll: "attack" }],
+        manual: null,
+        terms: [],
+      },
+    });
+
+    fireEvent.click(await screen.findByRole("button", { name: "Warlock spell attack breakdown" }));
+    const breakdown = screen.getByRole("group", { name: "Warlock spell attack breakdown" });
+    expect(
+      within(breakdown)
+        .getAllByRole("listitem")
+        .map((li) => li.textContent),
+    ).toContain("Disadvantage (Oathbow)");
+    expect(breakdown).toHaveTextContent("Disadvantage (Oathbow)Disadvantage");
+  });
+
+  it("names the condition on a conditional effect in an attack's breakdown", async () => {
+    renderAttacks({
+      ...derivedRecord(),
+      attacks: [attack(0, 5)],
+      rollEffects: {
+        computed: [
+          {
+            source: "Oathbow",
+            mode: "advantage",
+            roll: "attack",
+            condition: "against a sworn enemy",
+          },
+        ],
+        manual: null,
+        terms: [],
+      },
+    });
+
+    fireEvent.click(await screen.findByRole("button", { name: "Longsword attack breakdown" }));
+    expect(screen.getByRole("group", { name: "Longsword attack breakdown" })).toHaveTextContent(
+      "Advantage against a sworn enemy (Oathbow)",
+    );
+  });
+
   it("opens a class's spell attack terms from its bonus", async () => {
     renderAttacks(derivedRecord());
 
@@ -1721,6 +1791,19 @@ describe("Attacks", () => {
       ]);
     });
 
+    it("opens a form attack's breakdown with the advantage and disadvantage on it", async () => {
+      renderPolymorphed(giantApe, { conditions: [{ name: "Poisoned", source: "XPHB" }] });
+
+      fireEvent.click(await screen.findByRole("button", { name: "Fist attack breakdown" }));
+      const breakdown = screen.getByRole("group", { name: "Fist attack breakdown" });
+      expect(
+        within(breakdown)
+          .getAllByRole("listitem")
+          .map((li) => li.textContent),
+      ).toContain("Disadvantage (Poisoned)");
+      expect(breakdown).toHaveTextContent("Disadvantage (Poisoned)Disadvantage");
+    });
+
     it("lists a Wild Shape beast's attacks in place of the druid's own, in either edition", async () => {
       const own = vex();
       const classic = {
@@ -2055,6 +2138,37 @@ describe("Attacks", () => {
         ["Burning Hands", "DC 13 DEX", "3d6 fire"],
         ["Shield", "—None", "—None"],
       ]);
+    });
+
+    it("opens a ready spell attack's breakdown with the advantage and disadvantage on it", async () => {
+      renderSpells({
+        ...preparing(derivedRecord()),
+        rollEffects: {
+          computed: [{ source: "Oathbow", mode: "disadvantage", roll: "attack" }],
+          manual: null,
+          terms: [],
+        },
+      });
+
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Eldritch Blast attack breakdown" }),
+      );
+      const breakdown = screen.getByRole("group", { name: "Eldritch Blast attack breakdown" });
+      expect(breakdown).toHaveTextContent("Disadvantage (Oathbow)Disadvantage");
+    });
+
+    it("offers no spell attack info where the bonus has no terms and no effect applies", async () => {
+      const derived = preparing(derivedRecord());
+      renderSpells({
+        ...derived,
+        spellcasting: derived.spellcasting.map((caster) => ({
+          ...caster,
+          attackBonus: { computed: 5, manual: null, terms: [] },
+        })),
+      });
+
+      await screen.findByRole("rowheader", { name: /^Eldritch Blast/ });
+      expect(screen.queryByRole("button", { name: "Eldritch Blast attack breakdown" })).toBeNull();
     });
 
     it("offers no roll options on a spell row once rolling is off", async () => {
