@@ -740,7 +740,7 @@ describe("AbilitiesSection", () => {
 
     rowButton("Saving Throws", "Charisma").focus();
     expect(await screen.findByRole("group", { name: "Charisma save breakdown" })).toHaveTextContent(
-      "Charisma3Proficiency2",
+      "Charisma+3Proficiency+2",
     );
 
     rowButton("Skills", "Stealth").focus();
@@ -854,13 +854,14 @@ describe("AbilitiesSection", () => {
     });
     screen.getByRole("button", { name: "Stealth check breakdown" }).focus();
     const stealth = await screen.findByRole("group", { name: "Stealth check breakdown" });
-    expect(stealth).toHaveTextContent("Advantage (Boots of Elvenkind)");
-    expect(stealth).toHaveTextContent(/\)Advantage$/);
+    expect(stealth).toHaveTextContent("Advantage: Boots of Elvenkind");
+    expect(stealth).toHaveTextContent("Roll modeAdvantageADV");
 
     screen.getByRole("button", { name: "Wisdom save breakdown" }).focus();
-    expect(await screen.findByRole("group", { name: "Wisdom save breakdown" })).toHaveTextContent(
-      "Advantage against spells (Mantle of Spell Resistance)Advantage if every condition holds",
-    );
+    const wisdom = await screen.findByRole("group", { name: "Wisdom save breakdown" });
+    expect(wisdom).toHaveTextContent("Advantage: Mantle of Spell Resistanceagainst spells");
+    expect(wisdom).toHaveTextContent("Advantage if every condition holds");
+    expect(within(wisdom).getAllByText("ADV*")).toHaveLength(2);
   });
 
   it("marks an overridden save beside its total and offers the override in its breakdown", async () => {
@@ -873,7 +874,7 @@ describe("AbilitiesSection", () => {
     expect(spoken(rowOf("Saving Throws", "Wisdom"))).toContain("-2, overridden from");
     screen.getByRole("button", { name: "Wisdom save breakdown" }).focus();
     const breakdown = await screen.findByRole("group", { name: "Wisdom save breakdown" });
-    expect(breakdown).toHaveTextContent("Overridden from");
+    expect(breakdown).toHaveTextContent("Computed value was");
   });
 
   it("fills the skills down the first column, then the second", () => {
@@ -1764,7 +1765,7 @@ describe("AbilitiesSection", () => {
       fireEvent.focus(screen.getByRole("button", { name: "Constitution save breakdown" }));
 
       const breakdown = await screen.findByRole("group", { name: "Constitution save breakdown" });
-      expect(breakdown).toHaveTextContent("Constitution4");
+      expect(breakdown).toHaveTextContent("Constitution+4");
       expect(breakdown).toHaveTextContent("Own +2, back when Giant Ape ends.");
     });
 

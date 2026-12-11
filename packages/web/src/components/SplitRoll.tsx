@@ -12,12 +12,15 @@ import { Popover } from "./Popover.tsx";
 export function SplitRoll({
   name,
   info,
+  wide,
   outlined,
   children,
 }: {
   name: string;
   outlined: boolean;
   info?: ReactNode;
+  /** Opens `info` as a `RollBreakdown`, which sets its own width and padding. */
+  wide?: boolean;
   children: ReactNode;
 }) {
   return (
@@ -35,6 +38,7 @@ export function SplitRoll({
             }
             triggerLabel={`${name} breakdown`}
             label={`${name} breakdown`}
+            wide={wide}
           >
             {info}
           </Popover>

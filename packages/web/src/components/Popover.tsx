@@ -45,6 +45,8 @@ export interface PopoverProps {
   label: string;
   /** Names the trigger where its content alone (a bare number) says too little. */
   triggerLabel?: string;
+  /** For content that sets its own width and padding, such as a breakdown in columns. */
+  wide?: boolean;
   /** A pointer tooltip on the trigger, for one whose breakdown holds more than its terms. */
   title?: string;
   /** For a caller that hands focus back to the trigger, such as after a modal it opened. */
@@ -57,6 +59,7 @@ export function Popover({
   trigger,
   label,
   triggerLabel,
+  wide = false,
   title,
   triggerRef,
   children,
@@ -192,7 +195,7 @@ export function Popover({
           role="group"
           aria-label={label}
           style={inModal ? anchoredStyle(anchorName, "bottom span-right") : undefined}
-          className={`${inModal ? ANCHORED_CLASSES : "absolute top-full left-0 z-10"} mt-1 w-max max-w-xs rounded-card border border-border bg-surface p-2 text-ink text-row shadow-popover`}
+          className={`${inModal ? ANCHORED_CLASSES : "absolute top-full left-0 z-10"} mt-1 w-max ${wide ? "overflow-hidden" : "max-w-xs p-2"} rounded-card border border-border bg-surface text-ink text-row shadow-popover`}
         >
           <DepthContext.Provider value={depth + 1}>
             {typeof children === "function" ? children({ pinned, close }) : children}
