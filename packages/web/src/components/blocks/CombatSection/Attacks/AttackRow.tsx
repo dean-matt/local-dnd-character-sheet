@@ -82,7 +82,7 @@ export function AttackRow({
               <span className="flex min-h-7 items-center justify-end gap-1">
                 {options &&
                   lock(
-                    <RollOptionsButton name={name} on={on} size="size-7">
+                    <RollOptionsButton name={name} on={on} size="size-6.5">
                       <OptionsGrid columns={3}>
                         <div ref={setSlot} className="contents" />
                         <OptionsColumn title="Damage" on={damageTaken}>

@@ -32,7 +32,7 @@ export function SplitRoll({
         <span className={`flex text-muted ${outlined ? "border-border border-l" : ""}`}>
           <Popover
             trigger={
-              <span className={`flex h-6.5 items-center ${outlined ? "px-1.5" : ""}`}>
+              <span className={`flex h-6 items-center ${outlined ? "px-1.5" : ""}`}>
                 <Info size={14} aria-hidden="true" className="block" />
               </span>
             }
