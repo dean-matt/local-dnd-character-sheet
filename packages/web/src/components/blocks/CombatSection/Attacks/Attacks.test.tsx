@@ -1533,7 +1533,7 @@ describe("Attacks", () => {
 
       await waitFor(() => expect(posts).toHaveLength(1));
       await waitFor(() => expect(pressedIn(mode)).toHaveTextContent("Normal"));
-      expect(extra).toHaveValue("");
+      expect(longsword().queryByRole("textbox", { name: "Longsword attack extra die" })).toBeNull();
       expect(longsword().getByRole("button", { name: "Longsword roll options" })).toHaveTextContent(
         /^$/,
       );
@@ -1552,6 +1552,18 @@ describe("Attacks", () => {
       expect(within(popover).getByRole("heading", { name: /^To hit/ })).toHaveTextContent(
         "None on",
       );
+    });
+
+    it("counts a ticked Flanking in the To hit column and not in Damage", async () => {
+      renderRolling({ ...derivedRecord(), attacks: [attack(0, 5)] }, 201, [], {
+        flanking: "advantage",
+      });
+      await modeGroup("Longsword");
+      const popover = () =>
+        within(longsword().getByRole("group", { name: "Longsword roll options" }));
+      fireEvent.click(popover().getByRole("button", { name: "Flanking" }));
+      expect(popover().getByRole("heading", { name: /^To hit/ })).toHaveTextContent("1 on");
+      expect(popover().getByRole("heading", { name: /^Damage/ })).toHaveTextContent("None on");
     });
 
     it("keeps its Roll options popover open while options change, and the count after it closes", async () => {

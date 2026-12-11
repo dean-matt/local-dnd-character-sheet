@@ -8,7 +8,7 @@ import { OptionsGrid } from "../../OptionsGrid.tsx";
 import { OverrideMark } from "../../OverrideMark.tsx";
 import { SaveOverride } from "../../overrideContext.ts";
 import { RollOptionsButton } from "../../RollOptionsButton.tsx";
-import { RollOptionsSlot } from "../../rollOptionsContext.ts";
+import { RollOptionsAdds, RollOptionsSlot } from "../../rollOptionsContext.ts";
 import { SplitRoll } from "../../SplitRoll.tsx";
 import { FailureChips } from "../FailureChips.tsx";
 import { FormLines } from "../FormLines.tsx";
@@ -74,31 +74,33 @@ export function ProficiencyRoll({
   );
   return (
     <RollOptionsSlot.Provider value={provided}>
-      <span className="ms-auto flex items-center gap-1">
-        {failures && <FailureChips roll={roll} origin={origin} />}
-        {from?.own && <FormMark form={from.form} silent />}
-        <SplitRoll outlined={rolling} name={roll} info={breakdown} wide>
-          <ModeRoll
-            effects={effects}
-            options={options}
-            label={label}
-            type={type}
-            origin={origin}
-            bonus={derivedValue(modifier)}
-            terms={rollTerms(modifier)}
-            badgeSide="start"
-          />
-        </SplitRoll>
-        {modifier.manual !== null && <OverrideMark computed={signed(modifier.computed)} />}
-        {from?.own && <span className="sr-only">, from {from.form}</span>}
-        {rolling && (
-          <RollOptionsButton name={label} on={on} size="size-6.5">
-            <OptionsGrid columns={2}>
-              <div ref={setSlot} className="contents" />
-            </OptionsGrid>
-          </RollOptionsButton>
-        )}
-      </span>
+      <RollOptionsAdds.Provider value={{ title: "Adds", rows: null, on }}>
+        <span className="ms-auto flex items-center gap-1">
+          {failures && <FailureChips roll={roll} origin={origin} />}
+          {from?.own && <FormMark form={from.form} silent />}
+          <SplitRoll outlined={rolling} name={roll} info={breakdown} wide>
+            <ModeRoll
+              effects={effects}
+              options={options}
+              label={label}
+              type={type}
+              origin={origin}
+              bonus={derivedValue(modifier)}
+              terms={rollTerms(modifier)}
+              badgeSide="start"
+            />
+          </SplitRoll>
+          {modifier.manual !== null && <OverrideMark computed={signed(modifier.computed)} />}
+          {from?.own && <span className="sr-only">, from {from.form}</span>}
+          {rolling && (
+            <RollOptionsButton name={label} on={on} size="size-6.5">
+              <OptionsGrid columns={2}>
+                <div ref={setSlot} className="contents" />
+              </OptionsGrid>
+            </RollOptionsButton>
+          )}
+        </span>
+      </RollOptionsAdds.Provider>
     </RollOptionsSlot.Provider>
   );
 }

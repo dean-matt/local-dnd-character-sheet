@@ -58,7 +58,9 @@ export function AttackRow({
     );
   return (
     <RollOptionsSlot.Provider value={provided}>
-      <RollOptionsAdds.Provider value={{ title: "To hit", rows: attackOptions, on: attackTaken }}>
+      <RollOptionsAdds.Provider
+        value={{ title: "To hit", rows: attackOptions, on: on - damageTaken }}
+      >
         <tbody className={`border-border border-t ${locked ? "opacity-50" : ""}`}>
           <tr>
             <th scope="row" className={`${CELL} font-normal`}>

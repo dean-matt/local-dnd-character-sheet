@@ -34,6 +34,7 @@ export function RollPanelControls({
   extra,
   setExtra,
   extraError,
+  cleared,
   children,
 }: {
   label: string;
@@ -51,15 +52,13 @@ export function RollPanelControls({
   extra: string;
   setExtra: (extra: string) => void;
   extraError: string;
+  /** Changes when a logged roll clears the options, so the bonus die row starts unticked again. */
+  cleared: number;
   children?: ReactNode;
 }) {
   const { error } = parseExtraDie(extra);
-  const adds = useContext(RollOptionsAdds);
-  const on =
-    conditional.filter((entry) => ticked.has(optionKey(entry))).length +
-    Number(inspired) +
-    Number(extra !== "") +
-    (adds?.on ?? 0);
+  const adds = useContext(RollOptionsAdds) ?? { title: "Adds", rows: null, on: 0 };
+  const on = adds.on - Number(mode !== start);
   return (
     <>
       <OptionsColumn
@@ -87,14 +86,23 @@ export function RollPanelControls({
               </OptionToggle>
             ))}
         </span>
-        <span className="text-label text-muted">
-          Starts at {MODES.find(({ value }) => value === start)?.label.toLowerCase()}
-        </span>
+        {mode !== start && (
+          <span className="text-label text-muted">
+            Changed from {MODES.find(({ value }) => value === start)?.label.toLowerCase()} ·{" "}
+            <button
+              type="button"
+              onClick={() => pick(start)}
+              className="cursor-pointer text-accent-text underline"
+            >
+              Reset
+            </button>
+          </span>
+        )}
         <span id={sources} className="sr-only">
           {names.join("; ")}
         </span>
       </OptionsColumn>
-      <OptionsColumn title={adds?.title ?? "Adds"} on={on}>
+      <OptionsColumn title={adds.title} on={on}>
         {children}
         {conditional.map((entry) => (
           <OptionRow
@@ -116,8 +124,9 @@ export function RollPanelControls({
             value={`d${held}`}
           />
         )}
-        {adds?.rows}
+        {adds.rows}
         <BonusDieRow
+          key={cleared}
           label={label}
           value={extra}
           onChange={setExtra}

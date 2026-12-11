@@ -1527,13 +1527,42 @@ describe("AbilitiesSection", () => {
       expect(panel.getByRole("heading", { name: /^Roll mode/ })).toBeVisible();
       const adds = panel.getByRole("heading", { name: /^Adds/ });
       expect(adds).toHaveTextContent("None on");
-      expect(panel.getByText("Starts at normal")).toBeVisible();
+      expect(panel.queryByText(/Changed from/)).toBeNull();
       expect(panel.queryByRole("contentinfo")).toBeNull();
       fireEvent.click(panel.getByRole("button", { name: "Bonus die" }));
       fireEvent.change(panel.getByRole("textbox", { name: "Stealth check extra die" }), {
         target: { value: "+1d4" },
       });
       expect(adds).toHaveTextContent("1 on");
+    });
+
+    it("says what a changed mode changed from, and puts it back with Reset", () => {
+      renderRolling();
+      const panel = optionsPanel("Stealth check");
+      fireEvent.click(panel.getByRole("button", { name: "Advantage" }));
+      expect(panel.getByText(/Changed from normal/)).toBeVisible();
+      expect(panel.getByRole("heading", { name: /^Adds/ })).toHaveTextContent("None on");
+      fireEvent.click(panel.getByRole("button", { name: "Reset" }));
+      expect(panel.queryByText(/Changed from/)).toBeNull();
+      expect(panel.getByRole("button", { name: "Normal" })).toBePressed();
+    });
+
+    it("unticks the bonus die row once a logged roll clears the die", async () => {
+      const { posts } = renderRolling();
+      const panel = optionsPanel("Stealth check");
+      fireEvent.click(panel.getByRole("button", { name: "Bonus die" }));
+      fireEvent.change(panel.getByRole("textbox", { name: "Stealth check extra die" }), {
+        target: { value: "+1d4" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Roll Stealth check" }));
+      await waitFor(() => expect(posts).toHaveLength(1));
+      await waitFor(() =>
+        expect(panel.getByRole("button", { name: "Bonus die" })).toHaveAttribute(
+          "aria-pressed",
+          "false",
+        ),
+      );
+      expect(panel.queryByRole("textbox", { name: "Stealth check extra die" })).toBeNull();
     });
 
     it("shows the bonus die as a hint until ticked, and clears it when unticked", () => {
