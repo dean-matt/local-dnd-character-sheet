@@ -24,7 +24,7 @@ export function RollOptionsButton({
       triggerLabel={`${name} roll options${on > 0 ? ` (${on} on)` : ""}`}
       trigger={
         <span
-          className={`relative flex ${size} shrink-0 cursor-pointer items-center justify-center rounded-control border bg-surface ${on > 0 ? "border-accent text-accent-text" : "border-border text-muted"}`}
+          className={`relative flex ${size} shrink-0 cursor-pointer items-center justify-center rounded-control border bg-surface ${on > 0 ? "border-accent text-accent-text" : "border-border text-muted"} in-aria-expanded:border-accent in-aria-expanded:bg-accent-tint`}
         >
           <SlidersHorizontal size={14} aria-hidden="true" />
           <CountBadge count={on} className="-top-1.5 -right-1.5" />

@@ -5,7 +5,7 @@ import { useCallback, useMemo, useState } from "react";
  * while the popover is open, the value `RollOptionsSlot` provides them, and how many options
  * are on, `taken` of them held by the row itself.
  */
-export function useRollOptionsPanel(taken = 0) {
+export function useRollOptionsSlot(taken = 0) {
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const [counts, setCounts] = useState<Record<string, number>>({});
   const count = useCallback(

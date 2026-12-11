@@ -3,7 +3,7 @@
  * second light weapon, an unarmed strike for every character, then a row per casting class's spell attack for a spell the list below does not cover. Every number comes off the derived
  * block; a weapon's name comes off `/characters/{id}/inventory`, since the derived block keys a weapon by its entry.
  * Where an item deals extra damage by a target's alignment, the damage cell asks for the target's alignment, since an attack carries no target.
- * Damage a feature offers is taken in the row's Roll options panel, and its slot or once-a-turn use is spent before the damage roll.
+ * Damage a feature offers is taken in the row's Roll options popover, and its slot or once-a-turn use is spent before the damage roll.
  * After them, every spell the character has ready, grouped by level, each with its attack or save, its damage and a Cast control.
  * While Polymorphed, the form's attacks stand in for every row, spell attacks included, since a form that casts carries its spellcasting in its stat block.
  * A weapon with Cleave adds a row for its second attack, and Nick moves the off-hand attack into the Attack action; each is spent once a turn as it is rolled.

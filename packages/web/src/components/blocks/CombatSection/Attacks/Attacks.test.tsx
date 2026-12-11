@@ -1540,6 +1540,22 @@ describe("Attacks", () => {
       );
     });
 
+    it("keeps its Roll options popover open while options change, and the count after it closes", async () => {
+      renderRolling({ ...derivedRecord(), attacks: [attack(0, 5)] });
+      const mode = await modeGroup("Longsword");
+      fireEvent.change(longsword().getByRole("textbox", { name: "Longsword attack extra die" }), {
+        target: { value: "+1d4" },
+      });
+      expect(longsword().getByRole("group", { name: "Longsword roll options" })).toBeVisible();
+      expect(mode).toBeVisible();
+      const button = longsword().getByRole("button", { name: "Longsword roll options (1 on)" });
+      fireEvent.keyDown(button, { key: "Escape" });
+      expect(longsword().queryByRole("group", { name: "Longsword roll options" })).toBeNull();
+      expect(button).toHaveAttribute("aria-expanded", "false");
+      expect(button).toHaveTextContent("1");
+      expect(button.firstElementChild).toHaveClass("in-aria-expanded:bg-accent-tint");
+    });
+
     it("rolls two dice and records the mode and the discarded die when rolled with advantage", async () => {
       const { posts } = renderRolling({ ...derivedRecord(), attacks: [attack(0, 5)] });
       const mode = await modeGroup("Longsword");

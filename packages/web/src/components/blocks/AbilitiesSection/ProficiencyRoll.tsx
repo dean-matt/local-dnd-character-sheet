@@ -1,7 +1,7 @@
 import { type Derived, derivedValue, type RollEffectEntry, type RollOption } from "@dnd/character";
 import { useContext } from "react";
 import { useRollingFor } from "../../../hooks/useRollingFor.ts";
-import { useRollOptionsPanel } from "../../../hooks/useRollOptionsPanel.ts";
+import { useRollOptionsSlot } from "../../../hooks/useRollOptionsSlot.ts";
 import { rollTerms } from "../../../lib/rollTerms.ts";
 import { ModeRoll } from "../../ModeRoll.tsx";
 import { OverrideMark } from "../../OverrideMark.tsx";
@@ -51,7 +51,7 @@ export function ProficiencyRoll({
 }) {
   const rolling = useRollingFor() !== null;
   const save = useContext(SaveOverride);
-  const { setSlot, provided, on } = useRollOptionsPanel();
+  const { setSlot, provided, on } = useRollOptionsSlot();
   // A value a form supplies is none of the character's, so no override of it saves.
   const editable = save !== null && !from?.own;
   const explained =
@@ -92,7 +92,7 @@ export function ProficiencyRoll({
         {from?.own && <span className="sr-only">, from {from.form}</span>}
         {rolling && (
           <RollOptionsButton name={label} on={on} size="size-6.5">
-            <div ref={setSlot} className="p-2.5" />
+            <div ref={setSlot} className="max-w-[calc(100vw-2rem)] p-2.5" />
           </RollOptionsButton>
         )}
       </span>

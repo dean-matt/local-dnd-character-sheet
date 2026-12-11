@@ -1,5 +1,5 @@
 import { type ReactNode, useContext } from "react";
-import { useRollOptionsPanel } from "../../../../hooks/useRollOptionsPanel.ts";
+import { useRollOptionsSlot } from "../../../../hooks/useRollOptionsSlot.ts";
 import { RollOptionsButton } from "../../../RollOptionsButton.tsx";
 import { RollOptionsSlot } from "../../../rollOptionsContext.ts";
 import { AttacksLocked } from "./attacksLocked.ts";
@@ -41,7 +41,7 @@ export function AttackRow({
   taken?: number;
 }) {
   const locked = useContext(AttacksLocked);
-  const { setSlot, provided, on } = useRollOptionsPanel(taken);
+  const { setSlot, provided, on } = useRollOptionsSlot(taken);
   // A disabled fieldset disables every control inside it, however deep.
   const lock = (cell: ReactNode) =>
     locked ? (
