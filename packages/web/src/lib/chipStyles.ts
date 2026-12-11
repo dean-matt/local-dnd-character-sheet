@@ -4,6 +4,23 @@ export const CHIP = "rounded-chip border px-1.25 py-0.5 font-bold text-chip trac
 /** A chip whose effect holds only where the table says its condition does. */
 export const CONDITIONAL_CHIP = "border-accent bg-surface text-accent-text";
 
+/**
+ * A roll mode's chip: advantage in the accent, disadvantage in ink, which is no accent and
+ * implies no failure, and a cancel in gray, since the roll is normal. The outline is the
+ * conditional form, in the same color.
+ */
+export const MODE_FILL = {
+  advantage: "border-accent bg-accent text-white",
+  disadvantage: "border-ink bg-ink text-surface",
+  cancel: "border-border bg-subtle text-secondary",
+} as const;
+
+export const MODE_OUTLINE = {
+  advantage: CONDITIONAL_CHIP,
+  disadvantage: "border-ink bg-surface text-ink",
+  cancel: "border-secondary bg-surface text-secondary",
+} as const;
+
 export const PILL = "rounded-pill border border-border bg-subtle px-2.5 py-1 text-row";
 
 /** A pill a row presses to set a flag, such as Attuned or Prepared. */

@@ -1,5 +1,5 @@
 import type { RollEffectEntry } from "@dnd/character";
-import { CHIP, CONDITIONAL_CHIP } from "../../lib/chipStyles.ts";
+import { CHIP, MODE_FILL, MODE_OUTLINE } from "../../lib/chipStyles.ts";
 import { ROLL_EFFECT_MODE } from "../../lib/rollEffectLabel.ts";
 
 /**
@@ -15,7 +15,7 @@ export function RollEffectBadge({
   conditional: boolean;
   large?: boolean;
 }) {
-  const fill = conditional ? CONDITIONAL_CHIP : "border-accent bg-accent text-white";
+  const fill = (conditional ? MODE_OUTLINE : MODE_FILL)[mode];
   return (
     <span
       className={`${CHIP} ${fill} inline-block whitespace-nowrap ${large ? "px-2.5 py-1 text-title leading-none" : "leading-3"} ${mode === "cancel" ? "line-through" : ""}`}
