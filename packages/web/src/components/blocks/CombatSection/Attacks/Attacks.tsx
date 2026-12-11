@@ -929,7 +929,7 @@ export function Attacks({
       <table className="w-full table-fixed text-body">
         <colgroup>
           <col />
-          <col className="w-24" />
+          <col className="w-32" />
           <col />
           <col className="w-10" />
         </colgroup>

@@ -1539,6 +1539,13 @@ describe("Attacks", () => {
       );
     });
 
+    it("gives the To hit column room for a roll button with the widest badge", async () => {
+      renderRolling({ ...derivedRecord(), attacks: [attack(0, 5)] });
+      await screen.findByRole("button", { name: "Roll Longsword attack" });
+      const table = screen.getByRole("table");
+      expect(table.querySelectorAll("col")[1]).toHaveClass("w-32");
+    });
+
     it("lays an attack's Roll options out as Roll mode, To hit and Damage columns", async () => {
       renderRolling({ ...derivedRecord(), attacks: [attack(0, 5)] });
       await modeGroup("Longsword");
