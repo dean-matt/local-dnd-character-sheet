@@ -112,4 +112,21 @@ describe("AttackBreakdown", () => {
     const field = screen.getByRole("textbox", { name: "Longsword damage modifier override" });
     expect(field.closest("section")).toBeNull();
   });
+
+  it("leads the damage breakdown with the dice and labels its field for the column it overrides", () => {
+    render(
+      <SaveOverride.Provider value={vi.fn()}>
+        <AttackBreakdown
+          name="Longsword"
+          attack={attack()}
+          overrideKey="attacks.k#0"
+          part="damage"
+          dice={{ total: "1d8+2d6", parts: [{ label: "Weapon", value: "1d8 slashing" }] }}
+        />
+      </SaveOverride.Provider>,
+    );
+    const headings = screen.getAllByRole("heading").map((heading) => heading.textContent);
+    expect(headings).toEqual(["Damage dice1d8+2d6", "Damage modifier+3"]);
+    expect(screen.getByText("Damage modifier override")).toBeInTheDocument();
+  });
 });

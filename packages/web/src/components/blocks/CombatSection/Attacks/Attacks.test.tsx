@@ -1214,6 +1214,19 @@ describe("Attacks", () => {
       await waitFor(() => expect(offer).not.toBePressed());
     });
 
+    it("lists each die the damage roll throws, with its source, in the damage breakdown", async () => {
+      renderRolling({
+        ...derivedRecord(),
+        attacks: [{ ...attack(0, 5), featureDamage: [sneakAttack] }],
+      });
+      fireEvent.click(
+        await opened(longsword).findByRole("button", { name: "Sneak Attack +3d6, with advantage" }),
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Longsword damage breakdown" }));
+      const dice = screen.getByRole("heading", { name: "Damage dice1d8+3d6" }).closest("section");
+      expect(dice).toHaveTextContent(/^Damage dice1d8\+3d6Weapon1d8.*Sneak Attack3d6$/);
+    });
+
     it("offers a once-a-turn feature once a turn while an encounter runs", async () => {
       const { posts, puts } = renderRolling(
         { ...derivedRecord(), attacks: [{ ...attack(0, 5), featureDamage: [sneakAttack] }] },

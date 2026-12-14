@@ -92,6 +92,9 @@ const withDamageDice = <T extends { source: string }>(
   ...(critical && criticalDice ? [criticalDice] : []),
 ];
 
+/** Dice and the type they deal, where one is named. */
+const dealt = (dice: string, type: string | null | undefined) => (type ? `${dice} ${type}` : dice);
+
 /** " with" each source, for a roll's label. */
 const withSources = (entries: readonly { source: string }[]) =>
   entries.map(({ source }) => ` with ${source}`).join("");
@@ -302,7 +305,7 @@ const pickedSlot = (slots: readonly SpellCastOption[], picked: SpellCastOption |
 /**
  * What a row's feature damage adds to its damage roll: the offers taken and not used up this
  * turn, nor wanting a slot where none is left, and the dice and flat bonus of those and of
- * what always lands.
+ * what always lands, with each one's dice as a part for the damage breakdown.
  */
 function rowFeatureDamage(
   features: Attack["featureDamage"],
@@ -318,12 +321,15 @@ function rowFeatureDamage(
       chosen.includes(entry.source),
   );
   const landing = [...features.filter((entry) => !entry.offer), ...taken];
+  const parts = landing.flatMap((entry) => {
+    const { slot, versus } = pickFor(entry);
+    const dice = featureDamageDice(entry, slot?.level, versus);
+    return dice ? [{ source: entry.source, dice, type: entry.type }] : [];
+  });
   return {
     taken,
-    dice: landing
-      .map((entry) => featureDamageDice(entry, pickFor(entry).slot?.level, pickFor(entry).versus))
-      .flatMap((dice) => (dice ? [`+${dice}`] : []))
-      .join(""),
+    parts,
+    dice: parts.map(({ dice }) => `+${dice}`).join(""),
     bonus: landing.reduce((sum, { bonus }) => sum + bonus, 0),
   };
 }
@@ -613,6 +619,11 @@ export function Attacks({
     const { pickFor, added, spend } = rowDamage(rowKey, attack.featureDamage);
     const rolled = damage && {
       ...damage,
+      parts: [
+        { source: "Weapon", dice: damage.dice, type: damage.type },
+        ...struck,
+        ...added.parts,
+      ].map(({ source, dice, type }) => ({ label: source, value: dealt(dice, type) })),
       dice: `${damage.dice}${struck.map(({ dice }) => `+${dice}`).join("")}${added.dice}`,
       bonus: addUp(taken, "damage", derivedValue(damage.modifier)) + added.bonus,
     };
@@ -683,6 +694,7 @@ export function Attacks({
                   attack={attack}
                   overrideKey={overrideKey}
                   part="damage"
+                  dice={{ total: rolled.dice, parts: rolled.parts }}
                 />
               }
             >
