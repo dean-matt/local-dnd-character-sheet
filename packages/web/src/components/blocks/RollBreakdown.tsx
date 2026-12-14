@@ -30,7 +30,7 @@ const WIDTH = [
 ] as const;
 
 /**
- * What a roll's breakdown popover opens: a column per derived number, each headed by its title
+ * What a breakdown popover opens: a column per derived number, each headed by its title
  * and its figure, then a Roll mode column when advantage or disadvantage applies, headed by the net
  * chip with each source beneath. An overridden number names its computed one in place of the terms.
  * Where the page saves overrides, a footer across the bottom holds a field for each column that
