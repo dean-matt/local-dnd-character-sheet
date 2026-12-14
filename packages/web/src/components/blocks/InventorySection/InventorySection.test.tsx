@@ -895,11 +895,23 @@ describe("InventorySection", () => {
       const damage = sword.getByRole("group", { name: "+1 Longsword damage" });
       expect(
         within(damage).getByRole("heading", { name: "Damage dice1d8" }).closest("section"),
-      ).toHaveTextContent(/Weapon, one-handed1d8/);
+      ).toHaveTextContent("Weapon, one-handed1d8 slashing");
       const modifier = within(damage).getByRole("heading", { name: "Damage modifier+4" });
       expect(modifier.closest("section")).toHaveTextContent("Strength+3");
       expect(damage).not.toHaveTextContent("+1 Longsword");
       expect(within(damage).queryByRole("textbox")).toBeNull();
+    });
+
+    it("names no grip on the damage dice of a weapon with one die", async () => {
+      renderSection(load({ attacks: [attack(null)] }));
+
+      await screen.findByText("+1 Longsword");
+      const sword = within(row("+1 Longsword"));
+      fireEvent.click(sword.getByLabelText("+1 Longsword damage 1d8+4"));
+      const damage = sword.getByRole("group", { name: "+1 Longsword damage" });
+      expect(
+        within(damage).getByRole("heading", { name: "Damage dice1d8" }).closest("section"),
+      ).toHaveTextContent(/^Damage dice1d8Weapon1d8 slashing$/);
     });
 
     it("draws no grip toggle for a weapon with one die", async () => {

@@ -6,7 +6,7 @@
 import { derivedValue } from "@dnd/character";
 import { Popover } from "../../../../../Popover.tsx";
 import { AttackBreakdown } from "../../../../AttackBreakdown.tsx";
-import { type Attack, damageText } from "../../../../attack.ts";
+import { type Attack, damageText, dealt } from "../../../../attack.ts";
 import { DerivedBreakdown } from "../../../../DerivedBreakdown.tsx";
 import { signed } from "../../../../signed.ts";
 import { AttackChip } from "./AttackChip.tsx";
@@ -44,7 +44,7 @@ export function AttackChips({ name, attack }: { name: string; attack: Attack }) 
               parts: [
                 {
                   label: grip ? `Weapon, ${grip.held}` : "Weapon",
-                  value: damage.type ? `${damage.dice} ${damage.type}` : damage.dice,
+                  value: dealt(damage.dice, damage.type),
                 },
               ],
             }}
