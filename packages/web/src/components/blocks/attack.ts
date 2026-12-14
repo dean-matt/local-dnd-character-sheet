@@ -16,6 +16,10 @@ export type Grip = NonNullable<Attack["grip"]>["held"];
 export const tradeKey = ({ source, condition }: Attack["options"][number]) =>
   `${source}|${condition}`;
 
+/** Dice and the type they deal, where one is named. */
+export const dealt = (dice: string, type: string | null | undefined) =>
+  type ? `${dice} ${type}` : dice;
+
 /** Dice and modifier as a roll is written, `1d8+3`, the modifier left off at zero. */
 export function damageText(damage: NonNullable<Attack["damage"]>): string {
   const modifier = derivedValue(damage.modifier);

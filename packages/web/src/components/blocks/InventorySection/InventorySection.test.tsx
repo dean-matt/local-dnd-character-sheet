@@ -222,7 +222,14 @@ const attack = (grip: CharacterDerived["attacks"][number]["grip"]) => ({
   damage: {
     dice: grip?.held === "two-handed" ? "1d10" : "1d8",
     type: "slashing",
-    modifier: { computed: 4, manual: null, terms: [{ label: "Strength", value: 3 }] },
+    modifier: {
+      computed: 4,
+      manual: null,
+      terms: [
+        { label: "Strength", value: 3 },
+        { label: "Magic", value: 1 },
+      ],
+    },
   },
   grip,
   mastery: [],
@@ -892,9 +899,26 @@ describe("InventorySection", () => {
       expect(terms).toHaveTextContent("Strength3");
       expect(terms).toHaveTextContent("Magic1");
       fireEvent.click(sword.getByLabelText("+1 Longsword damage 1d8+4"));
-      expect(sword.getByRole("group", { name: "+1 Longsword damage" })).toHaveTextContent(
-        "One-handed 1d8",
-      );
+      const damage = sword.getByRole("group", { name: "+1 Longsword damage" });
+      expect(
+        within(damage).getByRole("heading", { name: "Damage dice1d8" }).closest("section"),
+      ).toHaveTextContent("Weapon, one-handed1d8 slashing");
+      const modifier = within(damage).getByRole("heading", { name: "Damage modifier+4" });
+      expect(modifier.closest("section")).toHaveTextContent("Strength+3Magic+1");
+      expect(damage).not.toHaveTextContent("+1 Longsword");
+      expect(within(damage).queryByRole("textbox")).toBeNull();
+    });
+
+    it("names no grip on the damage dice of a weapon with one die", async () => {
+      renderSection(load({ attacks: [attack(null)] }));
+
+      await screen.findByText("+1 Longsword");
+      const sword = within(row("+1 Longsword"));
+      fireEvent.click(sword.getByLabelText("+1 Longsword damage 1d8+4"));
+      const damage = sword.getByRole("group", { name: "+1 Longsword damage" });
+      expect(
+        within(damage).getByRole("heading", { name: "Damage dice1d8" }).closest("section"),
+      ).toHaveTextContent(/^Damage dice1d8Weapon1d8 slashing$/);
     });
 
     it("draws no grip toggle for a weapon with one die", async () => {

@@ -61,12 +61,12 @@ import { RulesText } from "../../../RulesText/RulesText.tsx";
 import { RollingFor } from "../../../rollerContext.ts";
 import { SplitRoll } from "../../../SplitRoll.tsx";
 import { AbsentValue } from "../../AbsentValue.tsx";
-import { type Landed, tradeKey } from "../../attack.ts";
+import { AttackBreakdown } from "../../AttackBreakdown.tsx";
+import { dealt, type Landed, tradeKey } from "../../attack.ts";
 import { CastingBlockedNote } from "../../CastingBlockedNote.tsx";
 import { RollBreakdown } from "../../RollBreakdown.tsx";
 import { signed } from "../../signed.ts";
 import { AttackAfterRoll } from "./AttackAfterRoll.tsx";
-import { AttackBreakdown } from "./AttackBreakdown.tsx";
 import { AttackRoll } from "./AttackRoll.tsx";
 import { AttackRow } from "./AttackRow.tsx";
 import { AttackTrades } from "./AttackTrades.tsx";
@@ -91,9 +91,6 @@ const withDamageDice = <T extends { source: string }>(
   ...(lowDice ? [lowDice] : []),
   ...(critical && criticalDice ? [criticalDice] : []),
 ];
-
-/** Dice and the type they deal, where one is named. */
-const dealt = (dice: string, type: string | null | undefined) => (type ? `${dice} ${type}` : dice);
 
 /** " with" each source, for a roll's label. */
 const withSources = (entries: readonly { source: string }[]) =>

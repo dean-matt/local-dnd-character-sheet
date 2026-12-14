@@ -1,15 +1,15 @@
 /**
  * A weapon attack's two numbers as the chips a row draws, each opening the terms the
- * derived block computed it from.
+ * derived block computed it from: the damage chip opens the Attacks card's damage breakdown,
+ * with the grip on the weapon's line and no override, which the inventory row does not save.
  */
 import { derivedValue } from "@dnd/character";
 import { Popover } from "../../../../../Popover.tsx";
-import { type Attack, damageText } from "../../../../attack.ts";
+import { AttackBreakdown } from "../../../../AttackBreakdown.tsx";
+import { type Attack, damageText, dealt } from "../../../../attack.ts";
 import { DerivedBreakdown } from "../../../../DerivedBreakdown.tsx";
 import { signed } from "../../../../signed.ts";
 import { AttackChip } from "./AttackChip.tsx";
-
-const GRIP_LABEL = { "one-handed": "One-handed", "two-handed": "Two-handed" } as const;
 
 export function AttackChips({ name, attack }: { name: string; attack: Attack }) {
   const bonus = signed(derivedValue(attack.attackBonus));
@@ -32,12 +32,23 @@ export function AttackChips({ name, attack }: { name: string; attack: Attack }) 
           trigger={<AttackChip label="Damage">{damageText(damage)}</AttackChip>}
           triggerLabel={`${name} damage ${damageText(damage)}`}
           label={`${name} damage`}
+          wide
         >
-          <p className="mb-1">
-            {grip && `${GRIP_LABEL[grip.held]} `}
-            {damage.dice}
-          </p>
-          <DerivedBreakdown name={`${name} damage`} value={damage.modifier} format={signed} />
+          <AttackBreakdown
+            name={name}
+            attack={attack}
+            overrideKey={undefined}
+            part="damage"
+            dice={{
+              total: damage.dice,
+              parts: [
+                {
+                  label: grip ? `Weapon, ${grip.held}` : "Weapon",
+                  value: dealt(damage.dice, damage.type),
+                },
+              ],
+            }}
+          />
         </Popover>
       )}
     </>
