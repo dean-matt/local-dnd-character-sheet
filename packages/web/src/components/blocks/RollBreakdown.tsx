@@ -32,9 +32,9 @@ const WIDTH = [
 /**
  * What a breakdown popover opens: any `lead` column, then a column per derived number, each headed
  * by its title and its figure, then a Roll mode column when advantage or disadvantage applies,
- * headed by the net chip with each source beneath. An overridden number names its computed one in place of the terms.
- * Where the page saves overrides, a footer across the bottom holds a field for each column that
- * has an `overrideKey`. Open the popover with `wide`.
+ * headed by the net chip with each source beneath. An overridden number names its computed one in
+ * place of the terms. Where the page saves overrides, a footer across the bottom holds a field for
+ * each column that has an `overrideKey`. Open the popover with `wide`.
  */
 export function RollBreakdown({
   lead,
