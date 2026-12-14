@@ -16,7 +16,7 @@ app binds to `127.0.0.1` only.
   - macOS: `brew install typos-cli`
   - Windows: `scoop install typos`, or `cargo install typos-cli`
   - Linux: `cargo install typos-cli`, or your distribution's package
-- `git`, which `pnpm content:sync` shells out to
+- `git`, to clone this repository and for `pnpm content:sync`
 - About 200 MB of disk for the fetched data and the generated catalog
 
 Windows, macOS and Linux are all supported. `better-sqlite3` ships prebuilt binaries, so
@@ -24,7 +24,7 @@ no compiler toolchain is needed on any of them.
 
 ## Getting started
 
-The app runs from a clone of this repository. No package or hosted build is published.
+The app runs from a clone of this repository.
 
 ```bash
 # One time
