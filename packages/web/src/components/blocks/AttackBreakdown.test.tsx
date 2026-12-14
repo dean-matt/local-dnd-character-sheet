@@ -1,8 +1,8 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { SaveOverride } from "../../../overrideContext.ts";
-import type { Attack } from "../../attack.ts";
+import { SaveOverride } from "../overrideContext.ts";
 import { AttackBreakdown } from "./AttackBreakdown.tsx";
+import type { Attack } from "./attack.ts";
 
 const plain = { manual: null, terms: [] };
 const attack = (overrides: { modifier?: number; crit?: number } = {}): Attack => ({

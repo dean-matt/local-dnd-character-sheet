@@ -1,9 +1,9 @@
 import { characterDerivedSchema, type RollEffectEntry } from "@dnd/character";
-import { OptionsColumn } from "../../../OptionsColumn.tsx";
-import { TermList } from "../../../TermList.tsx";
-import type { Attack } from "../../attack.ts";
-import { RollBreakdown } from "../../RollBreakdown.tsx";
-import { signed } from "../../signed.ts";
+import { OptionsColumn } from "../OptionsColumn.tsx";
+import { TermList } from "../TermList.tsx";
+import type { Attack } from "./attack.ts";
+import { RollBreakdown } from "./RollBreakdown.tsx";
+import { signed } from "./signed.ts";
 
 const critSchema = characterDerivedSchema.shape.attacks.element.shape.critThreshold.shape.computed;
 
