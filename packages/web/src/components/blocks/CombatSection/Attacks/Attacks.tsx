@@ -676,6 +676,7 @@ export function Attacks({
             <SplitRoll
               outlined={rolling}
               name={`${name} damage`}
+              wide
               info={
                 <AttackBreakdown
                   name={name}

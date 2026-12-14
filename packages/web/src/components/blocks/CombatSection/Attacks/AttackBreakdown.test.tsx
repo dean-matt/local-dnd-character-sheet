@@ -75,4 +75,41 @@ describe("AttackBreakdown", () => {
     fireEvent.blur(field);
     await waitFor(() => expect(save).toHaveBeenCalledWith("attacks.k#0.damage.modifier", 5));
   });
+
+  it("heads the damage column Damage modifier and lists its terms signed", () => {
+    render(
+      <AttackBreakdown
+        name="Longsword"
+        attack={{
+          ...attack(),
+          damage: {
+            dice: "1d8",
+            type: "slashing",
+            modifier: { computed: 3, manual: null, terms: [{ label: "Strength", value: 3 }] },
+          },
+        }}
+        overrideKey="attacks.k#0"
+        part="damage"
+      />,
+    );
+    const heading = screen.getByRole("heading", { name: "Damage modifier+3" });
+    expect(heading.closest("section")).toHaveTextContent("Strength+3");
+  });
+
+  it("strikes the computed damage modifier through once it is overridden", () => {
+    render(
+      <SaveOverride.Provider value={vi.fn()}>
+        <AttackBreakdown
+          name="Longsword"
+          attack={attack({ modifier: 5 })}
+          overrideKey="attacks.k#0"
+          part="damage"
+        />
+      </SaveOverride.Provider>,
+    );
+    expect(screen.getByRole("heading", { name: "Damage modifier+5" })).toBeInTheDocument();
+    expect(screen.getByText("+3").tagName).toBe("S");
+    const field = screen.getByRole("textbox", { name: "Longsword damage modifier override" });
+    expect(field.closest("section")).toBeNull();
+  });
 });
