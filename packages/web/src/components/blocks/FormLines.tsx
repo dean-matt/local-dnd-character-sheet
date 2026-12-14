@@ -1,7 +1,8 @@
 import { derivedValue } from "@dnd/character";
 import type { FormSource } from "./formSource.ts";
+import { signed } from "./signed.ts";
 
-/** The character's own value beside a form's, and the two bonuses Wild Shape compared. */
+/** The character's own value, in the value's `format`, and the two bonuses Wild Shape compared, signed. */
 export function FormLines({
   from,
   format,
@@ -13,8 +14,8 @@ export function FormLines({
     <>
       {from.compared && (
         <p className="text-muted">
-          Modifier and proficiency {format(from.compared.own)}, {from.form}'s stat block{" "}
-          {format(from.compared.form)}:{" "}
+          Modifier and proficiency {signed(from.compared.own)}, {from.form}'s stat block{" "}
+          {signed(from.compared.form)}:{" "}
           {from.compared.form > from.compared.own
             ? "the stat block applies."
             : "modifier and proficiency apply."}

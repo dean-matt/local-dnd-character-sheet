@@ -4,16 +4,17 @@ import type { z } from "zod";
 import { Field } from "../Field/Field.tsx";
 import { SaveOverride } from "../overrideContext.ts";
 import { Popover } from "../Popover.tsx";
-import { DerivedBreakdown } from "./DerivedBreakdown.tsx";
 import { FormLines } from "./FormLines.tsx";
 import type { FormSource } from "./formSource.ts";
+import { RollBreakdown } from "./RollBreakdown.tsx";
 import { signed } from "./signed.ts";
 
 /**
- * A derived number, behind a popover of its terms and, on the character page, the field
- * that overrides it. With neither terms, an override nor anywhere to save one, it is the
- * bare number. A value `from` a form names, beneath its terms, the character's own and any
- * bonuses Wild Shape compared, and offers no override.
+ * A derived number, behind a popover of one breakdown column: Modifier for a signed value,
+ * Total for any other, then its terms and, on the character page, a footer with the field that
+ * overrides it. With neither terms, an override nor anywhere to save one, it is the bare number.
+ * A value `from` a form names, beneath its terms, the character's own and any bonuses Wild Shape
+ * compared, and offers no override.
  */
 export function DerivedValue({
   name,
@@ -49,16 +50,22 @@ export function DerivedValue({
         value.manual === null ? "" : `, overridden from ${format(value.computed)}`
       }`}
       label={`${name} breakdown`}
+      wide
     >
-      <DerivedBreakdown
-        name={name}
-        value={value}
-        format={format}
-        overrideKey={from?.own ? undefined : overrideKey}
-        schema={schema}
-      >
-        {from && <FormLines from={from} format={format} />}
-      </DerivedBreakdown>
+      <RollBreakdown
+        columns={[
+          {
+            title: format === signed ? "Modifier" : "Total",
+            name,
+            value,
+            format,
+            overrideKey: from?.own ? undefined : overrideKey,
+            schema,
+            children: from && <FormLines from={from} format={format} />,
+          },
+        ]}
+        effects={[]}
+      />
     </Popover>
   );
 }
