@@ -222,7 +222,14 @@ const attack = (grip: CharacterDerived["attacks"][number]["grip"]) => ({
   damage: {
     dice: grip?.held === "two-handed" ? "1d10" : "1d8",
     type: "slashing",
-    modifier: { computed: 4, manual: null, terms: [{ label: "Strength", value: 3 }] },
+    modifier: {
+      computed: 4,
+      manual: null,
+      terms: [
+        { label: "Strength", value: 3 },
+        { label: "Magic", value: 1 },
+      ],
+    },
   },
   grip,
   mastery: [],
@@ -897,7 +904,7 @@ describe("InventorySection", () => {
         within(damage).getByRole("heading", { name: "Damage dice1d8" }).closest("section"),
       ).toHaveTextContent("Weapon, one-handed1d8 slashing");
       const modifier = within(damage).getByRole("heading", { name: "Damage modifier+4" });
-      expect(modifier.closest("section")).toHaveTextContent("Strength+3");
+      expect(modifier.closest("section")).toHaveTextContent("Strength+3Magic+1");
       expect(damage).not.toHaveTextContent("+1 Longsword");
       expect(within(damage).queryByRole("textbox")).toBeNull();
     });
