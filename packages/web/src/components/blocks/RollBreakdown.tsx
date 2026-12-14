@@ -30,16 +30,19 @@ const WIDTH = [
 ] as const;
 
 /**
- * What a breakdown popover opens: a column per derived number, each headed by its title
- * and its figure, then a Roll mode column when advantage or disadvantage applies, headed by the net
- * chip with each source beneath. An overridden number names its computed one in place of the terms.
- * Where the page saves overrides, a footer across the bottom holds a field for each column that
- * has an `overrideKey`. Open the popover with `wide`.
+ * What a breakdown popover opens: any `lead` column, then a column per derived number, each headed
+ * by its title and its figure, then a Roll mode column when advantage or disadvantage applies,
+ * headed by the net chip with each source beneath. An overridden number names its computed one in
+ * place of the terms. Where the page saves overrides, a footer across the bottom holds a field for
+ * each column that has an `overrideKey`. Open the popover with `wide`.
  */
 export function RollBreakdown({
+  lead,
   columns,
   effects,
 }: {
+  /** A column before the derived ones, for what has no terms to override, such as damage dice. */
+  lead?: ReactNode;
   columns: readonly BreakdownColumn[];
   effects: readonly RollEffectEntry[];
 }) {
@@ -49,9 +52,11 @@ export function RollBreakdown({
     (column): column is BreakdownColumn & { overrideKey: string } =>
       column.overrideKey !== undefined,
   );
+  const count = (lead ? 1 : 0) + columns.length + (net ? 1 : 0);
   return (
-    <div className={`flex flex-col ${WIDTH[columns.length + (net ? 1 : 0)]}`}>
+    <div className={`flex flex-col ${WIDTH[count]}`}>
       <div className={COLUMNS}>
+        {lead}
         {columns.map(({ title, value, format, children }) => (
           <section key={title} className={COLUMN}>
             <h4 className={HEADER}>
@@ -92,7 +97,7 @@ export function RollBreakdown({
             <OverrideField
               key={title}
               name={name}
-              label={columns.length > 1 ? `${title} override` : "Override"}
+              label={count - (net ? 1 : 0) > 1 ? `${title} override` : "Override"}
               value={value}
               overrideKey={overrideKey}
               schema={schema}

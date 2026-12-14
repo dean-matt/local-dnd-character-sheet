@@ -2,8 +2,8 @@ import type { ReactNode } from "react";
 import { COLUMN, HEADER, TITLE } from "../lib/breakdownStyles.ts";
 
 /**
- * A column of a Roll options popover, headed as a breakdown's is: the title, then a figure. Where
- * `figure` is absent it is how many of the column's options are on.
+ * A popover column headed as a breakdown's is: the title, then a figure. A Roll options popover
+ * fills it with options and leaves `figure` out, so it counts how many of them are on.
  */
 export function OptionsColumn({
   title,
