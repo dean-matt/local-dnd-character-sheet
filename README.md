@@ -24,8 +24,6 @@ no compiler toolchain is needed on any of them.
 
 ## Getting started
 
-The app runs from a clone of this repository.
-
 ```bash
 # One time
 git clone https://github.com/dean-matt/local-dnd-character-sheet.git
