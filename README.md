@@ -24,8 +24,12 @@ no compiler toolchain is needed on any of them.
 
 ## Getting started
 
+The app runs from a clone of this repository. No package or hosted build is published.
+
 ```bash
 # One time
+git clone https://github.com/dean-matt/local-dnd-character-sheet.git
+cd local-dnd-character-sheet
 corepack enable
 pnpm install
 pnpm content:sync    # fetches ~109 MB of 5etools data — takes a few minutes
