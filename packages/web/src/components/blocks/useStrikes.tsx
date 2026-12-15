@@ -496,16 +496,16 @@ export function useStrikes(character: CharacterRecord, derived: CharacterDerived
     return spend.after === latest || replace.write(spend.after, spend.text);
   }
 
+  /** The refusal of `attack`'s last spend, while its ammunition stands where the refusal left it. */
+  const refusal = (attack: Attack) =>
+    refused[attack.entry]?.left === leftIn(attack) ? refused[attack.entry]?.message : undefined;
+
   /**
    * One weapon-shaped row: the bonus, the attack and damage rolls, and the critical-hit flag
    * and the feature trades the two share. A trade taken stays taken until a damage roll is
    * logged, so a miss carries it to the next attack; so does feature damage taken. `overrideKey`
    * is the derived field the row's numbers override, absent where they override none.
    */
-  /** The refusal of `attack`'s last spend, while its ammunition stands where the refusal left it. */
-  const refusal = (attack: Attack) =>
-    refused[attack.entry]?.left === leftIn(attack) ? refused[attack.entry]?.message : undefined;
-
   function strike({
     key,
     name,

@@ -597,8 +597,12 @@ describe("InventorySection", () => {
 
     it("dims a merged weapon's attack and damage", async () => {
       renderInForm({ wildShape: WOLF }, load({ attacks: [attack(null)] }));
-      const info = await screen.findByRole("button", { name: "+1 Longsword breakdown" });
-      expect(info.closest(".opacity-50")).not.toBeNull();
+      await waitFor(() =>
+        expect(within(row("+1 Longsword")).getByText("+4").closest(".opacity-50")).not.toBeNull(),
+      );
+      expect(
+        screen.getByRole("button", { name: "+1 Longsword breakdown" }).closest(".opacity-50"),
+      ).toBeNull();
     });
 
     it("notes a merged weapon's form in its breakdown, not on the row", async () => {
@@ -691,9 +695,9 @@ describe("InventorySection", () => {
       expect(screen.queryByText(/^Merged into Wolf/)).toBeNull();
       expect(screen.queryByText("Attuned items have no effect while merged.")).toBeNull();
       expect(screen.queryByText(/has merged into Wolf/)).toBeNull();
-      expect(
-        screen.getByRole("button", { name: "+1 Longsword breakdown" }).closest(".opacity-50"),
-      ).toBeNull();
+      await waitFor(() =>
+        expect(within(row("+1 Longsword")).getByText("+4").closest(".opacity-50")).toBeNull(),
+      );
     });
   });
 

@@ -1,5 +1,4 @@
 import { type CharacterDerived, type CharacterRecord, overrideKey } from "@dnd/character";
-import { Lock } from "lucide-react";
 import type { ReactNode } from "react";
 import { useCharacterState } from "../../../../hooks/useCharacterState.ts";
 import { Announcer } from "../../../Announcer.tsx";
@@ -8,12 +7,13 @@ import { AttackBreakdown } from "../../AttackBreakdown.tsx";
 import type { Attack } from "../../attack.ts";
 import { StrikeOptions } from "../../StrikeOptions.tsx";
 import { meleeFlanking, useStrikes } from "../../useStrikes.tsx";
+import { LockedNote } from "./LockedNote.tsx";
 
 /**
  * A weapon's attack and damage on its inventory row, as one split roll: the attack roll, the
  * damage roll, then the whole breakdown. It rolls, offers and spends as the weapon's row on the
  * Attacks card does, through the same `useStrikes`, with no override, which the inventory row does
- * not save. While a form holds the character, as on the Attacks card, the weapon dims and rolls
+ * not save. While a form holds the character, as on the Attacks card, the weapon's rolls dim and roll
  * nothing; its breakdown still opens, headed by `note` or the form's name.
  */
 export function InventoryStrike({
@@ -66,7 +66,7 @@ export function InventoryStrike({
   const lock = (roll: ReactNode) =>
     locked ? (
       <fieldset disabled className="contents">
-        {roll}
+        <span className="flex opacity-50">{roll}</span>
       </fieldset>
     ) : (
       roll
@@ -81,12 +81,7 @@ export function InventoryStrike({
         <>
           {locked && (
             <p className="border-border border-b px-3 py-2">
-              {note ?? (
-                <span className="inline-flex items-center gap-1 text-label text-secondary">
-                  <Lock aria-hidden="true" size={11} />
-                  No attacks while in {formName}
-                </span>
-              )}
+              {note ?? <LockedNote>No attacks while in {formName}</LockedNote>}
             </p>
           )}
           <AttackBreakdown
@@ -112,7 +107,7 @@ export function InventoryStrike({
       damageTaken={damageTaken}
     >
       {(button) => (
-        <span className={`flex flex-wrap items-center gap-1 ${locked ? "opacity-50" : ""}`}>
+        <span className={"flex flex-wrap items-center gap-1"}>
           {split}
           {!locked && (
             <>
