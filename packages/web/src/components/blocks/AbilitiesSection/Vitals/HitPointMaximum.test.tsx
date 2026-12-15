@@ -10,6 +10,12 @@ import { renderVitals, vex } from "./renderVitals.tsx";
 const hp = () => within(screen.getByRole("region", { name: "Hit Points" }));
 const breakdown = () => screen.getByRole("group", { name: "Hit point maximum breakdown" });
 const field = (name: string) => within(breakdown()).getByRole("textbox", { name });
+/** The breakdown's column under `title`. */
+const column = (title: string) =>
+  within(breakdown())
+    .getAllByRole("heading", { level: 4 })
+    .find((heading) => heading.textContent?.startsWith(title))
+    ?.closest("section") as HTMLElement;
 const lasts = () => within(breakdown()).queryByRole("checkbox", { name: "Lasts past a long rest" });
 const announced = () =>
   hp()
@@ -84,19 +90,24 @@ describe("the hit point maximum's breakdown", () => {
     }
   });
 
-  it("lists temporary hit points apart from the maximum's terms", async () => {
+  it("titles a Maximum, a Reduction and a Temporary column, each with its figure", async () => {
     renderVitals(
-      { hitPoints: { current: 10, temporary: 3 } },
+      {
+        hitPoints: { current: 10, temporary: 3 },
+        hitPointMaximumReduction: { amount: 4, clearsOnLongRest: true },
+      },
       {
         hitPointMaximum: { computed: 20, manual: null, terms: [{ label: "Hit dice", value: 20 }] },
       },
     );
     await open();
 
-    expect(field("Temporary hit points")).toHaveValue("3");
-    const terms = within(breakdown()).getByRole("list");
-    expect(within(terms).queryByText("Temporary")).toBeNull();
-    expect(within(terms).getByText("Hit dice")).toBeInTheDocument();
+    expect(column("Maximum")).toHaveTextContent(/^Maximum20Hit dice20$/);
+    expect(within(column("Reduction")).getByRole("heading")).toHaveTextContent("Reduction−4");
+    expect(within(column("Reduction")).getByText("Leaves a maximum of 16.")).toBeInTheDocument();
+    expect(within(column("Temporary")).getByRole("heading")).toHaveTextContent("Temporary+3");
+    expect(within(column("Temporary")).getByRole("textbox")).toHaveValue("3");
+    expect(within(column("Reduction")).getByRole("textbox")).toHaveValue("4");
   });
 
   it("sets temporary hit points in one write, and clears them", async () => {
@@ -260,13 +271,25 @@ describe("the hit point maximum's breakdown", () => {
     await open();
 
     expect(
-      within(breakdown()).getByText("Inured to Undeath keeps the maximum from being reduced."),
+      within(column("Reduction")).getByText(
+        "Inured to Undeath keeps the maximum from being reduced.",
+      ),
     ).toBeInTheDocument();
     expect(
       within(breakdown()).queryByRole("textbox", { name: "Hit point maximum reduction" }),
     ).toBeNull();
     expect(lasts()).toBeNull();
     expect(within(breakdown()).getByText("Maximum").nextSibling).toHaveTextContent("20");
+  });
+
+  it("offers no override where the page saves none", async () => {
+    renderVitals({});
+    await open();
+
+    expect(
+      within(breakdown()).queryByRole("textbox", { name: "Hit point maximum override" }),
+    ).toBeNull();
+    expect(within(breakdown()).queryByText("Maximum override")).toBeNull();
   });
 
   it("outlines a field whose write failed and keeps its text", async () => {
@@ -287,7 +310,7 @@ describe("the hit point maximum's breakdown", () => {
 
     await waitFor(() => expect(lasts()).not.toBeNull());
     expect(field("Hit point maximum reduction")).toHaveValue("5");
-    expect(within(breakdown()).getByText("Maximum").nextSibling).toHaveTextContent("15");
+    expect(within(breakdown()).getByText("Leaves a maximum of 15.")).toBeInTheDocument();
   });
 });
 
@@ -314,6 +337,8 @@ describe("the override in the hit point maximum's breakdown", () => {
   it("saves the override typed, and clearing the field drops it", async () => {
     const save = renderOverridden({}, { computed: 20, manual: null, terms: [] });
     await open();
+    expect(field("Hit point maximum override").closest("section")).toBeNull();
+    expect(within(breakdown()).getByText("Maximum override")).toBeInTheDocument();
     type("Hit point maximum override", "30");
     await waitFor(() => expect(save).toHaveBeenCalledWith("hitPointMaximum", 30));
 
@@ -329,11 +354,12 @@ describe("the override in the hit point maximum's breakdown", () => {
     );
     await open("Hit point maximum 35, overridden from 20");
 
-    expect(within(breakdown()).getByText(/^Overridden from 20\./)).toBeInTheDocument();
+    expect(column("Maximum")).toHaveTextContent(/^Maximum40Computed value was 20$/);
+    expect(within(column("Maximum")).getByText("20").tagName).toBe("S");
     expect(within(breakdown()).queryByRole("list")).toBeNull();
     expect(field("Hit point maximum override")).toHaveValue("40");
     expect(field("Hit point maximum reduction")).toHaveValue("5");
-    expect(within(breakdown()).getByText("Maximum").nextSibling).toHaveTextContent("35");
+    expect(within(breakdown()).getByText("Leaves a maximum of 35.")).toBeInTheDocument();
   });
 
   it("lists the terms before the reduction where nothing is overridden", async () => {
@@ -371,6 +397,14 @@ describe("the hit point maximum's per-level terms", () => {
     terms,
   });
   const toggle = () => within(breakdown()).queryByRole("button", { name: /^Levels 1–/ });
+  const levelRows = () =>
+    within(within(breakdown()).getByRole("table", { name: "Hit points by level" }))
+      .getAllByRole("row")
+      .map((row) =>
+        [...within(row).queryAllByRole("columnheader"), ...within(row).queryAllByRole("cell")].map(
+          (cell) => cell.textContent,
+        ),
+      );
   const shown = () =>
     within(breakdown())
       .queryAllByRole("listitem")
@@ -391,16 +425,50 @@ describe("the hit point maximum's per-level terms", () => {
 
     fireEvent.click(toggle() as HTMLElement);
     expect(toggle()).toHaveAttribute("aria-expanded", "true");
-    expect(shown()).toEqual([
-      "Level 1: d8 average 5 +2 Con10",
-      "Level 2: d8 average 5 +2 Con7",
-      "Level 3: d8 average 5 +2 Con7",
-      "Tough6",
+    expect(levelRows()).toEqual([
+      ["Lv", "Die", "HP", "Con", "Total"],
+      ["1", "d8", "5", "+2", "10"],
+      ["2", "d8", "5", "+2", "7"],
+      ["3", "d8", "5", "+2", "7"],
     ]);
+    expect(shown()).toEqual(["Tough6"]);
 
     fireEvent.click(toggle() as HTMLElement);
     expect(toggle()).toHaveAttribute("aria-expanded", "false");
+    expect(within(breakdown()).queryByRole("table")).toBeNull();
     expect(shown()).toEqual(["Tough6"]);
+  });
+
+  it("marks a level its minimum of 1 held up", async () => {
+    renderVitals(
+      {},
+      {
+        hitPointMaximum: maximum([
+          ...levels(1),
+          { label: "Level 2: d6 rolled 1 -2 Con (min 1)", value: 1 },
+        ]),
+      },
+    );
+    await open("Hit point maximum 11");
+    fireEvent.click(toggle() as HTMLElement);
+
+    expect(levelRows().at(-1)).toEqual(["2", "d6", "1", "−2", "min 1"]);
+  });
+
+  it("gives a level whose label it cannot read the whole row", async () => {
+    renderVitals(
+      {},
+      {
+        hitPointMaximum: maximum([
+          ...levels(1),
+          { label: "Level 2: a hit die from elsewhere", value: 6 },
+        ]),
+      },
+    );
+    await open("Hit point maximum 16");
+    fireEvent.click(toggle() as HTMLElement);
+
+    expect(levelRows().at(-1)).toEqual(["Level 2: a hit die from elsewhere", "6"]);
   });
 
   it("opens collapsed each time the breakdown opens", async () => {
@@ -413,11 +481,16 @@ describe("the hit point maximum's per-level terms", () => {
     expect(toggle()).toHaveAttribute("aria-expanded", "false");
   });
 
-  it("lists a single level's term as its own line, with nothing to expand", async () => {
+  it("folds a single level as it folds several, into a line naming that level", async () => {
     renderVitals({}, { hitPointMaximum: maximum(levels(1)) });
     await open("Hit point maximum 10");
+    const one = within(breakdown()).getByRole("button", { name: /^Level 1/ });
 
-    expect(toggle()).toBeNull();
-    expect(shown()).toEqual(["Level 1: d8 average 5 +2 Con10"]);
+    expect(one).toHaveTextContent("Level 110");
+    fireEvent.click(one);
+    expect(levelRows()).toEqual([
+      ["Lv", "Die", "HP", "Con", "Total"],
+      ["1", "d8", "5", "+2", "10"],
+    ]);
   });
 });

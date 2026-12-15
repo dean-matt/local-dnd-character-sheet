@@ -11,7 +11,7 @@ export function OptionsColumn({
   figure,
   children,
 }: {
-  title: string;
+  title: ReactNode;
   on?: number;
   figure?: ReactNode;
   children: ReactNode;

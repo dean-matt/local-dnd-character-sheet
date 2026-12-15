@@ -33,9 +33,9 @@ test(`the Speed breakdown lays its mode fields in one row, each under its label`
   }
 });
 
-for (const { trigger, name } of [
-  { trigger: /^Hit point maximum \d+/, name: "Hit point maximum" },
-  { trigger: /^Armor Class \d+/, name: "Armor Class" },
+for (const { trigger, name, caption } of [
+  { trigger: /^Hit point maximum \d+/, name: "Hit point maximum", caption: "Maximum override" },
+  { trigger: /^Armor Class \d+/, name: "Armor Class", caption: "Override" },
 ]) {
   test(`the ${name} breakdown centers its Override field on its label`, async ({
     page,
@@ -53,7 +53,7 @@ for (const { trigger, name } of [
 
       const dialog = page.getByRole("group", { name: `${name} breakdown` });
       const field = dialog.getByRole("textbox", { name: `${name} override` });
-      const label = dialog.getByText("Override", { exact: true });
+      const label = dialog.getByText(caption, { exact: true });
       await expect(field).toBeVisible();
       expect(Math.abs((await middle(field)) - (await middle(label)))).toBeLessThanOrEqual(1);
     } finally {

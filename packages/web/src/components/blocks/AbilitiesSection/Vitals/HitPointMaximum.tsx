@@ -11,40 +11,35 @@ import {
   maximumReducedState,
 } from "@dnd/character";
 import { X } from "lucide-react";
-import { useContext, useState } from "react";
+import { useContext } from "react";
 import { z } from "zod";
 import { useAnnouncedStateWrite } from "../../../../hooks/useAnnouncedStateWrite.ts";
+import { BREAKDOWN_WIDTH, COLUMNS, OVERRIDE_FOOTER } from "../../../../lib/breakdownStyles.ts";
 import { Announcer } from "../../../Announcer.tsx";
 import { Field } from "../../../Field/Field.tsx";
+import { OptionsColumn } from "../../../OptionsColumn.tsx";
 import { SaveOverride } from "../../../overrideContext.ts";
 import { Popover } from "../../../Popover.tsx";
-import { DerivedBreakdown } from "../../DerivedBreakdown.tsx";
+import { OverrideField } from "../../OverrideField.tsx";
 import { HitPointTermList } from "./HitPointTermList.tsx";
-import { HATCH } from "./hitPointRing.ts";
-import { SwatchRow } from "./SwatchRow.tsx";
+import { count, parseCount, WHOLE } from "./hitPointFields.ts";
+import { ReductionColumn } from "./ReductionColumn.tsx";
+import { SwatchTitle } from "./SwatchTitle.tsx";
 
 const { shape } = characterDerivedSchema;
-
-/** Digits alone, so `Number` cannot read "1e1", "0x1E" or a sign; an empty field is none. */
-const parseCount = (raw: string) =>
-  raw.trim() === "" ? 0 : /^\d+$/.test(raw.trim()) ? Number(raw.trim()) : Number.NaN;
-
-const count = (value: number) => (value === 0 ? "" : String(value));
-
-const WHOLE = { error: "The amount is a whole number." };
 
 const lasting = ({ clearsOnLongRest }: HitPointMaximumReduction) =>
   clearsOnLongRest ? "until a long rest" : "past a long rest";
 
 /**
- * The hit point maximum, behind a breakdown. The breakdown sets temporary hit points, the
- * reduction to the maximum, whether the reduction lasts past a long rest and, on the character
- * page, the override; a click holds it open, with Close. A held feature that keeps the maximum
- * from being reduced is named in place of the reduction. The terms and "Overridden from" both
- * read the maximum before the reduction, which the override replaces. Each change is one state
- * write, made against the state every earlier write left, and announced; a field outlines a
- * write that failed and keeps its text. The fields read the state and the definition, which
- * take a write at once, so none shows a stale value while the derived block reloads.
+ * The hit point maximum, behind a breakdown in three columns: the Maximum and its terms, the
+ * Reduction with whether it lasts past a long rest, and Temporary hit points. Where the page saves
+ * overrides, a footer holds the maximum's. A click holds it open, with Close. A held feature that
+ * keeps the maximum from being reduced is named in place of the reduction's field. The Maximum
+ * column reads the maximum before the reduction, which the override replaces. Each change is one
+ * state write, made against the state every earlier write left, and announced; a field outlines a
+ * write that failed and keeps its text. The fields read the state and the definition, which take
+ * a write at once, so none shows a stale value while the derived block reloads.
  */
 export function HitPointMaximum({
   character,
@@ -57,7 +52,6 @@ export function HitPointMaximum({
 }) {
   const replace = useAnnouncedStateWrite(character.id);
   const saveOverride = useContext(SaveOverride);
-  const [lastingError, setLastingError] = useState<string>();
   const { definition } = character;
   const before = maximumBeforeReduction(definition, derived);
   const unreduced = derivedValue(before);
@@ -115,118 +109,93 @@ export function HitPointMaximum({
         }`}
         title={holds}
         label="Hit point maximum breakdown"
+        wide
+        holdSide
       >
         {({ pinned, close }) => (
-          <span className="flex w-56 flex-col gap-1.5">
-            <span className="flex items-center justify-between">
-              <span className="font-semibold">Hit Points</span>
-              {pinned && (
-                <button
-                  type="button"
-                  aria-label="Close"
-                  onClick={close}
-                  className="flex size-5 items-center justify-center text-muted"
-                >
-                  <X size={12} aria-hidden="true" />
-                </button>
-              )}
-            </span>
-            <SwatchRow label="Temporary" swatch="var(--color-temporary)">
-              <Field
-                mode="edit"
-                label="Temporary hit points"
-                labelHidden
-                current={temporary}
-                format={count}
-                parse={parseCount}
-                schema={z.int(WHOLE).refine((amount) => amount === 0 || !dead, {
-                  error: `${character.name} is dead, so temporary hit points cannot be granted.`,
-                })}
-                inputMode="numeric"
-                placeholder="0"
-                inputClassName="w-16 py-0.5 text-right"
-                onSave={(next: number) =>
-                  save((latest) => ({
-                    after: { ...latest, hitPoints: { ...latest.hitPoints, temporary: next } },
-                    text:
-                      next === 0
-                        ? "Temporary hit points cleared."
-                        : `${next} temporary hit points.`,
-                  }))
-                }
+          <div className={`flex flex-col ${BREAKDOWN_WIDTH[3]}`}>
+            <div className={COLUMNS}>
+              <OptionsColumn
+                title="Maximum"
+                figure={<span className="font-bold text-number">{unreduced}</span>}
+              >
+                {before.manual !== null ? (
+                  <p className="text-muted">
+                    Computed value was <s>{before.computed}</s>
+                  </p>
+                ) : (
+                  (before.terms ?? []).length > 0 && <HitPointTermList terms={before.terms ?? []} />
+                )}
+              </OptionsColumn>
+              <ReductionColumn
+                held={held}
+                keptBy={keptBy}
+                unreduced={unreduced}
+                leaves={hitPointMaximumUnder(definition, derived, held)}
+                reduce={reduce}
               />
-            </SwatchRow>
-            <hr className="border-border" />
-            <DerivedBreakdown
-              name="Hit point maximum"
-              value={before}
-              format={String}
-              overrideKey="hitPointMaximum"
-              schema={shape.hitPointMaximum.shape.computed}
-              termList={(terms) => <HitPointTermList terms={terms} />}
-            >
-              {keptBy ? (
-                <p className="text-muted">{keptBy} keeps the maximum from being reduced.</p>
-              ) : (
-                <>
-                  <SwatchRow label="Reduction" swatch={HATCH}>
-                    <Field
-                      mode="edit"
-                      label="Hit point maximum reduction"
-                      labelHidden
-                      current={held?.amount ?? 0}
-                      format={count}
-                      parse={parseCount}
-                      schema={z.int(WHOLE).max(unreduced - 1, {
-                        error: `The reduction is less than the maximum, ${unreduced}.`,
-                      })}
-                      inputMode="numeric"
-                      placeholder="0"
-                      inputClassName="w-16 py-0.5 text-right"
-                      onSave={(amount: number) =>
-                        reduce((latest) =>
-                          amount === 0
-                            ? null
-                            : { amount, clearsOnLongRest: latest?.clearsOnLongRest ?? true },
-                        )
-                      }
-                    />
-                  </SwatchRow>
-                  {held && (
-                    <label className="flex items-center gap-1.5 pl-4 text-muted">
-                      <input
-                        type="checkbox"
-                        checked={!held.clearsOnLongRest}
-                        onChange={() => {
-                          setLastingError(undefined);
-                          reduce((latest) =>
-                            latest
-                              ? { ...latest, clearsOnLongRest: !latest.clearsOnLongRest }
-                              : undefined,
-                          ).catch((error) =>
-                            setLastingError(
-                              error instanceof Error ? error.message : "Save failed.",
-                            ),
-                          );
-                        }}
-                      />
-                      Lasts past a long rest
-                    </label>
-                  )}
-                  {lastingError && (
-                    <p role="alert" className="text-error">
-                      The reduction was not changed: {lastingError}
-                    </p>
-                  )}
-                </>
-              )}
-            </DerivedBreakdown>
-            <hr className="border-border" />
-            <span className="flex justify-between gap-4 font-semibold">
-              <span>Maximum</span>
-              <span>{hitPointMaximumUnder(definition, derived, held)}</span>
-            </span>
-          </span>
+              <OptionsColumn
+                title={<SwatchTitle label="Temporary" swatch="var(--color-temporary)" />}
+                figure={
+                  <span className="flex items-center gap-2">
+                    <span className="font-bold text-number">
+                      {temporary === 0 ? 0 : `+${temporary}`}
+                    </span>
+                    {pinned && (
+                      <button
+                        type="button"
+                        aria-label="Close"
+                        onClick={close}
+                        className="flex size-5 items-center justify-center text-muted"
+                      >
+                        <X size={12} aria-hidden="true" />
+                      </button>
+                    )}
+                  </span>
+                }
+              >
+                <div className="flex items-center justify-between gap-4">
+                  <span aria-hidden="true" className="text-muted">
+                    Hit points
+                  </span>
+                  <Field
+                    mode="edit"
+                    label="Temporary hit points"
+                    labelHidden
+                    current={temporary}
+                    format={count}
+                    parse={parseCount}
+                    schema={z.int(WHOLE).refine((amount) => amount === 0 || !dead, {
+                      error: `${character.name} is dead, so temporary hit points cannot be granted.`,
+                    })}
+                    inputMode="numeric"
+                    placeholder="0"
+                    inputClassName="w-16 py-0.5 text-right"
+                    onSave={(next: number) =>
+                      save((latest) => ({
+                        after: { ...latest, hitPoints: { ...latest.hitPoints, temporary: next } },
+                        text:
+                          next === 0
+                            ? "Temporary hit points cleared."
+                            : `${next} temporary hit points.`,
+                      }))
+                    }
+                  />
+                </div>
+              </OptionsColumn>
+            </div>
+            {saveOverride && (
+              <div className={OVERRIDE_FOOTER}>
+                <OverrideField
+                  name="Hit point maximum"
+                  label="Maximum override"
+                  value={before}
+                  overrideKey="hitPointMaximum"
+                  schema={shape.hitPointMaximum.shape.computed}
+                />
+              </div>
+            )}
+          </div>
         )}
       </Popover>
       <Announcer announced={replace.announced} />
