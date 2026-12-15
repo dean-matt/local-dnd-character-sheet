@@ -1856,6 +1856,56 @@ describe("Attacks", () => {
       expect(breakdown).toHaveTextContent("Roll modeDisadvantageDIS");
     });
 
+    it("opens a form attack's damage breakdown: the stat block's dice and bonus, with no override", async () => {
+      renderPolymorphed(giantApe);
+
+      fireEvent.click(await screen.findByRole("button", { name: "Fist damage breakdown" }));
+      const breakdown = screen.getByRole("group", { name: "Fist damage breakdown" });
+      const [dice, modifier] = within(breakdown).getAllByRole("heading");
+      expect(dice?.closest("section")).toHaveTextContent(
+        /^Damage dice3d10Giant Ape3d10 bludgeoning$/,
+      );
+      expect(modifier?.closest("section")).toHaveTextContent(/^Damage modifier\+6Giant Ape\+6$/);
+      expect(within(breakdown).queryByRole("textbox")).toBeNull();
+    });
+
+    it("lists each part of a form attack's damage with its type, and tells their bonuses apart", async () => {
+      renderPolymorphed(giantSpider);
+
+      fireEvent.click(await screen.findByRole("button", { name: "Bite damage breakdown" }));
+      const breakdown = screen.getByRole("group", { name: "Bite damage breakdown" });
+      const [dice, modifier] = within(breakdown).getAllByRole("heading");
+      expect(dice?.closest("section")).toHaveTextContent(
+        /^Damage dice1d8\+2d6Giant Spider1d8 piercingGiant Spider2d6 poison$/,
+      );
+      expect(modifier?.closest("section")).toHaveTextContent(
+        /^Damage modifier\+3Giant Spider, piercing\+3$/,
+      );
+    });
+
+    it("leaves the damage modifier column out of a form attack with no flat bonus", async () => {
+      renderPolymorphed({
+        ...giantApe,
+        json: {
+          ...giantApe.json,
+          action: [
+            {
+              name: "Fist",
+              entries: ["{@atk mw} {@hit 9} to hit. {@h}16 ({@damage 3d10}) bludgeoning damage."],
+            },
+          ],
+        },
+      });
+
+      fireEvent.click(await screen.findByRole("button", { name: "Fist damage breakdown" }));
+      const breakdown = screen.getByRole("group", { name: "Fist damage breakdown" });
+      expect(
+        within(breakdown)
+          .getAllByRole("heading")
+          .map((h) => h.textContent),
+      ).toEqual(["Damage dice3d10"]);
+    });
+
     it("lists a Wild Shape beast's attacks in place of the druid's own, in either edition", async () => {
       const own = vex();
       const classic = {

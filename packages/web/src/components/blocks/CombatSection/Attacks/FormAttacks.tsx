@@ -6,6 +6,7 @@ import { rollTerms } from "../../../../lib/rollTerms.ts";
 import { RollBonusButton } from "../../../RollBonusButton.tsx";
 import { SplitRoll } from "../../../SplitRoll.tsx";
 import { AbsentValue } from "../../AbsentValue.tsx";
+import { DamageBreakdown } from "../../DamageBreakdown.tsx";
 import { FormMark } from "../../FormMark.tsx";
 import { RollBreakdown } from "../../RollBreakdown.tsx";
 import { signed } from "../../signed.ts";
@@ -17,7 +18,8 @@ import { DamageFace } from "./DamageFace.tsx";
  * A row per attack of the `form` a Polymorph or Wild Shape holds the character in, read off its
  * stat block, marked as the form's and offering no override. `effects` are what another creature put on the
  * character; its own features give the form none. A critical hit doubles the next damage roll's
- * dice. A hit that deals only flat damage offers no damage roll.
+ * dice. A hit that deals only flat damage offers no damage roll. The damage breakdown credits the
+ * stat block's dice and bonus to the form.
  */
 export function FormAttacks({
   form,
@@ -87,7 +89,37 @@ export function FormAttacks({
         }
         rollDamage={
           dice ? (
-            <SplitRoll outlined={rolling} name={`${name} damage`}>
+            <SplitRoll
+              outlined={rolling}
+              name={`${name} damage`}
+              wide
+              info={
+                <DamageBreakdown
+                  name={name}
+                  dice={{
+                    total: dice,
+                    parts: damage.flatMap((roll) =>
+                      roll.dice ? [{ label: form, value: `${roll.dice} ${roll.type}` }] : [],
+                    ),
+                  }}
+                  modifier={
+                    bonus === 0
+                      ? undefined
+                      : {
+                          computed: bonus,
+                          manual: null,
+                          terms: damage
+                            .filter((roll) => roll.bonus !== 0)
+                            .map((roll) => ({
+                              // Several parts tell their bonuses apart by type.
+                              label: damage.length > 1 ? `${form}, ${roll.type}` : form,
+                              value: roll.bonus,
+                            })),
+                        }
+                  }
+                />
+              }
+            >
               <RollBonusButton
                 label={`${name} damage`}
                 type="damage"
