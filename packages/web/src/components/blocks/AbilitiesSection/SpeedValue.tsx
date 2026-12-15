@@ -28,8 +28,8 @@ const speedText = (speed: Speed) =>
   }).join(", ");
 
 /**
- * The walking speed's terms before any condition: its own, or for an override the stored speed,
- * so that with the load taken off the rows add up to the figure shown.
+ * The walking speed's terms and the load's `reduction`: its own terms, or for an override the
+ * stored speed, so the rows add up to the figure shown.
  */
 function walkingTerms(speed: Derived<Speed>, reduction: { label: string; value: number }[]) {
   const manual = modeOf(speed, "walk").manual;
