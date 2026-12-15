@@ -41,7 +41,9 @@ test("the hit point maximum's levels expand in place, their totals in line", asy
     await dialog.getByRole("button", { name: /^Levels 1–9/ }).click();
     const table = dialog.getByRole("table", { name: "Hit points by level" });
     await expect(table).toBeVisible();
-    expect((await box(dialog)).y).toBe(top);
+    const expanded = await box(dialog);
+    expect(expanded.y).toBe(top);
+    expect(expanded.y + expanded.height).toBeGreaterThan(page.viewportSize()?.height ?? 0);
 
     const edge = async (text: string) => {
       const b = await box(dialog.getByText(text, { exact: true }).first());

@@ -36,16 +36,16 @@ function placeVertically(element: HTMLElement, flip: boolean) {
 }
 
 /**
- * While `active`, narrows `ref`'s absolutely positioned element to fit the viewport and
- * shifts it left by as much as it would run past the right edge, never so far that its left
- * edge passes the left one. With `align` at `end`, the element's right edge sits on its anchor's
- * and it shifts right instead, by as much as it would run past the left edge. Measured against `clientWidth`, which leaves out a scrollbar.
- * Where it would run past the bottom edge and its anchor has more room above, it opens above
- * instead, so hovering near the foot of the page never makes the page taller.
- * Re-measured whenever the element or the viewport resizes, so content that loads after
- * opening still lands inside. With `holdSide`, the side it opened on holds until it closes,
- * so content the reader expands grows away from the trigger instead of jumping across it. jsdom has no ResizeObserver and lays nothing out, so there
- * the element keeps its stylesheet placement.
+ * While `active`, narrows `ref`'s absolutely positioned element to fit the viewport and shifts it
+ * left by as much as it would run past the right edge, never so far that its left edge passes the
+ * left one. With `align` at `end`, the element's right edge sits on its anchor's and it shifts
+ * right instead, by as much as it would run past the left edge. Measured against `clientWidth`,
+ * which leaves out a scrollbar. Where it would run past the bottom edge and its anchor has more
+ * room above, it opens above instead, so hovering near the foot of the page never makes the page
+ * taller. Re-measured whenever the element or the viewport resizes, so content that loads after
+ * opening still lands inside. With `holdSide`, the side it opened on holds until it closes, so
+ * content the reader expands grows away from the trigger instead of jumping across it. jsdom has
+ * no ResizeObserver and lays nothing out, so there the element keeps its stylesheet placement.
  */
 export function useClampToViewport(
   ref: RefObject<HTMLElement | null>,

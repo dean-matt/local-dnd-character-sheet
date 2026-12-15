@@ -439,6 +439,22 @@ describe("the hit point maximum's per-level terms", () => {
     expect(shown()).toEqual(["Tough6"]);
   });
 
+  it("marks a level its minimum of 1 held up", async () => {
+    renderVitals(
+      {},
+      {
+        hitPointMaximum: maximum([
+          ...levels(1),
+          { label: "Level 2: d6 rolled 1 -2 Con (min 1)", value: 1 },
+        ]),
+      },
+    );
+    await open("Hit point maximum 11");
+    fireEvent.click(toggle() as HTMLElement);
+
+    expect(levelRows().at(-1)).toEqual(["2", "d6", "1", "−2", "min 1"]);
+  });
+
   it("gives a level whose label it cannot read the whole row", async () => {
     renderVitals(
       {},
@@ -465,11 +481,16 @@ describe("the hit point maximum's per-level terms", () => {
     expect(toggle()).toHaveAttribute("aria-expanded", "false");
   });
 
-  it("lists a single level's term as its own line, with nothing to expand", async () => {
+  it("folds a single level as it folds several, into a line naming that level", async () => {
     renderVitals({}, { hitPointMaximum: maximum(levels(1)) });
     await open("Hit point maximum 10");
+    const one = within(breakdown()).getByRole("button", { name: /^Level 1/ });
 
-    expect(toggle()).toBeNull();
-    expect(shown()).toEqual(["Level 1: d8 average 5 +2 Con10"]);
+    expect(one).toHaveTextContent("Level 110");
+    fireEvent.click(one);
+    expect(levelRows()).toEqual([
+      ["Lv", "Die", "HP", "Con", "Total"],
+      ["1", "d8", "5", "+2", "10"],
+    ]);
   });
 });

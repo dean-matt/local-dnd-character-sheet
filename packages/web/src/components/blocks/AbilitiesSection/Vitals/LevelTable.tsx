@@ -24,7 +24,8 @@ const signed = (value: number) => (value < 0 ? `−${-value}` : `+${value}`);
  * modifier and the total. The header stays put while the rows scroll; four and a half rows show,
  * so the cut row says there is more, and the foot fades until the last level is in view. The
  * native scrollbar is hidden so the totals line up with the figures above them; a thin bar in
- * the margin shows only while the rows scroll. A label in some other shape spans its row.
+ * the margin shows only while the rows scroll. A level its minimum of 1 held up reads "min" before
+ * its total. A label in some other shape spans the columns before the total.
  */
 export function LevelTable({ terms }: { terms: readonly Term[] }) {
   const listRef = useRef<HTMLTableSectionElement>(null);
@@ -35,10 +36,11 @@ export function LevelTable({ terms }: { terms: readonly Term[] }) {
   }));
   const [scrolling, setScrolling] = useState(false);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: new terms change the rows' height, which the fade and the bar read.
   useLayoutEffect(() => {
     if (listRef.current) setPlace(scrollState(listRef.current));
-    return () => clearTimeout(idle.current);
-  }, []);
+  }, [terms]);
+  useLayoutEffect(() => () => clearTimeout(idle.current), []);
 
   function onScroll(event: UIEvent<HTMLTableSectionElement>) {
     setPlace(scrollState(event.currentTarget));
@@ -86,12 +88,17 @@ export function LevelTable({ terms }: { terms: readonly Term[] }) {
                 <td className="text-muted">d{parts.die}</td>
                 <td className="text-right">{parts.face}</td>
                 <td className="text-right text-muted">{signed(parts.con)}</td>
-                <td className="text-right font-semibold">{term.value}</td>
+                <td className="text-right font-semibold">
+                  {parts.floored && <span className="font-normal text-muted">min </span>}
+                  {term.value}
+                </td>
               </tr>
             ) : (
-              <tr key={term.label} className="flex justify-between gap-4">
-                <td>{term.label}</td>
-                <td>{term.value}</td>
+              <tr key={term.label} className={GRID}>
+                <td colSpan={4} className="col-span-4">
+                  {term.label}
+                </td>
+                <td className="text-right font-semibold">{term.value}</td>
               </tr>
             );
           })}
