@@ -9,6 +9,7 @@ import {
 } from "@dnd/character";
 import { useContext } from "react";
 import { useCharacterState } from "../../../hooks/useCharacterState.ts";
+import { COLUMN, HEADER, TITLE } from "../../../lib/breakdownStyles.ts";
 import { capitalize } from "../../../lib/capitalize.ts";
 import { Field } from "../../Field/Field.tsx";
 import { OverrideMark } from "../../OverrideMark.tsx";
@@ -93,7 +94,10 @@ export function SpeedValue({
     label,
     value: -value,
   }));
-  const terms = [...(overridden ? reduction : [...(speed.terms ?? []), ...reduction]), ...prone];
+  const terms = [
+    ...(walk.manual !== null ? reduction : [...(speed.terms ?? []), ...reduction]),
+    ...prone,
+  ];
   const extraModes = MODES.filter(
     (mode) => mode !== "walk" && derivedValue(modeOf(speed, mode)) !== undefined,
   );
@@ -108,42 +112,59 @@ export function SpeedValue({
             walk.manual === null ? "" : `, overridden from ${walk.computed}`
           }`}
           label="Speed breakdown"
+          wide
         >
-          <div className="flex flex-col gap-1.5">
-            {overridden && (
-              <p>
-                Overridden from {speedText(loadedComputed)}.
-                {save !== null && " Clear a mode to return it."}
-              </p>
-            )}
-            {terms.length > 0 && <TermList terms={terms} />}
-            {loaded.exhaustion && <p>{loaded.exhaustion}</p>}
-            {from && (
-              <p className="text-muted">
-                Own {speedText(derivedValue(from.own))}, back when {from.form} ends.
-              </p>
-            )}
-            {save !== null &&
-              MODES.map((mode) => (
-                <div key={mode} className="flex items-center justify-between gap-4">
-                  <span aria-hidden="true" className="text-muted">
-                    {capitalize(mode)}
-                  </span>
-                  <Field
-                    mode="edit"
-                    label={`${capitalize(mode)} speed override`}
-                    labelHidden
-                    value={modeOf(speed, mode)}
-                    format={(value) => (value === undefined ? "" : String(value))}
-                    parse={(raw) => (/^\d+$/.test(raw.trim()) ? Number(raw.trim()) : Number.NaN)}
-                    schema={MODE_SCHEMA[mode]}
-                    inputClassName="w-16 py-0.5 text-right"
-                    onSave={(next: number | undefined | null) =>
-                      save(`speed.${mode}`, next === speed.computed[mode] ? null : (next ?? null))
-                    }
-                  />
+          <div className="flex w-[min(18rem,calc(100vw-2rem))] flex-col">
+            <section className={COLUMN}>
+              <h4 className={HEADER}>
+                <span className={TITLE}>Walking speed</span>
+                <span className="font-bold text-number">{feet(derivedValue(walk))}</span>
+              </h4>
+              {walk.manual !== null && (
+                <p className="text-muted">
+                  Computed value was <s>{feet(walk.computed)}</s>
+                </p>
+              )}
+              {terms.length > 0 && <TermList terms={terms} />}
+              {loaded.exhaustion && <p>{loaded.exhaustion}</p>}
+              {from && (
+                <p className="text-muted">
+                  Own {speedText(derivedValue(from.own))}, back when {from.form} ends.
+                </p>
+              )}
+            </section>
+            {save !== null && (
+              <div className="flex flex-col gap-1 border-border border-t bg-subtle px-3 py-2">
+                <span className="text-label text-muted">Override, in feet</span>
+                <div className="grid grid-cols-5 gap-1.5">
+                  {MODES.map((mode) => (
+                    <div key={mode} className="flex min-w-0 flex-col gap-0.5">
+                      <span aria-hidden="true" className="text-label text-muted">
+                        {capitalize(mode)}
+                      </span>
+                      <Field
+                        mode="edit"
+                        label={`${capitalize(mode)} speed override`}
+                        labelHidden
+                        value={modeOf(speed, mode)}
+                        format={(value) => (value === undefined ? "" : String(value))}
+                        parse={(raw) =>
+                          /^\d+$/.test(raw.trim()) ? Number(raw.trim()) : Number.NaN
+                        }
+                        schema={MODE_SCHEMA[mode]}
+                        inputClassName="w-full py-0.5 text-right"
+                        onSave={(next: number | undefined | null) =>
+                          save(
+                            `speed.${mode}`,
+                            next === speed.computed[mode] ? null : (next ?? null),
+                          )
+                        }
+                      />
+                    </div>
+                  ))}
                 </div>
-              ))}
+              </div>
+            )}
           </div>
         </Popover>
       )}
