@@ -1,17 +1,25 @@
 /**
  * A weapon attack's two numbers as the chips a row draws, each opening the terms the
- * derived block computed it from: the damage chip opens the Attacks card's damage breakdown,
- * with the grip on the weapon's line and no override, which the inventory row does not save.
+ * derived block computed it from in the Attacks card's breakdown, with no override, which the
+ * inventory row does not save: the attack chip with the roll's `effects` as a Roll mode column,
+ * the damage chip with the grip on the weapon's line.
  */
-import { derivedValue } from "@dnd/character";
+import { derivedValue, type RollEffectEntry } from "@dnd/character";
 import { Popover } from "../../../../../Popover.tsx";
 import { AttackBreakdown } from "../../../../AttackBreakdown.tsx";
 import { type Attack, damageText, dealt } from "../../../../attack.ts";
-import { DerivedBreakdown } from "../../../../DerivedBreakdown.tsx";
 import { signed } from "../../../../signed.ts";
 import { AttackChip } from "./AttackChip.tsx";
 
-export function AttackChips({ name, attack }: { name: string; attack: Attack }) {
+export function AttackChips({
+  name,
+  attack,
+  effects,
+}: {
+  name: string;
+  attack: Attack;
+  effects: readonly RollEffectEntry[];
+}) {
   const bonus = signed(derivedValue(attack.attackBonus));
   const { damage, grip } = attack;
   return (
@@ -19,12 +27,15 @@ export function AttackChips({ name, attack }: { name: string; attack: Attack }) 
       <Popover
         trigger={<AttackChip label="Attack">d20 {bonus}</AttackChip>}
         triggerLabel={`${name} attack bonus ${bonus}`}
-        label={`${name} attack bonus`}
+        label={`${name} attack`}
+        wide
       >
-        <DerivedBreakdown
-          name={`${name} attack bonus`}
-          value={attack.attackBonus}
-          format={signed}
+        <AttackBreakdown
+          name={name}
+          attack={attack}
+          overrideKey={undefined}
+          part="attack"
+          effects={effects}
         />
       </Popover>
       {damage && (

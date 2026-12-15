@@ -1,4 +1,11 @@
-import { type CharacterDerived, derivedValue, type RollRecord } from "@dnd/character";
+import {
+  type Ability,
+  type CharacterDerived,
+  derivedValue,
+  effectsOnRoll,
+  type RollEffectEntry,
+  type RollRecord,
+} from "@dnd/character";
 import { signed } from "./signed.ts";
 
 export type Attack = CharacterDerived["attacks"][number];
@@ -15,6 +22,19 @@ export type Grip = NonNullable<Attack["grip"]>["held"];
 /** What tells one trade from another on a row: a feature offering several names each by its condition. */
 export const tradeKey = ({ source, condition }: Attack["options"][number]) =>
   `${source}|${condition}`;
+
+/**
+ * The advantage and disadvantage on an attack roll with `ability`: the derived block's, then
+ * `held`, those the character's conditions put on every attack.
+ */
+export const attackRollEffects = (
+  derived: Pick<CharacterDerived, "rollEffects">,
+  held: readonly RollEffectEntry[],
+  ability: Ability,
+): RollEffectEntry[] => [
+  ...effectsOnRoll(derivedValue(derived.rollEffects), { roll: "attack", ability }),
+  ...held,
+];
 
 /** Dice and the type they deal, where one is named. */
 export const dealt = (dice: string, type: string | null | undefined) =>

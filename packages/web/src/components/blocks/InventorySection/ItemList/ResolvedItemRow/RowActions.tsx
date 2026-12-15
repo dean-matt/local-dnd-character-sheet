@@ -1,3 +1,4 @@
+import type { RollEffectEntry } from "@dnd/character";
 import type { Attack } from "../../../attack.ts";
 import { MergedNote } from "../MergedNote.tsx";
 import { AttackChips } from "./AttackChips/AttackChips.tsx";
@@ -9,11 +10,14 @@ import { AttackChips } from "./AttackChips/AttackChips.tsx";
 export function RowActions({
   name,
   attack,
+  effects,
   merged,
   lost,
 }: {
   name: string;
   attack: Attack | undefined;
+  /** The advantage and disadvantage on the attack's roll. */
+  effects: readonly RollEffectEntry[];
   merged: string | null;
   lost: string;
 }) {
@@ -23,10 +27,10 @@ export function RowActions({
       {attack &&
         (merged ? (
           <span className="flex flex-wrap items-center gap-1.5 opacity-50">
-            <AttackChips name={name} attack={attack} />
+            <AttackChips name={name} attack={attack} effects={effects} />
           </span>
         ) : (
-          <AttackChips name={name} attack={attack} />
+          <AttackChips name={name} attack={attack} effects={effects} />
         ))}
     </>
   );
