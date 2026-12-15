@@ -10,6 +10,12 @@ import { renderVitals, vex } from "./renderVitals.tsx";
 const hp = () => within(screen.getByRole("region", { name: "Hit Points" }));
 const breakdown = () => screen.getByRole("group", { name: "Hit point maximum breakdown" });
 const field = (name: string) => within(breakdown()).getByRole("textbox", { name });
+/** The breakdown's column under `title`. */
+const column = (title: string) =>
+  within(breakdown())
+    .getAllByRole("heading", { level: 4 })
+    .find((heading) => heading.textContent?.startsWith(title))
+    ?.closest("section") as HTMLElement;
 const lasts = () => within(breakdown()).queryByRole("checkbox", { name: "Lasts past a long rest" });
 const announced = () =>
   hp()
@@ -84,19 +90,24 @@ describe("the hit point maximum's breakdown", () => {
     }
   });
 
-  it("lists temporary hit points apart from the maximum's terms", async () => {
+  it("titles a Maximum, a Reduction and a Temporary column, each with its figure", async () => {
     renderVitals(
-      { hitPoints: { current: 10, temporary: 3 } },
+      {
+        hitPoints: { current: 10, temporary: 3 },
+        hitPointMaximumReduction: { amount: 4, clearsOnLongRest: true },
+      },
       {
         hitPointMaximum: { computed: 20, manual: null, terms: [{ label: "Hit dice", value: 20 }] },
       },
     );
     await open();
 
-    expect(field("Temporary hit points")).toHaveValue("3");
-    const terms = within(breakdown()).getByRole("list");
-    expect(within(terms).queryByText("Temporary")).toBeNull();
-    expect(within(terms).getByText("Hit dice")).toBeInTheDocument();
+    expect(column("Maximum")).toHaveTextContent(/^Maximum20Hit dice20$/);
+    expect(within(column("Reduction")).getByRole("heading")).toHaveTextContent("Reduction−4");
+    expect(within(column("Reduction")).getByText("Leaves a maximum of 16.")).toBeInTheDocument();
+    expect(within(column("Temporary")).getByRole("heading")).toHaveTextContent("Temporary+3");
+    expect(within(column("Temporary")).getByRole("textbox")).toHaveValue("3");
+    expect(within(column("Reduction")).getByRole("textbox")).toHaveValue("4");
   });
 
   it("sets temporary hit points in one write, and clears them", async () => {
@@ -260,7 +271,9 @@ describe("the hit point maximum's breakdown", () => {
     await open();
 
     expect(
-      within(breakdown()).getByText("Inured to Undeath keeps the maximum from being reduced."),
+      within(column("Reduction")).getByText(
+        "Inured to Undeath keeps the maximum from being reduced.",
+      ),
     ).toBeInTheDocument();
     expect(
       within(breakdown()).queryByRole("textbox", { name: "Hit point maximum reduction" }),
@@ -287,7 +300,7 @@ describe("the hit point maximum's breakdown", () => {
 
     await waitFor(() => expect(lasts()).not.toBeNull());
     expect(field("Hit point maximum reduction")).toHaveValue("5");
-    expect(within(breakdown()).getByText("Maximum").nextSibling).toHaveTextContent("15");
+    expect(within(breakdown()).getByText("Leaves a maximum of 15.")).toBeInTheDocument();
   });
 });
 
@@ -314,6 +327,8 @@ describe("the override in the hit point maximum's breakdown", () => {
   it("saves the override typed, and clearing the field drops it", async () => {
     const save = renderOverridden({}, { computed: 20, manual: null, terms: [] });
     await open();
+    expect(field("Hit point maximum override").closest("section")).toBeNull();
+    expect(within(breakdown()).getByText("Maximum override")).toBeInTheDocument();
     type("Hit point maximum override", "30");
     await waitFor(() => expect(save).toHaveBeenCalledWith("hitPointMaximum", 30));
 
@@ -329,11 +344,12 @@ describe("the override in the hit point maximum's breakdown", () => {
     );
     await open("Hit point maximum 35, overridden from 20");
 
-    expect(within(breakdown()).getByText(/^Overridden from 20\./)).toBeInTheDocument();
+    expect(column("Maximum")).toHaveTextContent(/^Maximum40Computed value was 20$/);
+    expect(within(column("Maximum")).getByText("20").tagName).toBe("S");
     expect(within(breakdown()).queryByRole("list")).toBeNull();
     expect(field("Hit point maximum override")).toHaveValue("40");
     expect(field("Hit point maximum reduction")).toHaveValue("5");
-    expect(within(breakdown()).getByText("Maximum").nextSibling).toHaveTextContent("35");
+    expect(within(breakdown()).getByText("Leaves a maximum of 35.")).toBeInTheDocument();
   });
 
   it("lists the terms before the reduction where nothing is overridden", async () => {
