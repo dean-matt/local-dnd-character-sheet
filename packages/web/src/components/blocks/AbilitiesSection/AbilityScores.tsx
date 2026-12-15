@@ -99,7 +99,7 @@ export function AbilityScores({
   return (
     <Card title="Ability Scores">
       {form && own && formed.length > 0 && (
-        <p className="mb-2 flex flex-wrap items-center gap-1 text-muted text-row">
+        <div className="mb-2 flex flex-wrap items-center gap-1 text-muted text-row">
           {formed.length === ABILITIES.length
             ? `These are ${form}'s scores until the form ends.`
             : `${listed(formed.map((ability) => ABILITY_LABEL[ability]))} are ${form}'s until the form ends.`}
@@ -113,7 +113,7 @@ export function AbilityScores({
           >
             <OwnScores own={own} />
           </Popover>
-        </p>
+        </div>
       )}
       <dl className="grid grid-cols-3 gap-2 sm:grid-cols-6">
         {ABILITIES.map((ability) => {
@@ -197,8 +197,8 @@ export function AbilityScores({
                   <span id={`${reasonId}-${ability}`} className="sr-only">
                     {supplied ? locked : `${locked}; change it with Score override in the details`}
                   </span>
-                  {/* The translate makes a stacking context, so the popover's own z-index cannot lift it over the tiles after it. */}
-                  <span className="-translate-y-1/2 absolute top-1/2 left-full z-10 ml-0.5 font-normal text-muted">
+                  {/* The translate makes a stacking context, so the popover's own z-index cannot lift it over the tiles after it; one level suffices and stays under every other popover. */}
+                  <span className="-translate-y-1/2 absolute top-1/2 left-full z-[1] ml-0.5 font-normal text-muted">
                     <Popover
                       trigger={<Info aria-hidden="true" size={14} />}
                       triggerLabel={`Why the ${ABILITY_LABEL[ability]} score is locked`}
