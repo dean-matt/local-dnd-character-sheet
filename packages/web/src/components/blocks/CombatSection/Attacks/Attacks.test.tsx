@@ -1856,6 +1856,19 @@ describe("Attacks", () => {
       expect(breakdown).toHaveTextContent("Roll modeDisadvantageDIS");
     });
 
+    it("opens a form attack's damage breakdown: the stat block's dice and bonus, with no override", async () => {
+      renderPolymorphed(giantApe);
+
+      fireEvent.click(await screen.findByRole("button", { name: "Fist damage breakdown" }));
+      const breakdown = screen.getByRole("group", { name: "Fist damage breakdown" });
+      const [dice, modifier] = within(breakdown).getAllByRole("heading");
+      expect(dice?.closest("section")).toHaveTextContent(
+        /^Damage dice3d10Giant Ape3d10 bludgeoning$/,
+      );
+      expect(modifier?.closest("section")).toHaveTextContent(/^Damage modifier\+6Giant Ape\+6$/);
+      expect(within(breakdown).queryByRole("textbox")).toBeNull();
+    });
+
     it("lists a Wild Shape beast's attacks in place of the druid's own, in either edition", async () => {
       const own = vex();
       const classic = {
