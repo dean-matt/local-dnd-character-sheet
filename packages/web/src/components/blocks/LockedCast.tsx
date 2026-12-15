@@ -5,6 +5,7 @@ import { useCharacterState } from "../../hooks/useCharacterState.ts";
 import { TOGGLE_PILL } from "../../lib/chipStyles.ts";
 import { type FormSpell, formCastLock } from "../../lib/formLimits.ts";
 import { Popover } from "../Popover.tsx";
+import { NoteColumn } from "./NoteColumn.tsx";
 
 /**
  * The Cast control `children` render, or, while a form rules out casting the spell `name`, a dimmed
@@ -39,8 +40,11 @@ export function LockedCast({
       }
       triggerLabel={`Cast ${name}, ${reason}`}
       label={`Cast ${name}`}
+      wide
     >
-      <span className="text-row">{reason}</span>
+      <NoteColumn title="Locked">
+        <p>{reason}</p>
+      </NoteColumn>
     </Popover>
   );
 }

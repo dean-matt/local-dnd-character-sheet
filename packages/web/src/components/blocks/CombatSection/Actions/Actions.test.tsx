@@ -327,7 +327,9 @@ describe("Actions", () => {
       fireEvent.focus(
         await within(card).findByRole("button", { name: `Why ${name} is unavailable` }),
       );
-      return (await screen.findByRole("group", { name })).textContent;
+      const popover = await screen.findByRole("group", { name });
+      expect(within(popover).getByRole("heading")).toHaveTextContent(/^Locked$/);
+      return within(popover).getByRole("paragraph").textContent;
     };
 
     it("locks what a Polymorph rules out with the reason, and leaves the rest available", async () => {

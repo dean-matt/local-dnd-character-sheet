@@ -393,9 +393,9 @@ describe("AbilitiesSection", () => {
       });
       expect(info).toBeVisible();
       fireEvent.click(info);
-      expect(constitution.getByRole("group", { name: "Constitution score" })).toHaveTextContent(
-        reason,
-      );
+      const note = constitution.getByRole("group", { name: "Constitution score" });
+      expect(within(note).getByRole("heading")).toHaveTextContent(/^Locked$/);
+      expect(within(note).getByRole("paragraph")).toHaveTextContent(reason);
       box.focus();
       expect(box).toHaveFocus();
       fireEvent.change(box, { target: { value: "12" } });
@@ -1131,6 +1131,7 @@ describe("AbilitiesSection", () => {
         }),
       );
       const popover = screen.getByRole("group", { name: "Stealth check automatic failure" });
+      expect(within(popover).getByRole("heading")).toHaveTextContent(/^Automatic failure$/);
       expect(popover).toHaveTextContent("Fails if the check requires sight (Blinded)");
       fireEvent.click(within(popover).getByRole("button", { name: "Log failure" }));
 

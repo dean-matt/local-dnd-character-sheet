@@ -11,6 +11,7 @@ import { Card } from "../../Card.tsx";
 import { Popover } from "../../Popover.tsx";
 import { DerivedValue } from "../DerivedValue.tsx";
 import { LabeledValue } from "../LabeledValue.tsx";
+import { NoteColumn } from "../NoteColumn.tsx";
 
 const names = new Intl.ListFormat("en", { style: "long", type: "conjunction" });
 
@@ -49,8 +50,29 @@ export function AttunementCard({
                 trigger={<TriangleAlert aria-hidden="true" size={14} className="block" />}
                 triggerLabel="Over the attunement limit"
                 label="Over the attunement limit"
+                wide
               >
-                {warning}
+                <NoteColumn
+                  title="Over the attunement limit"
+                  figure={
+                    <span className="font-bold text-error text-number">
+                      {used} / {limit}
+                    </span>
+                  }
+                >
+                  {attuned.length > 0 && (
+                    <ul className="flex flex-col gap-1">
+                      {attuned.map((item, index) => (
+                        // biome-ignore lint/suspicious/noArrayIndexKey: two attuned copies share a name, and the list never reorders while open.
+                        <li key={index}>{item.name}</li>
+                      ))}
+                    </ul>
+                  )}
+                  <p className="text-muted">
+                    Unattune {used - limit} {used - limit === 1 ? "item" : "items"} to get back
+                    under the limit.
+                  </p>
+                </NoteColumn>
               </Popover>
             )}
           </span>

@@ -5,6 +5,7 @@ import { useRollAndRecord } from "../../hooks/useRollAndRecord.ts";
 import { useRollingFor } from "../../hooks/useRollingFor.ts";
 import { CHIP, CONDITIONAL_CHIP } from "../../lib/chipStyles.ts";
 import { Popover } from "../Popover.tsx";
+import { NoteColumn } from "./NoteColumn.tsx";
 
 /** The automatic failures held conditions offer on the check, while the sheet rolls. */
 export function FailureChips({ roll, origin }: { roll: string; origin: string }) {
@@ -23,22 +24,25 @@ export function FailureChips({ roll, origin }: { roll: string; origin: string })
         }
         triggerLabel={`${roll}: fails ${condition} (${source})`}
         label={`${roll} automatic failure`}
+        wide
       >
-        <p>
-          Fails {condition} ({source})
-        </p>
-        <button
-          type="button"
-          onClick={() => {
-            setHeard("");
-            record("0", { label: roll, type: "check", origin, fails: source }, (_, logged) =>
-              setHeard(`${roll}: automatic failure, ${source}${logged ? "" : ", not logged"}`),
-            );
-          }}
-          className="mt-1 rounded-control border border-border px-2 py-0.5 font-semibold hover:bg-subtle"
-        >
-          Log failure
-        </button>
+        <NoteColumn title="Automatic failure">
+          <p>
+            Fails {condition} ({source})
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              setHeard("");
+              record("0", { label: roll, type: "check", origin, fails: source }, (_, logged) =>
+                setHeard(`${roll}: automatic failure, ${source}${logged ? "" : ", not logged"}`),
+              );
+            }}
+            className="self-start rounded-control border border-border px-2 py-0.5 font-semibold hover:bg-subtle"
+          >
+            Log failure
+          </button>
+        </NoteColumn>
       </Popover>
       <span role="status" className="sr-only">
         {heard}

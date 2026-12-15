@@ -21,6 +21,7 @@ import { Field } from "../../Field/Field.tsx";
 import { InputField } from "../../InputField.tsx";
 import { Popover } from "../../Popover.tsx";
 import { DerivedBreakdown } from "../DerivedBreakdown.tsx";
+import { NoteColumn } from "../NoteColumn.tsx";
 import { signed } from "../signed.ts";
 import { ABILITY_RULES, editionRules } from "./abilityRules.ts";
 import { ProficiencyRoll } from "./ProficiencyRoll.tsx";
@@ -207,13 +208,17 @@ export function AbilityScores({
                   <span id={`${reasonId}-${ability}`} className="sr-only">
                     {supplied ? locked : `${locked}; change it with Score override in the details`}
                   </span>
-                  <span className="-translate-y-1/2 absolute top-1/2 left-full ml-0.5 font-normal text-muted">
+                  {/* The translate makes a stacking context, so the popover's own z-index cannot lift it over the tiles after it. */}
+                  <span className="-translate-y-1/2 absolute top-1/2 left-full z-10 ml-0.5 font-normal text-muted">
                     <Popover
                       trigger={<Info aria-hidden="true" size={14} />}
                       triggerLabel={`Why the ${ABILITY_LABEL[ability]} score is locked`}
                       label={`${ABILITY_LABEL[ability]} score`}
+                      wide
                     >
-                      <span className="text-row">{locked}</span>
+                      <NoteColumn title="Locked">
+                        <p>{locked}</p>
+                      </NoteColumn>
                     </Popover>
                   </span>
                 </span>

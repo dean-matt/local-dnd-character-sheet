@@ -10,6 +10,7 @@ import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { Popover } from "../../Popover.tsx";
 import type { FormSource } from "../formSource.ts";
+import { NoteColumn } from "../NoteColumn.tsx";
 import type { Rules } from "./abilityRules.ts";
 import { DetailName } from "./DetailName/DetailName.tsx";
 import { ProficiencyRing } from "./ProficiencyRing.tsx";
@@ -113,12 +114,17 @@ export function ProficiencyRow({
                 }
                 triggerLabel="Homebrew skill"
                 label="Homebrew skill"
+                wide
               >
-                Homebrew skill, defined in{" "}
-                <Link to="/homebrew/skills" className="text-accent-text underline">
-                  Homebrew
-                </Link>
-                .
+                <NoteColumn title="Homebrew skill">
+                  <p>
+                    Homebrew skill, defined in{" "}
+                    <Link to="/homebrew/skills" className="text-accent-text underline">
+                      Homebrew
+                    </Link>
+                    .
+                  </p>
+                </NoteColumn>
               </Popover>
             </span>
           )}
