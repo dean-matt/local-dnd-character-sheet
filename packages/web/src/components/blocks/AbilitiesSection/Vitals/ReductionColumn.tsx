@@ -5,7 +5,7 @@ import { Field } from "../../../Field/Field.tsx";
 import { OptionsColumn } from "../../../OptionsColumn.tsx";
 import { count, parseCount, WHOLE } from "./hitPointFields.ts";
 import { HATCH } from "./hitPointRing.ts";
-import { Swatch } from "./Swatch.tsx";
+import { SwatchTitle } from "./SwatchTitle.tsx";
 
 /**
  * The Reduction column of the hit point maximum's breakdown: the amount, whether it lasts past a
@@ -31,7 +31,7 @@ export function ReductionColumn({
   const [lastingError, setLastingError] = useState<string>();
   return (
     <OptionsColumn
-      title={<Swatch label="Reduction" swatch={HATCH} />}
+      title={<SwatchTitle label="Reduction" swatch={HATCH} />}
       figure={<span className="font-bold text-number">{held ? `−${held.amount}` : 0}</span>}
     >
       {keptBy ? (

@@ -282,6 +282,16 @@ describe("the hit point maximum's breakdown", () => {
     expect(within(breakdown()).getByText("Maximum").nextSibling).toHaveTextContent("20");
   });
 
+  it("offers no override where the page saves none", async () => {
+    renderVitals({});
+    await open();
+
+    expect(
+      within(breakdown()).queryByRole("textbox", { name: "Hit point maximum override" }),
+    ).toBeNull();
+    expect(within(breakdown()).queryByText("Maximum override")).toBeNull();
+  });
+
   it("outlines a field whose write failed and keeps its text", async () => {
     renderVitals({}, { fail: true });
     await open();

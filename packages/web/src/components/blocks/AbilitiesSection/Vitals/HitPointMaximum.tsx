@@ -24,7 +24,7 @@ import { OverrideField } from "../../OverrideField.tsx";
 import { HitPointTermList } from "./HitPointTermList.tsx";
 import { count, parseCount, WHOLE } from "./hitPointFields.ts";
 import { ReductionColumn } from "./ReductionColumn.tsx";
-import { Swatch } from "./Swatch.tsx";
+import { SwatchTitle } from "./SwatchTitle.tsx";
 
 const { shape } = characterDerivedSchema;
 
@@ -116,7 +116,7 @@ export function HitPointMaximum({
             <div className={COLUMNS}>
               <OptionsColumn
                 title="Maximum"
-                figure={<span className="font-bold text-number">{derivedValue(before)}</span>}
+                figure={<span className="font-bold text-number">{unreduced}</span>}
               >
                 {before.manual !== null ? (
                   <p className="text-muted">
@@ -134,7 +134,7 @@ export function HitPointMaximum({
                 reduce={reduce}
               />
               <OptionsColumn
-                title={<Swatch label="Temporary" swatch="var(--color-temporary)" />}
+                title={<SwatchTitle label="Temporary" swatch="var(--color-temporary)" />}
                 figure={
                   <span className="flex items-center gap-2">
                     <span className="font-bold text-number">
