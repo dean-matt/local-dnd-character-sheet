@@ -397,6 +397,14 @@ describe("the hit point maximum's per-level terms", () => {
     terms,
   });
   const toggle = () => within(breakdown()).queryByRole("button", { name: /^Levels 1–/ });
+  const levelRows = () =>
+    within(within(breakdown()).getByRole("table", { name: "Hit points by level" }))
+      .getAllByRole("row")
+      .map((row) =>
+        [...within(row).queryAllByRole("columnheader"), ...within(row).queryAllByRole("cell")].map(
+          (cell) => cell.textContent,
+        ),
+      );
   const shown = () =>
     within(breakdown())
       .queryAllByRole("listitem")
@@ -417,16 +425,34 @@ describe("the hit point maximum's per-level terms", () => {
 
     fireEvent.click(toggle() as HTMLElement);
     expect(toggle()).toHaveAttribute("aria-expanded", "true");
-    expect(shown()).toEqual([
-      "Level 1: d8 average 5 +2 Con10",
-      "Level 2: d8 average 5 +2 Con7",
-      "Level 3: d8 average 5 +2 Con7",
-      "Tough6",
+    expect(levelRows()).toEqual([
+      ["Lv", "Die", "HP", "Con", "Total"],
+      ["1", "d8", "5", "+2", "10"],
+      ["2", "d8", "5", "+2", "7"],
+      ["3", "d8", "5", "+2", "7"],
     ]);
+    expect(shown()).toEqual(["Tough6"]);
 
     fireEvent.click(toggle() as HTMLElement);
     expect(toggle()).toHaveAttribute("aria-expanded", "false");
+    expect(within(breakdown()).queryByRole("table")).toBeNull();
     expect(shown()).toEqual(["Tough6"]);
+  });
+
+  it("gives a level whose label it cannot read the whole row", async () => {
+    renderVitals(
+      {},
+      {
+        hitPointMaximum: maximum([
+          ...levels(1),
+          { label: "Level 2: a hit die from elsewhere", value: 6 },
+        ]),
+      },
+    );
+    await open("Hit point maximum 16");
+    fireEvent.click(toggle() as HTMLElement);
+
+    expect(levelRows().at(-1)).toEqual(["Level 2: a hit die from elsewhere", "6"]);
   });
 
   it("opens collapsed each time the breakdown opens", async () => {

@@ -56,6 +56,8 @@ export interface PopoverProps {
   align?: "start" | "end";
   /** Off for content with controls the reader works in, so only a click opens it. */
   hover?: boolean;
+  /** Keeps the side it opened on while open, for content the reader expands in place. */
+  holdSide?: boolean;
   /** A pointer tooltip on the trigger, for one whose breakdown holds more than its terms. */
   title?: string;
   /** For a caller that hands focus back to the trigger, such as after a modal it opened. */
@@ -71,6 +73,7 @@ export function Popover({
   wide = false,
   align = "start",
   hover = true,
+  holdSide = false,
   title,
   triggerRef,
   children,
@@ -103,7 +106,7 @@ export function Popover({
   useEffect(() => () => clearTimeout(hoverTimer.current), []);
 
   useTopLayer(contentRef, inModal && open);
-  useClampToViewport(contentRef, !inModal && open, align);
+  useClampToViewport(contentRef, !inModal && open, align, holdSide);
 
   // A pointer down anywhere outside the trigger and its content closes it —
   // the only way a mouse user dismisses one opened by hover, since it never

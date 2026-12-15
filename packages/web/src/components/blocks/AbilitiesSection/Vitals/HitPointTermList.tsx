@@ -2,6 +2,7 @@ import { ChevronDown, ChevronRight } from "lucide-react";
 import { useId, useState } from "react";
 import { isLevelTerm } from "../../../../lib/levelTerm.ts";
 import { TermList } from "../../../TermList.tsx";
+import { LevelTable } from "./LevelTable.tsx";
 
 type Term = { label: string; value: number };
 
@@ -32,8 +33,8 @@ export function HitPointTermList({ terms }: { terms: readonly Term[] }) {
         </span>
         <span>{levels.reduce((sum, term) => sum + term.value, 0)}</span>
       </button>
-      <div id={listId} hidden={!open} className="pl-4 text-muted">
-        <TermList terms={levels} />
+      <div id={listId} hidden={!open} className="pl-4">
+        {open && <LevelTable terms={levels} />}
       </div>
       {others.length > 0 && <TermList terms={others} />}
     </div>

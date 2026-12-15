@@ -110,6 +110,7 @@ export function HitPointMaximum({
         title={holds}
         label="Hit point maximum breakdown"
         wide
+        holdSide
       >
         {({ pinned, close }) => (
           <div className={`flex flex-col ${BREAKDOWN_WIDTH[3]}`}>
