@@ -12,13 +12,13 @@ export function RollEffectSources({ effects }: { effects: readonly RollEffectEnt
         if (seen.has(key)) return null;
         seen.add(key);
         return (
-          <li key={key} className="flex items-start gap-2">
-            <RollEffectBadge mode={mode} conditional={condition !== undefined} />
+          <li key={key} className="flex items-start justify-between gap-4">
             <span>
               <span className="sr-only">{ROLL_EFFECT_MODE[mode].label}: </span>
               {source}
               {condition && <span className="block text-label text-muted">{condition}</span>}
             </span>
+            <RollEffectBadge mode={mode} conditional={condition !== undefined} />
           </li>
         );
       })}

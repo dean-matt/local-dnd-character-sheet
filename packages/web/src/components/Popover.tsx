@@ -209,7 +209,7 @@ export function Popover({
           role="group"
           aria-label={label}
           style={inModal ? anchoredStyle(anchorName, PLACEMENT[align].area) : undefined}
-          className={`${inModal ? ANCHORED_CLASSES : `absolute top-full ${PLACEMENT[align].page} z-10`} mt-1 w-max ${wide ? "overflow-hidden" : "max-w-xs p-2"} rounded-card border border-border bg-surface text-ink text-row shadow-popover`}
+          className={`${inModal ? ANCHORED_CLASSES : `absolute top-full ${PLACEMENT[align].page} z-10`} mt-1 w-max ${wide ? "overflow-hidden" : "max-w-xs p-2"} rounded-card border border-border bg-surface font-normal text-ink text-row shadow-popover`}
         >
           <DepthContext.Provider value={depth + 1}>
             {typeof children === "function" ? children({ pinned, close }) : children}
