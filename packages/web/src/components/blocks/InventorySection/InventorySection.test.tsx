@@ -601,6 +601,17 @@ describe("InventorySection", () => {
       expect(info.closest(".opacity-50")).not.toBeNull();
     });
 
+    it("notes a merged weapon's form in its breakdown, not on the row", async () => {
+      renderInForm({ wildShape: WOLF }, load({ attacks: [attack(null)] }));
+      const info = await screen.findByRole("button", { name: "+1 Longsword breakdown" });
+      expect(merged("+1 Longsword")).toBeNull();
+
+      fireEvent.click(info);
+      expect(screen.getByRole("group", { name: "+1 Longsword breakdown" })).toHaveTextContent(
+        "Merged into Wolf; its +1 is off",
+      );
+    });
+
     it("marks each equipped item merged while Wild Shaped, and every item while Polymorphed", async () => {
       renderInForm({ wildShape: WOLF });
       await waitFor(() => expect(merged("+1 Longsword")).toBeVisible());

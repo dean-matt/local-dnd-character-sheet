@@ -41,6 +41,8 @@ import { ItemCharges } from "./ItemCharges.tsx";
 import { ItemPicks } from "./ItemPicks.tsx";
 import { ItemUse } from "./ItemUse.tsx";
 import { GROUP_FACETS, GROUPS, groupOf } from "./itemGroups.ts";
+import { lostEffects } from "./lostEffects.ts";
+import { MergedNote } from "./MergedNote.tsx";
 import { PlaceField } from "./PlaceField.tsx";
 import { QuantityField } from "./QuantityField.tsx";
 import { ResolvedItemRow } from "./ResolvedItemRow/ResolvedItemRow.tsx";
@@ -278,12 +280,19 @@ export function ItemList({
   const equipRequires = (index: number) =>
     gated ? derived?.unproficientItems.find((item) => item.entry === index)?.requires : undefined;
   const attackAt = (index: number) => derived?.attacks.find((attack) => attack.entry === index);
-  const strikeAt = (index: number, name: string) => {
+  const strikeAt = (index: number, item: Extract<SheetItem, { resolved: true }>) => {
     const attack = attackAt(index);
+    const merged = mergedFor(item);
     return (
       attack &&
       derived && (
-        <InventoryStrike character={character} derived={derived} attack={attack} name={name} />
+        <InventoryStrike
+          character={character}
+          derived={derived}
+          attack={attack}
+          name={item.name}
+          note={merged && <MergedNote form={merged} lost={lostEffects(item)} />}
+        />
       )
     );
   };
@@ -330,7 +339,7 @@ export function ItemList({
                   key={index}
                   item={item}
                   attack={attackAt(index)}
-                  strike={strikeAt(index, item.name)}
+                  strike={strikeAt(index, item)}
                   quantity={
                     <QuantityField
                       name={item.name}

@@ -1,4 +1,5 @@
 import { type CharacterDerived, type CharacterRecord, overrideKey } from "@dnd/character";
+import { Lock } from "lucide-react";
 import type { ReactNode } from "react";
 import { useCharacterState } from "../../../../hooks/useCharacterState.ts";
 import { Announcer } from "../../../Announcer.tsx";
@@ -13,23 +14,27 @@ import { meleeFlanking, useStrikes } from "../../useStrikes.tsx";
  * damage roll, then the whole breakdown. It rolls, offers and spends as the weapon's row on the
  * Attacks card does, through the same `useStrikes`, with no override, which the inventory row does
  * not save. While a form holds the character, as on the Attacks card, the weapon dims and rolls
- * nothing; its breakdown still opens.
+ * nothing; its breakdown still opens, headed by `note` or the form's name.
  */
 export function InventoryStrike({
   character,
   derived,
   attack,
   name,
+  note,
 }: {
   character: CharacterRecord;
   derived: CharacterDerived;
   attack: Attack;
   name: string;
+  /** Why the weapon cannot roll while a form holds the character, atop its breakdown. */
+  note?: ReactNode;
 }) {
   const strikes = useStrikes(character, derived);
   // The form itself, not its loaded stat block, since the weapon merges the moment it starts.
   const form = useCharacterState(character.id).data?.state;
-  const locked = Boolean(form?.polymorph ?? form?.wildShape);
+  const formName = (form?.polymorph ?? form?.wildShape)?.name;
+  const locked = formName !== undefined;
   const { definition } = character;
   const {
     notes,
@@ -73,14 +78,26 @@ export function InventoryStrike({
       wide
       second={damageRoll && lock(damageRoll)}
       info={
-        <AttackBreakdown
-          name={name}
-          attack={breakdown.attack}
-          overrideKey={undefined}
-          part="all"
-          effects={breakdown.effects}
-          {...(breakdown.dice && { dice: breakdown.dice })}
-        />
+        <>
+          {locked && (
+            <p className="border-border border-b px-3 py-2">
+              {note ?? (
+                <span className="inline-flex items-center gap-1 text-label text-secondary">
+                  <Lock aria-hidden="true" size={11} />
+                  No attacks while in {formName}
+                </span>
+              )}
+            </p>
+          )}
+          <AttackBreakdown
+            name={name}
+            attack={breakdown.attack}
+            overrideKey={undefined}
+            part="all"
+            effects={breakdown.effects}
+            {...(breakdown.dice && { dice: breakdown.dice })}
+          />
+        </>
       }
     >
       {lock(attackRoll)}
