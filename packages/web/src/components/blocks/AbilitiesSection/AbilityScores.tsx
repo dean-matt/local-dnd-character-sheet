@@ -24,6 +24,7 @@ import { DerivedBreakdown } from "../DerivedBreakdown.tsx";
 import { NoteColumn } from "../NoteColumn.tsx";
 import { signed } from "../signed.ts";
 import { ABILITY_RULES, editionRules } from "./abilityRules.ts";
+import { OwnScores } from "./OwnScores.tsx";
 import { ProficiencyRoll } from "./ProficiencyRoll.tsx";
 import { StatTile } from "./StatTile.tsx";
 
@@ -108,21 +109,9 @@ export function AbilityScores({
             }
             triggerLabel={`${character.name}'s own scores`}
             label={`${character.name}'s own scores`}
+            wide
           >
-            <dl className="grid grid-cols-3 gap-x-3 gap-y-0.5 text-row">
-              {ABILITIES.map((ability) => (
-                <div key={ability} className="flex justify-between gap-2">
-                  <dt className="text-muted uppercase">
-                    <span aria-hidden="true">{ability}</span>
-                    <span className="sr-only">{ABILITY_LABEL[ability]}</span>
-                  </dt>
-                  <dd className="font-semibold">
-                    {derivedValue(own.abilityScores[ability])} (
-                    {signed(derivedValue(own.abilityModifiers[ability]))})
-                  </dd>
-                </div>
-              ))}
-            </dl>
+            <OwnScores own={own} />
           </Popover>
         </p>
       )}

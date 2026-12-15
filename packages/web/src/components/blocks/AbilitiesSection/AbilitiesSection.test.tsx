@@ -1948,7 +1948,9 @@ describe("AbilitiesSection", () => {
       expect(screen.getByText("From Giant Ape")).toBeInTheDocument();
       fireEvent.click(screen.getByRole("button", { name: "Vex's own scores" }));
       const own = await screen.findByRole("group", { name: "Vex's own scores" });
-      expect(own).toHaveTextContent("Strength15 (-1)");
+      expect(within(own).getAllByRole("heading")).toHaveLength(6);
+      const strength = within(own).getByRole("heading", { name: /^Strength\s*15$/ });
+      expect(strength.closest("section")).toHaveTextContent(/^strStrength15Modifier-1$/);
     });
   });
 
