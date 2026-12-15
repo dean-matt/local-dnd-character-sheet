@@ -42,6 +42,7 @@ import { useAnnouncedStateWrite } from "../../../../hooks/useAnnouncedStateWrite
 import { useCharacterInventory } from "../../../../hooks/useCharacterInventory.ts";
 import { useCharacterSpells } from "../../../../hooks/useCharacterSpells.ts";
 import { useCharacterState } from "../../../../hooks/useCharacterState.ts";
+import { useConditionEffects } from "../../../../hooks/useConditionEffects.ts";
 import { useHeldForm } from "../../../../hooks/useHeldForm.ts";
 import { useHomebrewNames } from "../../../../hooks/useHomebrewNames.ts";
 import type { StateWrite } from "../../../../hooks/useReplaceCharacterState.ts";
@@ -60,13 +61,7 @@ import { RollingFor } from "../../../rollerContext.ts";
 import { SplitRoll } from "../../../SplitRoll.tsx";
 import { AbsentValue } from "../../AbsentValue.tsx";
 import { AttackBreakdown } from "../../AttackBreakdown.tsx";
-import {
-  attackRollEffects,
-  dealt,
-  heldAttackEffects,
-  type Landed,
-  tradeKey,
-} from "../../attack.ts";
+import { attackRollEffects, dealt, type Landed, tradeKey } from "../../attack.ts";
 import { CastingBlockedNote } from "../../CastingBlockedNote.tsx";
 import { RollBreakdown } from "../../RollBreakdown.tsx";
 import { signed } from "../../signed.ts";
@@ -387,7 +382,7 @@ export function Attacks({
         name={VEX}
       />
     );
-  const heldEffects = heldAttackEffects(play.data?.state, definition);
+  const heldEffects = useConditionEffects(character.id, definition, "attack");
   const held = useHeldForm(character.id);
   const attackEffects = (ability: Ability) => attackRollEffects(derived, heldEffects, ability);
   const unarmed = derived.unarmedStrike;

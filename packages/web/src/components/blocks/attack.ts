@@ -1,9 +1,6 @@
 import {
   type Ability,
-  type CharacterDefinition,
   type CharacterDerived,
-  type CharacterState,
-  conditionRollEffects,
   derivedValue,
   effectsOnRoll,
   type RollEffectEntry,
@@ -27,15 +24,9 @@ export const tradeKey = ({ source, condition }: Attack["options"][number]) =>
   `${source}|${condition}`;
 
 /**
- * The advantage and disadvantage the sheet's conditions put on every attack roll, none until the
- * play `state` loads.
+ * The advantage and disadvantage on an attack roll with `ability`: the derived block's, then
+ * `held`, those the character's conditions put on every attack.
  */
-export const heldAttackEffects = (
-  state: CharacterState | undefined,
-  definition: Pick<CharacterDefinition, "edition" | "houseRules">,
-): RollEffectEntry[] => (state ? conditionRollEffects(state, definition, "attack") : []);
-
-/** The advantage and disadvantage on an attack roll with `ability`: the derived block's, then `held`. */
 export const attackRollEffects = (
   derived: Pick<CharacterDerived, "rollEffects">,
   held: readonly RollEffectEntry[],
