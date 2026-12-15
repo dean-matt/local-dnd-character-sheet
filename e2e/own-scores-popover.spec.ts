@@ -1,6 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
-import { derivedRecord, stateRecord } from "../packages/web/src/test/records.ts";
-import { createCharacter } from "./character.ts";
+import { stateRecord } from "../packages/web/src/test/records.ts";
+import { coveredPoints, tops } from "./box.ts";
+import { createCharacter, lockedStrength } from "./character.ts";
 
 const GIANT_APE = {
   type: "monster",
@@ -24,8 +25,7 @@ const GIANT_APE = {
 
 /** Opens the own-scores popover of a Polymorphed character whose own Strength is locked. */
 async function openOwnScores(page: Page, id: string, name: string, width: number) {
-  const derived = derivedRecord();
-  derived.abilityScores.str = { ...derived.abilityScores.str, manual: 15 };
+  const derived = lockedStrength();
   const state = stateRecord();
   await page.route(`**/api/characters/${id}/derived`, (route) => route.fulfill({ json: derived }));
   await page.route(`**/api/characters/${id}/state`, (route) =>
@@ -59,18 +59,8 @@ test("the own-scores popover draws over the locked score icons and fits six acro
   const id = await createCharacter(request, name);
   try {
     const popover = await openOwnScores(page, id, name, 1440);
-    const covered = await popover.evaluate((el) => {
-      const box = el.getBoundingClientRect();
-      const points: [number, number][] = [];
-      for (let x = box.left + 2; x < box.right - 2; x += 6)
-        for (let y = box.top + 2; y < box.bottom - 2; y += 6) points.push([x, y]);
-      return points.filter(([x, y]) => !el.contains(document.elementFromPoint(x, y))).length;
-    });
-    expect(covered).toBe(0);
-    const tops = await popover
-      .getByRole("heading")
-      .evaluateAll((headings) => headings.map((h) => Math.round(h.getBoundingClientRect().top)));
-    expect(new Set(tops).size).toBe(1);
+    expect(await coveredPoints(popover)).toBe(0);
+    expect(new Set(await tops(popover.getByRole("heading"))).size).toBe(1);
   } finally {
     await request.delete(`/api/characters/${id}`);
   }
@@ -84,11 +74,9 @@ test("the own-scores popover wraps to two rows of three on a narrow window", asy
   const id = await createCharacter(request, name);
   try {
     const popover = await openOwnScores(page, id, name, 600);
-    const tops = await popover
-      .getByRole("heading")
-      .evaluateAll((headings) => headings.map((h) => Math.round(h.getBoundingClientRect().top)));
-    const [first, , , fourth] = tops;
-    expect(tops).toEqual([first, first, first, fourth, fourth, fourth]);
+    const rows = await tops(popover.getByRole("heading"));
+    const [first, , , fourth] = rows;
+    expect(rows).toEqual([first, first, first, fourth, fourth, fourth]);
     expect(fourth).toBeGreaterThan(first ?? Number.POSITIVE_INFINITY);
   } finally {
     await request.delete(`/api/characters/${id}`);

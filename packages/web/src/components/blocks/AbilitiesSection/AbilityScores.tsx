@@ -197,7 +197,7 @@ export function AbilityScores({
                   <span id={`${reasonId}-${ability}`} className="sr-only">
                     {supplied ? locked : `${locked}; change it with Score override in the details`}
                   </span>
-                  {/* The translate makes a stacking context, so the popover's own z-index cannot lift it over the tiles after it; one level suffices and stays under every other popover. */}
+                  {/* The translate makes a stacking context, so the popover's own z-index cannot lift it over the tiles after it; one level suffices and stays under the card's other popovers. */}
                   <span className="-translate-y-1/2 absolute top-1/2 left-full z-[1] ml-0.5 font-normal text-muted">
                     <Popover
                       trigger={<Info aria-hidden="true" size={14} />}

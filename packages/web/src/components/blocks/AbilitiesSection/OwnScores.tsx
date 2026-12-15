@@ -9,7 +9,7 @@ import { signed } from "../signed.ts";
  */
 export function OwnScores({ own }: { own: CharacterDerived }) {
   return (
-    // Six 7rem columns need 42rem; a window narrower than that takes them three by two.
+    // Six 7rem columns need 42rem, plus the popover's 2rem window margin: below a 44rem window, three by two.
     <div className="grid w-[min(21rem,calc(100vw-2rem))] grid-cols-3 gap-px bg-border min-[44rem]:w-[42rem] min-[44rem]:grid-cols-6">
       {ABILITIES.map((ability) => (
         <section key={ability} className={COLUMN}>
