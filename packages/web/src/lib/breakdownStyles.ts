@@ -6,3 +6,14 @@ export const COLUMNS = "grid grid-cols-[repeat(auto-fit,minmax(10rem,1fr))] gap-
 export const HEADER = "flex min-h-8 items-center justify-between gap-4";
 
 export const TITLE = "font-semibold text-label text-muted uppercase tracking-label";
+
+/** A breakdown popover's width for its count of columns, no wider than the window. */
+export const BREAKDOWN_WIDTH = [
+  "",
+  "w-[min(18rem,calc(100vw-2rem))]",
+  "w-[min(26rem,calc(100vw-2rem))]",
+  "w-[min(36rem,calc(100vw-2rem))]",
+] as const;
+
+/** The strip across a breakdown's bottom that holds its override fields. */
+export const OVERRIDE_FOOTER = "flex flex-col gap-1.5 border-border border-t bg-subtle px-3 py-2";

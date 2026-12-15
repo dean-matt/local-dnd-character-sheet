@@ -1,6 +1,13 @@
 import { type Derived, derivedValue, netRollEffect, type RollEffectEntry } from "@dnd/character";
 import { type ReactNode, useContext } from "react";
-import { COLUMN, COLUMNS, HEADER, TITLE } from "../../lib/breakdownStyles.ts";
+import {
+  BREAKDOWN_WIDTH,
+  COLUMN,
+  COLUMNS,
+  HEADER,
+  OVERRIDE_FOOTER,
+  TITLE,
+} from "../../lib/breakdownStyles.ts";
 import { netEffectLabel } from "../../lib/rollEffectLabel.ts";
 import { SaveOverride } from "../overrideContext.ts";
 import { TermList } from "../TermList.tsx";
@@ -20,14 +27,6 @@ interface BreakdownColumn {
   /** Between the terms and the column's end. */
   children?: ReactNode;
 }
-
-/** Wide enough for its columns, and no wider than the window. */
-const WIDTH = [
-  "",
-  "w-[min(18rem,calc(100vw-2rem))]",
-  "w-[min(26rem,calc(100vw-2rem))]",
-  "w-[min(36rem,calc(100vw-2rem))]",
-] as const;
 
 /**
  * What a breakdown popover opens: any `lead` column, then a column per derived number, each headed
@@ -54,7 +53,7 @@ export function RollBreakdown({
   );
   const count = (lead ? 1 : 0) + columns.length + (net ? 1 : 0);
   return (
-    <div className={`flex flex-col ${WIDTH[count]}`}>
+    <div className={`flex flex-col ${BREAKDOWN_WIDTH[count]}`}>
       <div className={COLUMNS}>
         {lead}
         {columns.map(({ title, value, format, children }) => (
@@ -92,7 +91,7 @@ export function RollBreakdown({
         )}
       </div>
       {canOverride && overridable.length > 0 && (
-        <div className="flex flex-col gap-1.5 border-border border-t bg-subtle px-3 py-2">
+        <div className={OVERRIDE_FOOTER}>
           {overridable.map(({ title, name, value, overrideKey, schema }) => (
             <OverrideField
               key={title}

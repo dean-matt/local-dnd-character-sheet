@@ -7,11 +7,12 @@ import {
   encumberedSpeed,
   proneMovement,
 } from "@dnd/character";
-import { useContext } from "react";
+import { type ContextType, useContext } from "react";
 import { useCharacterState } from "../../../hooks/useCharacterState.ts";
-import { COLUMN, HEADER, TITLE } from "../../../lib/breakdownStyles.ts";
+import { BREAKDOWN_WIDTH, OVERRIDE_FOOTER } from "../../../lib/breakdownStyles.ts";
 import { capitalize } from "../../../lib/capitalize.ts";
 import { Field } from "../../Field/Field.tsx";
+import { OptionsColumn } from "../../OptionsColumn.tsx";
 import { OverrideMark } from "../../OverrideMark.tsx";
 import { SaveOverride } from "../../overrideContext.ts";
 import { Popover } from "../../Popover.tsx";
@@ -43,6 +44,55 @@ function modeOf(speed: Derived<Speed>, mode: Mode): Derived<number | undefined> 
   const computed = speed.computed[mode];
   const manual = speed.manual?.[mode];
   return { computed, manual: manual === undefined || manual === computed ? null : manual };
+}
+
+/** A field per movement mode, side by side, each editing that mode's stored speed. */
+function SpeedOverrides({
+  speed,
+  save,
+}: {
+  speed: Derived<Speed>;
+  save: NonNullable<ContextType<typeof SaveOverride>>;
+}) {
+  return (
+    <div className={OVERRIDE_FOOTER}>
+      <span className="text-label text-muted">Override, in feet</span>
+      <div className="grid grid-cols-5 gap-1.5">
+        {MODES.map((mode) => (
+          <div key={mode} className="flex min-w-0 flex-col gap-0.5">
+            <span aria-hidden="true" className="text-label text-muted">
+              {capitalize(mode)}
+            </span>
+            <Field
+              mode="edit"
+              label={`${capitalize(mode)} speed override`}
+              labelHidden
+              value={modeOf(speed, mode)}
+              format={(value) => (value === undefined ? "" : String(value))}
+              parse={(raw) => (/^\d+$/.test(raw.trim()) ? Number(raw.trim()) : Number.NaN)}
+              schema={MODE_SCHEMA[mode]}
+              inputClassName="w-full py-0.5 text-right"
+              onSave={(next: number | undefined | null) =>
+                save(`speed.${mode}`, next === speed.computed[mode] ? null : (next ?? null))
+              }
+            />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The walking speed's terms before any condition: its own, or for an override the stored speed,
+ * so that with the load taken off the rows add up to the figure shown.
+ */
+function walkingTerms(speed: Derived<Speed>, reduction: { label: string; value: number }[]) {
+  const manual = modeOf(speed, "walk").manual;
+  if (manual === null) return [...(speed.terms ?? []), ...reduction];
+  return reduction.length > 0 && manual !== undefined
+    ? [{ label: "Override", value: manual }, ...reduction]
+    : [];
 }
 
 /**
@@ -94,10 +144,7 @@ export function SpeedValue({
     label,
     value: -value,
   }));
-  const terms = [
-    ...(walk.manual !== null ? reduction : [...(speed.terms ?? []), ...reduction]),
-    ...prone,
-  ];
+  const terms = [...walkingTerms(speed, reduction), ...prone];
   const extraModes = MODES.filter(
     (mode) => mode !== "walk" && derivedValue(modeOf(speed, mode)) !== undefined,
   );
@@ -114,12 +161,11 @@ export function SpeedValue({
           label="Speed breakdown"
           wide
         >
-          <div className="flex w-[min(18rem,calc(100vw-2rem))] flex-col">
-            <section className={COLUMN}>
-              <h4 className={HEADER}>
-                <span className={TITLE}>Walking speed</span>
-                <span className="font-bold text-number">{feet(derivedValue(walk))}</span>
-              </h4>
+          <div className={`flex flex-col ${BREAKDOWN_WIDTH[1]}`}>
+            <OptionsColumn
+              title="Walking speed"
+              figure={<span className="font-bold text-number">{feet(derivedValue(walk))}</span>}
+            >
               {walk.manual !== null && (
                 <p className="text-muted">
                   Computed value was <s>{feet(walk.computed)}</s>
@@ -132,39 +178,8 @@ export function SpeedValue({
                   Own {speedText(derivedValue(from.own))}, back when {from.form} ends.
                 </p>
               )}
-            </section>
-            {save !== null && (
-              <div className="flex flex-col gap-1 border-border border-t bg-subtle px-3 py-2">
-                <span className="text-label text-muted">Override, in feet</span>
-                <div className="grid grid-cols-5 gap-1.5">
-                  {MODES.map((mode) => (
-                    <div key={mode} className="flex min-w-0 flex-col gap-0.5">
-                      <span aria-hidden="true" className="text-label text-muted">
-                        {capitalize(mode)}
-                      </span>
-                      <Field
-                        mode="edit"
-                        label={`${capitalize(mode)} speed override`}
-                        labelHidden
-                        value={modeOf(speed, mode)}
-                        format={(value) => (value === undefined ? "" : String(value))}
-                        parse={(raw) =>
-                          /^\d+$/.test(raw.trim()) ? Number(raw.trim()) : Number.NaN
-                        }
-                        schema={MODE_SCHEMA[mode]}
-                        inputClassName="w-full py-0.5 text-right"
-                        onSave={(next: number | undefined | null) =>
-                          save(
-                            `speed.${mode}`,
-                            next === speed.computed[mode] ? null : (next ?? null),
-                          )
-                        }
-                      />
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
+            </OptionsColumn>
+            {save !== null && <SpeedOverrides speed={speed} save={save} />}
           </div>
         </Popover>
       )}

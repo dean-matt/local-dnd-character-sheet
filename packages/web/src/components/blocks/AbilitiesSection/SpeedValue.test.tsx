@@ -15,6 +15,12 @@ const computed: Speed = {
   terms: [{ label: "Elf", value: 30 }],
 };
 
+/** The open breakdown's Walking speed column. */
+const walkingColumn = () =>
+  within(screen.getByRole("group", { name: "Speed breakdown" }))
+    .getByRole("heading", { name: /^Walking speed/ })
+    .closest("section");
+
 /** The Strength 8 Warlock carrying `carried` pounds, with the encumbrance option set or not. */
 function tile(
   speed: Speed,
@@ -170,7 +176,7 @@ describe("SpeedValue", () => {
     onPage({ ...computed, manual: { walk: 40, swim: 30 } }, { encumbrance: true, carried: 81 });
     open("Speed 20, overridden from 10");
     expect(screen.getByRole("group", { name: "Speed breakdown" })).toHaveTextContent(
-      /^Walking speed20 ft\.Computed value was 10 ft\.Encumbrance-20/,
+      /^Walking speed20 ft\.Computed value was 10 ft\.Override40Encumbrance-20Override, in feet/,
     );
     expect(screen.getByRole("textbox", { name: "Walk speed override" })).toHaveValue("40");
   });
@@ -179,18 +185,14 @@ describe("SpeedValue", () => {
     onPage(computed, { edition: "classic" }, 2);
     expect(await screen.findByText("15")).toBeInTheDocument();
     open("Speed 15");
-    expect(screen.getByRole("group", { name: "Speed breakdown" })).toHaveTextContent(
-      "Exhaustion 2: speed halved",
-    );
+    expect(walkingColumn()).toHaveTextContent("Exhaustion 2: speed halved");
   });
 
   it("makes the speed 0 at classic exhaustion level 5", async () => {
     onPage(computed, { edition: "classic" }, 5);
     expect(await screen.findByText(/swim 0 ft\./)).toBeInTheDocument();
     open("Speed 0");
-    expect(screen.getByRole("group", { name: "Speed breakdown" })).toHaveTextContent(
-      "Exhaustion 5: speed 0",
-    );
+    expect(walkingColumn()).toHaveTextContent("Exhaustion 5: speed 0");
   });
 
   it("leaves a classic character's speed alone at level 1", () => {
@@ -202,9 +204,7 @@ describe("SpeedValue", () => {
     onPage(computed, { edition: "one" }, 2);
     expect(await screen.findByText(/swim 20 ft\./)).toBeInTheDocument();
     open("Speed 20");
-    expect(screen.getByRole("group", { name: "Speed breakdown" })).toHaveTextContent(
-      "Exhaustion 2: speed -10 ft",
-    );
+    expect(walkingColumn()).toHaveTextContent("Exhaustion 2: speed -10 ft");
   });
 
   it("leaves a 2024 character's speed alone at level 0", () => {
