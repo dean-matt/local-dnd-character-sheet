@@ -13,8 +13,8 @@ import { LockedNote } from "./LockedNote.tsx";
  * A weapon's attack and damage on its inventory row, as one split roll: the attack roll, the
  * damage roll, then the whole breakdown. It rolls, offers and spends as the weapon's row on the
  * Attacks card does, through the same `useStrikes`, with no override, which the inventory row does
- * not save. While a form holds the character, as on the Attacks card, the weapon's rolls dim and roll
- * nothing; its breakdown still opens, headed by `note` or the form's name.
+ * not save. While a form holds the character, as on the Attacks card, the weapon's rolls dim and
+ * roll nothing; its breakdown still opens, headed by `note` or the form's name.
  */
 export function InventoryStrike({
   character,
@@ -107,7 +107,7 @@ export function InventoryStrike({
       damageTaken={damageTaken}
     >
       {(button) => (
-        <span className={"flex flex-wrap items-center gap-1"}>
+        <span className="flex flex-wrap items-center gap-1">
           {split}
           {!locked && (
             <>
