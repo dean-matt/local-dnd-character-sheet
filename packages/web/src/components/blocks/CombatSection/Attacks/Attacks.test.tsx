@@ -2252,6 +2252,35 @@ describe("Attacks", () => {
       expect(row("Eldritch Blast")[1]).toHaveTextContent(/^1d10\+3 force · 2 beams$/);
     });
 
+    it("opens a spell's damage breakdown: its dice with their type, and its flat bonus with its source", async () => {
+      renderSpells();
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Eldritch Blast damage breakdown" }),
+      );
+      const popover = screen.getByRole("group", { name: "Eldritch Blast damage breakdown" });
+      const [dice, modifier] = within(popover).getAllByRole("heading");
+      expect(dice?.closest("section")).toHaveTextContent(
+        /^Damage dice1d10Eldritch Blast1d10 force$/,
+      );
+      expect(modifier?.closest("section")).toHaveTextContent(
+        /^Damage modifier\+3Agonizing Blast\+3$/,
+      );
+      expect(within(popover).queryByRole("textbox")).toBeNull();
+    });
+
+    it("leaves the damage modifier column out of a spell's breakdown with no flat bonus", async () => {
+      renderSpells();
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Burning Hands damage breakdown" }),
+      );
+      const popover = screen.getByRole("group", { name: "Burning Hands damage breakdown" });
+      expect(
+        within(popover)
+          .getAllByRole("heading")
+          .map((h) => h.textContent),
+      ).toEqual(["Damage dice3d6"]);
+    });
+
     it("marks a spell's damage critical after a natural 20 on its attack", async () => {
       vi.spyOn(Math, "random").mockReturnValue(0.99);
       renderSpells();

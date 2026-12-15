@@ -20,6 +20,7 @@ import { RollingSpell } from "../../../rollerContext.ts";
 import { SplitRoll } from "../../../SplitRoll.tsx";
 import { AbsentValue } from "../../AbsentValue.tsx";
 import { CastSpell } from "../../CastSpell/CastSpell.tsx";
+import { DamageBreakdown } from "../../DamageBreakdown.tsx";
 import { LockedCast } from "../../LockedCast.tsx";
 import { RollBreakdown } from "../../RollBreakdown.tsx";
 import { signed } from "../../signed.ts";
@@ -45,7 +46,36 @@ function damageRoll(derived: CharacterDerived, spell: Spell, characterLevel: num
     label: spellDamageLabel(spell.name, each),
   }));
   const beams = rolls.length > 1 ? `, ${rolls.length} beams` : "";
-  return { rolls, label: spellRollLabel(`${spell.name} damage${beams}`, always) };
+  return { base, always, rolls, label: spellRollLabel(`${spell.name} damage${beams}`, always) };
+}
+
+/**
+ * A spell's damage as `DamageBreakdown` takes it: the spell's dice and any a bonus adds, each with
+ * its source, and the flat bonuses of one roll as the modifier, absent where there are none.
+ */
+function damageBreakdown(spell: Spell, damage: NonNullable<ReturnType<typeof damageRoll>>) {
+  const types = spell.damageTypes?.join(", ");
+  const added = damage.always.flatMap(({ source, dice }) =>
+    dice ? [{ label: source, value: dice }] : [],
+  );
+  const terms = damage.rolls[0]?.terms ?? [];
+  return {
+    dice: {
+      total: [damage.base, ...added.map(({ value }) => value)].join("+"),
+      parts: [
+        { label: spell.name, value: types ? `${damage.base} ${types}` : damage.base },
+        ...added,
+      ],
+    },
+    modifier:
+      terms.length > 0
+        ? {
+            computed: terms.reduce((sum, { value }) => sum + value, 0),
+            manual: null,
+            terms: terms.map(({ source, value }) => ({ label: source, value })),
+          }
+        : undefined,
+  };
 }
 
 /**
@@ -139,7 +169,12 @@ export function SpellAttackRow({
       }
       rollDamage={
         damage ? (
-          <SplitRoll outlined={rolling} name={`${spell.name} damage`}>
+          <SplitRoll
+            outlined={rolling}
+            name={`${spell.name} damage`}
+            wide
+            info={<DamageBreakdown name={spell.name} {...damageBreakdown(spell, damage)} />}
+          >
             <SpellDamageRoll
               label={damage.label}
               origin={spell.name}

@@ -1,7 +1,6 @@
 import { characterDerivedSchema, type RollEffectEntry } from "@dnd/character";
-import { OptionsColumn } from "../OptionsColumn.tsx";
-import { TermList } from "../TermList.tsx";
 import type { Attack } from "./attack.ts";
+import { DamageBreakdown } from "./DamageBreakdown.tsx";
 import { RollBreakdown } from "./RollBreakdown.tsx";
 import { signed } from "./signed.ts";
 
@@ -11,8 +10,7 @@ const critSchema = characterDerivedSchema.shape.attacks.element.shape.critThresh
  * What a weapon attack's info buttons and an inventory item's attack chips open, as a
  * `RollBreakdown`: for the `attack`, columns for its attack bonus and critical threshold, with the
  * advantage and disadvantage on the roll, `effects`, and their sources as a Roll mode column; for
- * the `damage`, a column for the `dice` the roll throws before a critical hit, each with where it
- * comes from, then one for its damage modifier.
+ * the `damage`, a `DamageBreakdown` of the `dice` and the damage modifier.
  * `overrideKey` is the weapon's own key, which each field's path extends; without one it offers
  * no override.
  */
@@ -35,27 +33,11 @@ export function AttackBreakdown({
   if (part === "damage")
     return (
       damage && (
-        <RollBreakdown
-          lead={
-            dice && (
-              <OptionsColumn
-                title="Damage dice"
-                figure={<span className="font-bold text-number">{dice.total}</span>}
-              >
-                <TermList terms={dice.parts} />
-              </OptionsColumn>
-            )
-          }
-          columns={[
-            {
-              title: "Damage modifier",
-              name: `${name} damage modifier`,
-              value: damage.modifier,
-              format: signed,
-              overrideKey: overrideKey && `${overrideKey}.damage.modifier`,
-            },
-          ]}
-          effects={[]}
+        <DamageBreakdown
+          name={name}
+          {...(dice && { dice })}
+          modifier={damage.modifier}
+          overrideKey={overrideKey && `${overrideKey}.damage.modifier`}
         />
       )
     );
