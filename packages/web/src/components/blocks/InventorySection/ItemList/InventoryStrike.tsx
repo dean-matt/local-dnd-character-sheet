@@ -50,6 +50,7 @@ export function InventoryStrike({
     attack,
     flanking: meleeFlanking(attack, definition),
     beforeRoll: attack.ammunition ? () => strikes.spend(attack, name) : undefined,
+    untyped: true,
     notes: strikes.refused[attack.entry] && (
       <p role="alert" className="text-error text-label">
         {strikes.refused[attack.entry]?.message}

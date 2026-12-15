@@ -573,6 +573,7 @@ export function useStrikes(character: CharacterRecord, derived: CharacterDerived
     flanking,
     beforeRoll,
     notes,
+    untyped,
   }: {
     key: string | number;
     name: string;
@@ -586,6 +587,8 @@ export function useStrikes(character: CharacterRecord, derived: CharacterDerived
     flanking: ComponentProps<typeof AttackRoll>["flanking"];
     beforeRoll?: () => Promise<boolean>;
     notes?: ReactNode;
+    /** Leaves the damage types off the damage button, for a row that shows them elsewhere. */
+    untyped?: boolean | undefined;
   }) {
     const { damage } = attack;
     const extras = attack.extraDamage ?? [];
@@ -668,6 +671,7 @@ export function useStrikes(character: CharacterRecord, derived: CharacterDerived
               dice={rolled.dice}
               bonus={rolled.bonus}
               deals={damageTypes(attack, struck, added.taken).join(" + ")}
+              untyped={untyped}
               critical={critical}
             />
           }

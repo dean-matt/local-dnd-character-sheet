@@ -8,14 +8,18 @@ import { signed } from "./signed.ts";
 export function DamageFace({
   dice,
   bonus = 0,
-  deals,
+  deals: dealt,
+  untyped,
   critical,
 }: {
   dice: string;
   bonus?: number;
   deals?: string;
+  /** Leaves `deals` off. */
+  untyped?: boolean | undefined;
   critical: boolean;
 }) {
+  const deals = untyped ? undefined : dealt;
   return (
     <>
       <span className="font-bold text-body">

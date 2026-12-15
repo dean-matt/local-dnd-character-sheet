@@ -94,6 +94,12 @@ describe("InventoryStrike", () => {
     ]);
   });
 
+  it("leaves the damage type off the damage roll, which the row's chips name", async () => {
+    renderStrike();
+    const damage = await screen.findByRole("button", { name: "Roll Longsword damage" });
+    expect(damage).toHaveTextContent(/^1d8\+3$/);
+  });
+
   it("opens one breakdown of the attack and the damage from the third part", async () => {
     renderStrike();
     fireEvent.click(await screen.findByRole("button", { name: "Longsword breakdown" }));
