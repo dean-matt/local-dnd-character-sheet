@@ -2252,6 +2252,79 @@ describe("Attacks", () => {
       expect(row("Eldritch Blast")[1]).toHaveTextContent(/^1d10\+3 force · 2 beams$/);
     });
 
+    it("opens a spell's damage breakdown: its dice with their type, and its flat bonus with its source", async () => {
+      renderSpells();
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Eldritch Blast damage breakdown" }),
+      );
+      const popover = screen.getByRole("group", { name: "Eldritch Blast damage breakdown" });
+      const [dice, modifier] = within(popover).getAllByRole("heading");
+      expect(dice?.closest("section")).toHaveTextContent(
+        /^Damage dice1d10Eldritch Blast1d10 force$/,
+      );
+      expect(modifier?.closest("section")).toHaveTextContent(
+        /^Damage modifier\+3Agonizing Blast\+3$/,
+      );
+      expect(within(popover).queryByRole("textbox")).toBeNull();
+    });
+
+    it("keeps a spell's die apart from two damage types in its damage breakdown", async () => {
+      renderSpells(preparing(derivedRecord()), [
+        spell({
+          name: "Ice Storm",
+          level: 4,
+          prepared: true,
+          saves: ["dex"],
+          damageDice: "2d8",
+          damageTypes: ["bludgeoning", "cold"],
+        }),
+      ]);
+      fireEvent.click(await screen.findByRole("button", { name: "Ice Storm damage breakdown" }));
+      const popover = screen.getByRole("group", { name: "Ice Storm damage breakdown" });
+      expect(within(popover).getAllByRole("heading")[0]?.closest("section")).toHaveTextContent(
+        /^Damage dice2d8Ice Storm2d8 · bludgeoning, cold$/,
+      );
+    });
+
+    it("lists the dice an always-on bonus adds, with its source, in a spell's damage breakdown", async () => {
+      const derived = preparing(derivedRecord());
+      renderSpells({
+        ...derived,
+        spellModifiers: [
+          ...derived.spellModifiers,
+          {
+            source: "Hex Bond",
+            on: "damage",
+            bonus: 0,
+            plusSlotLevel: false,
+            dice: "1d6",
+            spells: { spell: "Eldritch Blast" },
+            offer: null,
+          },
+        ],
+      });
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Eldritch Blast damage breakdown" }),
+      );
+      const popover = screen.getByRole("group", { name: "Eldritch Blast damage breakdown" });
+      expect(within(popover).getAllByRole("heading")[0]?.closest("section")).toHaveTextContent(
+        /^Damage dice1d10\+1d6Eldritch Blast1d10 forceHex Bond1d6$/,
+      );
+    });
+
+    it("leaves the damage modifier column out of a spell's breakdown with no flat bonus", async () => {
+      renderSpells();
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Burning Hands damage breakdown" }),
+      );
+      const popover = screen.getByRole("group", { name: "Burning Hands damage breakdown" });
+      expect(
+        within(popover)
+          .getAllByRole("heading")
+          .map((h) => h.textContent),
+      ).toEqual(["Damage dice3d6"]);
+    });
+
     it("marks a spell's damage critical after a natural 20 on its attack", async () => {
       vi.spyOn(Math, "random").mockReturnValue(0.99);
       renderSpells();

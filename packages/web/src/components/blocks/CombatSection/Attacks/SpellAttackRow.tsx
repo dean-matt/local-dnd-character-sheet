@@ -7,6 +7,7 @@ import {
   spellBonuses,
   spellDamageDice,
   spellDamageRolls,
+  spellRoll,
 } from "@dnd/character";
 import { useState } from "react";
 import { useRollingFor } from "../../../../hooks/useRollingFor.ts";
@@ -20,6 +21,7 @@ import { RollingSpell } from "../../../rollerContext.ts";
 import { SplitRoll } from "../../../SplitRoll.tsx";
 import { AbsentValue } from "../../AbsentValue.tsx";
 import { CastSpell } from "../../CastSpell/CastSpell.tsx";
+import { DamageBreakdown } from "../../DamageBreakdown.tsx";
 import { LockedCast } from "../../LockedCast.tsx";
 import { RollBreakdown } from "../../RollBreakdown.tsx";
 import { signed } from "../../signed.ts";
@@ -45,7 +47,45 @@ function damageRoll(derived: CharacterDerived, spell: Spell, characterLevel: num
     label: spellDamageLabel(spell.name, each),
   }));
   const beams = rolls.length > 1 ? `, ${rolls.length} beams` : "";
-  return { rolls, label: spellRollLabel(`${spell.name} damage${beams}`, always) };
+  return { base, always, rolls, label: spellRollLabel(`${spell.name} damage${beams}`, always) };
+}
+
+/**
+ * A spell's damage as `DamageBreakdown` takes it: the spell's dice and any a bonus adds, each with
+ * its source, and the flat bonuses of one roll as the modifier, absent where there are none.
+ */
+function damageBreakdown(
+  spell: Spell,
+  damage: NonNullable<ReturnType<typeof damageRoll>>,
+  characterLevel: number,
+) {
+  const terms = damage.rolls[0]?.terms ?? [];
+  return {
+    dice: {
+      // The bonuses' flat amounts zeroed, the notation holds the dice alone, in the roll's order.
+      total: spellRoll(
+        damage.base,
+        damage.always.map((bonus) => ({ ...bonus, bonus: 0 })),
+      ).notation,
+      parts: [
+        {
+          label: spell.name,
+          value: spellDamageParts(spell, damage.base, characterLevel).join(" · "),
+        },
+        ...damage.always.flatMap(({ source, dice }) =>
+          dice ? [{ label: source, value: dice }] : [],
+        ),
+      ],
+    },
+    modifier:
+      terms.length > 0
+        ? {
+            computed: terms.reduce((sum, { value }) => sum + value, 0),
+            manual: null,
+            terms: terms.map(({ source, value }) => ({ label: source, value })),
+          }
+        : undefined,
+  };
 }
 
 /**
@@ -139,7 +179,17 @@ export function SpellAttackRow({
       }
       rollDamage={
         damage ? (
-          <SplitRoll outlined={rolling} name={`${spell.name} damage`}>
+          <SplitRoll
+            outlined={rolling}
+            name={`${spell.name} damage`}
+            wide
+            info={
+              <DamageBreakdown
+                name={spell.name}
+                {...damageBreakdown(spell, damage, characterLevel)}
+              />
+            }
+          >
             <SpellDamageRoll
               label={damage.label}
               origin={spell.name}
