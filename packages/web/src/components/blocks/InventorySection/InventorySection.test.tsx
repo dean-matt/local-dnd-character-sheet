@@ -597,10 +597,8 @@ describe("InventorySection", () => {
 
     it("dims a merged weapon's attack and damage", async () => {
       renderInForm({ wildShape: WOLF }, load({ attacks: [attack(null)] }));
-      const chip = await screen.findByLabelText("+1 Longsword attack bonus +4");
-      expect(chip.closest(".opacity-50")).toContainElement(
-        screen.getByLabelText("+1 Longsword damage 1d8+4"),
-      );
+      const info = await screen.findByRole("button", { name: "+1 Longsword breakdown" });
+      expect(info.closest(".opacity-50")).not.toBeNull();
     });
 
     it("marks each equipped item merged while Wild Shaped, and every item while Polymorphed", async () => {
@@ -668,6 +666,7 @@ describe("InventorySection", () => {
       await screen.findByRole("button", {
         name: "Equipped, Cloak of Protection, merged into Wolf",
       });
+      await screen.findByRole("button", { name: "+1 Longsword breakdown" });
 
       client.setQueryData(characterStateKey("1"), {
         ...inForm,
@@ -682,7 +681,7 @@ describe("InventorySection", () => {
       expect(screen.queryByText("Attuned items have no effect while merged.")).toBeNull();
       expect(screen.queryByText(/has merged into Wolf/)).toBeNull();
       expect(
-        screen.getByLabelText("+1 Longsword attack bonus +4").closest(".opacity-50"),
+        screen.getByRole("button", { name: "+1 Longsword breakdown" }).closest(".opacity-50"),
       ).toBeNull();
     });
   });
@@ -899,35 +898,38 @@ describe("InventorySection", () => {
   describe("a weapon's attack", () => {
     const held = { held: "one-handed" as const, twoHandedBlocked: false };
 
-    it("shows the attack and damage chips in place of the die, each opening its terms", async () => {
+    it("shows the attack and damage in place of the die, and one breakdown of both", async () => {
       renderSection(load({ attacks: [attack(held)] }));
 
       await screen.findByText("+1 Longsword");
       const sword = within(row("+1 Longsword"));
       expect(sword.queryByText("1d8")).toBeNull();
-      fireEvent.click(sword.getByLabelText("+1 Longsword attack bonus +4"));
-      const attackPopover = sword.getByRole("group", { name: "+1 Longsword attack" });
+      expect(sword.getByText("+4")).toBeVisible();
+      fireEvent.click(sword.getByRole("button", { name: "+1 Longsword breakdown" }));
+      const breakdown = sword.getByRole("group", { name: "+1 Longsword breakdown" });
+      const headings = within(breakdown)
+        .getAllByRole("heading")
+        .map(({ textContent }) => textContent);
+      expect(headings).toEqual([
+        "Attack bonus+4",
+        "Critical hit on20",
+        "Damage dice1d8",
+        "Damage modifier+4",
+      ]);
       expect(
-        within(attackPopover).getByRole("heading", { name: "Attack bonus+4" }).closest("section"),
+        within(breakdown).getByRole("heading", { name: "Attack bonus+4" }).closest("section"),
       ).toHaveTextContent("Strength+3Magic+1");
       expect(
-        within(attackPopover).getByRole("heading", { name: "Critical hit on20" }),
-      ).toBeVisible();
-      expect(within(attackPopover).queryByRole("heading", { name: /^Roll mode/ })).toBeNull();
-      expect(attackPopover).not.toHaveTextContent("+1 Longsword");
-      expect(within(attackPopover).queryByRole("textbox")).toBeNull();
-      fireEvent.click(sword.getByLabelText("+1 Longsword damage 1d8+4"));
-      const damage = sword.getByRole("group", { name: "+1 Longsword damage" });
-      expect(
-        within(damage).getByRole("heading", { name: "Damage dice1d8" }).closest("section"),
+        within(breakdown).getByRole("heading", { name: "Damage dice1d8" }).closest("section"),
       ).toHaveTextContent("Weapon, one-handed1d8 slashing");
-      const modifier = within(damage).getByRole("heading", { name: "Damage modifier+4" });
-      expect(modifier.closest("section")).toHaveTextContent("Strength+3Magic+1");
-      expect(damage).not.toHaveTextContent("+1 Longsword");
-      expect(within(damage).queryByRole("textbox")).toBeNull();
+      expect(
+        within(breakdown).getByRole("heading", { name: "Damage modifier+4" }).closest("section"),
+      ).toHaveTextContent("Strength+3Magic+1");
+      expect(within(breakdown).queryByRole("heading", { name: /^Roll mode/ })).toBeNull();
+      expect(within(breakdown).queryByRole("textbox")).toBeNull();
     });
 
-    it("adds a Roll mode column to the attack chip's popover when a condition sets the roll", async () => {
+    it("adds a Roll mode column to the breakdown when a condition sets the attack roll", async () => {
       const poisoned = {
         ...stateRecord(),
         state: { ...stateRecord().state, conditions: [{ name: "Poisoned", source: "XPHB" }] },
@@ -936,9 +938,9 @@ describe("InventorySection", () => {
 
       await screen.findByText("+1 Longsword");
       const sword = within(row("+1 Longsword"));
-      fireEvent.click(sword.getByLabelText("+1 Longsword attack bonus +4"));
+      fireEvent.click(sword.getByRole("button", { name: "+1 Longsword breakdown" }));
       const mode = await within(
-        sword.getByRole("group", { name: "+1 Longsword attack" }),
+        sword.getByRole("group", { name: "+1 Longsword breakdown" }),
       ).findByRole("heading", { name: /^Roll mode/ });
       expect(mode.closest("section")).toHaveTextContent("Poisoned");
     });
@@ -948,10 +950,10 @@ describe("InventorySection", () => {
 
       await screen.findByText("+1 Longsword");
       const sword = within(row("+1 Longsword"));
-      fireEvent.click(sword.getByLabelText("+1 Longsword damage 1d8+4"));
-      const damage = sword.getByRole("group", { name: "+1 Longsword damage" });
+      fireEvent.click(sword.getByRole("button", { name: "+1 Longsword breakdown" }));
+      const breakdown = sword.getByRole("group", { name: "+1 Longsword breakdown" });
       expect(
-        within(damage).getByRole("heading", { name: "Damage dice1d8" }).closest("section"),
+        within(breakdown).getByRole("heading", { name: "Damage dice1d8" }).closest("section"),
       ).toHaveTextContent(/^Damage dice1d8Weapon1d8 slashing$/);
     });
 

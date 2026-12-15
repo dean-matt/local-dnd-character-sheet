@@ -2,8 +2,8 @@ import type { ReactNode } from "react";
 import { SplitRoll } from "../../../SplitRoll.tsx";
 import { AbsentValue } from "../../AbsentValue.tsx";
 import { AttackBreakdown } from "../../AttackBreakdown.tsx";
+import type { StrikeParts } from "../../useStrikes.tsx";
 import { AttackRow } from "./AttackRow.tsx";
-import type { StrikeParts } from "./useStrikes.tsx";
 
 /** A weapon-shaped strike as a row of the Attacks card: its attack and damage each a split roll. */
 export function StrikeRow({

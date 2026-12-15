@@ -1,5 +1,5 @@
 import type { Derived } from "@dnd/character";
-import { OverrideMark } from "../../../OverrideMark.tsx";
+import { OverrideMark } from "../OverrideMark.tsx";
 
 /** A mark for each of a row's numbers that an override replaces, naming what it computed. */
 export function OverrideMarks({

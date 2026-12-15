@@ -1,6 +1,6 @@
-import { OptionRow } from "../../../OptionRow.tsx";
-import { type Attack, tradeKey } from "../../attack.ts";
-import { signed } from "../../signed.ts";
+import { OptionRow } from "../OptionRow.tsx";
+import { type Attack, tradeKey } from "./attack.ts";
+import { signed } from "./signed.ts";
 
 type Trade = Attack["options"][number];
 

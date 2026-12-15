@@ -1,5 +1,5 @@
-import { ModeBadge } from "../../../ModeBadge.tsx";
-import { signed } from "../../signed.ts";
+import { ModeBadge } from "../ModeBadge.tsx";
+import { signed } from "./signed.ts";
 
 /**
  * The damage button's face: the dice and flat bonus it rolls, what it deals, and a CRIT badge

@@ -20,14 +20,14 @@ import { RulesEntries } from "../../../RulesEntries/RulesEntries.tsx";
 import { RollingSpell } from "../../../rollerContext.ts";
 import { SplitRoll } from "../../../SplitRoll.tsx";
 import { AbsentValue } from "../../AbsentValue.tsx";
+import { AttackRoll } from "../../AttackRoll.tsx";
 import { CastSpell } from "../../CastSpell/CastSpell.tsx";
 import { DamageBreakdown } from "../../DamageBreakdown.tsx";
+import { DamageFace } from "../../DamageFace.tsx";
 import { LockedCast } from "../../LockedCast.tsx";
 import { RollBreakdown } from "../../RollBreakdown.tsx";
 import { signed } from "../../signed.ts";
-import { AttackRoll } from "./AttackRoll.tsx";
 import { AttackRow } from "./AttackRow.tsx";
-import { DamageFace } from "./DamageFace.tsx";
 import { SpellDamageRoll } from "./SpellDamageRoll.tsx";
 
 type Spell = Extract<SheetSpell, { resolved: true }>;

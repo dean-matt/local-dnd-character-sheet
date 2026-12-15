@@ -13,6 +13,8 @@ export const BREAKDOWN_WIDTH = [
   "w-[min(18rem,calc(100vw-2rem))]",
   "w-[min(26rem,calc(100vw-2rem))]",
   "w-[min(36rem,calc(100vw-2rem))]",
+  "w-[min(46rem,calc(100vw-2rem))]",
+  "w-[min(56rem,calc(100vw-2rem))]",
 ] as const;
 
 /** The strip across a breakdown's bottom that holds its override fields. */

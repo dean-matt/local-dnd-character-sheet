@@ -1,5 +1,5 @@
 import { type Derived, derivedValue, netRollEffect, type RollEffectEntry } from "@dnd/character";
-import { type ReactNode, useContext } from "react";
+import { Fragment, type ReactNode, useContext } from "react";
 import {
   BREAKDOWN_WIDTH,
   COLUMN,
@@ -37,11 +37,14 @@ interface BreakdownColumn {
  */
 export function RollBreakdown({
   lead,
+  leadAt = 0,
   columns,
   effects,
 }: {
-  /** A column before the derived ones, for what has no terms to override, such as damage dice. */
+  /** A column among the derived ones, for what has no terms to override, such as damage dice. */
   lead?: ReactNode;
+  /** How many of `columns` come before `lead`. */
+  leadAt?: number;
   columns: readonly BreakdownColumn[];
   effects: readonly RollEffectEntry[];
 }) {
@@ -55,28 +58,31 @@ export function RollBreakdown({
   return (
     <div className={`flex flex-col ${BREAKDOWN_WIDTH[count]}`}>
       <div className={COLUMNS}>
-        {lead}
-        {columns.map(({ title, value, format, children }) => (
-          <section key={title} className={COLUMN}>
-            <h4 className={HEADER}>
-              <span className={TITLE}>{title}</span>
-              <span className="font-bold text-number">{format(derivedValue(value))}</span>
-            </h4>
-            {value.manual !== null ? (
-              <p className="text-muted">
-                Computed value was <s>{format(value.computed)}</s>
-              </p>
-            ) : (
-              <TermList
-                terms={(value.terms ?? []).map((term) => ({
-                  label: term.label,
-                  value: format(term.value),
-                }))}
-              />
-            )}
-            {children}
-          </section>
+        {columns.map(({ title, value, format, children }, index) => (
+          <Fragment key={title}>
+            {index === leadAt && lead}
+            <section key={title} className={COLUMN}>
+              <h4 className={HEADER}>
+                <span className={TITLE}>{title}</span>
+                <span className="font-bold text-number">{format(derivedValue(value))}</span>
+              </h4>
+              {value.manual !== null ? (
+                <p className="text-muted">
+                  Computed value was <s>{format(value.computed)}</s>
+                </p>
+              ) : (
+                <TermList
+                  terms={(value.terms ?? []).map((term) => ({
+                    label: term.label,
+                    value: format(term.value),
+                  }))}
+                />
+              )}
+              {children}
+            </section>
+          </Fragment>
         ))}
+        {leadAt >= columns.length && lead}
         {net && (
           <section className={COLUMN}>
             <h4 className={HEADER}>

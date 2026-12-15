@@ -25,30 +25,30 @@ import {
   withGearMerged,
 } from "@dnd/character";
 import { type ComponentProps, type ReactNode, useContext, useState } from "react";
-import { useAnnouncedStateWrite } from "../../../../hooks/useAnnouncedStateWrite.ts";
-import { useCharacterInventory } from "../../../../hooks/useCharacterInventory.ts";
-import { useCharacterSpells } from "../../../../hooks/useCharacterSpells.ts";
-import { useCharacterState } from "../../../../hooks/useCharacterState.ts";
-import { useConditionEffects } from "../../../../hooks/useConditionEffects.ts";
-import { useHeldForm } from "../../../../hooks/useHeldForm.ts";
-import { useHomebrewNames } from "../../../../hooks/useHomebrewNames.ts";
-import type { StateWrite } from "../../../../hooks/useReplaceCharacterState.ts";
-import { useReplaceDefinitionAndState } from "../../../../hooks/useReplaceDefinitionAndState.ts";
-import { useRollingFor } from "../../../../hooks/useRollingFor.ts";
-import { editInventoryEntry } from "../../../../lib/editInventoryEntry.ts";
-import { rollTerms } from "../../../../lib/rollTerms.ts";
-import { OptionRow } from "../../../OptionRow.tsx";
-import { RollBonusButton } from "../../../RollBonusButton.tsx";
-import { RulesText } from "../../../RulesText/RulesText.tsx";
-import { RollingFor } from "../../../rollerContext.ts";
-import { attackRollEffects, dealt, type Landed, tradeKey } from "../../attack.ts";
-import { signed } from "../../signed.ts";
+import { useAnnouncedStateWrite } from "../../hooks/useAnnouncedStateWrite.ts";
+import { useCharacterInventory } from "../../hooks/useCharacterInventory.ts";
+import { useCharacterSpells } from "../../hooks/useCharacterSpells.ts";
+import { useCharacterState } from "../../hooks/useCharacterState.ts";
+import { useConditionEffects } from "../../hooks/useConditionEffects.ts";
+import { useHeldForm } from "../../hooks/useHeldForm.ts";
+import { useHomebrewNames } from "../../hooks/useHomebrewNames.ts";
+import type { StateWrite } from "../../hooks/useReplaceCharacterState.ts";
+import { useReplaceDefinitionAndState } from "../../hooks/useReplaceDefinitionAndState.ts";
+import { useRollingFor } from "../../hooks/useRollingFor.ts";
+import { editInventoryEntry } from "../../lib/editInventoryEntry.ts";
+import { rollTerms } from "../../lib/rollTerms.ts";
+import { OptionRow } from "../OptionRow.tsx";
+import { RollBonusButton } from "../RollBonusButton.tsx";
+import { RulesText } from "../RulesText/RulesText.tsx";
+import { RollingFor } from "../rollerContext.ts";
 import { AttackAfterRoll } from "./AttackAfterRoll.tsx";
 import { AttackRoll } from "./AttackRoll.tsx";
 import { AttackTrades } from "./AttackTrades.tsx";
+import { attackRollEffects, dealt, type Landed, tradeKey } from "./attack.ts";
 import { DamageFace } from "./DamageFace.tsx";
 import { FeatureDamage } from "./FeatureDamage.tsx";
 import { OverrideMarks } from "./OverrideMarks.tsx";
+import { signed } from "./signed.ts";
 
 type Attack = CharacterDerived["attacks"][number];
 
@@ -299,6 +299,30 @@ function rowFeatureDamage(
     parts,
     dice: parts.map(({ dice }) => `+${dice}`).join(""),
     bonus: landing.reduce((sum, { bonus }) => sum + bonus, 0),
+  };
+}
+
+/**
+ * A row's damage roll: the weapon's dice, held by `grip`, with the item damage `struck` and the
+ * feature damage `added`, each as a part for the damage breakdown, and the modifier the trades
+ * `taken` raise.
+ */
+function rolledDamage(
+  damage: NonNullable<Attack["damage"]>,
+  grip: Attack["grip"] | undefined,
+  struck: NonNullable<Attack["extraDamage"]>,
+  added: ReturnType<typeof rowFeatureDamage>,
+  taken: Attack["options"],
+) {
+  return {
+    ...damage,
+    parts: [
+      { source: grip ? `Weapon, ${grip.held}` : "Weapon", dice: damage.dice, type: damage.type },
+      ...struck,
+      ...added.parts,
+    ].map(({ source, dice, type }) => ({ label: source, value: dealt(dice, type) })),
+    dice: `${damage.dice}${struck.map(({ dice }) => `+${dice}`).join("")}${added.dice}`,
+    bonus: addUp(taken, "damage", derivedValue(damage.modifier)) + added.bonus,
   };
 }
 
@@ -558,7 +582,7 @@ export function useStrikes(character: CharacterRecord, derived: CharacterDerived
     attack: Pick<
       Attack,
       "attackBonus" | "critThreshold" | "damage" | "extraDamage" | "featureDamage" | "options"
-    >;
+    > & { grip?: Attack["grip"] };
     flanking: ComponentProps<typeof AttackRoll>["flanking"];
     beforeRoll?: () => Promise<boolean>;
     notes?: ReactNode;
@@ -581,16 +605,7 @@ export function useStrikes(character: CharacterRecord, derived: CharacterDerived
         return { ...now, [rowKey]: on ? [...rest, tradeKey(trade)] : rest };
       });
     const { pickFor, added, spend } = rowDamage(rowKey, attack.featureDamage);
-    const rolled = damage && {
-      ...damage,
-      parts: [
-        { source: "Weapon", dice: damage.dice, type: damage.type },
-        ...struck,
-        ...added.parts,
-      ].map(({ source, dice, type }) => ({ label: source, value: dealt(dice, type) })),
-      dice: `${damage.dice}${struck.map(({ dice }) => `+${dice}`).join("")}${added.dice}`,
-      bonus: addUp(taken, "damage", derivedValue(damage.modifier)) + added.bonus,
-    };
+    const rolled = damage && rolledDamage(damage, attack.grip, struck, added, taken);
     return {
       key,
       name,

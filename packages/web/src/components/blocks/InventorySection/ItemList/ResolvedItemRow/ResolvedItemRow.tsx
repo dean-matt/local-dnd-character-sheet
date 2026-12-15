@@ -1,5 +1,4 @@
 import type { SheetItem } from "@dnd/catalog";
-import type { RollEffectEntry } from "@dnd/character";
 import type { ReactNode } from "react";
 import { capitalize } from "../../../../../lib/capitalize.ts";
 import { firstLine } from "../../../../../lib/rulesProse.ts";
@@ -31,7 +30,7 @@ type ResolvedItem = Extract<SheetItem, { resolved: true }>;
 export function ResolvedItemRow({
   item,
   attack,
-  attackEffects,
+  strike,
   quantity,
   charges,
   use,
@@ -47,8 +46,8 @@ export function ResolvedItemRow({
 }: {
   item: ResolvedItem;
   attack: Attack | undefined;
-  /** The advantage and disadvantage on the attack's roll. */
-  attackEffects: readonly RollEffectEntry[];
+  /** The weapon's attack and damage rolls, where it attacks. */
+  strike: ReactNode;
   quantity: ReactNode;
   charges: ReactNode;
   use: ReactNode;
@@ -87,13 +86,7 @@ export function ResolvedItemRow({
       priceNote={cost?.note}
       preview={item.overridden ?? firstLine(item.entries)}
       actions={
-        <RowActions
-          name={item.name}
-          attack={attack}
-          effects={attackEffects}
-          merged={merged}
-          lost={merged ? lostEffects(item) : ""}
-        />
+        <RowActions strike={strike} merged={merged} lost={merged ? lostEffects(item) : ""} />
       }
       controls={
         <>

@@ -6,7 +6,6 @@ import {
   type RollEffectEntry,
   type RollRecord,
 } from "@dnd/character";
-import { signed } from "./signed.ts";
 
 export type Attack = CharacterDerived["attacks"][number];
 
@@ -39,9 +38,3 @@ export const attackRollEffects = (
 /** Dice and the type they deal, where one is named. */
 export const dealt = (dice: string, type: string | null | undefined) =>
   type ? `${dice} ${type}` : dice;
-
-/** Dice and modifier as a roll is written, `1d8+3`, the modifier left off at zero. */
-export function damageText(damage: NonNullable<Attack["damage"]>): string {
-  const modifier = derivedValue(damage.modifier);
-  return modifier === 0 ? damage.dice : `${damage.dice}${signed(modifier)}`;
-}

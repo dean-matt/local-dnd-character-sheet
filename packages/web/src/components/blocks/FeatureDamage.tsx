@@ -1,6 +1,6 @@
 import { featureDamageDice, offerSlots, type SpellCastOption } from "@dnd/character";
-import { OptionRow } from "../../../OptionRow.tsx";
-import type { Attack } from "../../attack.ts";
+import { OptionRow } from "../OptionRow.tsx";
+import type { Attack } from "./attack.ts";
 
 type Entry = Attack["featureDamage"][number];
 
