@@ -33,7 +33,7 @@ import { EmptyNote } from "../../../EmptyNote.tsx";
 import { ChipFacet } from "../../../Filter/ChipFacet.tsx";
 import { FilterButton } from "../../../Filter/FilterButton.tsx";
 import { matchesFacets, useFacetPicks } from "../../../Filter/facets.ts";
-import { attackRollEffects } from "../../attack.ts";
+import { attackRollEffects, heldAttackEffects } from "../../attack.ts";
 import { AddItemButton } from "./AddItemButton.tsx";
 import { activationOf, used } from "./activateItem.ts";
 import { ItemActivate } from "./ItemActivate.tsx";
@@ -278,11 +278,10 @@ export function ItemList({
   const equipRequires = (index: number) =>
     gated ? derived?.unproficientItems.find((item) => item.entry === index)?.requires : undefined;
   const attackAt = (index: number) => derived?.attacks.find((attack) => attack.entry === index);
+  const held = heldAttackEffects(state.data?.state, character.definition);
   const attackEffects = (index: number) => {
     const attack = attackAt(index);
-    return attack && derived
-      ? attackRollEffects(derived, state.data?.state, character.definition, attack.ability)
-      : [];
+    return attack && derived ? attackRollEffects(derived, held, attack.ability) : [];
   };
   const entries = inventory.data.items.map((item, index) => ({ item, index }));
   const cards = GROUPS.map((group) => {

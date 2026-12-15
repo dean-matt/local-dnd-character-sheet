@@ -14,7 +14,6 @@ import {
   type CharacterDerived,
   type CharacterRecord,
   type CharacterState,
-  conditionRollEffects,
   derivedValue,
   displayName,
   effectEnded,
@@ -61,7 +60,13 @@ import { RollingFor } from "../../../rollerContext.ts";
 import { SplitRoll } from "../../../SplitRoll.tsx";
 import { AbsentValue } from "../../AbsentValue.tsx";
 import { AttackBreakdown } from "../../AttackBreakdown.tsx";
-import { attackRollEffects, dealt, type Landed, tradeKey } from "../../attack.ts";
+import {
+  attackRollEffects,
+  dealt,
+  heldAttackEffects,
+  type Landed,
+  tradeKey,
+} from "../../attack.ts";
 import { CastingBlockedNote } from "../../CastingBlockedNote.tsx";
 import { RollBreakdown } from "../../RollBreakdown.tsx";
 import { signed } from "../../signed.ts";
@@ -382,10 +387,9 @@ export function Attacks({
         name={VEX}
       />
     );
-  const heldEffects = play.data ? conditionRollEffects(play.data.state, definition, "attack") : [];
+  const heldEffects = heldAttackEffects(play.data?.state, definition);
   const held = useHeldForm(character.id);
-  const attackEffects = (ability: Ability) =>
-    attackRollEffects(derived, play.data?.state, definition, ability);
+  const attackEffects = (ability: Ability) => attackRollEffects(derived, heldEffects, ability);
   const unarmed = derived.unarmedStrike;
   const offHand = derived.offHandAttack;
   // A held form lists the merged weapons in its locked group; a Wild Shape holds none and drops them.
