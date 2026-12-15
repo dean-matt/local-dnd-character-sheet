@@ -16,9 +16,9 @@ const TOAST_ID = "size-override";
 /**
  * The race's size, behind a breakdown with one Size column listing each held feature that moved
  * it, and, on the character page, a footer with a pick that overrides it. An overridden size
- * names its computed one, struck through, in place of the features. Picking the computed size drops the override
- * rather than storing a copy of it. Like an ability score override, it shows here and moves
- * nothing else: carrying capacity reads the computed size.
+ * names its computed one, struck through, in place of the features. Picking the computed size
+ * drops the override rather than storing a copy of it. Like an ability score override, it shows
+ * here and moves nothing else: carrying capacity reads the computed size.
  */
 export function SizeValue({ size }: { size: CharacterDerived["size"] }) {
   const save = useContext(SaveOverride);
