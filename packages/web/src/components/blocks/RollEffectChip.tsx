@@ -1,10 +1,9 @@
 import { netRollEffect, type RollEffectEntry } from "@dnd/character";
-import { BREAKDOWN_WIDTH } from "../../lib/breakdownStyles.ts";
 import { netEffectLabel } from "../../lib/rollEffectLabel.ts";
 import { Popover } from "../Popover.tsx";
 import { FailureChips } from "./FailureChips.tsx";
+import { RollBreakdown } from "./RollBreakdown.tsx";
 import { RollEffectBadge } from "./RollEffectBadge.tsx";
-import { RollModeColumn } from "./RollModeColumn.tsx";
 
 /**
  * The advantage or disadvantage on one roll, as one chip that opens a Roll mode column: the net
@@ -35,9 +34,7 @@ export function RollEffectChip({
           label={`${roll} advantage and disadvantage`}
           wide
         >
-          <div className={`flex flex-col ${BREAKDOWN_WIDTH[1]}`}>
-            <RollModeColumn effects={effects} />
-          </div>
+          <RollBreakdown columns={[]} effects={effects} />
         </Popover>
       )}
       {check !== undefined && <FailureChips roll={roll} origin={check} />}

@@ -8,10 +8,12 @@ import {
   OVERRIDE_FOOTER,
   TITLE,
 } from "../../lib/breakdownStyles.ts";
+import { netEffectLabel } from "../../lib/rollEffectLabel.ts";
 import { SaveOverride } from "../overrideContext.ts";
 import { TermList } from "../TermList.tsx";
 import { OverrideField } from "./OverrideField.tsx";
-import { RollModeColumn } from "./RollModeColumn.tsx";
+import { RollEffectBadge } from "./RollEffectBadge.tsx";
+import { RollEffectSources } from "./RollEffectSources.tsx";
 
 interface BreakdownColumn {
   /** The column's heading, such as "Attack bonus". */
@@ -75,7 +77,18 @@ export function RollBreakdown({
             {children}
           </section>
         ))}
-        <RollModeColumn effects={effects} />
+        {net && (
+          <section className={COLUMN}>
+            <h4 className={HEADER}>
+              <span className={TITLE}>Roll mode</span>
+              <span>
+                <span className="sr-only">{netEffectLabel(effects)}</span>
+                <RollEffectBadge mode={net.mode} conditional={net.conditional} large />
+              </span>
+            </h4>
+            <RollEffectSources effects={effects} />
+          </section>
+        )}
       </div>
       {canOverride && overridable.length > 0 && (
         <div className={OVERRIDE_FOOTER}>
