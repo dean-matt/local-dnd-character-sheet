@@ -21,6 +21,17 @@ describe("levelTermParts", () => {
     ]);
   });
 
+  it("reads a typed face below 1, which the minimum holds up", () => {
+    const { terms } = maxHitPoints([{ die: 8 }, { die: 8, rolled: -3, typed: true }], 0);
+    expect(terms?.map(levelTermParts).at(-1)).toEqual({
+      level: 2,
+      die: 8,
+      face: -3,
+      con: 0,
+      floored: true,
+    });
+  });
+
   it("reads nothing from a label in another shape", () => {
     expect(levelTermParts({ label: "Tough" })).toBeUndefined();
   });

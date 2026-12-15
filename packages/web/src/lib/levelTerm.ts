@@ -7,7 +7,7 @@ export const isLevelTerm = ({ label }: { label: string }) => /^Level \d+:/.test(
  * the label is in some other shape.
  */
 export function levelTermParts({ label }: { label: string }) {
-  const match = /^Level (\d+): d(\d+) \w+ (\d+) ([+-]\d+) Con( \(min 1\))?$/.exec(label);
+  const match = /^Level (\d+): d(\d+) \w+ (-?\d+) ([+-]\d+) Con( \(min 1\))?$/.exec(label);
   if (!match) return undefined;
   const [, level, die, face, con, floor] = match;
   return {
