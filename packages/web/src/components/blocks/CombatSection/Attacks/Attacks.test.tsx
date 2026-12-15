@@ -2268,6 +2268,50 @@ describe("Attacks", () => {
       expect(within(popover).queryByRole("textbox")).toBeNull();
     });
 
+    it("keeps a spell's die apart from two damage types in its damage breakdown", async () => {
+      renderSpells(preparing(derivedRecord()), [
+        spell({
+          name: "Ice Storm",
+          level: 4,
+          prepared: true,
+          saves: ["dex"],
+          damageDice: "2d8",
+          damageTypes: ["bludgeoning", "cold"],
+        }),
+      ]);
+      fireEvent.click(await screen.findByRole("button", { name: "Ice Storm damage breakdown" }));
+      const popover = screen.getByRole("group", { name: "Ice Storm damage breakdown" });
+      expect(within(popover).getAllByRole("heading")[0]?.closest("section")).toHaveTextContent(
+        /^Damage dice2d8Ice Storm2d8 · bludgeoning, cold$/,
+      );
+    });
+
+    it("lists the dice an always-on bonus adds, with its source, in a spell's damage breakdown", async () => {
+      const derived = preparing(derivedRecord());
+      renderSpells({
+        ...derived,
+        spellModifiers: [
+          ...derived.spellModifiers,
+          {
+            source: "Hex Bond",
+            on: "damage",
+            bonus: 0,
+            plusSlotLevel: false,
+            dice: "1d6",
+            spells: { spell: "Eldritch Blast" },
+            offer: null,
+          },
+        ],
+      });
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Eldritch Blast damage breakdown" }),
+      );
+      const popover = screen.getByRole("group", { name: "Eldritch Blast damage breakdown" });
+      expect(within(popover).getAllByRole("heading")[0]?.closest("section")).toHaveTextContent(
+        /^Damage dice1d10\+1d6Eldritch Blast1d10 forceHex Bond1d6$/,
+      );
+    });
+
     it("leaves the damage modifier column out of a spell's breakdown with no flat bonus", async () => {
       renderSpells();
       fireEvent.click(

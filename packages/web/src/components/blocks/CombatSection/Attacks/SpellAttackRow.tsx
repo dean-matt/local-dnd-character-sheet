@@ -7,6 +7,7 @@ import {
   spellBonuses,
   spellDamageDice,
   spellDamageRolls,
+  spellRoll,
 } from "@dnd/character";
 import { useState } from "react";
 import { useRollingFor } from "../../../../hooks/useRollingFor.ts";
@@ -53,18 +54,27 @@ function damageRoll(derived: CharacterDerived, spell: Spell, characterLevel: num
  * A spell's damage as `DamageBreakdown` takes it: the spell's dice and any a bonus adds, each with
  * its source, and the flat bonuses of one roll as the modifier, absent where there are none.
  */
-function damageBreakdown(spell: Spell, damage: NonNullable<ReturnType<typeof damageRoll>>) {
-  const types = spell.damageTypes?.join(", ");
-  const added = damage.always.flatMap(({ source, dice }) =>
-    dice ? [{ label: source, value: dice }] : [],
-  );
+function damageBreakdown(
+  spell: Spell,
+  damage: NonNullable<ReturnType<typeof damageRoll>>,
+  characterLevel: number,
+) {
   const terms = damage.rolls[0]?.terms ?? [];
   return {
     dice: {
-      total: [damage.base, ...added.map(({ value }) => value)].join("+"),
+      // The bonuses' flat amounts zeroed, the notation holds the dice alone, in the roll's order.
+      total: spellRoll(
+        damage.base,
+        damage.always.map((bonus) => ({ ...bonus, bonus: 0 })),
+      ).notation,
       parts: [
-        { label: spell.name, value: types ? `${damage.base} ${types}` : damage.base },
-        ...added,
+        {
+          label: spell.name,
+          value: spellDamageParts(spell, damage.base, characterLevel).join(" · "),
+        },
+        ...damage.always.flatMap(({ source, dice }) =>
+          dice ? [{ label: source, value: dice }] : [],
+        ),
       ],
     },
     modifier:
@@ -173,7 +183,12 @@ export function SpellAttackRow({
             outlined={rolling}
             name={`${spell.name} damage`}
             wide
-            info={<DamageBreakdown name={spell.name} {...damageBreakdown(spell, damage)} />}
+            info={
+              <DamageBreakdown
+                name={spell.name}
+                {...damageBreakdown(spell, damage, characterLevel)}
+              />
+            }
           >
             <SpellDamageRoll
               label={damage.label}
