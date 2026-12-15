@@ -1,4 +1,5 @@
 import { type APIRequestContext, expect, type Locator, type Page } from "@playwright/test";
+import { derivedRecord } from "../packages/web/src/test/records.ts";
 
 /** Posts a level 1 Warlock named `name` and returns its id. */
 export async function createCharacter(request: APIRequestContext, name: string) {
@@ -35,4 +36,11 @@ export async function scrollToBottom(page: Page, content: Locator) {
     window.scrollTo(0, document.documentElement.scrollHeight);
   });
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+}
+
+/** A derived block whose Strength is overridden, so the Ability Scores card locks it. */
+export function lockedStrength() {
+  const derived = derivedRecord();
+  derived.abilityScores.str = { ...derived.abilityScores.str, manual: 15 };
+  return derived;
 }
