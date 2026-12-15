@@ -8,7 +8,7 @@ import { signed } from "./signed.ts";
 const critSchema = characterDerivedSchema.shape.attacks.element.shape.critThreshold.shape.computed;
 
 /**
- * What a weapon attack's info buttons and an inventory item's attack chips open, as a
+ * What a weapon attack's info buttons open, on the Attacks card and an inventory row, as a
  * `RollBreakdown`: for the `attack`, columns for its attack bonus and critical threshold, with the
  * advantage and disadvantage on the roll, `effects`, and their sources as a Roll mode column; for
  * the `damage`, a `DamageBreakdown` of the `dice` and the damage modifier; for `all`, the attack's

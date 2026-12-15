@@ -6,7 +6,7 @@ import { Popover } from "./Popover.tsx";
  * A roll button and, where `info` is given, an info button inside one outline: the roll on the
  * left, then any `second` roll, then the info, which opens `info` as `name`'s breakdown. They stay
  * sibling buttons, since a button inside a button is invalid HTML. Without `outlined`, as when rolling
- * is off and the roll is plain text, neither draws an outline, so nothing reads as a button
+ * is off and each roll is plain text, nothing draws an outline, so nothing reads as a button
  * it is not.
  */
 export function SplitRoll({

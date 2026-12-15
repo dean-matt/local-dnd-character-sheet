@@ -29,7 +29,8 @@ interface BreakdownColumn {
 }
 
 /**
- * What a breakdown popover opens: any `lead` column, then a column per derived number, each headed
+ * What a breakdown popover opens: a column per derived number, with any `lead` column after the first
+ * `leadAt` of them, each headed
  * by its title and its figure, then a Roll mode column when advantage or disadvantage applies,
  * headed by the net chip with each source beneath. An overridden number names its computed one in
  * place of the terms. Where the page saves overrides, a footer across the bottom holds a field for
@@ -61,7 +62,7 @@ export function RollBreakdown({
         {columns.map(({ title, value, format, children }, index) => (
           <Fragment key={title}>
             {index === leadAt && lead}
-            <section key={title} className={COLUMN}>
+            <section className={COLUMN}>
               <h4 className={HEADER}>
                 <span className={TITLE}>{title}</span>
                 <span className="font-bold text-number">{format(derivedValue(value))}</span>

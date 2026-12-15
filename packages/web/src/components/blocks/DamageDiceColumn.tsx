@@ -1,7 +1,6 @@
 import { OptionsColumn } from "../OptionsColumn.tsx";
 import { TermList } from "../TermList.tsx";
 
-/** A damage roll's dice before a critical hit, all told, and each part with its source. */
 type DamageDice = {
   total: string;
   parts: readonly { label: string; value: string }[];

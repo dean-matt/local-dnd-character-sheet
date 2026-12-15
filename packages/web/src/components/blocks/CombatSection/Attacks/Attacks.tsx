@@ -30,7 +30,7 @@ import { CastingBlockedNote } from "../../CastingBlockedNote.tsx";
 import { OverrideMarks } from "../../OverrideMarks.tsx";
 import { RollBreakdown } from "../../RollBreakdown.tsx";
 import { signed } from "../../signed.ts";
-import { leftIn, meleeFlanking, useStrikes, weaponNotes } from "../../useStrikes.tsx";
+import { meleeFlanking, useStrikes } from "../../useStrikes.tsx";
 import { AttackRow } from "./AttackRow.tsx";
 import { FormAttacks } from "./FormAttacks.tsx";
 import { ReadySpellRows } from "./ReadySpellRows.tsx";
@@ -38,6 +38,7 @@ import { StrikeRow } from "./StrikeRow.tsx";
 import { UnavailableAttacks } from "./UnavailableAttacks.tsx";
 import { WeaponMastery } from "./WeaponMastery.tsx";
 import { WeaponMasteryChoice } from "./WeaponMasteryChoice.tsx";
+import { weaponNotes } from "./weaponNotes.tsx";
 
 export function Attacks({
   character,
@@ -68,7 +69,7 @@ export function Attacks({
     nameOf,
     picked,
     setPicked,
-    refused,
+    refusal,
     spend,
     spendOnce,
     recoverer,
@@ -107,9 +108,7 @@ export function Attacks({
                 pick: (entry) => setPicked((now) => ({ ...now, [attack.entry]: entry })),
                 recover: recoverer(attack),
               },
-              refused[attack.entry]?.left === leftIn(attack)
-                ? refused[attack.entry]?.message
-                : undefined,
+              refusal(attack),
             )}
           </>
         ),

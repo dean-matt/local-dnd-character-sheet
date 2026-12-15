@@ -130,11 +130,99 @@ describe("InventoryStrike", () => {
       wildShape: { name: "Wolf", source: "MM", hitPoints: { current: 11, maximum: 11 } },
     } as Partial<CharacterState>);
 
-    await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Roll Longsword attack" })).toBeDisabled(),
-    );
-    expect(screen.getByRole("button", { name: "Roll Longsword damage" })).toBeDisabled();
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Roll Longsword attack" })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Roll Longsword damage" })).toBeDisabled();
+    });
     expect(screen.getByRole("button", { name: "Longsword breakdown" })).toBeEnabled();
     expect(screen.queryByRole("button", { name: /roll options/ })).toBeNull();
+  });
+
+  describe("firing ammunition", () => {
+    const bow = (quantity: number) =>
+      ({
+        ...longsword,
+        ability: "dex",
+        damage: null,
+        ammunition: {
+          type: "arrow|phb",
+          stacks: quantity ? [{ entry: 1, quantity }] : [],
+        },
+      }) as unknown as CharacterDerived["attacks"][number];
+
+    function renderBow(quantity: number) {
+      const posts: unknown[] = [];
+      const writes: { definition: { inventory: { quantity?: number }[] } }[] = [];
+      const play = stateRecord();
+      const record = characterRecord("1", "Vex");
+      const character = {
+        ...record,
+        definition: characterDefinitionSchema.parse({
+          ...record.definition,
+          inventory: [
+            { ref: { name: "Shortbow", source: "PHB" }, equipped: true },
+            ...(quantity ? [{ ref: { name: "Arrow", source: "PHB" }, quantity }] : []),
+          ],
+        }),
+      };
+      stubFetchByUrl({
+        "/api/characters/1/inventory": { items: [{ name: "Shortbow" }, { name: "Arrow" }] },
+        "/api/characters/1/state": play,
+      });
+      const base = globalThis.fetch;
+      vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+        const body = init?.body && JSON.parse(String(init.body));
+        if (String(input).endsWith("/rolls")) {
+          posts.push(body);
+          return Response.json({ id: 1, total: 9, dice: [] }, { status: 201 });
+        }
+        if (init?.method !== "PUT") return base(input, init);
+        writes.push(body);
+        return Response.json({
+          character: { ...character, definition: body.definition },
+          state: play,
+        });
+      });
+      const client = new QueryClient();
+      client.setQueryData(characterKey("1"), character);
+      const tree = (attack: CharacterDerived["attacks"][number]) => (
+        <QueryClientProvider client={client}>
+          <RollingFor value="1">
+            <InventoryStrike
+              character={character}
+              derived={{ ...derivedRecord(), attacks: [attack] }}
+              attack={attack}
+              name="Shortbow"
+            />
+          </RollingFor>
+        </QueryClientProvider>
+      );
+      const { rerender } = render(tree(bow(quantity)));
+      return { posts, writes, restock: (more: number) => rerender(tree(bow(more))) };
+    }
+
+    const fire = async () =>
+      fireEvent.click(await screen.findByRole("button", { name: "Roll Shortbow attack" }));
+
+    it("spends one piece with the attack roll, as the Attacks card does", async () => {
+      const { posts, writes } = renderBow(3);
+      await fire();
+
+      await waitFor(() => expect(posts).toHaveLength(1));
+      expect(writes).toHaveLength(1);
+      expect(writes[0]?.definition.inventory[1]?.quantity).toBe(2);
+    });
+
+    it("refuses the roll at none left, and drops the refusal once ammunition is added", async () => {
+      const { posts, restock } = renderBow(0);
+      await fire();
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "Shortbow has no ammunition left to fire.",
+      );
+      expect(posts).toHaveLength(0);
+      restock(5);
+      await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+    });
   });
 });

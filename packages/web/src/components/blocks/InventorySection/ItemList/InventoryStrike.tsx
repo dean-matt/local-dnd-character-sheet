@@ -12,8 +12,8 @@ import { meleeFlanking, useStrikes } from "../../useStrikes.tsx";
  * A weapon's attack and damage on its inventory row, as one split roll: the attack roll, the
  * damage roll, then the whole breakdown. It rolls, offers and spends as the weapon's row on the
  * Attacks card does, through the same `useStrikes`, with no override, which the inventory row does
- * not save. While a form holds the character, as on the Attacks card, the weapon rolls nothing; its
- * breakdown still opens.
+ * not save. While a form holds the character, as on the Attacks card, the weapon dims and rolls
+ * nothing; its breakdown still opens.
  */
 export function InventoryStrike({
   character,
@@ -51,9 +51,9 @@ export function InventoryStrike({
     flanking: meleeFlanking(attack, definition),
     beforeRoll: attack.ammunition ? () => strikes.spend(attack, name) : undefined,
     untyped: true,
-    notes: strikes.refused[attack.entry] && (
+    notes: strikes.refusal(attack) && (
       <p role="alert" className="text-error text-label">
-        {strikes.refused[attack.entry]?.message}
+        {strikes.refusal(attack)}
       </p>
     ),
   });
@@ -95,7 +95,7 @@ export function InventoryStrike({
       damageTaken={damageTaken}
     >
       {(button) => (
-        <span className="flex flex-wrap items-center gap-1">
+        <span className={`flex flex-wrap items-center gap-1 ${locked ? "opacity-50" : ""}`}>
           {split}
           {!locked && (
             <>
