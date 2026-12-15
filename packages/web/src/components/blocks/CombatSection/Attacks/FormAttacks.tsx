@@ -110,7 +110,11 @@ export function FormAttacks({
                           manual: null,
                           terms: damage
                             .filter((roll) => roll.bonus !== 0)
-                            .map((roll) => ({ label: form, value: roll.bonus })),
+                            .map((roll) => ({
+                              // Several parts tell their bonuses apart by type.
+                              label: damage.length > 1 ? `${form}, ${roll.type}` : form,
+                              value: roll.bonus,
+                            })),
                         }
                   }
                 />
