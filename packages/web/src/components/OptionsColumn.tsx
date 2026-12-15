@@ -3,11 +3,11 @@ import { COLUMN, HEADER, TITLE } from "../lib/breakdownStyles.ts";
 
 /**
  * A popover column headed as a breakdown's is: the title, then a figure. A Roll options popover
- * fills it with options and leaves `figure` out, so it counts how many of them are on.
+ * fills it with options and passes `on` in place of `figure`, so it counts how many are on.
  */
 export function OptionsColumn({
   title,
-  on = 0,
+  on,
   figure,
   children,
 }: {
@@ -20,7 +20,9 @@ export function OptionsColumn({
     <section className={COLUMN}>
       <h4 className={HEADER}>
         <span className={TITLE}>{title}</span>
-        {figure ?? (
+        {on === undefined ? (
+          figure
+        ) : (
           <span className={`font-semibold ${on > 0 ? "text-accent-text" : "text-muted"}`}>
             {on > 0 ? `${on} on` : "None on"}
           </span>

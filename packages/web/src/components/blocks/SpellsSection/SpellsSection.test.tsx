@@ -232,7 +232,7 @@ describe("SpellsSection", () => {
       expect(screen.queryByRole("button", { name: /^Cast \w+( \w+)?$/ })).toBeNull();
       fireEvent.focus(locked);
       expect((await screen.findByRole("group", { name: "Cast Hex" })).textContent).toBe(
-        "Can't cast spells while polymorphed",
+        "Locked" + "Can't cast spells while polymorphed",
       );
       expect(card("Warlock · Charisma").getByText("Spell Save DC").nextSibling).toHaveTextContent(
         "13",
@@ -284,7 +284,7 @@ describe("SpellsSection", () => {
         });
         fireEvent.focus(locked);
         expect((await screen.findByRole("group", { name: "Cast Hex" })).textContent).toBe(
-          "Beast Spells can't provide material components",
+          "Locked" + "Beast Spells can't provide material components",
         );
         expect(screen.getByRole("button", { name: "Cast Eldritch Blast" })).toBeVisible();
       });
@@ -321,7 +321,9 @@ describe("SpellsSection", () => {
         expect(screen.getByRole("button", { name: `Cast Goodberry, ${why}` })).toBeVisible();
         expect(screen.getByRole("button", { name: "Cast Hex" })).toBeVisible();
         fireEvent.focus(identify);
-        expect((await screen.findByRole("group", { name: "Cast Identify" })).textContent).toBe(why);
+        expect((await screen.findByRole("group", { name: "Cast Identify" })).textContent).toBe(
+          `Locked${why}`,
+        );
       });
 
       it("still locks everything while polymorphed", async () => {

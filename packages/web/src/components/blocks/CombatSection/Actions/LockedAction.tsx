@@ -1,6 +1,7 @@
 import { Lock } from "lucide-react";
 import type { ReactNode } from "react";
 import { Popover } from "../../../Popover.tsx";
+import { NoteColumn } from "../../NoteColumn.tsx";
 
 /**
  * An action as `children` render it, or, where the held form rules it out, dimmed beside a lock
@@ -24,8 +25,11 @@ export function LockedAction({
           trigger={<Lock aria-hidden="true" size={12} />}
           triggerLabel={`Why ${name} is unavailable`}
           label={name}
+          wide
         >
-          <span className="text-row">{reason}</span>
+          <NoteColumn title="Locked">
+            <p>{reason}</p>
+          </NoteColumn>
         </Popover>
       </span>
     </>

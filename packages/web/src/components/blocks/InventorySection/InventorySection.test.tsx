@@ -461,9 +461,16 @@ describe("InventorySection", () => {
     expect(attunement.getByText("Attuned").nextSibling?.firstChild).toHaveClass("text-error");
 
     fireEvent.click(attunement.getByLabelText("Over the attunement limit"));
-    expect(attunement.getByRole("group", { name: "Over the attunement limit" })).toHaveTextContent(
-      warning,
+    const popover = attunement.getByRole("group", { name: "Over the attunement limit" });
+    expect(within(popover).getByRole("heading")).toHaveTextContent(
+      /^Over the attunement limit2 \/ 1$/,
     );
+    expect(
+      within(popover)
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toEqual(["Cloak of Protection", "Ring of Warmth"]);
+    expect(popover).toHaveTextContent("Unattune 1 item to get back under the limit.");
   });
 
   it("warns inside the Attuned row, adding no line to the card", async () => {

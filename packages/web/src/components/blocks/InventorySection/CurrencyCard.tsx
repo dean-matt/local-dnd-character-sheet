@@ -3,6 +3,7 @@ import { Info } from "lucide-react";
 import { useId } from "react";
 import { Card } from "../../Card.tsx";
 import { Popover } from "../../Popover.tsx";
+import { NoteColumn } from "../NoteColumn.tsx";
 import { CoinField } from "./CoinField.tsx";
 
 const COINS = [
@@ -36,8 +37,11 @@ export function CurrencyCard({
           }
           triggerLabel="How to enter coins"
           label="How to enter coins"
+          wide
         >
-          {HINT}
+          <NoteColumn title="How to enter coins">
+            <p>{HINT}</p>
+          </NoteColumn>
         </Popover>
       }
     >
