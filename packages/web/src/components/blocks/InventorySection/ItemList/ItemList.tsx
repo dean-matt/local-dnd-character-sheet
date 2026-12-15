@@ -33,6 +33,7 @@ import { EmptyNote } from "../../../EmptyNote.tsx";
 import { ChipFacet } from "../../../Filter/ChipFacet.tsx";
 import { FilterButton } from "../../../Filter/FilterButton.tsx";
 import { matchesFacets, useFacetPicks } from "../../../Filter/facets.ts";
+import { attackRollEffects } from "../../attack.ts";
 import { AddItemButton } from "./AddItemButton.tsx";
 import { activationOf, used } from "./activateItem.ts";
 import { ItemActivate } from "./ItemActivate.tsx";
@@ -276,6 +277,13 @@ export function ItemList({
   const gated = houseRule(character.definition, "requireEquipProficiency");
   const equipRequires = (index: number) =>
     gated ? derived?.unproficientItems.find((item) => item.entry === index)?.requires : undefined;
+  const attackAt = (index: number) => derived?.attacks.find((attack) => attack.entry === index);
+  const attackEffects = (index: number) => {
+    const attack = attackAt(index);
+    return attack && derived
+      ? attackRollEffects(derived, state.data?.state, character.definition, attack.ability)
+      : [];
+  };
   const entries = inventory.data.items.map((item, index) => ({ item, index }));
   const cards = GROUPS.map((group) => {
     const held = entries.filter(({ item }) => groupOf(item) === group);
@@ -318,7 +326,8 @@ export function ItemList({
                 <ResolvedItemRow
                   key={index}
                   item={item}
-                  attack={derived?.attacks.find((attack) => attack.entry === index)}
+                  attack={attackAt(index)}
+                  attackEffects={attackEffects(index)}
                   quantity={
                     <QuantityField
                       name={item.name}

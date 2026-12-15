@@ -20,7 +20,6 @@ import {
   effectEnded,
   effectRunning,
   effectStarted,
-  effectsOnRoll,
   entryKey,
   featureDamageDice,
   featuresUsed,
@@ -62,7 +61,7 @@ import { RollingFor } from "../../../rollerContext.ts";
 import { SplitRoll } from "../../../SplitRoll.tsx";
 import { AbsentValue } from "../../AbsentValue.tsx";
 import { AttackBreakdown } from "../../AttackBreakdown.tsx";
-import { dealt, type Landed, tradeKey } from "../../attack.ts";
+import { attackRollEffects, dealt, type Landed, tradeKey } from "../../attack.ts";
 import { CastingBlockedNote } from "../../CastingBlockedNote.tsx";
 import { RollBreakdown } from "../../RollBreakdown.tsx";
 import { signed } from "../../signed.ts";
@@ -344,7 +343,6 @@ export function Attacks({
   const inventory = useCharacterInventory(character.id);
   const spells = useCharacterSpells(character.id);
   const { definition } = character;
-  const rollEffects = derivedValue(derived.rollEffects);
   const replace = useAnnouncedStateWrite(character.id);
   const both = useReplaceDefinitionAndState(character.id);
   const [picked, setPicked] = useState<Record<number, number>>({});
@@ -386,10 +384,8 @@ export function Attacks({
     );
   const heldEffects = play.data ? conditionRollEffects(play.data.state, definition, "attack") : [];
   const held = useHeldForm(character.id);
-  const attackEffects = (ability: Ability) => [
-    ...effectsOnRoll(rollEffects, { roll: "attack", ability }),
-    ...heldEffects,
-  ];
+  const attackEffects = (ability: Ability) =>
+    attackRollEffects(derived, play.data?.state, definition, ability);
   const unarmed = derived.unarmedStrike;
   const offHand = derived.offHandAttack;
   // A held form lists the merged weapons in its locked group; a Wild Shape holds none and drops them.

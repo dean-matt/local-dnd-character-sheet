@@ -183,10 +183,12 @@ function renderSection(
   derived: CharacterDerived | null = load(),
   inventory = INVENTORY,
   references?: CharacterReferences,
+  state?: ReturnType<typeof stateRecord>,
 ) {
   const fetchMock = stubFetchByUrl({
     "/api/characters/1/inventory": inventory,
     ...(references && { "/api/characters/1/references": references }),
+    ...(state && { "/api/characters/1/state": state }),
   });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const character = vex();
@@ -895,9 +897,16 @@ describe("InventorySection", () => {
       const sword = within(row("+1 Longsword"));
       expect(sword.queryByText("1d8")).toBeNull();
       fireEvent.click(sword.getByLabelText("+1 Longsword attack bonus +4"));
-      const terms = sword.getByRole("group", { name: "+1 Longsword attack bonus" });
-      expect(terms).toHaveTextContent("Strength3");
-      expect(terms).toHaveTextContent("Magic1");
+      const attackPopover = sword.getByRole("group", { name: "+1 Longsword attack" });
+      expect(
+        within(attackPopover).getByRole("heading", { name: "Attack bonus+4" }).closest("section"),
+      ).toHaveTextContent("Strength+3Magic+1");
+      expect(
+        within(attackPopover).getByRole("heading", { name: "Critical hit on20" }),
+      ).toBeVisible();
+      expect(within(attackPopover).queryByRole("heading", { name: /^Roll mode/ })).toBeNull();
+      expect(attackPopover).not.toHaveTextContent("+1 Longsword");
+      expect(within(attackPopover).queryByRole("textbox")).toBeNull();
       fireEvent.click(sword.getByLabelText("+1 Longsword damage 1d8+4"));
       const damage = sword.getByRole("group", { name: "+1 Longsword damage" });
       expect(
@@ -907,6 +916,22 @@ describe("InventorySection", () => {
       expect(modifier.closest("section")).toHaveTextContent("Strength+3Magic+1");
       expect(damage).not.toHaveTextContent("+1 Longsword");
       expect(within(damage).queryByRole("textbox")).toBeNull();
+    });
+
+    it("adds a Roll mode column to the attack chip's popover when a condition sets the roll", async () => {
+      const poisoned = {
+        ...stateRecord(),
+        state: { ...stateRecord().state, conditions: [{ name: "Poisoned", source: "XPHB" }] },
+      };
+      renderSection(load({ attacks: [attack(held)] }), INVENTORY, undefined, poisoned);
+
+      await screen.findByText("+1 Longsword");
+      const sword = within(row("+1 Longsword"));
+      fireEvent.click(sword.getByLabelText("+1 Longsword attack bonus +4"));
+      const mode = await within(
+        sword.getByRole("group", { name: "+1 Longsword attack" }),
+      ).findByRole("heading", { name: /^Roll mode/ });
+      expect(mode.closest("section")).toHaveTextContent("Poisoned");
     });
 
     it("names no grip on the damage dice of a weapon with one die", async () => {
