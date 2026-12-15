@@ -1,37 +1,24 @@
-import type { RollEffectEntry } from "@dnd/character";
-import type { Attack } from "../../../attack.ts";
+import type { ReactNode } from "react";
 import { MergedNote } from "../MergedNote.tsx";
-import { AttackChips } from "./AttackChips/AttackChips.tsx";
 
 /**
- * An item row's attack chips, after the note naming the form `merged` the item merged into and
- * the effects it `lost`. A merged weapon's chips dim, since it cannot attack until the form ends.
+ * An item row's attack and damage rolls, `strike`, or else the note naming the form `merged` the
+ * item merged into and the effects it `lost`. A weapon's breakdown holds that note instead, so the
+ * row keeps its layout when a form starts.
  */
 export function RowActions({
-  name,
-  attack,
-  effects,
+  strike,
   merged,
   lost,
 }: {
-  name: string;
-  attack: Attack | undefined;
-  /** The advantage and disadvantage on the attack's roll. */
-  effects: readonly RollEffectEntry[];
+  strike: ReactNode;
   merged: string | null;
   lost: string;
 }) {
   return (
     <>
-      {merged && <MergedNote form={merged} lost={lost} />}
-      {attack &&
-        (merged ? (
-          <span className="flex flex-wrap items-center gap-1.5 opacity-50">
-            <AttackChips name={name} attack={attack} effects={effects} />
-          </span>
-        ) : (
-          <AttackChips name={name} attack={attack} effects={effects} />
-        ))}
+      {merged && !strike && <MergedNote form={merged} lost={lost} />}
+      {strike}
     </>
   );
 }

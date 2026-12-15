@@ -6,13 +6,13 @@ import { rollTerms } from "../../../../lib/rollTerms.ts";
 import { RollBonusButton } from "../../../RollBonusButton.tsx";
 import { SplitRoll } from "../../../SplitRoll.tsx";
 import { AbsentValue } from "../../AbsentValue.tsx";
+import { AttackRoll } from "../../AttackRoll.tsx";
 import { DamageBreakdown } from "../../DamageBreakdown.tsx";
+import { DamageFace } from "../../DamageFace.tsx";
 import { FormMark } from "../../FormMark.tsx";
 import { RollBreakdown } from "../../RollBreakdown.tsx";
 import { signed } from "../../signed.ts";
-import { AttackRoll } from "./AttackRoll.tsx";
 import { AttackRow } from "./AttackRow.tsx";
-import { DamageFace } from "./DamageFace.tsx";
 
 /**
  * A row per attack of the `form` a Polymorph or Wild Shape holds the character in, read off its

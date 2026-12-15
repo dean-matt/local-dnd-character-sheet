@@ -1,9 +1,5 @@
 import { type ReactNode, useContext } from "react";
-import { useRollOptionsSlot } from "../../../../hooks/useRollOptionsSlot.ts";
-import { OptionsColumn } from "../../../OptionsColumn.tsx";
-import { OptionsGrid } from "../../../OptionsGrid.tsx";
-import { RollOptionsButton } from "../../../RollOptionsButton.tsx";
-import { RollOptionsAdds, RollOptionsSlot } from "../../../rollOptionsContext.ts";
+import { StrikeOptions } from "../../StrikeOptions.tsx";
 import { AttacksLocked } from "./attacksLocked.ts";
 
 const CELL = "px-0.5 py-1.5 text-left align-top";
@@ -46,7 +42,6 @@ export function AttackRow({
   damageTaken?: number;
 }) {
   const locked = useContext(AttacksLocked);
-  const { setSlot, provided, on } = useRollOptionsSlot(attackTaken + damageTaken);
   // A disabled fieldset disables every control inside it, however deep.
   const lock = (cell: ReactNode) =>
     locked ? (
@@ -57,10 +52,14 @@ export function AttackRow({
       cell
     );
   return (
-    <RollOptionsSlot.Provider value={provided}>
-      <RollOptionsAdds.Provider
-        value={{ title: "To hit", rows: attackOptions, on: on - damageTaken }}
-      >
+    <StrikeOptions
+      name={name}
+      attackOptions={attackOptions}
+      damageOptions={damageOptions}
+      attackTaken={attackTaken}
+      damageTaken={damageTaken}
+    >
+      {(button) => (
         <tbody className={`border-border border-t ${locked ? "opacity-50" : ""}`}>
           <tr>
             <th scope="row" className={`${CELL} font-normal`}>
@@ -80,24 +79,12 @@ export function AttackRow({
             </td>
             <td className={`${CELL} px-0`}>
               <span className="flex min-h-7 items-center justify-end gap-1">
-                {options &&
-                  lock(
-                    <RollOptionsButton name={name} on={on} size="size-6.5">
-                      <OptionsGrid columns={3}>
-                        <div ref={setSlot} className="contents" />
-                        <OptionsColumn title="Damage" on={damageTaken}>
-                          {damageOptions ?? (
-                            <p className="text-label text-muted">Nothing adds to this damage.</p>
-                          )}
-                        </OptionsColumn>
-                      </OptionsGrid>
-                    </RollOptionsButton>,
-                  )}
+                {options && lock(button)}
               </span>
             </td>
           </tr>
         </tbody>
-      </RollOptionsAdds.Provider>
-    </RollOptionsSlot.Provider>
+      )}
+    </StrikeOptions>
   );
 }

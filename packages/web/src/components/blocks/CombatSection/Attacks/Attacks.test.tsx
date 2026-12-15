@@ -1227,6 +1227,17 @@ describe("Attacks", () => {
       expect(dice).toHaveTextContent(/^Damage dice1d8\+3d6Weapon1d8.*Sneak Attack3d6$/);
     });
 
+    it("names a held weapon's grip on its damage dice", async () => {
+      renderRolling({
+        ...derivedRecord(),
+        attacks: [{ ...attack(0, 5), grip: { held: "two-handed", twoHandedBlocked: false } }],
+      });
+      fireEvent.click(await screen.findByRole("button", { name: "Longsword damage breakdown" }));
+      expect(
+        screen.getByRole("heading", { name: "Damage dice1d8" }).closest("section"),
+      ).toHaveTextContent(/^Damage dice1d8Weapon, two-handed1d8 slashing$/);
+    });
+
     it("offers a once-a-turn feature once a turn while an encounter runs", async () => {
       const { posts, puts } = renderRolling(
         { ...derivedRecord(), attacks: [{ ...attack(0, 5), featureDamage: [sneakAttack] }] },

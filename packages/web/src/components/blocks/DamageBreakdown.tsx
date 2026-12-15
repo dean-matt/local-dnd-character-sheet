@@ -1,6 +1,6 @@
 import type { Derived } from "@dnd/character";
-import { OptionsColumn } from "../OptionsColumn.tsx";
-import { TermList } from "../TermList.tsx";
+import type { ComponentProps } from "react";
+import { DamageDiceColumn } from "./DamageDiceColumn.tsx";
 import { RollBreakdown } from "./RollBreakdown.tsx";
 import { signed } from "./signed.ts";
 
@@ -17,22 +17,13 @@ export function DamageBreakdown({
   overrideKey,
 }: {
   name: string;
-  dice?: { total: string; parts: readonly { label: string; value: string }[] };
+  dice?: ComponentProps<typeof DamageDiceColumn>["dice"];
   modifier?: Derived<number> | undefined;
   overrideKey?: string | undefined;
 }) {
   return (
     <RollBreakdown
-      lead={
-        dice && (
-          <OptionsColumn
-            title="Damage dice"
-            figure={<span className="font-bold text-number">{dice.total}</span>}
-          >
-            <TermList terms={dice.parts} />
-          </OptionsColumn>
-        )
-      }
+      lead={dice && <DamageDiceColumn dice={dice} />}
       columns={
         modifier
           ? [

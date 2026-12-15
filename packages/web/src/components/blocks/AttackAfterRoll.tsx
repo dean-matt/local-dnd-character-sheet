@@ -1,9 +1,9 @@
 import { rollDice } from "@dnd/dice";
 import { useContext, useRef, useState } from "react";
-import { useRecordRoll } from "../../../../hooks/useRecordRoll.ts";
-import { OnRolled } from "../../../rollerContext.ts";
-import type { Attack, Landed } from "../../attack.ts";
-import { signed } from "../../signed.ts";
+import { useRecordRoll } from "../../hooks/useRecordRoll.ts";
+import { OnRolled } from "../rollerContext.ts";
+import type { Attack, Landed } from "./attack.ts";
+import { signed } from "./signed.ts";
 
 const added = ({ source, dice, attack }: Attack["options"][number]) =>
   `${source} ${dice ?? signed(attack)}`;

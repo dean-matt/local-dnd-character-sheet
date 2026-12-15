@@ -14,7 +14,6 @@ import { ErrorState } from "../../../../ErrorState.tsx";
 import { characterInventoryKey } from "../../../../hooks/characterKeys.ts";
 import { useCharacterInventory } from "../../../../hooks/useCharacterInventory.ts";
 import { useCharacterState } from "../../../../hooks/useCharacterState.ts";
-import { useConditionEffects } from "../../../../hooks/useConditionEffects.ts";
 import { useHeldSave } from "../../../../hooks/useHeldSave.ts";
 import { useReplaceCharacterState } from "../../../../hooks/useReplaceCharacterState.ts";
 import { useReplaceDefinitionAndState } from "../../../../hooks/useReplaceDefinitionAndState.ts";
@@ -34,14 +33,16 @@ import { EmptyNote } from "../../../EmptyNote.tsx";
 import { ChipFacet } from "../../../Filter/ChipFacet.tsx";
 import { FilterButton } from "../../../Filter/FilterButton.tsx";
 import { matchesFacets, useFacetPicks } from "../../../Filter/facets.ts";
-import { attackRollEffects } from "../../attack.ts";
 import { AddItemButton } from "./AddItemButton.tsx";
 import { activationOf, used } from "./activateItem.ts";
+import { InventoryStrike } from "./InventoryStrike.tsx";
 import { ItemActivate } from "./ItemActivate.tsx";
 import { ItemCharges } from "./ItemCharges.tsx";
 import { ItemPicks } from "./ItemPicks.tsx";
 import { ItemUse } from "./ItemUse.tsx";
 import { GROUP_FACETS, GROUPS, groupOf } from "./itemGroups.ts";
+import { lostEffects } from "./lostEffects.ts";
+import { MergedNote } from "./MergedNote.tsx";
 import { PlaceField } from "./PlaceField.tsx";
 import { QuantityField } from "./QuantityField.tsx";
 import { ResolvedItemRow } from "./ResolvedItemRow/ResolvedItemRow.tsx";
@@ -67,7 +68,6 @@ export function ItemList({
   // A count saves through its own field, which reports its own failure.
   const counts = useUpdateCharacterDefinition(character.id);
   const state = useCharacterState(character.id);
-  const conditionEffects = useConditionEffects(character.id, character.definition, "attack");
   const replaceState = useReplaceCharacterState(character.id);
   const [ending, setEnding] = useState<{ category: Donned; failure: string }>();
   /** Ends each running effect that donning armor of `category` ends: a 2024 rage in heavy armor, and a feature's effect by its `endsOn`. */
@@ -280,9 +280,21 @@ export function ItemList({
   const equipRequires = (index: number) =>
     gated ? derived?.unproficientItems.find((item) => item.entry === index)?.requires : undefined;
   const attackAt = (index: number) => derived?.attacks.find((attack) => attack.entry === index);
-  const attackEffects = (index: number) => {
+  const strikeAt = (index: number, item: Extract<SheetItem, { resolved: true }>) => {
     const attack = attackAt(index);
-    return attack && derived ? attackRollEffects(derived, conditionEffects, attack.ability) : [];
+    const merged = mergedFor(item);
+    return (
+      attack &&
+      derived && (
+        <InventoryStrike
+          character={character}
+          derived={derived}
+          attack={attack}
+          name={item.name}
+          note={merged && <MergedNote form={merged} lost={lostEffects(item)} />}
+        />
+      )
+    );
   };
   const entries = inventory.data.items.map((item, index) => ({ item, index }));
   const cards = GROUPS.map((group) => {
@@ -327,7 +339,7 @@ export function ItemList({
                   key={index}
                   item={item}
                   attack={attackAt(index)}
-                  attackEffects={attackEffects(index)}
+                  strike={strikeAt(index, item)}
                   quantity={
                     <QuantityField
                       name={item.name}

@@ -1,9 +1,9 @@
 import { type RollEffectEntry, VEX } from "@dnd/character";
 import { type ComponentProps, useState } from "react";
-import { useOptionCount } from "../../../../hooks/useOptionCount.ts";
-import { ModeRoll } from "../../../ModeRoll.tsx";
-import { OptionRow } from "../../../OptionRow.tsx";
-import type { RollBonusButton } from "../../../RollBonusButton.tsx";
+import { useOptionCount } from "../../hooks/useOptionCount.ts";
+import { ModeRoll } from "../ModeRoll.tsx";
+import { OptionRow } from "../OptionRow.tsx";
+import type { RollBonusButton } from "../RollBonusButton.tsx";
 
 const FLANKING: RollEffectEntry = { source: "Flanking", mode: "advantage", roll: "attack" };
 const VEXED: RollEffectEntry = { source: VEX, mode: "advantage", roll: "attack" };
