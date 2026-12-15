@@ -1,9 +1,12 @@
 import { expect, test } from "@playwright/test";
 import { derivedRecord } from "../packages/web/src/test/records.ts";
-import { middle } from "./box.ts";
+import { box, middle } from "./box.ts";
 import { createCharacter } from "./character.ts";
 
-test(`the Speed breakdown centers each mode's field on its label`, async ({ page, request }) => {
+test(`the Speed breakdown lays its mode fields in one row, each under its label`, async ({
+  page,
+  request,
+}) => {
   const id = await createCharacter(request, `E2E Speed ${Date.now()}`);
   try {
     await page.route(`**/api/characters/${id}/derived`, (route) =>
@@ -14,12 +17,17 @@ test(`the Speed breakdown centers each mode's field on its label`, async ({ page
     await page.getByRole("button", { name: /^Speed \d+/ }).click();
 
     const dialog = page.getByRole("group", { name: "Speed breakdown" });
+    const row: number[] = [];
     for (const mode of ["Walk", "Burrow", "Climb", "Fly", "Swim"]) {
       const field = dialog.getByRole("textbox", { name: `${mode} speed override` });
       const label = dialog.getByText(mode, { exact: true });
       await expect(field).toBeVisible();
-      expect(Math.abs((await middle(field)) - (await middle(label)))).toBeLessThanOrEqual(1);
+      const [f, l] = [await box(field), await box(label)];
+      expect(l.y + l.height).toBeLessThanOrEqual(f.y + 1);
+      expect(Math.abs(l.x - f.x)).toBeLessThanOrEqual(1);
+      row.push(await middle(field));
     }
+    expect(Math.max(...row) - Math.min(...row)).toBeLessThanOrEqual(1);
   } finally {
     await request.delete(`/api/characters/${id}`);
   }

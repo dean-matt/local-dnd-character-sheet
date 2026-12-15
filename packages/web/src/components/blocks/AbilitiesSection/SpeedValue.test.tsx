@@ -1,5 +1,5 @@
 import type { CharacterDerived } from "@dnd/character";
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { characterRecord, derivedRecord, stateRecord } from "../../../test/records.ts";
 import { renderWithClient } from "../../../test/renderWithClient.tsx";
@@ -14,6 +14,12 @@ const computed: Speed = {
   manual: null,
   terms: [{ label: "Elf", value: 30 }],
 };
+
+/** The open breakdown's Walking speed column. */
+const walkingColumn = () =>
+  within(screen.getByRole("group", { name: "Speed breakdown" }))
+    .getByRole("heading", { name: /^Walking speed/ })
+    .closest("section");
 
 /** The Strength 8 Warlock carrying `carried` pounds, with the encumbrance option set or not. */
 function tile(
@@ -83,9 +89,12 @@ describe("SpeedValue", () => {
     ).toBeInTheDocument();
     expect(screen.getByText(/swim 30 ft\./)).not.toHaveTextContent("overridden");
     open("Speed 25, overridden from 30");
-    expect(screen.getByRole("group", { name: "Speed breakdown" })).toHaveTextContent(
-      "Overridden from 30 ft., swim 30 ft.",
-    );
+    const breakdown = screen.getByRole("group", { name: "Speed breakdown" });
+    expect(
+      within(breakdown).getByRole("heading", { name: "Walking speed25 ft." }).closest("section"),
+    ).toHaveTextContent(/^Walking speed25 ft\.Computed value was 30 ft\.$/);
+    expect(within(breakdown).getByText("30 ft.").tagName).toBe("S");
+    expect(breakdown).not.toHaveTextContent("Elf");
   });
 
   it("clears a mode typed back to its computed value rather than pinning it unmarked", async () => {
@@ -121,8 +130,29 @@ describe("SpeedValue", () => {
   it("shows the terms and no override field off the character page", () => {
     renderWithClient(tile(computed));
     open("Speed 30");
-    expect(screen.getByRole("group", { name: "Speed breakdown" })).toHaveTextContent("Elf30");
+    const breakdown = screen.getByRole("group", { name: "Speed breakdown" });
+    expect(breakdown).toHaveTextContent(/^Walking speed30 ft\.Elf30$/);
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+    expect(screen.queryByText("Override, in feet")).not.toBeInTheDocument();
+  });
+
+  it("lists the walking speed's terms when only another mode is overridden", () => {
+    onPage({ ...computed, manual: { walk: 30, swim: 20 } });
+    open("Speed 30");
+    expect(screen.getByRole("group", { name: "Speed breakdown" })).toHaveTextContent(
+      /^Walking speed30 ft\.Elf30Override, in feet/,
+    );
+  });
+
+  it("puts a field for every mode in the footer, each named by its mode", () => {
+    onPage(computed);
+    open("Speed 30");
+    const breakdown = screen.getByRole("group", { name: "Speed breakdown" });
+    expect(within(breakdown).getByText("Override, in feet")).toBeInTheDocument();
+    for (const mode of ["Walk", "Burrow", "Climb", "Fly", "Swim"])
+      expect(
+        within(breakdown).getByRole("textbox", { name: `${mode} speed override` }),
+      ).toBeInTheDocument();
   });
 
   it("takes the encumbrance option's reduction off every mode and names it in the breakdown", () => {
@@ -146,7 +176,7 @@ describe("SpeedValue", () => {
     onPage({ ...computed, manual: { walk: 40, swim: 30 } }, { encumbrance: true, carried: 81 });
     open("Speed 20, overridden from 10");
     expect(screen.getByRole("group", { name: "Speed breakdown" })).toHaveTextContent(
-      /^Overridden from 10 ft\., swim 10 ft\..*Encumbrance-20/,
+      /^Walking speed20 ft\.Computed value was 10 ft\.Override40Encumbrance-20Override, in feet/,
     );
     expect(screen.getByRole("textbox", { name: "Walk speed override" })).toHaveValue("40");
   });
@@ -155,18 +185,14 @@ describe("SpeedValue", () => {
     onPage(computed, { edition: "classic" }, 2);
     expect(await screen.findByText("15")).toBeInTheDocument();
     open("Speed 15");
-    expect(screen.getByRole("group", { name: "Speed breakdown" })).toHaveTextContent(
-      "Exhaustion 2: speed halved",
-    );
+    expect(walkingColumn()).toHaveTextContent("Exhaustion 2: speed halved");
   });
 
   it("makes the speed 0 at classic exhaustion level 5", async () => {
     onPage(computed, { edition: "classic" }, 5);
     expect(await screen.findByText(/swim 0 ft\./)).toBeInTheDocument();
     open("Speed 0");
-    expect(screen.getByRole("group", { name: "Speed breakdown" })).toHaveTextContent(
-      "Exhaustion 5: speed 0",
-    );
+    expect(walkingColumn()).toHaveTextContent("Exhaustion 5: speed 0");
   });
 
   it("leaves a classic character's speed alone at level 1", () => {
@@ -178,9 +204,7 @@ describe("SpeedValue", () => {
     onPage(computed, { edition: "one" }, 2);
     expect(await screen.findByText(/swim 20 ft\./)).toBeInTheDocument();
     open("Speed 20");
-    expect(screen.getByRole("group", { name: "Speed breakdown" })).toHaveTextContent(
-      "Exhaustion 2: speed -10 ft",
-    );
+    expect(walkingColumn()).toHaveTextContent("Exhaustion 2: speed -10 ft");
   });
 
   it("leaves a 2024 character's speed alone at level 0", () => {
