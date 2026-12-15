@@ -1,5 +1,5 @@
 import type { CharacterDerived } from "@dnd/character";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { saveToastState } from "../../../lib/saveToasts.ts";
 import { SaveOverride } from "../../overrideContext.ts";
@@ -59,7 +59,36 @@ describe("SizeValue", () => {
       />,
     );
     fireEvent.click(screen.getByRole("button", { name: "Size Large" }));
-    expect(screen.getByText("Moved by Enlarge/Reduce (Enlarge).")).toBeInTheDocument();
+    const column = within(screen.getByRole("group", { name: "Size breakdown" }));
+    expect(column.getByRole("heading")).toHaveTextContent(/^SizeLarge$/);
+    expect(column.getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+      "Enlarge/Reduce (Enlarge)",
+    ]);
+    expect(column.queryByRole("combobox")).toBeNull();
+  });
+
+  it("strikes the computed size through in place of what moved it, once overridden", () => {
+    onPage({
+      computed: "large",
+      manual: "small",
+      terms: [{ label: "Enlarge/Reduce (Enlarge)", value: 1 }],
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Size Small, overridden from Large" }));
+    const breakdown = screen.getByRole("group", { name: "Size breakdown" });
+    expect(within(breakdown).getByRole("heading")).toHaveTextContent(/^SizeSmall$/);
+    expect(within(breakdown).getByText("Large").tagName).toBe("S");
+    expect(within(breakdown).queryByRole("list")).toBeNull();
+    expect(
+      within(breakdown).getByRole("combobox", { name: "Size override" }).closest("section"),
+    ).toBeNull();
+  });
+
+  it("titles the column alone, with no other Size heading", () => {
+    onPage(medium);
+    fireEvent.click(screen.getByRole("button", { name: "Size Medium" }));
+    const breakdown = screen.getByRole("group", { name: "Size breakdown" });
+    expect(within(breakdown).getAllByText("Size")).toHaveLength(1);
+    expect(within(breakdown).queryByRole("list")).toBeNull();
   });
 
   it("is the bare size off the character page", () => {
