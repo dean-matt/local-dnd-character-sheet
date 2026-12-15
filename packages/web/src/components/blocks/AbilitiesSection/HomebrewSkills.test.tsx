@@ -120,6 +120,9 @@ describe("a homebrew skill on the sheet", () => {
     const row = (name: string) => screen.getByText(name).closest("li") as HTMLElement;
     const mark = within(row("Sailing")).getByRole("button", { name: "Homebrew skill" });
     fireEvent.mouseEnter(mark);
+    expect(
+      within(screen.getByRole("group", { name: "Homebrew skill" })).getByRole("heading"),
+    ).toHaveTextContent(/^Homebrew skill$/);
     expect(within(row("Sailing")).getByRole("link", { name: "Homebrew" })).toHaveAttribute(
       "href",
       "/homebrew/skills",

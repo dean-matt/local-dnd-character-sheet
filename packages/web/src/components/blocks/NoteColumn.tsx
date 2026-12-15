@@ -14,7 +14,7 @@ export function NoteColumn({
 }) {
   return (
     <div className={BREAKDOWN_WIDTH[1]}>
-      <OptionsColumn title={title} figure={figure ?? null}>
+      <OptionsColumn title={title} figure={figure}>
         {children}
       </OptionsColumn>
     </div>

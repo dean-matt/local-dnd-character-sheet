@@ -730,7 +730,9 @@ describe("InventorySection", () => {
       expect(currency.getByText(HINT)).not.toBeVisible();
       expect(goldField()).toHaveAccessibleDescription(HINT);
       fireEvent.click(currency.getByLabelText("How to enter coins"));
-      expect(currency.getByRole("group", { name: "How to enter coins" })).toHaveTextContent(HINT);
+      const hint = currency.getByRole("group", { name: "How to enter coins" });
+      expect(within(hint).getByRole("heading")).toHaveTextContent(/^How to enter coins$/);
+      expect(within(hint).getByRole("paragraph")).toHaveTextContent(HINT);
     });
 
     it("puts the caret after the total on focus, so typing appends", () => {

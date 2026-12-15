@@ -62,8 +62,9 @@ export function AttunementCard({
                 >
                   {attuned.length > 0 && (
                     <ul className="flex flex-col gap-1">
-                      {attuned.map((item) => (
-                        <li key={item.name}>{item.name}</li>
+                      {attuned.map((item, index) => (
+                        // biome-ignore lint/suspicious/noArrayIndexKey: two attuned copies share a name, and the list never reorders while open.
+                        <li key={index}>{item.name}</li>
                       ))}
                     </ul>
                   )}

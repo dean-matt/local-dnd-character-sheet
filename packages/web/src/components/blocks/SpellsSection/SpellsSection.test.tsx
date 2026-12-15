@@ -89,6 +89,11 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+function lockNote(popover: HTMLElement) {
+  expect(within(popover).getByRole("heading")).toHaveTextContent(/^Locked$/);
+  return within(popover).getByRole("paragraph").textContent;
+}
+
 describe("SpellsSection", () => {
   it("shows each casting class's save DC, attack bonus and prepared count", async () => {
     renderSection();
@@ -231,8 +236,8 @@ describe("SpellsSection", () => {
       ).toBeVisible();
       expect(screen.queryByRole("button", { name: /^Cast \w+( \w+)?$/ })).toBeNull();
       fireEvent.focus(locked);
-      expect((await screen.findByRole("group", { name: "Cast Hex" })).textContent).toBe(
-        "Locked" + "Can't cast spells while polymorphed",
+      expect(lockNote(await screen.findByRole("group", { name: "Cast Hex" }))).toBe(
+        "Can't cast spells while polymorphed",
       );
       expect(card("Warlock · Charisma").getByText("Spell Save DC").nextSibling).toHaveTextContent(
         "13",
@@ -283,8 +288,8 @@ describe("SpellsSection", () => {
           name: "Cast Hex, Beast Spells can't provide material components",
         });
         fireEvent.focus(locked);
-        expect((await screen.findByRole("group", { name: "Cast Hex" })).textContent).toBe(
-          "Locked" + "Beast Spells can't provide material components",
+        expect(lockNote(await screen.findByRole("group", { name: "Cast Hex" }))).toBe(
+          "Beast Spells can't provide material components",
         );
         expect(screen.getByRole("button", { name: "Cast Eldritch Blast" })).toBeVisible();
       });
@@ -321,9 +326,7 @@ describe("SpellsSection", () => {
         expect(screen.getByRole("button", { name: `Cast Goodberry, ${why}` })).toBeVisible();
         expect(screen.getByRole("button", { name: "Cast Hex" })).toBeVisible();
         fireEvent.focus(identify);
-        expect((await screen.findByRole("group", { name: "Cast Identify" })).textContent).toBe(
-          `Locked${why}`,
-        );
+        expect(lockNote(await screen.findByRole("group", { name: "Cast Identify" }))).toBe(why);
       });
 
       it("still locks everything while polymorphed", async () => {
