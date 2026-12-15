@@ -124,7 +124,9 @@ for (const width of [390, 800, 1280, 1440]) {
       for (const card of cards) await expect(card).toBeVisible();
       const armor = page.getByRole("region", { name: "Armor" });
       await expect(armor).toContainText("No armor.");
-      await expect(page.getByRole("button", { name: /attack bonus \+4$/ })).toBeVisible();
+      await expect(
+        page.getByRole("button", { name: "Sword of the Unyielding Sentinel breakdown" }),
+      ).toBeVisible();
 
       const boxes = await Promise.all(cards.map(box));
       const rows = new Set(boxes.map((b) => Math.round(b.y)));
@@ -132,7 +134,7 @@ for (const width of [390, 800, 1280, 1440]) {
       if (width >= 1280) {
         expect(new Set(boxes.map((b) => Math.round(b.width))).size).toBe(1);
       }
-      // At 390px the sidebar leaves a row narrower than its damage chip.
+      // At 390px the sidebar leaves a row narrower than its split roll.
       for (const card of width > 390 ? cards : []) {
         const outer = await box(card);
         for (const control of await card.locator("li *").all()) {
