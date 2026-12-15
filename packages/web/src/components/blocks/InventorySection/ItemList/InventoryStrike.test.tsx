@@ -135,6 +135,10 @@ describe("InventoryStrike", () => {
       expect(screen.getByRole("button", { name: "Roll Longsword damage" })).toBeDisabled();
     });
     expect(screen.getByRole("button", { name: "Longsword breakdown" })).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", { name: "Longsword breakdown" }));
+    expect(screen.getByRole("group", { name: "Longsword breakdown" })).toHaveTextContent(
+      "Can't be wielded in Wolf form",
+    );
     expect(screen.queryByRole("button", { name: /roll options/ })).toBeNull();
   });
 

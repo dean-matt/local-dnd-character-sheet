@@ -81,7 +81,7 @@ export function InventoryStrike({
         <>
           {locked && (
             <p className="border-border border-b px-3 py-2">
-              {note ?? <LockedNote>No attacks while in {formName}</LockedNote>}
+              {note ?? <LockedNote>Can't be wielded in {formName} form</LockedNote>}
             </p>
           )}
           <AttackBreakdown
