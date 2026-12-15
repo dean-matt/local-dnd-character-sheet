@@ -69,6 +69,18 @@ describe("RollBreakdown", () => {
     expect(within(sources).getAllByText("ADV*")).toHaveLength(2);
   });
 
+  it("puts each source's chip on the right of its name", () => {
+    render(
+      <RollBreakdown columns={[modifier()]} effects={[effect("disadvantage", "Scale Mail")]} />,
+    );
+    const mode = screen
+      .getByRole("heading", { name: /Roll mode/ })
+      .closest("section") as HTMLElement;
+    const row = within(mode).getByRole("listitem");
+    expect(row.lastElementChild).toHaveTextContent(/^DIS$/);
+    expect(row.firstElementChild).toHaveTextContent("Scale Mail");
+  });
+
   it("strikes the chip through where advantage and disadvantage cancel", () => {
     render(
       <RollBreakdown

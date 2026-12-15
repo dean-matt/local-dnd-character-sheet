@@ -1,5 +1,5 @@
 import type { RollEffectEntry } from "@dnd/character";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { RollEffectChip } from "./RollEffectChip.tsx";
 
@@ -40,11 +40,20 @@ describe("RollEffectChip", () => {
     expect(button?.firstElementChild).toHaveClass("bg-surface");
   });
 
-  it("lists every effect once with its item and condition, then the net result", () => {
+  it("opens a Roll mode column headed by the net chip, each effect once beneath it", () => {
     fireEvent.focus(chip([KEY, { ...KEY, roll: "skill", target: "Stealth" }, MANTLE]) as Element);
     const popover = screen.getByRole("group", { name: "Stealth check advantage and disadvantage" });
-    expect(popover).toHaveTextContent(
-      "Advantage (Infiltrator's Key)Advantage against spells (Mantle of Spell Resistance)Advantage if every condition holds",
+    expect(within(popover).getByRole("heading")).toHaveTextContent(
+      /^Roll modeAdvantage if every condition holdsADV\*$/,
     );
+    expect(
+      within(popover)
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toEqual([
+      "Advantage: Infiltrator's KeyADV",
+      "Advantage: Mantle of Spell Resistanceagainst spellsADV*",
+    ]);
+    expect(popover).not.toHaveTextContent(/Stealth/);
   });
 });
