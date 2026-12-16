@@ -645,6 +645,8 @@ describe("InventorySection", () => {
         expect(stow).toBeDisabled();
         expect(equip).toHaveAttribute("aria-pressed", String(equipped));
         expect(stow).toHaveAttribute("aria-pressed", String(!equipped));
+        for (const part of [equip, stow]) expect(part).not.toHaveClass("bg-accent");
+        expect(equipped ? equip : stow).toHaveClass("bg-muted");
       }
       const cloak = screen.getByRole("button", { name: "Attuned, Cloak of Protection" });
       expect(cloak).toBeDisabled();

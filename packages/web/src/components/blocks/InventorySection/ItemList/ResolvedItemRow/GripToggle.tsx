@@ -1,4 +1,4 @@
-import { SEGMENTS, segment } from "../../../../../lib/chipStyles.ts";
+import { segment, segments } from "../../../../../lib/chipStyles.ts";
 import { Popover } from "../../../../Popover.tsx";
 import type { Attack, Grip } from "../../../attack.ts";
 
@@ -31,7 +31,7 @@ export function GripToggle({
   );
   return (
     // biome-ignore lint/a11y/useSemanticElements: <fieldset> groups form fields; this groups two toggle buttons.
-    <div role="group" aria-label={`${name} grip`} className={SEGMENTS}>
+    <div role="group" aria-label={`${name} grip`} className={segments()}>
       {option("one-handed", "1h", "one-handed")}
       {grip.twoHandedBlocked ? (
         <Popover
