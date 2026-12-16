@@ -31,16 +31,18 @@ lives in the app; `packages/web/LAYOUT.md` says how it grows.
   weapon and a shield are both equipped, and hovering or focusing it opens a popover
   saying why. The artboard's `shieldEquipped` tweak switches the shield.
   Equip is a two-part toggle in the grip toggle's gray pill track, stowed then equipped,
-  the current part on the accent, each part with a 24px-tall hit area. While a form holds the character both parts are disabled and the current one fills gray. Stowed is a backpack, the same for every item type;
-  equipped is the item type's icon — a sword for a weapon, a shirt for armor, a shield
-  for a shield, a hand for other gear. Each part is named for its state and item
-  ("Stowed, Spear", "Equipped, Spear") with `aria-pressed` carrying the state. Under the
-  house rule that requires proficiency, an item the character is not proficient with
-  stays stowed and its equipped part is grayed, named "Equipped, Spear, unavailable", and
-  opens a popover naming the missing proficiency. The Weapons and Armor artboards have no
-  house-rule switch and draw that grayed part as the rule on, under the ordinary
-  "Equipped, Spear" name, opening the popover on hover or focus. The
-  icons are inline Lucide outlines (ISC), as is every icon on a list row.
+  the current part on the accent, each part with a 24px-tall hit area. While a form
+  holds the character both parts are disabled and the current one fills gray. Stowed is
+  a backpack, the same for every item type; equipped is the item type's icon — a sword
+  for a weapon, a shirt for armor, a shield for a shield, a hand for other gear. Each
+  part is named for its state and item ("Stowed, Spear", "Equipped, Spear") with
+  `aria-pressed` carrying the state. Under the house rule that requires proficiency, an
+  item the character is not proficient with stays stowed and its equipped part is
+  grayed, named "Equipped, Spear, unavailable", and opens a popover naming the missing
+  proficiency. The Weapons and Armor artboards have no house-rule switch and draw that
+  grayed part as the rule on, under the ordinary "Equipped, Spear" name, opening the
+  popover on hover or focus. The icons are inline Lucide outlines (ISC), as is every
+  icon on a list row.
 - Spells: Known Spells.
 - Features: Class Features, Race Features, Chosen Features — each its own widget,
   the same list-plus-search-and-filter shape as Inventory and Spells.
