@@ -279,9 +279,9 @@ export function ItemList({
     );
   };
   const gated = houseRule(character.definition, "requireEquipProficiency");
-  /** The proficiency that locks a stowed item's equip; a form's lock outranks it. */
+  /** The proficiency that locks a stowed item's equip. */
   const equipRequires = (index: number, item: Extract<SheetItem, { resolved: true }>) =>
-    gated && !item.equipped && form === null
+    gated && !item.equipped
       ? derived?.unproficientItems.find((entry) => entry.entry === index)?.requires
       : undefined;
   const attackAt = (index: number) => derived?.attacks.find((attack) => attack.entry === index);
