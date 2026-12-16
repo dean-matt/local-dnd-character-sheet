@@ -3,8 +3,9 @@ import { createForm } from "../../lib/createForm.ts";
 
 /**
  * The creation flow's form: the whole definition, validated by the schema the API takes.
- * Feats start allowed because nearly every 2014 table allows them, though the stored
- * option's absence still means the rule as printed.
+ * Feats start allowed because nearly every 2014 table allows them, and equipping starts
+ * gated on proficiency because most tables would rather the sheet refuse that equip, though
+ * each stored option's absence still means the rule as printed.
  */
 export const creationForm = createForm({
   schema: characterDefinitionSchema,
@@ -15,6 +16,6 @@ export const creationForm = createForm({
     levels: [],
     inventory: [],
     spells: [],
-    houseRules: { feats: true },
+    houseRules: { feats: true, requireEquipProficiency: true },
   },
 });

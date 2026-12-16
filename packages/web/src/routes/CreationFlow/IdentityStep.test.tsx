@@ -569,11 +569,11 @@ describe("IdentityStep", () => {
     });
     expect(allow).toBeChecked();
     expect(allow).toHaveAccessibleDescription("A feat may replace an Ability Score Improvement.");
-    expect(values.houseRules).toEqual({ feats: true });
+    expect(values.houseRules).toEqual({ feats: true, requireEquipProficiency: true });
 
     fireEvent.click(allow);
 
-    expect(values.houseRules).toEqual({ feats: false });
+    expect(values.houseRules).toEqual({ feats: false, requireEquipProficiency: true });
 
     click("2024");
 
