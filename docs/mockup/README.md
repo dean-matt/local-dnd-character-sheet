@@ -35,13 +35,12 @@ lives in the app; `packages/web/LAYOUT.md` says how it grows.
   backpack, the same for every item type; equipped is the item type's icon — a sword for
   a weapon, a shirt for armor, a shield for a shield, a hand for other gear. Each part
   is named for its state and item ("Stowed, Spear", "Equipped, Spear") with
-  `aria-pressed` carrying the state. A locked toggle disables both parts and fills the
-  current one gray on a lighter track, and an info button beside it says why: a form
-  holding the character, or, under the house rule that requires proficiency, the
-  proficiency a stowed item lacks. The Weapons and Armor artboards have no house-rule
-  switch and draw that lock as the rule on, its reason opening on the info button's
-  hover or focus. The icons are inline Lucide outlines (ISC), as is every icon on a list
-  row.
+  `aria-pressed` carrying the state. A locked toggle marks both parts `aria-disabled`
+  and fills the current one gray on a lighter track. Its reason, the parts' description,
+  shows beside it on hover, focus or a tap: a form holding the character, or, under the
+  house rule that requires proficiency, the proficiency a stowed item lacks. The Weapons
+  and Armor artboards have no house-rule switch and draw that lock as the rule on. The
+  icons are inline Lucide outlines (ISC), as is every icon on a list row.
 - Spells: Known Spells.
 - Features: Class Features, Race Features, Chosen Features — each its own widget,
   the same list-plus-search-and-filter shape as Inventory and Spells.
