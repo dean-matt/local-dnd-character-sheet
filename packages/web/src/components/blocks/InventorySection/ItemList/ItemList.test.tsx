@@ -785,15 +785,45 @@ describe("ItemList", () => {
     expect(fetchMock).not.toHaveBeenCalledWith("/api/characters/1", expect.anything());
   });
 
-  it("draws the equip toggle as a backpack while stowed and the type's icon once equipped", async () => {
+  it("draws stowed and equipped side by side, a backpack then the type's icon, the current one pressed", async () => {
     renderList(derivedRecord(), [{ ...ITEMS[0], equipped: true } as SheetItem, ...ITEMS.slice(1)]);
 
-    const sword = await screen.findByLabelText("Equipped, Longsword");
-    expect(sword).toHaveAttribute("aria-pressed", "true");
-    expect(sword.querySelector("svg")).toHaveClass("lucide-sword");
-    const cloak = screen.getByLabelText("Equipped, Cloak of Protection");
-    expect(cloak).toHaveAttribute("aria-pressed", "false");
-    expect(cloak.querySelector("svg")).toHaveClass("lucide-backpack");
+    const group = await screen.findByRole("group", { name: "Longsword equip" });
+    const parts = within(group).getAllByRole("button");
+    expect(parts.map((part) => part.getAttribute("aria-label"))).toEqual([
+      "Stowed, Longsword",
+      "Equipped, Longsword",
+    ]);
+    const [stow, equip] = parts as [HTMLElement, HTMLElement];
+    expect(stow).toHaveAttribute("aria-pressed", "false");
+    expect(stow.querySelector("svg")).toHaveClass("lucide-backpack");
+    expect(equip).toHaveAttribute("aria-pressed", "true");
+    expect(equip.querySelector("svg")).toHaveClass("lucide-sword");
+    expect(screen.getByLabelText("Stowed, Cloak of Protection")).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+  });
+
+  it("stows an equipped item from its stowed part", async () => {
+    const fetchMock = renderList(derivedRecord(), [
+      { ...ITEMS[0], equipped: true } as SheetItem,
+      ...ITEMS.slice(1),
+    ]);
+
+    fireEvent.click(await screen.findByLabelText("Stowed, Longsword"));
+
+    expect((await written(fetchMock)).inventory[0].equipped).toBe(false);
+  });
+
+  it("writes nothing when the pressed part is pressed again", async () => {
+    const fetchMock = renderList();
+
+    fireEvent.click(await screen.findByLabelText("Stowed, Longsword"));
+    fireEvent.click(await screen.findByLabelText("Equipped, Longsword"));
+
+    expect((await written(fetchMock)).inventory[0].equipped).toBe(true);
+    expect(fetchMock.mock.calls.filter(([, init]) => init?.method === "PUT")).toHaveLength(1);
   });
 
   describe("a consumable", () => {
@@ -1493,8 +1523,9 @@ describe("ItemList", () => {
         houseRules: { requireEquipProficiency: true },
       });
 
-      const blocked = await screen.findByLabelText("Equip Longsword, unavailable");
+      const blocked = await screen.findByLabelText("Equipped, Longsword, unavailable");
       expect(screen.queryByLabelText("Equipped, Longsword")).toBeNull();
+      expect(screen.getByLabelText("Stowed, Longsword")).toHaveAttribute("aria-pressed", "true");
       fireEvent.click(blocked);
       expect(
         within(screen.getByRole("group", { name: "Can't equip" })).getByText(
@@ -1512,7 +1543,7 @@ describe("ItemList", () => {
         { houseRules: { requireEquipProficiency: true } },
       );
 
-      fireEvent.click(await screen.findByLabelText("Equipped, Longsword"));
+      fireEvent.click(await screen.findByLabelText("Stowed, Longsword"));
 
       expect((await written(fetchMock)).inventory[0].equipped).toBe(false);
     });

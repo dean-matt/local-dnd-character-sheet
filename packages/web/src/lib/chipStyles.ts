@@ -27,6 +27,15 @@ export const PILL = "rounded-pill border border-border bg-subtle px-2.5 py-1 tex
 export const TOGGLE_PILL =
   "rounded-pill border px-2 py-0.5 font-bold text-chip leading-3 tracking-chip uppercase";
 
+/** The track a segmented toggle's parts sit in, such as a weapon's grip. */
+export const SEGMENTS = "flex gap-0.5 rounded-pill bg-border p-px";
+
+const SEGMENT = "relative rounded-pill px-2 py-0.5 font-bold text-chip leading-3 tracking-chip";
+
+/** One part of a segmented toggle, filled while it holds the current choice. */
+export const segment = (pressed: boolean) =>
+  pressed ? `${SEGMENT} bg-accent text-white` : `${SEGMENT} bg-transparent text-muted`;
+
 /** A pill pressed to choose it, such as one option among a few or a spell to prepare. */
 export const PRESS_PILL =
   "rounded-pill border border-border px-3 py-1 font-semibold text-row aria-pressed:border-accent aria-pressed:bg-accent-tint";

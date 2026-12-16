@@ -635,12 +635,17 @@ describe("InventorySection", () => {
 
     it("disables each locked control, keeping the state it holds, with one info button per item", async () => {
       renderInForm({ polymorph: WOLF });
-      const arrow = await screen.findByRole("button", { name: "Equipped, Arrow" });
-      expect(arrow).toBeDisabled();
-      expect(arrow).toHaveAttribute("aria-pressed", "false");
-      const sword = screen.getByRole("button", { name: "Equipped, +1 Longsword" });
-      expect(sword).toBeDisabled();
-      expect(sword).toHaveAttribute("aria-pressed", "true");
+      for (const [name, equipped] of [
+        ["Arrow", false],
+        ["+1 Longsword", true],
+      ] as const) {
+        const equip = await screen.findByRole("button", { name: `Equipped, ${name}` });
+        const stow = screen.getByRole("button", { name: `Stowed, ${name}` });
+        expect(equip).toBeDisabled();
+        expect(stow).toBeDisabled();
+        expect(equip).toHaveAttribute("aria-pressed", String(equipped));
+        expect(stow).toHaveAttribute("aria-pressed", String(!equipped));
+      }
       const cloak = screen.getByRole("button", { name: "Attuned, Cloak of Protection" });
       expect(cloak).toBeDisabled();
       expect(cloak).toHaveAttribute("aria-pressed", "true");
