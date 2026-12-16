@@ -53,17 +53,21 @@ export function EquipToggle({
     <div role="group" aria-label={`${item.name} equip`} className={segments(locked)}>
       {part(false, "Stowed", Backpack)}
       {requires && !item.equipped && !locked ? (
-        <Popover
-          trigger={
-            <span className={`${segment(false)} block opacity-60`}>
-              <Equipped aria-hidden="true" size={12} className="block" />
-            </span>
-          }
-          triggerLabel={`Equipped, ${item.name}, unavailable`}
-          label="Can't equip"
-        >
-          Requires {requires} proficiency.
-        </Popover>
+        // No font size, so the popover's inline box adds no line-height strut that lifts the
+        // part off the track's centre line.
+        <span className="flex text-[0px]">
+          <Popover
+            trigger={
+              <span className={`${segment(false)} block opacity-60`}>
+                <Equipped aria-hidden="true" size={12} className="block" />
+              </span>
+            }
+            triggerLabel={`Equipped, ${item.name}, unavailable`}
+            label="Can't equip"
+          >
+            Requires {requires} proficiency.
+          </Popover>
+        </span>
       ) : (
         part(true, "Equipped", Equipped)
       )}
