@@ -15,7 +15,6 @@ import { EquipToggle } from "./EquipToggle.tsx";
 import { GripToggle } from "./GripToggle.tsx";
 import { ItemTypeChips } from "./ItemTypeChips.tsx";
 import { itemPrice } from "./itemPrice.ts";
-import { LockInfo } from "./LockInfo.tsx";
 import { RowActions } from "./RowActions.tsx";
 
 type ResolvedItem = Extract<SheetItem, { resolved: true }>;
@@ -26,8 +25,7 @@ type ResolvedItem = Extract<SheetItem, { resolved: true }>;
  * and `picks` the controls for what the wearer chooses on the item.
  * `busy` marks the row's toggles and Remove disabled while the list drops clicks.
  * `equipRequires` names the proficiency the table requires before a stowed item equips, which locks
- * its equip with the row's info button saying why. `merged` names
- * the form the item merged into, which locks its equip and attunement and dims its attack.
+ * its equip. `merged` names the form the item merged into, which locks its equip and dims its attack.
  */
 export function ResolvedItemRow({
   item,
@@ -59,7 +57,7 @@ export function ResolvedItemRow({
   busy: boolean;
   equipRequires?: string;
   merged: string | null;
-  /** The form holding the character, which disables every item's equip, with one info button saying why. */
+  /** The form holding the character, which locks every item's equip. */
   form: string | null;
   onGrip: (grip: Grip) => void;
   onEquip: (equipped: boolean) => void;
@@ -99,13 +97,7 @@ export function ResolvedItemRow({
             <GripToggle name={item.name} grip={attack.grip} onChange={onGrip} busy={busy} />
           )}
           {(item.requiresAttunement || item.attuned) && (
-            <AttuneToggle
-              name={item.name}
-              attuned={item.attuned}
-              locked={merged !== null}
-              onChange={onAttune}
-              busy={busy}
-            />
+            <AttuneToggle name={item.name} attuned={item.attuned} onChange={onAttune} busy={busy} />
           )}
           {quantity}
           {charges}
@@ -115,11 +107,11 @@ export function ResolvedItemRow({
           <EquipToggle
             item={item}
             form={form}
+            merged={merged}
             requires={equipRequires}
             onChange={onEquip}
             busy={busy}
           />
-          <LockInfo name={item.name} merged={merged} form={form} requires={equipRequires} />
         </>
       }
       detail={{

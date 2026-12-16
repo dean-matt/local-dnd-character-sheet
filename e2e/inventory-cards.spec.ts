@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { derivedRecord } from "../packages/web/src/test/records.ts";
-import { box, middle } from "./box";
+import { box } from "./box";
 import { createCharacter } from "./character";
 
 for (const width of [800, 1440]) {
@@ -154,7 +154,7 @@ for (const width of [390, 800, 1280, 1440]) {
   });
 }
 
-test("a row a form locks centres its info button on the disabled equip toggle", async ({
+test("a form-locked equip toggle shows its reason on hover and on a tap", async ({
   page,
   request,
 }) => {
@@ -176,10 +176,23 @@ test("a row a form locks centres its info button on the disabled equip toggle", 
     );
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(`/characters/${id}/p/inventory`);
-    const info = page.getByRole("button", { name: "Why Ollamh Harp is locked" });
     const toggle = page.getByRole("button", { name: "Equipped, Ollamh Harp" });
-    await expect(toggle).toBeDisabled();
-    expect(Math.abs((await middle(info)) - (await middle(toggle)))).toBeLessThanOrEqual(0.5);
+    await expect(toggle).toHaveAttribute("aria-disabled", "true");
+    const reason = page.locator(`[id="${await toggle.getAttribute("aria-describedby")}"]`);
+    await expect(reason).toHaveText("Gear can't be equipped or stowed while in Wolf form.");
+    await toggle.hover();
+    await expect(reason).not.toHaveClass(/sr-only/);
+    await expect(reason).toBeInViewport();
+    await page.mouse.move(0, 0);
+    await page.keyboard.press("Escape");
+    await toggle.blur();
+    await expect(reason).toHaveClass(/sr-only/);
+    // Playwright's click waits for an enabled target, and an aria-disabled part never is.
+    const at = await toggle.boundingBox();
+    if (!at) throw new Error("the equip toggle has no box");
+    await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
+    await page.mouse.move(0, 0);
+    await expect(reason).toBeInViewport();
   } finally {
     await request.delete(`/api/characters/${id}`);
   }

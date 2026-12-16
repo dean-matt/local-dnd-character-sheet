@@ -1525,18 +1525,19 @@ describe("ItemList", () => {
 
       const equip = await screen.findByLabelText("Equipped, Longsword");
       const stow = screen.getByLabelText("Stowed, Longsword");
-      expect(equip).toBeDisabled();
-      expect(stow).toBeDisabled();
+      for (const part of [equip, stow]) {
+        expect(part).toHaveAttribute("aria-disabled", "true");
+        expect(part).toHaveAccessibleDescription("Requires Martial weapons proficiency.");
+      }
       expect(stow).toHaveAttribute("aria-pressed", "true");
       expect(stow).toHaveClass("bg-muted");
       fireEvent.click(equip);
-      fireEvent.click(screen.getByRole("button", { name: "Why Longsword is locked" }));
+      expect(document.getElementById(equip.getAttribute("aria-describedby") ?? "")).not.toHaveClass(
+        "sr-only",
+      );
       expect(
-        within(screen.getByRole("group", { name: "Can't equip" })).getByText(
-          "Requires Martial weapons proficiency.",
-        ),
-      ).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: "Equipped, Cloak of Protection" })).toBeEnabled();
+        screen.getByRole("button", { name: "Equipped, Cloak of Protection" }),
+      ).not.toHaveAttribute("aria-disabled");
       expect(fetchMock).not.toHaveBeenCalledWith("/api/characters/1", expect.anything());
     });
 
