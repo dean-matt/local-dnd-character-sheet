@@ -56,7 +56,7 @@ export function EquipToggle({
             <Icon aria-hidden="true" size={12} />
           </span>
         }
-        triggerLabel={`${item.equipped ? "Equipped" : "Stowed"}, ${item.name}, unavailable`}
+        triggerLabel={`Stowed, ${item.name}, unavailable`}
         label={`In ${form} form`}
       >
         Gear can't be equipped or stowed while in {form} form.
