@@ -37,10 +37,11 @@ lives in the app; `packages/web/LAYOUT.md` says how it grows.
   is named for its state and item ("Stowed, Spear", "Equipped, Spear") with
   `aria-pressed` carrying the state. A locked toggle marks both parts `aria-disabled`
   and fills the current one gray on a lighter track. Its reason, the parts' description,
-  shows beside it on hover, focus or a tap: a form holding the character, or, under the
+  shows below it on hover, focus or a tap: a form holding the character, or, under the
   house rule that requires proficiency, the proficiency a stowed item lacks. The Weapons
-  and Armor artboards have no house-rule switch and draw that lock as the rule on. The
-  icons are inline Lucide outlines (ISC), as is every icon on a list row.
+  and Armor artboards have no house-rule switch and draw that lock as the rule on, its
+  reason showing on hover or focus. The icons are inline Lucide outlines (ISC), as is
+  every icon on a list row.
 - Spells: Known Spells.
 - Features: Class Features, Race Features, Chosen Features — each its own widget,
   the same list-plus-search-and-filter shape as Inventory and Spells.
