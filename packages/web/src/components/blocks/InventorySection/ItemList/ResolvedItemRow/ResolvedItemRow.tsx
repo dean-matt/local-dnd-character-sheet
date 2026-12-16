@@ -39,6 +39,7 @@ export function ResolvedItemRow({
   busy,
   equipRequires,
   merged,
+  form,
   onGrip,
   onEquip,
   onAttune,
@@ -56,6 +57,8 @@ export function ResolvedItemRow({
   busy: boolean;
   equipRequires?: string;
   merged: string | null;
+  /** The form holding the character, which keeps every item from being equipped or stowed. */
+  form: string | null;
   onGrip: (grip: Grip) => void;
   onEquip: (equipped: boolean) => void;
   onAttune: (attuned: boolean) => void;
@@ -111,6 +114,7 @@ export function ResolvedItemRow({
             item={item}
             requires={equipRequires}
             merged={merged}
+            form={form}
             onChange={onEquip}
             busy={busy}
           />

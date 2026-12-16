@@ -4,6 +4,7 @@ import {
   type CharacterRecord,
   effectsEndedBy,
   effectsGone,
+  formHolding,
   houseRule,
   isRaging,
   mergedInto,
@@ -107,6 +108,7 @@ export function ItemList({
   const busy = writing || inventory.isFetching;
   const mergedFor = (item: { equipped: boolean }) =>
     state.data ? mergedInto(state.data.state, item) : null;
+  const form = state.data ? formHolding(state.data.state) : null;
   const drawn = character.definition.inventory;
   const edit = (index: number, change: EntryChange) => {
     const entry = drawn[index];
@@ -367,6 +369,7 @@ export function ItemList({
                   busy={busy}
                   equipRequires={equipRequires(index)}
                   merged={mergedFor(item)}
+                  form={form}
                   onGrip={(grip) => edit(index, (entry) => ({ ...entry, grip }))}
                   onEquip={(equipped) => {
                     edit(index, (entry) => ({
