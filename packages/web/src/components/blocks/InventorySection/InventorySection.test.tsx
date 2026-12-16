@@ -564,6 +564,8 @@ describe("InventorySection", () => {
       return { fetchMock, client, inForm };
     }
 
+    const reasonOf = (part: HTMLElement) =>
+      document.getElementById(part.getAttribute("aria-describedby") ?? "");
     const merged = (name: string) => within(row(name)).queryByText(/^Merged into Wolf/);
 
     it("notes atop the page that the form's gear has no effect, naming the gear each form merges", async () => {
@@ -633,7 +635,7 @@ describe("InventorySection", () => {
       expect(within(net).getByText("Merged into Wolf")).toBeVisible();
     });
 
-    it("disables each locked control, keeping the state it holds, with one info button per item", async () => {
+    it("locks each equip toggle, keeping the state it holds, with no info button", async () => {
       renderInForm({ polymorph: WOLF });
       for (const [name, equipped] of [
         ["Arrow", false],
@@ -641,47 +643,66 @@ describe("InventorySection", () => {
       ] as const) {
         const equip = await screen.findByRole("button", { name: `Equipped, ${name}` });
         const stow = screen.getByRole("button", { name: `Stowed, ${name}` });
-        expect(equip).toBeDisabled();
-        expect(stow).toBeDisabled();
+        for (const part of [equip, stow]) {
+          expect(part).toHaveAttribute("aria-disabled", "true");
+          expect(part).not.toHaveClass("bg-accent");
+        }
         expect(equip).toHaveAttribute("aria-pressed", String(equipped));
         expect(stow).toHaveAttribute("aria-pressed", String(!equipped));
-        for (const part of [equip, stow]) expect(part).not.toHaveClass("bg-accent");
         expect(equipped ? equip : stow).toHaveClass("bg-muted");
       }
-      const cloak = screen.getByRole("button", { name: "Attuned, Cloak of Protection" });
-      expect(cloak).toBeDisabled();
-      expect(cloak).toHaveAttribute("aria-pressed", "true");
-      for (const name of ["Arrow", "+1 Longsword", "Cloak of Protection"]) {
-        expect(screen.getAllByRole("button", { name: `Why ${name} is locked` })).toHaveLength(1);
-      }
+      expect(screen.queryByRole("button", { name: /^Why / })).toBeNull();
     });
 
-    it("locks a merged item's equip and attunement, stating why, and writes nothing", async () => {
+    it("unattunes an item merged into a form", async () => {
+      const { fetchMock } = renderInForm({ wildShape: WOLF });
+      const attune = await screen.findByRole("button", { name: "Attuned, Cloak of Protection" });
+      expect(attune).toBeEnabled();
+
+      fireEvent.click(attune);
+      await waitFor(() => {
+        const put = fetchMock.mock.calls.find(([, init]) => init?.method === "PUT");
+        const sent = JSON.parse(String(put?.[1]?.body));
+        const cloak = sent.inventory.find(
+          (entry: { ref?: { name: string } }) => entry.ref?.name === "Cloak of Protection",
+        );
+        expect(cloak.attuned).toBe(false);
+      });
+    });
+
+    it("describes a merged item's locked equip by its form, and writes nothing", async () => {
       const { fetchMock } = renderInForm({ wildShape: WOLF });
       const equip = await screen.findByRole("button", { name: "Equipped, Cloak of Protection" });
-      const attune = screen.getByRole("button", { name: "Attuned, Cloak of Protection" });
-      expect(equip).toBeDisabled();
-      expect(attune).toBeDisabled();
+      const reason = "Gear merged into Wolf form can't be equipped or stowed until the form ends.";
+      expect(equip).toHaveAccessibleDescription(reason);
+      expect(
+        screen.getByRole("button", { name: "Stowed, Cloak of Protection" }),
+      ).toHaveAccessibleDescription(reason);
 
       fireEvent.click(equip);
-      fireEvent.click(attune);
-      fireEvent.click(screen.getByRole("button", { name: "Why Cloak of Protection is locked" }));
-      expect(await screen.findByRole("group", { name: "Merged into Wolf" })).toHaveTextContent(
-        "Merged gear can't be equipped, stowed or attuned until the form ends.",
-      );
+      expect(reasonOf(equip)).toBeVisible();
       expect(fetchMock.mock.calls.some(([, init]) => init?.method === "PUT")).toBe(false);
     });
 
-    it("locks a stowed item's equip while Wild Shaped, naming the form, and writes nothing", async () => {
+    it("shows a stowed item's lock reason on hover and focus, naming the form", async () => {
       const { fetchMock } = renderInForm({ wildShape: WOLF });
       const equip = await screen.findByRole("button", { name: "Equipped, Arrow" });
-      expect(equip).toBeDisabled();
-
-      fireEvent.click(equip);
-      fireEvent.click(screen.getByRole("button", { name: "Why Arrow is locked" }));
-      expect(await screen.findByRole("group", { name: "In Wolf form" })).toHaveTextContent(
+      const reason = reasonOf(equip);
+      expect(equip).toHaveAccessibleDescription(
         "Gear can't be equipped or stowed while in Wolf form.",
       );
+      expect(reason).not.toBeVisible();
+
+      fireEvent.mouseEnter(equip);
+      expect(reason).toBeVisible();
+      fireEvent.mouseLeave(equip);
+      expect(reason).not.toBeVisible();
+      fireEvent.focus(equip);
+      expect(reason).toBeVisible();
+      fireEvent.keyDown(equip, { key: "Escape" });
+      expect(reason).not.toBeVisible();
+
+      fireEvent.click(equip);
       expect(fetchMock.mock.calls.some(([, init]) => init?.method === "PUT")).toBe(false);
       expect(merged("Arrow")).toBeNull();
     });
@@ -698,9 +719,11 @@ describe("InventorySection", () => {
         { wildShape: WOLF },
         load({ attacks: [attack(null)] }),
       );
-      await screen.findByRole("button", {
-        name: "Why Cloak of Protection is locked",
-      });
+      await waitFor(() =>
+        expect(
+          screen.getByRole("button", { name: "Equipped, Cloak of Protection" }),
+        ).toHaveAttribute("aria-disabled", "true"),
+      );
       await screen.findByRole("button", { name: "+1 Longsword breakdown" });
 
       client.setQueryData(characterStateKey("1"), {
@@ -709,15 +732,17 @@ describe("InventorySection", () => {
       });
 
       await waitFor(() =>
-        expect(screen.getByRole("button", { name: "Equipped, Cloak of Protection" })).toBeEnabled(),
+        expect(
+          screen.getByRole("button", { name: "Equipped, Cloak of Protection" }),
+        ).not.toHaveAttribute("aria-disabled"),
       );
       expect(screen.getByRole("button", { name: "Equipped, Cloak of Protection" })).toHaveAttribute(
         "aria-pressed",
         "true",
       );
-      expect(screen.getByRole("button", { name: "Attuned, Cloak of Protection" })).toBeEnabled();
-      expect(screen.getByRole("button", { name: "Equipped, Arrow" })).toBeEnabled();
-      expect(screen.queryByRole("button", { name: /^Why / })).toBeNull();
+      expect(screen.getByRole("button", { name: "Equipped, Arrow" })).not.toHaveAttribute(
+        "aria-disabled",
+      );
       expect(screen.queryByText(/^Merged into Wolf/)).toBeNull();
       expect(screen.queryByText("Attuned items have no effect while merged.")).toBeNull();
       expect(screen.queryByText(/has merged into Wolf/)).toBeNull();
