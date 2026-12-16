@@ -229,39 +229,3 @@ test("each part of the equip and grip toggles takes a press 24px tall", async ({
     await request.delete(`/api/characters/${id}`);
   }
 });
-
-test("a proficiency-blocked equipped part sits on the stowed part's centre line", async ({
-  page,
-  request,
-}) => {
-  const id = await createCharacter(request, `E2E Blocked Equip ${Date.now()}`);
-  try {
-    // CI runs with no content.db, so the derived block and the items are stubbed.
-    await page.route(`**/api/characters/${id}/derived`, (route) =>
-      route.fulfill({
-        json: { ...derivedRecord(), unproficientItems: [{ entry: 0, requires: "Heavy armor" }] },
-      }),
-    );
-    await page.route(`**/api/characters/${id}/inventory`, (route) =>
-      route.fulfill({ json: { items: [item("Plate Armor", null)] } }),
-    );
-    const stored = await (await request.get(`/api/characters/${id}`)).json();
-    await page.route(`**/api/characters/${id}`, (route) =>
-      route.request().method() === "GET"
-        ? route.fulfill({
-            json: {
-              ...stored,
-              definition: { ...stored.definition, houseRules: { requireEquipProficiency: true } },
-            },
-          })
-        : route.continue(),
-    );
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto(`/characters/${id}/p/inventory`);
-    const blocked = page.getByRole("button", { name: "Equipped, Plate Armor, unavailable" });
-    const stowed = page.getByRole("button", { name: "Stowed, Plate Armor" });
-    expect(Math.abs((await middle(blocked)) - (await middle(stowed)))).toBeLessThanOrEqual(0.5);
-  } finally {
-    await request.delete(`/api/characters/${id}`);
-  }
-});

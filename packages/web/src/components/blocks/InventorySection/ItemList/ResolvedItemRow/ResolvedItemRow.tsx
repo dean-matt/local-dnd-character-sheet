@@ -12,10 +12,10 @@ import { pounds } from "../../pounds.ts";
 import { lostEffects } from "../lostEffects.ts";
 import { AttuneToggle } from "./AttuneToggle.tsx";
 import { EquipToggle } from "./EquipToggle.tsx";
-import { FormLockInfo } from "./FormLockInfo.tsx";
 import { GripToggle } from "./GripToggle.tsx";
 import { ItemTypeChips } from "./ItemTypeChips.tsx";
 import { itemPrice } from "./itemPrice.ts";
+import { LockInfo } from "./LockInfo.tsx";
 import { RowActions } from "./RowActions.tsx";
 
 type ResolvedItem = Extract<SheetItem, { resolved: true }>;
@@ -25,7 +25,8 @@ type ResolvedItem = Extract<SheetItem, { resolved: true }>;
  * charges, `use` the control that spends a consumable, `placement` the one that picks a container,
  * and `picks` the controls for what the wearer chooses on the item.
  * `busy` marks the row's toggles and Remove disabled while the list drops clicks.
- * `equipRequires` names the proficiency the table requires before the item equips. `merged` names
+ * `equipRequires` names the proficiency the table requires before a stowed item equips, which locks
+ * its equip with the row's info button saying why. `merged` names
  * the form the item merged into, which locks its equip and attunement and dims its attack.
  */
 export function ResolvedItemRow({
@@ -113,12 +114,12 @@ export function ResolvedItemRow({
           {picks}
           <EquipToggle
             item={item}
+            form={form}
             requires={equipRequires}
-            locked={form !== null}
             onChange={onEquip}
             busy={busy}
           />
-          <FormLockInfo name={item.name} merged={merged} form={form} />
+          <LockInfo name={item.name} merged={merged} form={form} requires={equipRequires} />
         </>
       }
       detail={{

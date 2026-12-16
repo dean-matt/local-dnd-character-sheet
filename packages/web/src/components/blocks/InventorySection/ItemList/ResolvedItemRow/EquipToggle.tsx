@@ -1,7 +1,6 @@
 import type { SheetItem } from "@dnd/catalog";
 import { Backpack, Hand, type LucideIcon, Shield, Shirt, Sword } from "lucide-react";
 import { segment, segments } from "../../../../../lib/chipStyles.ts";
-import { Popover } from "../../../../Popover.tsx";
 
 type ResolvedItem = Extract<SheetItem, { resolved: true }>;
 
@@ -13,24 +12,23 @@ function equippedIcon(item: ResolvedItem): LucideIcon {
 
 /**
  * Stowed and equipped side by side, a backpack and the item's type icon, the current one filled.
- * `requires` names the proficiency a stowed item lacks where the table refuses the equip: the
- * equipped part greys out and opens a popover naming it in place of equipping. While a form holds
- * the character, which cannot don or draw gear, the toggle is `locked`: both parts disabled and
- * gray, keeping their state.
+ * The `form` holding the character, or the proficiency the table `requires` before a stowed item
+ * equips, locks it: both parts disabled, the current one filled gray, its state kept.
  */
 export function EquipToggle({
   item,
+  form,
   requires,
-  locked,
   onChange,
   busy,
 }: {
   item: ResolvedItem;
+  form: string | null;
   requires?: string;
-  locked: boolean;
   onChange: (equipped: boolean) => void;
   busy: boolean;
 }) {
+  const locked = (form ?? requires) !== undefined;
   const Equipped = equippedIcon(item);
   const part = (equipped: boolean, label: string, Icon: LucideIcon) => {
     const pressed = item.equipped === equipped;
@@ -52,25 +50,7 @@ export function EquipToggle({
     // biome-ignore lint/a11y/useSemanticElements: <fieldset> groups form fields; this groups two toggle buttons.
     <div role="group" aria-label={`${item.name} equip`} className={segments(locked)}>
       {part(false, "Stowed", Backpack)}
-      {requires && !item.equipped && !locked ? (
-        // No font size, so the popover's inline box adds no line-height strut that lifts the
-        // part off the track's centre line.
-        <span className="flex text-[0px]">
-          <Popover
-            trigger={
-              <span className={`${segment(false)} block opacity-60`}>
-                <Equipped aria-hidden="true" size={12} className="block" />
-              </span>
-            }
-            triggerLabel={`Equipped, ${item.name}, unavailable`}
-            label="Can't equip"
-          >
-            Requires {requires} proficiency.
-          </Popover>
-        </span>
-      ) : (
-        part(true, "Equipped", Equipped)
-      )}
+      {part(true, "Equipped", Equipped)}
     </div>
   );
 }

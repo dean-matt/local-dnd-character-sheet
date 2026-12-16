@@ -1518,15 +1518,19 @@ describe("ItemList", () => {
       expect((await written(fetchMock)).inventory[0].equipped).toBe(true);
     });
 
-    it("refuses under the house rule, naming the proficiency it lacks", async () => {
+    it("locks a stowed item's equip under the house rule, naming the proficiency it lacks", async () => {
       const fetchMock = renderList(unproficient(), undefined, {
         houseRules: { requireEquipProficiency: true },
       });
 
-      const blocked = await screen.findByLabelText("Equipped, Longsword, unavailable");
-      expect(screen.queryByLabelText("Equipped, Longsword")).toBeNull();
-      expect(screen.getByLabelText("Stowed, Longsword")).toHaveAttribute("aria-pressed", "true");
-      fireEvent.click(blocked);
+      const equip = await screen.findByLabelText("Equipped, Longsword");
+      const stow = screen.getByLabelText("Stowed, Longsword");
+      expect(equip).toBeDisabled();
+      expect(stow).toBeDisabled();
+      expect(stow).toHaveAttribute("aria-pressed", "true");
+      expect(stow).toHaveClass("bg-muted");
+      fireEvent.click(equip);
+      fireEvent.click(screen.getByRole("button", { name: "Why Longsword is locked" }));
       expect(
         within(screen.getByRole("group", { name: "Can't equip" })).getByText(
           "Requires Martial weapons proficiency.",
