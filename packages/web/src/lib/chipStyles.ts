@@ -30,7 +30,8 @@ export const TOGGLE_PILL =
 /** The track a segmented toggle's parts sit in, such as a weapon's grip. */
 export const SEGMENTS = "flex gap-0.5 rounded-pill bg-border p-px";
 
-const SEGMENT = "relative rounded-pill px-2 py-0.5 font-bold text-chip leading-3 tracking-chip";
+const SEGMENT =
+  "relative rounded-pill before:absolute before:-inset-y-1 before:inset-x-0 px-2 py-0.5 font-bold text-chip leading-3 tracking-chip";
 
 /** One part of a segmented toggle, filled while it holds the current choice. */
 export const segment = (pressed: boolean) =>

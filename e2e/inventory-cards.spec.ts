@@ -184,3 +184,48 @@ test("a row a form locks centres its info button on the disabled equip toggle", 
     await request.delete(`/api/characters/${id}`);
   }
 });
+
+test("each part of the equip and grip toggles takes a press 24px tall", async ({
+  page,
+  request,
+}) => {
+  const id = await createCharacter(request, `E2E Toggle Targets ${Date.now()}`);
+  try {
+    // CI runs with no content.db, so both the derived block and the items are stubbed.
+    await page.route(`**/api/characters/${id}/derived`, (route) =>
+      route.fulfill({ json: { ...derivedRecord(), attacks: [attack] } }),
+    );
+    await page.route(`**/api/characters/${id}/inventory`, (route) =>
+      route.fulfill({
+        json: {
+          items: [
+            {
+              ...item("Longsword", { abbreviation: "M", name: "Melee Weapon" }),
+              weapon: {
+                category: "martial",
+                damage: { dice: "1d8", type: "slashing" },
+                bonus: { attack: 0, damage: 0 },
+              },
+            },
+          ],
+        },
+      }),
+    );
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`/characters/${id}/p/inventory`);
+    for (const name of ["Stowed, Longsword", "Equipped, Longsword", "1h, one-handed"]) {
+      const part = page.getByRole("button", { name, exact: true });
+      const b = await box(part);
+      const x = b.x + b.width / 2;
+      for (const y of [b.y + b.height / 2 - 12, b.y + b.height / 2 + 11]) {
+        const hit = await part.evaluate(
+          (el, point) => el.contains(document.elementFromPoint(point.x, point.y)),
+          { x, y },
+        );
+        expect(hit, `${name} at ${y - b.y}px from its top`).toBe(true);
+      }
+    }
+  } finally {
+    await request.delete(`/api/characters/${id}`);
+  }
+});
