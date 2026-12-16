@@ -61,7 +61,9 @@ export function Tooltip({
         setDismissed(false);
       }}
       onBlur={(event) => {
-        if (!wrapper.current?.contains(event.relatedTarget as Node | null)) setFocused(false);
+        if (wrapper.current?.contains(event.relatedTarget as Node | null)) return;
+        setFocused(false);
+        setPinned(false);
       }}
       onClick={() => {
         setDismissed(pinned);

@@ -49,6 +49,14 @@ describe("Tooltip", () => {
     expect(tip).not.toBeVisible();
   });
 
+  it("closes a pinned tip when focus leaves its controls", () => {
+    const { part, tip } = renderTip();
+    fireEvent.focus(part);
+    fireEvent.click(part);
+    fireEvent.blur(part, { relatedTarget: screen.getByRole("button", { name: "Elsewhere" }) });
+    expect(tip).not.toBeVisible();
+  });
+
   it("closes a pinned tip on a press elsewhere", () => {
     const { part, tip } = renderTip();
     fireEvent.click(part);
