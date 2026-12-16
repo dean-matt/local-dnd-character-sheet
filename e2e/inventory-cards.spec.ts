@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { derivedRecord } from "../packages/web/src/test/records.ts";
-import { box } from "./box";
+import { box, middle } from "./box";
 import { createCharacter } from "./character";
 
 for (const width of [800, 1440]) {
@@ -153,3 +153,34 @@ for (const width of [390, 800, 1280, 1440]) {
     }
   });
 }
+
+test("a row a form locks centres its info button on the disabled equip toggle", async ({
+  page,
+  request,
+}) => {
+  const id = await createCharacter(request, `E2E Form Lock ${Date.now()}`);
+  try {
+    // CI runs with no content.db, so the derived block, the items and the form are stubbed.
+    await page.route(`**/api/characters/${id}/derived`, (route) =>
+      route.fulfill({ json: derivedRecord() }),
+    );
+    await page.route(`**/api/characters/${id}/inventory`, (route) =>
+      route.fulfill({ json: { items: [item("Ollamh Harp", null)] } }),
+    );
+    const stored = await (await request.get(`/api/characters/${id}/state`)).json();
+    const wolf = { name: "Wolf", source: "XMM", hitPoints: { current: 11, maximum: 11 } };
+    await page.route(`**/api/characters/${id}/state`, (route) =>
+      route.request().method() === "GET"
+        ? route.fulfill({ json: { ...stored, state: { ...stored.state, wildShape: wolf } } })
+        : route.continue(),
+    );
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`/characters/${id}/p/inventory`);
+    const info = page.getByRole("button", { name: "Why Ollamh Harp is locked" });
+    const toggle = page.getByRole("button", { name: "Equipped, Ollamh Harp" });
+    await expect(toggle).toBeDisabled();
+    expect(Math.abs((await middle(info)) - (await middle(toggle)))).toBeLessThanOrEqual(0.5);
+  } finally {
+    await request.delete(`/api/characters/${id}`);
+  }
+});

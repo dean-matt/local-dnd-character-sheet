@@ -12,6 +12,7 @@ import { pounds } from "../../pounds.ts";
 import { lostEffects } from "../lostEffects.ts";
 import { AttuneToggle } from "./AttuneToggle.tsx";
 import { EquipToggle } from "./EquipToggle.tsx";
+import { FormLockInfo } from "./FormLockInfo.tsx";
 import { GripToggle } from "./GripToggle.tsx";
 import { ItemTypeChips } from "./ItemTypeChips.tsx";
 import { itemPrice } from "./itemPrice.ts";
@@ -39,6 +40,7 @@ export function ResolvedItemRow({
   busy,
   equipRequires,
   merged,
+  form,
   onGrip,
   onEquip,
   onAttune,
@@ -56,6 +58,8 @@ export function ResolvedItemRow({
   busy: boolean;
   equipRequires?: string;
   merged: string | null;
+  /** The form holding the character, which disables every item's equip, with one info button saying why. */
+  form: string | null;
   onGrip: (grip: Grip) => void;
   onEquip: (equipped: boolean) => void;
   onAttune: (attuned: boolean) => void;
@@ -97,7 +101,7 @@ export function ResolvedItemRow({
             <AttuneToggle
               name={item.name}
               attuned={item.attuned}
-              merged={merged}
+              locked={merged !== null}
               onChange={onAttune}
               busy={busy}
             />
@@ -110,10 +114,11 @@ export function ResolvedItemRow({
           <EquipToggle
             item={item}
             requires={equipRequires}
-            merged={merged}
+            locked={form !== null}
             onChange={onEquip}
             busy={busy}
           />
+          <FormLockInfo name={item.name} merged={merged} form={form} />
         </>
       }
       detail={{
