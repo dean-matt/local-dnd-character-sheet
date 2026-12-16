@@ -1532,9 +1532,7 @@ describe("ItemList", () => {
       expect(stow).toHaveAttribute("aria-pressed", "true");
       expect(stow).toHaveClass("bg-muted");
       fireEvent.click(equip);
-      expect(document.getElementById(equip.getAttribute("aria-describedby") ?? "")).not.toHaveClass(
-        "sr-only",
-      );
+      expect(document.getElementById(equip.getAttribute("aria-describedby") ?? "")).toBeVisible();
       expect(
         screen.getByRole("button", { name: "Equipped, Cloak of Protection" }),
       ).not.toHaveAttribute("aria-disabled");

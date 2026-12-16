@@ -654,15 +654,20 @@ describe("InventorySection", () => {
       expect(screen.queryByRole("button", { name: /^Why / })).toBeNull();
     });
 
-    it("attunes and unattunes an item merged into a form", async () => {
+    it("unattunes an item merged into a form", async () => {
       const { fetchMock } = renderInForm({ wildShape: WOLF });
       const attune = await screen.findByRole("button", { name: "Attuned, Cloak of Protection" });
       expect(attune).toBeEnabled();
 
       fireEvent.click(attune);
-      await waitFor(() =>
-        expect(fetchMock.mock.calls.some(([, init]) => init?.method === "PUT")).toBe(true),
-      );
+      await waitFor(() => {
+        const put = fetchMock.mock.calls.find(([, init]) => init?.method === "PUT");
+        const sent = JSON.parse(String(put?.[1]?.body));
+        const cloak = sent.inventory.find(
+          (entry: { ref?: { name: string } }) => entry.ref?.name === "Cloak of Protection",
+        );
+        expect(cloak.attuned).toBe(false);
+      });
     });
 
     it("describes a merged item's locked equip by its form, and writes nothing", async () => {
@@ -675,7 +680,7 @@ describe("InventorySection", () => {
       ).toHaveAccessibleDescription(reason);
 
       fireEvent.click(equip);
-      expect(reasonOf(equip)).not.toHaveClass("sr-only");
+      expect(reasonOf(equip)).toBeVisible();
       expect(fetchMock.mock.calls.some(([, init]) => init?.method === "PUT")).toBe(false);
     });
 
@@ -686,16 +691,16 @@ describe("InventorySection", () => {
       expect(equip).toHaveAccessibleDescription(
         "Gear can't be equipped or stowed while in Wolf form.",
       );
-      expect(reason).toHaveClass("sr-only");
+      expect(reason).not.toBeVisible();
 
       fireEvent.mouseEnter(equip);
-      expect(reason).not.toHaveClass("sr-only");
+      expect(reason).toBeVisible();
       fireEvent.mouseLeave(equip);
-      expect(reason).toHaveClass("sr-only");
+      expect(reason).not.toBeVisible();
       fireEvent.focus(equip);
-      expect(reason).not.toHaveClass("sr-only");
+      expect(reason).toBeVisible();
       fireEvent.keyDown(equip, { key: "Escape" });
-      expect(reason).toHaveClass("sr-only");
+      expect(reason).not.toBeVisible();
 
       fireEvent.click(equip);
       expect(fetchMock.mock.calls.some(([, init]) => init?.method === "PUT")).toBe(false);

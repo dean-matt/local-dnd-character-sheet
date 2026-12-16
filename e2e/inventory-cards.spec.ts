@@ -181,18 +181,23 @@ test("a form-locked equip toggle shows its reason on hover and on a tap", async 
     const reason = page.locator(`[id="${await toggle.getAttribute("aria-describedby")}"]`);
     await expect(reason).toHaveText("Gear can't be equipped or stowed while in Wolf form.");
     await toggle.hover();
-    await expect(reason).not.toHaveClass(/sr-only/);
     await expect(reason).toBeInViewport();
-    await page.mouse.move(0, 0);
+    // WCAG 1.4.13: the pointer can rest on the reason, and Escape dismisses it while hovered.
+    await reason.hover();
+    await expect(reason).toBeVisible();
     await page.keyboard.press("Escape");
-    await toggle.blur();
-    await expect(reason).toHaveClass(/sr-only/);
+    await expect(reason).toBeHidden();
+    await page.mouse.move(0, 0);
     // Playwright's click waits for an enabled target, and an aria-disabled part never is.
     const at = await toggle.boundingBox();
     if (!at) throw new Error("the equip toggle has no box");
-    await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
+    const centre = [at.x + at.width / 2, at.y + at.height / 2] as const;
+    await page.mouse.click(...centre);
     await page.mouse.move(0, 0);
     await expect(reason).toBeInViewport();
+    await page.mouse.click(...centre);
+    await page.mouse.move(0, 0);
+    await expect(reason).toBeHidden();
   } finally {
     await request.delete(`/api/characters/${id}`);
   }
