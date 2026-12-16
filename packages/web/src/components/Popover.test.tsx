@@ -15,6 +15,51 @@ describe("Popover", () => {
     expect(screen.queryByText("Base 16, modifier +3")).not.toBeInTheDocument();
   });
 
+  describe("as a breakdown", () => {
+    function renderBreakdown() {
+      render(
+        <Popover trigger="+3" label="Strength modifier" breakdown>
+          Base 16, modifier +3
+        </Popover>,
+      );
+      return screen.getByRole("button", { name: "+3" });
+    }
+
+    it("marks its number with an info icon hidden from assistive technology, not an underline", () => {
+      const trigger = renderBreakdown();
+      const icon = trigger.querySelector("svg");
+
+      expect(trigger).not.toHaveClass("decoration-dotted");
+      expect(icon).toHaveAttribute("aria-hidden", "true");
+      expect(icon).toHaveClass(
+        "text-muted",
+        "group-hover:text-ink",
+        "group-focus-visible:text-ink",
+      );
+      expect(icon).toHaveClass("print:hidden");
+    });
+
+    it("opens from a click on the icon as from the number", () => {
+      const trigger = renderBreakdown();
+
+      fireEvent.click(trigger.querySelector("svg") as SVGElement);
+
+      expect(screen.getByText("Base 16, modifier +3")).toBeInTheDocument();
+    });
+  });
+
+  it("keeps the dotted underline and no icon on a trigger that is not a breakdown", () => {
+    render(
+      <Popover trigger="Fireball" label="Fireball">
+        A bright streak
+      </Popover>,
+    );
+    const trigger = screen.getByRole("button", { name: "Fireball" });
+
+    expect(trigger).toHaveClass("decoration-dotted");
+    expect(trigger.querySelector("svg")).toBeNull();
+  });
+
   it("opens on hover", () => {
     render(
       <Popover trigger="+3" label="Strength modifier">

@@ -48,7 +48,7 @@ describe("the hit point maximum's breakdown", () => {
     renderVitals({});
     const trigger = await screen.findByRole("button", { name: "Hit point maximum 20" });
     expect(trigger).toHaveAttribute("title", "Breakdown, temporary hit points and reduction");
-    expect(trigger).toHaveClass("decoration-dotted");
+    expect(trigger.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
 
     vi.useFakeTimers();
     try {
