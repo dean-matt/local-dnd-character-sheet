@@ -27,6 +27,25 @@ export const PILL = "rounded-pill border border-border bg-subtle px-2.5 py-1 tex
 export const TOGGLE_PILL =
   "rounded-pill border px-2 py-0.5 font-bold text-chip leading-3 tracking-chip uppercase";
 
+/** The track a segmented toggle's parts sit in, such as a weapon's grip, lighter while `locked`. */
+export const segments = (locked = false) =>
+  `flex gap-0.5 rounded-pill p-px ${locked ? "bg-border/60" : "bg-border"}`;
+
+const SEGMENT =
+  "relative rounded-pill before:absolute before:-inset-y-1 before:inset-x-0 px-2 py-0.5 font-bold text-chip leading-3 tracking-chip";
+
+/**
+ * One part of a segmented toggle, filled while it holds the current choice. A `locked` toggle
+ * fills gray rather than the accent, so its state stays legible without reading as pressable.
+ */
+export function segment(pressed: boolean, locked = false) {
+  if (locked) {
+    const look = pressed ? "bg-muted text-surface" : "bg-transparent text-muted/60";
+    return `${SEGMENT} ${look} cursor-not-allowed`;
+  }
+  return pressed ? `${SEGMENT} bg-accent text-white` : `${SEGMENT} bg-transparent text-muted`;
+}
+
 /** A pill pressed to choose it, such as one option among a few or a spell to prepare. */
 export const PRESS_PILL =
   "rounded-pill border border-border px-3 py-1 font-semibold text-row aria-pressed:border-accent aria-pressed:bg-accent-tint";

@@ -67,24 +67,25 @@
               </sc-if>
             </div>
             <div style="flex-grow: 1;"></div>
-            <div style="position: relative; flex-shrink: 0;">
-              <button aria-label="{{item.equipAria}}" aria-pressed="{{item.equipPressed}}" aria-disabled="{{item.equipDisabled}}" aria-describedby="{{item.equipTipId}}" onClick="{{item.toggleEquip}}" onMouseEnter="{{item.showEquipTip}}" onMouseLeave="{{item.hideEquipTip}}" onFocus="{{item.showEquipTip}}" onBlur="{{item.hideEquipTip}}" style="position: relative; display: flex; align-items: center; justify-content: center; width: 18px; height: 18px; padding: 0; border-radius: 4px; border: 1px solid {{item.equipBorder}}; background: {{item.equipBg}}; color: {{item.equipColor}}; cursor: {{item.equipCursor}};"><span aria-hidden="true" style="position: absolute; top: -4px; bottom: -4px; left: -4px; right: -4px;"></span>
-                <sc-if value="{{item.equippedArmor}}" hint-placeholder-val="{{false}}">
+            <div style="position: relative; flex-shrink: 0; display: flex; align-items: center; gap: 4px;">
+              <div role="group" aria-label="{{item.label}} equip" style="display: flex; gap: 2px; padding: 1px; background: {{item.trackBg}}; border-radius: 999px;">
+                <button aria-label="Stowed, {{item.label}}" aria-pressed="{{item.stowPressed}}" aria-disabled="{{item.equipDisabled}}" onClick="{{item.stow}}" style="position: relative; display: flex; align-items: center; padding: 2px 8px; border: none; border-radius: 999px; background: {{item.stowBg}}; color: {{item.stowColor}}; cursor: {{item.equipCursor}};"><span aria-hidden="true" style="position: absolute; top: -4px; bottom: -4px; left: 0; right: 0;"></span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"></path><path d="M8 10h8"></path><path d="M8 18h8"></path><path d="M8 22v-6a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v6"></path><path d="M9 6V4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"></path></svg></button>
+                <button aria-label="{{item.equipAria}}" aria-pressed="{{item.equipPressed}}" aria-disabled="{{item.equipDisabled}}" onClick="{{item.equip}}" style="position: relative; display: flex; align-items: center; padding: 2px 8px; border: none; border-radius: 999px; background: {{item.equipBg}}; color: {{item.equipColor}}; cursor: {{item.equipCursor}};"><span aria-hidden="true" style="position: absolute; top: -4px; bottom: -4px; left: 0; right: 0;"></span>
+                <sc-if value="{{item.armorIcon}}" hint-placeholder-val="{{false}}">
                   <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z"></path></svg>
                 </sc-if>
-                <sc-if value="{{item.equippedShield}}" hint-placeholder-val="{{false}}">
+                <sc-if value="{{item.shieldIcon}}" hint-placeholder-val="{{false}}">
                   <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"></path></svg>
                 </sc-if>
-                <sc-if value="{{item.stowed}}" hint-placeholder-val="{{true}}">
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"></path><path d="M8 10h8"></path><path d="M8 18h8"></path><path d="M8 22v-6a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v6"></path><path d="M9 6V4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"></path></svg>
-                </sc-if>
-              </button>
-              <div role="tooltip" id="{{item.equipTipId}}" style="display: {{item.equipTipDisplay}}; position: absolute; top: calc(100% + 2px); right: 0; z-index: 20; background: #ffffff; color: #1f2430; border: 1px solid #dde1e6; border-radius: 6px; box-shadow: 0 4px 12px rgba(0,0,0,0.18); padding: 8px 10px; width: max-content; max-width: 200px; white-space: normal; pointer-events: none;">
-                <div style="font-size: 11px; font-weight: 700;">{{item.equipTipLabel}}</div>
-                <sc-if value="{{item.equipBlocked}}" hint-placeholder-val="{{false}}">
-                  <div style="font-size: 11px; color: #6b7280; margin-top: 2px;">{{item.equipTipText}}</div>
-                </sc-if>
+                </button>
               </div>
+              <sc-if value="{{item.equipBlocked}}" hint-placeholder-val="{{false}}">
+                <button aria-label="Why {{item.label}} is locked" aria-describedby="{{item.equipTipId}}" onMouseEnter="{{item.showEquipTip}}" onMouseLeave="{{item.hideEquipTip}}" onFocus="{{item.showEquipTip}}" onBlur="{{item.hideEquipTip}}" style="display: flex; padding: 5px; margin: -5px -5px -5px 0; border: none; background: transparent; color: #6b7280;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4"></path><path d="M12 8h.01"></path></svg></button>
+                <div role="tooltip" id="{{item.equipTipId}}" style="display: {{item.equipTipDisplay}}; position: absolute; top: calc(100% + 2px); right: 0; z-index: 20; background: #ffffff; color: #1f2430; border: 1px solid #dde1e6; border-radius: 6px; box-shadow: 0 4px 12px rgba(0,0,0,0.18); padding: 8px 10px; width: max-content; max-width: 200px; white-space: normal; pointer-events: none;">
+                  <div style="font-size: 11px; font-weight: 700;">{{item.equipTipLabel}}</div>
+                  <div style="font-size: 11px; color: #6b7280; margin-top: 2px;">{{item.equipTipText}}</div>
+                </div>
+              </sc-if>
             </div>
           </div>
         </div>
@@ -180,9 +181,9 @@ class Component extends DCLogic {
       else if (item.dexCap === 0) calcText = 'Base ' + item.base + ' (no Dexterity bonus allowed)';
       else if (item.dexCap === null) calcText = 'Base ' + item.base + ' + DEX modifier ' + fmt(dexMod) + ' = ' + acValue;
       else calcText = 'Base ' + item.base + ' + DEX modifier (max ' + fmt(item.dexCap) + ') ' + fmt(dexApplied) + ' = ' + acValue;
-      let equipBorder = '#dde1e6', equipBg = '#ffffff', equipColor = '#6b7280', equipTipLabel = 'Stowed, click to equip';
-      if (!allowed) { equipColor = '#9aa1ab'; equipTipLabel = "Can't equip"; }
-      else if (equipped) { equipBorder = accent; equipBg = accent; equipColor = '#ffffff'; equipTipLabel = 'Equipped, click to stow'; }
+      const equipBg = equipped ? accent : 'transparent';
+      const equipColor = equipped ? '#ffffff' : (allowed ? '#4b5563' : '#a3a9b2');
+      const equipTipLabel = "Can't equip";
       return {
         label: item.label,
         sourceLabel: item.source || 'Homebrew', sourceTitle: SOURCE_TITLES[item.source] || item.source || 'Homebrew',
@@ -199,23 +200,30 @@ class Component extends DCLogic {
         calcText,
         showCalc: () => this.setState({ hoverKey: idx }),
         hideCalc: () => this.setState({ hoverKey: null }),
-        equippedArmor: equipped && !item.isBonus,
-        equippedShield: equipped && !!item.isBonus,
-        stowed: !equipped,
+        armorIcon: !item.isBonus,
+        shieldIcon: !!item.isBonus,
         equipBlocked: !allowed,
-        equipBorder, equipBg, equipColor, equipTipLabel,
+        equipDisabled: allowed ? 'false' : 'true',
+        equipBg, equipColor, equipTipLabel,
+        stowPressed: equipped ? 'false' : 'true',
+        stowBg: equipped ? 'transparent' : (allowed ? accent : '#687080'),
+        trackBg: allowed ? '#dde1e6' : 'rgba(221, 225, 230, 0.6)',
+        stowColor: equipped ? '#4b5563' : '#ffffff',
         equipTipText: item.isBonus ? 'Requires shield proficiency.' : 'Requires ' + item.armorClass + ' armor proficiency.',
         equipAria: 'Equipped, ' + item.label,
         equipPressed: equipped ? 'true' : 'false',
-        equipDisabled: allowed ? 'false' : 'true',
         equipCursor: allowed ? 'pointer' : 'not-allowed',
         equipTipId: 'arm-equip-' + idx,
         equipTipDisplay: this.state.hoverEquipKey === idx ? 'block' : 'none',
         showEquipTip: () => this.setState({ hoverEquipKey: idx }),
         hideEquipTip: () => this.setState({ hoverEquipKey: null }),
-        toggleEquip: () => {
-          if (!allowed) return;
-          this.setState({ equipment: equipment.map((x, i) => (i === idx ? { ...x, equipped: !x.equipped } : x)) });
+        equip: () => {
+          if (!allowed || item.equipped) return;
+          this.setState({ equipment: equipment.map((x, i) => (i === idx ? { ...x, equipped: true } : x)) });
+        },
+        stow: () => {
+          if (!item.equipped) return;
+          this.setState({ equipment: equipment.map((x, i) => (i === idx ? { ...x, equipped: false } : x)) });
         },
         remove: () => this.setState({ equipment: equipment.filter((_, i) => i !== idx) }),
         openDetail: () => this.setState({ modalItem: { name: item.label, meta: item.armorClass + ' armor', ac: item.isBonus ? fmt(item.base) + ' AC' : 'AC ' + acValue, calcText, value: item.value, desc: item.desc } })

@@ -1,10 +1,6 @@
+import { segment, segments } from "../../../../../lib/chipStyles.ts";
 import { Popover } from "../../../../Popover.tsx";
 import type { Attack, Grip } from "../../../attack.ts";
-
-const PILL = "relative rounded-pill px-2 py-0.5 font-bold text-chip leading-3 tracking-chip";
-
-const pillState = (pressed: boolean) =>
-  pressed ? `${PILL} bg-accent text-white` : `${PILL} bg-transparent text-muted`;
 
 /**
  * The 1h/2h pill a versatile weapon draws. Two-handed opens a popover saying why in place
@@ -28,22 +24,18 @@ export function GripToggle({
       aria-pressed={grip.held === value}
       aria-disabled={busy || undefined}
       onClick={() => grip.held !== value && onChange(value)}
-      className={pillState(grip.held === value)}
+      className={segment(grip.held === value)}
     >
       {label}
     </button>
   );
   return (
     // biome-ignore lint/a11y/useSemanticElements: <fieldset> groups form fields; this groups two toggle buttons.
-    <div
-      role="group"
-      aria-label={`${name} grip`}
-      className="flex gap-0.5 rounded-pill bg-border p-px"
-    >
+    <div role="group" aria-label={`${name} grip`} className={segments()}>
       {option("one-handed", "1h", "one-handed")}
       {grip.twoHandedBlocked ? (
         <Popover
-          trigger={<span className={`${pillState(false)} opacity-60`}>2h</span>}
+          trigger={<span className={`${segment(false)} opacity-60`}>2h</span>}
           triggerLabel="2h, two-handed, unavailable"
           label="Two-handed"
         >
