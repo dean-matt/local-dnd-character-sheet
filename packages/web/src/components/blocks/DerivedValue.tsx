@@ -51,6 +51,7 @@ export function DerivedValue({
       }`}
       label={`${name} breakdown`}
       wide
+      breakdown
     >
       <RollBreakdown
         columns={[

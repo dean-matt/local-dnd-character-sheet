@@ -46,6 +46,7 @@ export function SizeValue({ size }: { size: CharacterDerived["size"] }) {
       }`}
       label="Size breakdown"
       wide
+      breakdown
     >
       <div className={`flex flex-col ${BREAKDOWN_WIDTH[1]}`}>
         <OptionsColumn

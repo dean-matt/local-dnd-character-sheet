@@ -16,6 +16,7 @@
  * floating layer has no good place to return focus to on close, and nothing here
  * needs more than one level to explain a term.
  */
+import { Info } from "lucide-react";
 import {
   createContext,
   type FocusEvent,
@@ -52,6 +53,8 @@ export interface PopoverProps {
   triggerLabel?: string;
   /** For content that sets its own width and padding, such as a breakdown in columns. */
   wide?: boolean;
+  /** A number that opens its breakdown: an info icon after it marks the trigger, not a dotted underline. */
+  breakdown?: boolean;
   /** Which edge of the trigger the content lines up with: `end` for a trigger at the end of a row. */
   align?: "start" | "end";
   /** Off for content with controls the reader works in, so only a click opens it. */
@@ -71,6 +74,7 @@ export function Popover({
   label,
   triggerLabel,
   wide = false,
+  breakdown = false,
   align = "start",
   hover = true,
   holdSide = false,
@@ -197,9 +201,20 @@ export function Popover({
         onFocus={handleTriggerFocus}
         onClick={handleActivate}
         style={{ anchorName }}
-        className="underline decoration-dotted underline-offset-2 print:no-underline"
+        className={
+          breakdown
+            ? "group inline-flex items-center gap-1"
+            : "underline decoration-dotted underline-offset-2 print:no-underline"
+        }
       >
         {trigger}
+        {breakdown && (
+          <Info
+            aria-hidden="true"
+            size={14}
+            className="shrink-0 text-muted group-hover:text-ink group-focus-visible:text-ink print:hidden"
+          />
+        )}
       </button>
       {open && (
         // biome-ignore lint/a11y/useSemanticElements: <fieldset> groups form controls; this groups prose and links.

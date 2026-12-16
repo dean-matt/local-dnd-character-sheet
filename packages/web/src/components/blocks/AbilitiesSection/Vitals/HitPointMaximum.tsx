@@ -110,6 +110,7 @@ export function HitPointMaximum({
         title={holds}
         label="Hit point maximum breakdown"
         wide
+        breakdown
         holdSide
       >
         {({ pinned, close }) => (

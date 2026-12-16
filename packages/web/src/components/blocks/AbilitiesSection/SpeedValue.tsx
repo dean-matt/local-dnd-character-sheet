@@ -104,6 +104,7 @@ export function SpeedValue({
           }`}
           label="Speed breakdown"
           wide
+          breakdown
         >
           <div className={`flex flex-col ${BREAKDOWN_WIDTH[1]}`}>
             <OptionsColumn
